@@ -38,6 +38,7 @@ Thumbs.db
 *.swp
 
 # IDE
+.openidea
 .vscode/
 .idea/
 *.iml
