@@ -1,0 +1,104 @@
+{
+  "description": "A holiday on both handover Mondays, the boundary days doc/on-call-compensation.md tabulates: 10 hours on the first Monday (14:00-00:00) and 14 on the second (00:00-14:00), both on the Sunday/Holiday rate instead of the 7 and 9 hours a working Monday gives.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "capped": false,
+          "date": "2025-12-01",
+          "dayLabel": "Holiday",
+          "hours": 10.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-02",
+          "dayLabel": "Tuesday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-03",
+          "dayLabel": "Wednesday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-04",
+          "dayLabel": "Thursday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-05",
+          "dayLabel": "Friday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-06",
+          "dayLabel": "Saturday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 24.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-08",
+          "dayLabel": "Holiday",
+          "hours": 14.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        }
+      ],
+      "periodId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-08T14:00",
+        "holidays": [
+          {
+            "date": "2025-12-01",
+            "name": "Company day"
+          },
+          {
+            "date": "2025-12-08",
+            "name": "Company day"
+          }
+        ],
+        "incidents": [],
+        "startDateTime": "2025-12-01T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/oncall-periods/1/calculate"
+  }
+}

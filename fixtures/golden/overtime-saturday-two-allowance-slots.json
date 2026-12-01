@@ -1,5 +1,5 @@
 {
-  "description": "A Saturday incident from 21:00 to 23:30 crosses the 50% and 75% Saturday slots, so it produces one base line and one allowance line per slot.",
+  "description": "A Saturday incident from 21:00 to 23:30 crosses the 50% and 75% Saturday slots, so it produces one base line and one allowance line per hourly rate row, not one pair for the whole incident.",
   "expected": {
     "body": {
       "entries": [

@@ -12,9 +12,12 @@ Three kinds, three homes. Pick the home from what the test needs, not from what 
   defaults are Mockito and plain JUnit.
 - **A container** → `gateway/postgres/integration/`, guarded by `DockerAvailableCondition`.
 - **A committed artefact as input** → a package named for what it tests (`legacyexport/`), and that
-  name is the signal that the test reads something the module does not own.
+  name is the signal that the test reads something the module does not own. When that suite also needs
+  a container or a helper of its own, it keeps both: it lives with the artefact, not with the
+  container (`golden/`, whose `FixtureDiff` test stays beside the harness it serves).
 
-A test that needs a database, a container or a file does not belong in `usecase/`.
+A test that needs a database, a container or a file does not belong in `usecase/`. Shared container
+wiring goes in `testsupport/`.
 
 ## What a sub-project may read from outside itself
 
@@ -29,9 +32,9 @@ the Java tree, a test fixture does not. Each such read needs three things, in th
 ## What a document is allowed to claim
 
 Write only what exists at the version the document describes. A release note saying the parity
-fixtures "were captured from this build" was false when it shipped: #483 had not run, and `golden/`
-did not exist. Link the ticket that will make a future claim true instead of writing it in the past
-tense.
+fixtures "were captured from this build" was false when it shipped: #483 had not run, and the golden
+fixtures did not exist. Link the ticket that will make a future claim true instead of writing it in
+the past tense.
 
 ## Release artefacts
 

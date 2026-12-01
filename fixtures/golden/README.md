@@ -11,6 +11,10 @@ The goldens describe the code of the final Java release. `backend/src/main` is u
 what that tagged build emits — the tag itself predates the harness, which is why the capture runs on
 `master`.
 
+Where `doc/` and the build disagree, a fixture records what the build does. The oracle is what users'
+history was computed with, so the port has to reproduce the responses here, not the prose; the known
+disagreements are listed at the end.
+
 ## What a fixture is
 
 One file per case, self-contained: the state to seed, the request to make, and the response the
@@ -39,12 +43,29 @@ build produced.
   (`POST /api/v1/incidents`). Incidents take their `onCallPeriodId` from the period they sit under, so
   ids are implied by position and are always 1, 2, 3… — the harness truncates the user tables and
   restarts their identities before every fixture.
-- The compensation rate table is not part of a fixture: it is the reference data Flyway seeds
-  (`V2__seed_data.sql`). Changing that seed changes the allowance percentages every fixture sees.
 - `expected` is written by the capture, never by hand. Numbers keep the scale the build emitted
   (`15.0000`, `0.06700`), so a port that calculates with floats fails on `15.0` even though the
   values are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the
   same bytes.
+- Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
+  depends on when the suite runs.
+
+## Reference data a fixture relies on but does not contain
+
+The overtime allowance table is Flyway seed data, not part of a fixture, and the earnings fixtures
+also use two constants from the domain. All of it is small enough to state here, so a fixture can be
+recomputed from this directory alone after the Java tree is gone:
+
+| Input | Value |
+|---|---|
+| `OVERTIME_ALLOWANCE`, `WEEKDAY` | 00:00–06:00 50%, 06:00–18:00 0%, 18:00–22:00 35%, 22:00–24:00 50% |
+| `OVERTIME_ALLOWANCE`, `SATURDAY` | 00:00–22:00 50%, 22:00–24:00 75% |
+| `OVERTIME_ALLOWANCE`, `SUNDAY_HOLIDAY` | 00:00–24:00 100% |
+| `OVERTIME_BASE` | 100% |
+| Standard monthly hours (standby earnings) | 160 |
+
+The allowance is one row per hour, and an overtime block is split per row: a 21:00–23:30 Saturday
+incident yields 50% for 21:00–22:00 and 75% for the two hours after, each rounded up on its own.
 
 ## What is covered
 
@@ -52,15 +73,18 @@ build produced.
 |---|---|
 | `standby-full-week-mon-to-fri` | 15-hour cap on a working day, 24 hours on a non-working day, Saturday and Sunday rates, the 7- and 9-hour partial first and last days |
 | `standby-holiday-removes-the-15-hour-cap` | A holiday on a working day is 24 hours at the Sunday/Holiday rate, uncapped |
+| `standby-holiday-on-the-handover-monday` | Holidays on the boundary Mondays split the week into 10 and 14 hours, both at the Sunday/Holiday rate |
 | `standby-saturday-holiday-and-sunday` | A Saturday that is a holiday takes the Sunday/Holiday rate; Sunday keeps it |
 | `standby-part-time-tuesday-to-saturday` | Profile whose working days are not Monday–Friday: Saturday is capped at 15 |
-| `standby-weekend-shift-worker` | Non-working Monday–Friday are 24 hours, still on the Monday–Saturday rate |
+| `standby-weekend-shift-worker` | Non-working Monday–Friday are 24 hours, still on the Monday–Saturday rate; working weekend days keep the 15-hour cap |
 | `standby-part-time-wednesday-off` | A single non-working weekday among working ones is a 24-hour day |
 | `standby-single-day-period` | A period that starts and ends on one day is the elapsed hours |
 | `overtime-weekday-before-working-hours` | Work outside 09:00–17:00 in the 50% weekday slot, one line per rate row |
-| `overtime-saturday-two-allowance-slots` | One base and one allowance line per rate slot (50%, then 75%) |
+| `overtime-saturday-two-allowance-slots` | One base and one allowance line per hourly rate row (50%, then 75%) |
 | `overtime-rounds-up-to-whole-hours` | 1h15m rounds up to `2.0000` claimable hours, four decimals intact |
-| `overtime-crosses-midnight` | Split at midnight; the rate follows the day the incident started, the second block is dated the next day |
+| `overtime-rounds-each-rate-row-up` | Rounding happens per rate row: 10 minutes either side of the hour is 2 hours, not 1 |
+| `overtime-uses-the-profile-work-window` | Overtime is what falls outside the profile's own working hours, and a 0% row emits no allowance line |
+| `overtime-crosses-midnight` | Split at midnight, and the rate follows the day the incident started — 50%, not the Sunday 100%, after midnight |
 | `overtime-during-working-hours-is-refused` | An incident entirely inside working hours is a 409 problem detail |
 | `report-full-week-with-holiday-and-incidents` | Full report: standby lines, holidays, grouped overtime across 35%, 100% and midnight-crossing slots |
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |
@@ -90,6 +114,19 @@ expected.entries[1].hours: golden value 15.0000 but the build produced 24.0000
 
 The test needs Docker (Testcontainers PostgreSQL), like the other integration tests in `backend/`.
 Where Docker is unavailable it is skipped rather than failed — so verify a regeneration by running it
-again without the flag, not by the absence of an error.
+again without the flag, not by the absence of an error. `backend-ci.yml` runs it on every change
+under `backend/**` or `fixtures/**`.
 
-`backend-ci.yml` runs it on every change under `backend/**` or `fixtures/**`.
+## Known disagreements between `doc/` and the build
+
+Captured as the build behaves; the port must match these, and neither is a reason to change the
+fixtures:
+
+- **Sunday as a working day.** `doc/on-call-compensation.md` says a Sunday is always a 24-hour
+  Sunday/Holiday day. The build caps any day in the profile's `workingDays` at 15 hours even when it
+  is a Sunday, so a weekend-only profile gets 15 capped hours on Sunday (see
+  `standby-weekend-shift-worker`).
+- **Overtime on a non-working day.** `doc/edge-cases.md` says time-for-time applies instead of
+  overtime on a day off. The build pays overtime for any incident outside working hours, including on
+  days that are not in the profile's `workingDays` (see `overtime-saturday-two-allowance-slots`,
+  whose incident is on a Saturday).

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import com.github.marcelorodrigo.dutytracker.configuration.BusinessClock;
 import com.github.marcelorodrigo.dutytracker.testsupport.DockerAvailableCondition;
+import com.github.marcelorodrigo.dutytracker.testsupport.PostgresTestSupport;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -38,14 +39,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
-import tools.jackson.core.util.DefaultIndenter;
-import tools.jackson.core.util.DefaultPrettyPrinter;
-import tools.jackson.core.util.Separators;
-import tools.jackson.core.util.Separators.Spacing;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.cfg.JsonNodeFeature;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -75,7 +69,8 @@ class GoldenOracleTest {
 
     private static final String REGENERATE_COMMAND = "./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true";
 
-    private static final int MINIMUM_FIXTURES = 15;
+    /** Tracks the committed count: losing a fixture has to fail, not quietly shrink the oracle. */
+    private static final int MINIMUM_FIXTURES = 19;
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
 
@@ -86,19 +81,7 @@ class GoldenOracleTest {
      */
     private static final Instant FIXED_INSTANT = Instant.parse("2026-01-05T13:00:30Z");
 
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
-
-    /**
-     * Reads and writes the fixtures themselves: decimals keep the scale the build emitted
-     * ({@code 24.0000}, never {@code 24.0}) and objects come out with sorted keys, so regenerating
-     * an unchanged build rewrites the same bytes.
-     */
-    private static final JsonMapper JSON = JsonMapper.builder()
-            .enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-            .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
-            .defaultPrettyPrinter(fixtureStyle())
-            .build();
+    private static final PostgreSQLContainer<?> POSTGRES = PostgresTestSupport.newContainer();
 
     private final HttpClient http =
             HttpClient.newBuilder().connectTimeout(CALL_TIMEOUT).build();
@@ -111,18 +94,6 @@ class GoldenOracleTest {
     @Autowired
     GoldenOracleTest(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
-    }
-
-    private static DefaultPrettyPrinter fixtureStyle() {
-        var separators = Separators.createDefaultInstance()
-                .withObjectNameValueSpacing(Spacing.AFTER)
-                .withObjectEntrySpacing(Spacing.NONE)
-                .withArrayElementSpacing(Spacing.NONE)
-                .withObjectEmptySeparator("")
-                .withArrayEmptySeparator("");
-        var printer = new DefaultPrettyPrinter(separators);
-        printer.indentArraysWith(DefaultIndenter.SYSTEM_LINEFEED_INSTANCE);
-        return printer;
     }
 
     @BeforeAll
@@ -142,11 +113,7 @@ class GoldenOracleTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
-        registry.add("spring.flyway.enabled", () -> "true");
+        PostgresTestSupport.registerProperties(registry, POSTGRES);
     }
 
     @TestFactory
@@ -156,27 +123,23 @@ class GoldenOracleTest {
     }
 
     @Test
-    @DisplayName("keeps at least fifteen fixtures, each documenting what it protects")
-    void keepsAtLeastFifteenDocumentedFixtures() {
-        assertThat(fixtureFiles()).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);
-        assertThat(fixtureFiles())
-                .allSatisfy(path -> assertThat(GoldenFixture.read(path, JSON).description())
-                        .as("%s must describe the rule it protects", fileName(path))
+    @DisplayName("keeps at least nineteen fixtures, each documenting what it protects")
+    void keepsAtLeastNineteenDocumentedFixtures() {
+        var files = fixtureFiles();
+        assertThat(files).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);
+        assertThat(files)
+                .allSatisfy(file -> assertThat(GoldenFixture.read(file).description())
+                        .as("%s must describe the rule it protects", fileName(file))
                         .isNotBlank());
     }
 
-    private void replay(Path path) throws IOException, InterruptedException {
-        var fixture = GoldenFixture.read(path, JSON);
+    private void replay(Path file) throws IOException, InterruptedException {
+        var fixture = GoldenFixture.read(file);
 
         resetDatabase();
         seedThroughTheApi(fixture);
 
-        var response = call(
-                fixture.request().get("method").asString(),
-                fixture.request().get("path").asString(),
-                fixture.request().get("body"));
-
-        var recorded = record(response);
+        var recorded = asExpected(call(fixture.method(), fixture.requestPath(), fixture.requestBody()));
         if (REGENERATE) {
             write(fixture, recorded);
             return;
@@ -203,14 +166,10 @@ class GoldenOracleTest {
     }
 
     private void seedThroughTheApi(GoldenFixture fixture) throws IOException, InterruptedException {
-        var given = fixture.given();
-        var profile = given.get("profile");
-        assertThat(profile).as("%s must declare given.profile", fixture.name()).isNotNull();
-        expectSuccess(call("PUT", "/api/v1/profile", profile), "PUT /api/v1/profile");
+        expectSuccess(call("PUT", "/api/v1/profile", fixture.profile()), "PUT /api/v1/profile");
 
-        var periods = given.get("onCallPeriods");
         long periodId = 0;
-        for (var period : periods == null ? List.<JsonNode>of() : periods) {
+        for (var period : fixture.periods()) {
             periodId++;
             var created = expectSuccess(
                     call("POST", "/api/v1/oncall-periods", periodDates(period)), "POST /api/v1/oncall-periods");
@@ -234,7 +193,7 @@ class GoldenOracleTest {
     }
 
     private static JsonNode periodDates(JsonNode period) {
-        var body = JSON.createObjectNode();
+        var body = FixtureJson.MAPPER.createObjectNode();
         body.set("startDateTime", period.get("startDateTime"));
         body.set("endDateTime", period.get("endDateTime"));
         return body;
@@ -255,11 +214,12 @@ class GoldenOracleTest {
             builder.method(method, BodyPublishers.noBody());
         } else {
             builder.header("Content-Type", "application/json")
-                    .method(method, BodyPublishers.ofString(JSON.writeValueAsString(body), UTF_8));
+                    .method(method, BodyPublishers.ofString(FixtureJson.MAPPER.writeValueAsString(body), UTF_8));
         }
         var response = http.send(builder.build(), BodyHandlers.ofString(UTF_8));
         var text = response.body();
-        return new ApiResponse(response.statusCode(), text == null || text.isBlank() ? null : JSON.readTree(text));
+        return new ApiResponse(
+                response.statusCode(), text == null || text.isBlank() ? null : FixtureJson.MAPPER.readTree(text));
     }
 
     private static JsonNode expectSuccess(ApiResponse response, String request) {
@@ -269,25 +229,26 @@ class GoldenOracleTest {
         return response.body();
     }
 
-    private static JsonNode record(ApiResponse response) {
-        var recorded = JSON.createObjectNode();
-        recorded.put("status", response.status());
+    /** The shape a fixture stores: the status the endpoint answered and the body it answered with. */
+    private static JsonNode asExpected(ApiResponse response) {
+        var expected = FixtureJson.MAPPER.createObjectNode();
+        expected.put("status", response.status());
         if (response.body() == null) {
-            recorded.putNull("body");
+            expected.putNull("body");
         } else {
-            recorded.set("body", response.body());
+            expected.set("body", response.body());
         }
-        return recorded;
+        return expected;
     }
 
-    private static void write(GoldenFixture fixture, JsonNode recorded) throws IOException {
+    private static void write(GoldenFixture fixture, JsonNode expected) throws IOException {
         var document = (ObjectNode) fixture.document().deepCopy();
-        document.set("expected", recorded);
-        var text = JSON.writerWithDefaultPrettyPrinter().writeValueAsString(document) + "\n";
-        if (text.equals(Files.readString(fixture.path()))) {
+        document.set("expected", expected);
+        var text = FixtureJson.MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(document) + "\n";
+        if (text.equals(Files.readString(fixture.file()))) {
             return;
         }
-        Files.writeString(fixture.path(), text);
+        Files.writeString(fixture.file(), text);
     }
 
     private static List<Path> fixtureFiles() {

@@ -1,12 +1,12 @@
 {
-  "description": "An incident from Friday 23:00 to Saturday 01:00 is split at midnight; the allowance rate follows the weekday the incident started on, and the second block is dated the Saturday.",
+  "description": "An incident from Saturday 23:00 to Sunday 01:00 is split at midnight and keeps the Saturday rates after midnight: 75% until 00:00, then 50% for the Saturday 00:00-01:00 row, not the 100% a day type re-resolved at midnight would give.",
   "expected": {
     "body": {
       "entries": [
         {
           "allowanceHours": null,
           "allowancePercentage": null,
-          "date": "2025-12-05",
+          "date": "2025-12-06",
           "incidentId": 1,
           "isAllowanceEntry": false,
           "overtimeHours": 1.0000,
@@ -15,8 +15,8 @@
         },
         {
           "allowanceHours": 1.0000,
-          "allowancePercentage": 50.0000,
-          "date": "2025-12-05",
+          "allowancePercentage": 75.0000,
+          "date": "2025-12-06",
           "incidentId": 1,
           "isAllowanceEntry": true,
           "overtimeHours": null,
@@ -26,7 +26,7 @@
         {
           "allowanceHours": null,
           "allowancePercentage": null,
-          "date": "2025-12-06",
+          "date": "2025-12-07",
           "incidentId": 1,
           "isAllowanceEntry": false,
           "overtimeHours": 1.0000,
@@ -36,7 +36,7 @@
         {
           "allowanceHours": 1.0000,
           "allowancePercentage": 50.0000,
-          "date": "2025-12-06",
+          "date": "2025-12-07",
           "incidentId": 1,
           "isAllowanceEntry": true,
           "overtimeHours": null,
@@ -51,16 +51,16 @@
   "given": {
     "onCallPeriods": [
       {
-        "endDateTime": "2025-12-07T00:00",
+        "endDateTime": "2025-12-07T12:00",
         "holidays": [],
         "incidents": [
           {
-            "endDateTime": "2025-12-06T01:00",
+            "endDateTime": "2025-12-07T01:00",
             "name": "INC-2101 Nightly batch stuck",
-            "startDateTime": "2025-12-05T23:00"
+            "startDateTime": "2025-12-06T23:00"
           }
         ],
-        "startDateTime": "2025-12-05T00:00"
+        "startDateTime": "2025-12-06T00:00"
       }
     ],
     "profile": {

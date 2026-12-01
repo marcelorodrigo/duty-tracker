@@ -1,5 +1,5 @@
 {
-  "description": "A weekend-only profile: Monday to Friday are non-working days, so they are 24-hour days on the Monday-Saturday rate rather than 15-hour days.",
+  "description": "A weekend-only profile: Monday to Friday are non-working days, so they are 24-hour days on the Monday-Saturday rate rather than 15-hour days. Saturday and Sunday are working days for this profile and keep the 15-hour working-day cap.",
   "expected": {
     "body": {
       "entries": [

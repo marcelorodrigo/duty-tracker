@@ -5,18 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.cfg.JsonNodeFeature;
-import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("Golden fixture diff")
 class FixtureDiffTest {
 
-    private static final JsonMapper JSON = JsonMapper.builder()
-            .enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-            .build();
-
     private static JsonNode json(String text) {
-        return JSON.readTree(text);
+        return FixtureJson.MAPPER.readTree(text);
     }
 
     @Test

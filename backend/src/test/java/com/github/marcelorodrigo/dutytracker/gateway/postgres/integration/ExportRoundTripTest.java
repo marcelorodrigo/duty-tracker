@@ -11,6 +11,7 @@ import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.Holiday
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.IncidentJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallPeriodJpaRepository;
 import com.github.marcelorodrigo.dutytracker.testsupport.DockerAvailableCondition;
+import com.github.marcelorodrigo.dutytracker.testsupport.PostgresTestSupport;
 import jakarta.persistence.EntityManager;
 import java.io.UnsupportedEncodingException;
 import java.time.Clock;
@@ -35,7 +36,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -45,8 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 @DisplayName("Export round trip against PostgreSQL")
 class ExportRoundTripTest {
 
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
+    private static final PostgreSQLContainer<?> POSTGRES = PostgresTestSupport.newContainer();
 
     /**
      * {@code working_days} is a set stored as sorted, comma-separated text; the export normalises it
@@ -81,11 +80,7 @@ class ExportRoundTripTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
-        registry.add("spring.flyway.enabled", () -> "true");
+        PostgresTestSupport.registerProperties(registry, POSTGRES);
     }
 
     @TestConfiguration

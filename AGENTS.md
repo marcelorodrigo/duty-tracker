@@ -65,7 +65,7 @@ Flyway migrations live in `src/main/resources/db/migration/`. Never edit an exis
 
 - Unit tests: Mockito, no Spring context, no DB (`usecase/`, gateway adapters).
 - Controller tests: `@WebMvcTest` slices (requires `spring-boot-starter-webmvc-test`, already added).
-- Testcontainers is used by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`) and by `golden/` (`GoldenOracleTest`). All are guarded by `DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed.
+- Testcontainers is used by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`) and by `golden/` (`GoldenOracleTest`). All are guarded by `testsupport/DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed. The image and datasource wiring they share live in `testsupport/PostgresTestSupport`.
 - `golden/GoldenOracleTest` replays every fixture in `../fixtures/golden/` through the real HTTP API and compares the response field by field. Regenerate with `./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true`; see `fixtures/golden/README.md`.
 - `legacyexport/LegacyExportFixtureTest` reads `../fixtures/legacy-export/`; with `GoldenOracleTest` these are the only tests that leave the module. `backend-ci.yml` is path-filtered on `fixtures/**` as well as `backend/**`, so a fixture-only change still runs both.
 
