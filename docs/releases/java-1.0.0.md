@@ -11,10 +11,11 @@ rejected alternatives are in [the decision record](https://github.com/marcelorod
 
 1. Start this version (below) on top of your existing data.
 2. Export your data with one command (below).
-3. Keep the file. It is your history, and it is your rollback.
+3. Keep the file. It is your history, and it is your backup.
 
 Do not delete the Docker volume until you have imported that file into the desktop app and checked
-the numbers.
+the numbers. The full walkthrough, including how the desktop importer behaves and what changes, is in
+[the migration guide](https://github.com/marcelorodrigo/duty-tracker/blob/master/docs/migration/docker-to-desktop.md).
 
 ## Start it
 
@@ -73,8 +74,8 @@ Invoke-WebRequest http://localhost:8080/api/v1/export -OutFile duty-tracker-expo
 ## What's next
 
 The desktop app ships as v1.0 for macOS, then Windows and Linux. Its release notes will lead with
-how to migrate an export like yours; this release and this tag stay published and are never deleted,
-so the file you just saved can always be read back into a running instance.
+how to migrate an export like yours. This release and this tag stay published and are never deleted,
+so the Docker version remains available if you kept its volume.
 
 - [Desktop app releases](https://github.com/marcelorodrigo/duty-tracker/releases) — not published yet
 - [Decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473)

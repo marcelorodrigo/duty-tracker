@@ -96,8 +96,10 @@ curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
 ```
 
 Keep that file: it is what the [desktop app](https://github.com/marcelorodrigo/duty-tracker/releases)
-imports (not published yet), and it is your rollback to this version. The full walkthrough, including
-which Docker volume holds your data, is in [`docs/releases/java-1.0.0.md`](./docs/releases/java-1.0.0.md).
+imports (not published yet), and it is your backup if you need to import again. Your rollback to this
+version is the Docker volume, so do not delete it. The full walkthrough, including which Docker volume
+holds your data, is in
+[`docs/migration/docker-to-desktop.md`](./docs/migration/docker-to-desktop.md).
 
 For development, `docker-compose.yml` still builds the stack from source (`./run.sh` for a clean
 build, `./feed.sh` to seed sample data).
