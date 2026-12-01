@@ -7,7 +7,7 @@ keeps this application honest about still emitting the shape they describe.
 
 | File | Contents |
 |---|---|
-| `java-1.0.0.json` | A full history: profile, rate table, three on-call periods with their holidays and incidents |
+| `java-1.0.0.json` | A full history: profile, the 75-row rate table, three on-call periods, five incidents and one holiday |
 
 The data is the sample set `feed.sh` creates, so the periods sit around the date the fixture was
 taken. `exportedAt` is the only field that changes between two exports of unchanged state, and it is

@@ -6,11 +6,13 @@ on:
       - master
     paths:
       - 'backend/**'
+      - 'fixtures/**'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
       - 'backend/**'
+      - 'fixtures/**'
       - '.github/workflows/backend-ci.yml'
 
 jobs:

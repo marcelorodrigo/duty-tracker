@@ -91,12 +91,13 @@ docker compose -f docker-compose.release.yml up -d    # http://localhost:3000
 Export everything this tool knows as one versioned JSON document:
 
 ```bash
-curl -fsS http://localhost:8080/api/v1/export -o duty-tracker-export.json
+curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
+  http://localhost:8080/api/v1/export -o duty-tracker-export.json
 ```
 
-Keep that file: it is what the [desktop app](https://github.com/marcelorodrigo/duty-tracker/issues/473)
-imports, and it is your rollback to this version. The full walkthrough, including which Docker volume
-holds your data, is in [`docs/releases/java-1.0.0.md`](./docs/releases/java-1.0.0.md).
+Keep that file: it is what the [desktop app](https://github.com/marcelorodrigo/duty-tracker/releases)
+imports (not published yet), and it is your rollback to this version. The full walkthrough, including
+which Docker volume holds your data, is in [`docs/releases/java-1.0.0.md`](./docs/releases/java-1.0.0.md).
 
 For development, `docker-compose.yml` still builds the stack from source (`./run.sh` for a clean
 build, `./feed.sh` to seed sample data).

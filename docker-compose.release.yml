@@ -19,8 +19,8 @@ services:
       POSTGRES_DB: dutytracker
       POSTGRES_USER: dutytracker
       POSTGRES_PASSWORD: dutytracker
-    ports:
-      - "5432:5432"
+    # No published port: nothing outside the compose network needs the database, and 5432 on the
+    # host is usually already taken by a local Postgres.
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:

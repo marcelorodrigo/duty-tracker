@@ -44,12 +44,14 @@ cd duty-tracker && docker compose up -d --build
 ## Export your data
 
 ```bash
-curl -fsS http://localhost:8080/api/v1/export -o duty-tracker-export.json
+curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
+  http://localhost:8080/api/v1/export -o duty-tracker-export.json
 ```
 
-One command, one file. It holds your profile, the compensation rate table, and every on-call period,
-holiday and incident, with their ids and timestamps. Money and percentages are written as strings so
-they keep the exact scale they were stored with.
+One command, one file. The retry flags cover the backend's ~20 seconds of startup after `up -d`;
+the file appears only when the export succeeds. It holds your profile, the compensation rate table,
+and every on-call period, holiday and incident, with their ids and timestamps. Money and percentages
+are written as strings so they keep the exact scale they were stored with.
 
 The desktop app imports that file all-or-nothing into an empty store: it refuses a store that already
 has data and refuses a `formatVersion` it does not know. `formatVersion` here is `1`.
@@ -65,8 +67,8 @@ Invoke-WebRequest http://localhost:8080/api/v1/export -OutFile duty-tracker-expo
 - Added `GET /api/v1/export`, returning the whole application state as one versioned JSON document.
 - Nothing else. Calculation behaviour is byte-for-byte what it was: every standby day, overtime
   segment, allowance percentage and report line is produced by the same code as the previous
-  release, and the parity fixtures that the desktop app is measured against were captured from this
-  build.
+  release. The parity fixtures the desktop app is measured against are captured from this build as
+  a separate step of the port, tracked in [#483](https://github.com/marcelorodrigo/duty-tracker/issues/483).
 
 ## What's next
 
@@ -74,5 +76,6 @@ The desktop app ships as v1.0 for macOS, then Windows and Linux. Its release not
 how to migrate an export like yours; this release and this tag stay published and are never deleted,
 so the file you just saved can always be read back into a running instance.
 
+- [Desktop app releases](https://github.com/marcelorodrigo/duty-tracker/releases) — not published yet
 - [Decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473)
 - [Release plan and epics](https://github.com/marcelorodrigo/duty-tracker/issues/479)
