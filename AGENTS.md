@@ -57,7 +57,7 @@ JSON is **Jackson 3**: `tools.jackson.databind.*`, with `isString()`/`asString()
 
 When changing the API: edit the YAML → add/rename the `importMapping` if needed → `./mvnw generate-sources` → update the controller. Swagger UI serves this static file at `/swagger-ui.html`.
 
-`GET /api/v1/export` is a frozen contract: it emits the whole application state for the desktop app's importer. Temporal and decimal values are pre-formatted strings inside `ExportResponseMapper`, not Jackson-serialised domain types, and every timestamp keeps its sub-minute part when the stored value has one.
+`GET /api/v1/export` is a frozen contract: it emits the whole application state for the desktop app's importer. Temporal and decimal values are pre-formatted strings inside `ExportResponseMapper`, not Jackson-serialised domain types, and every timestamp keeps its sub-minute part when the stored value has one. Every endpoint, not just the export, emits decimals at their stored scale (`15.0000`, never `15.0`); a Jackson 3 `JsonNode` round trip drops that scale unless `JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS` is enabled, which is why the parity fixtures are read and written through one mapper (`fixtures/golden/README.md`).
 
 Flyway migrations live in `src/main/resources/db/migration/`. Never edit an existing `V*` file; append a new one. `ddl-auto` is `validate`, so entity changes without a migration fail at startup.
 
@@ -136,11 +136,12 @@ Backend `:8080`, frontend `:3000` (nginx), Swagger UI `:8080/swagger-ui.html`, P
 
 ## CI and commits
 
+- `master` is protected and the integration branch: every change arrives as a PR with CI green, including one-line fixes — especially one-line fixes made in a hurry. Branch first, then commit.
 - `frontend-ci.yml`: `pnpm install` → `pnpm lint`, plus a Sonar job running `pnpm typecheck` → `pnpm build` → `pnpm test:coverage`.
 - `backend-ci.yml`: `./mvnw -ntp -T1C verify … sonar` from `backend/` (Temurin 25) — Spotless, ArchUnit, and all tests run there.
 - Workflows are path-filtered (`frontend/**`, `backend/**`, `fixtures/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
 - Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`).
-- One pre-commit hook lives in `frontend/.husky/pre-commit`, installed by `pnpm install` through `frontend/scripts/install-hooks.sh`. It runs `lint-staged` (ESLint `--fix` on staged frontend files only), `pnpm typecheck` and `pnpm test --run` — always, even for backend-only commits. Java formatting is enforced by Spotless in CI, not by the hook; `--no-verify` is the escape hatch.
+- One pre-commit hook lives in `frontend/.husky/pre-commit`, installed by `pnpm install` through `frontend/scripts/install-hooks.sh`. It runs `lint-staged` (ESLint `--fix` on staged frontend files only), `pnpm typecheck` and `pnpm test --run`, but only when something under `frontend/` is staged; a backend-only or docs-only commit skips the pnpm work entirely. Java formatting is enforced by Spotless in CI, not by the hook; `--no-verify` is the escape hatch.
 - The hook checks the staged snapshot, not the working tree: unstaged and untracked work is parked and restored around the checks. The installer points `core.hooksPath` at `frontend/.husky/_`, but leaves a `core.hooksPath` that already points somewhere else alone and prints how to chain the two.
 - Review enforces `CODING_STANDARDS.md`: the judgement calls no check can decide (test placement, reading outside a sub-project, what a release document may claim). Mechanical rules live in the linters, not there.
 

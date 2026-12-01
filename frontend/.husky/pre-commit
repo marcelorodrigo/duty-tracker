@@ -3,6 +3,13 @@ set -eu
 
 # Git runs hooks from the repository root; the pnpm package is in frontend/.
 root=$(git rev-parse --show-toplevel)
+
+# Frontend checks are for commits that touch frontend/. Java formatting and tests are enforced by
+# Spotless and backend-ci.yml, so a backend-only or docs-only commit has nothing to check here.
+if ! git -C "$root" diff --cached --name-only | grep -q '^frontend/'; then
+	exit 0
+fi
+
 cd "$root/frontend"
 
 pnpm exec lint-staged
