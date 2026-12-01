@@ -109,7 +109,7 @@ that differs:
 
 ```
 standby-full-week-mon-to-fri no longer matches this build: A Monday 14:00 to Monday 14:00 week …
-expected.entries[1].hours: golden value 15.0000 but the build produced 24.0000
+expected.body.entries[1].hours: golden value 15.0000 but the build produced 24.0000
 ```
 
 The test needs Docker (Testcontainers PostgreSQL), like the other integration tests in `backend/`.
