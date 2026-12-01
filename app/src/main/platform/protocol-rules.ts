@@ -1,0 +1,64 @@
+import { resolve, sep } from 'node:path'
+
+export const APP_SCHEME = 'app'
+export const APP_HOST = 'bundle'
+export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`
+export const APP_ENTRY_URL = `${APP_ORIGIN}/index.html`
+
+/**
+ * Maps an `app://` request path to a file inside the renderer bundle, or `null` when the request
+ * tries to leave it. `resolve` collapses `..`, so the containment check is what stops a request
+ * like `/../../etc/passwd` or its percent-encoded form from reading the filesystem.
+ */
+export function appPathFor(rendererRoot: string, pathname: string): string | null {
+  const decoded = decodePathname(pathname)
+  if (decoded === null) {
+    return null
+  }
+
+  const relative = decoded.endsWith('/') ? `${decoded}index.html` : decoded
+  const resolved = resolve(rendererRoot, `.${relative}`)
+
+  if (resolved !== rendererRoot && !resolved.startsWith(`${rendererRoot}${sep}`)) {
+    return null
+  }
+
+  return resolved
+}
+
+export function contentSecurityPolicy(devServerUrl?: string): string {
+  const connectSources = ["'self'"]
+
+  if (devServerUrl) {
+    connectSources.push(webSocketOrigin(devServerUrl))
+  }
+
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    // Nuxt UI and Vue's runtime write style tags; blocking inline styles breaks the theme.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    `connect-src ${connectSources.join(' ')}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'"
+  ].join('; ')
+}
+
+function decodePathname(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return null
+  }
+}
+
+function webSocketOrigin(devServerUrl: string): string {
+  const url = new URL(devServerUrl)
+  const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+
+  return `${protocol}//${url.host}`
+}
