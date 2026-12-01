@@ -220,6 +220,12 @@
                 </configuration>
                 <executions>
                     <execution>
+                        <!--
+                        Pinned to process-sources because the plugin's default phase is `verify`,
+                        which `./mvnw package` never reaches: unformatted code then passes every
+                        local command documented in AGENTS.md and only fails in CI.
+                        -->
+                        <phase>process-sources</phase>
                         <goals>
                             <goal>check</goal>
                         </goals>
