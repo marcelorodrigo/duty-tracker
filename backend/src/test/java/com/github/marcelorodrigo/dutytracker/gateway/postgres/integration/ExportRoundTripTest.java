@@ -10,6 +10,7 @@ import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.Enginee
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.HolidayJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.IncidentJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallPeriodJpaRepository;
+import com.github.marcelorodrigo.dutytracker.testsupport.DockerAvailableCondition;
 import jakarta.persistence.EntityManager;
 import java.io.UnsupportedEncodingException;
 import java.time.Clock;

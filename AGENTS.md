@@ -6,7 +6,7 @@ Monorepo with two independent sub-projects and no shared tooling:
 
 - `backend/` — Spring Boot 4.1.2 / Java 25 / Maven. **The only place `./mvnw` exists** (there is no root POM).
 - `frontend/` — Nuxt 4.6 SPA (`ssr: false`) / Vue 3 / pnpm 11.6.0 / Node 26 (root `.nvmrc`).
-- `fixtures/` — artefacts that outlive a sub-project. `fixtures/legacy-export/` holds the real export document the desktop port's importer is built against; a backend test reads it, so this is the one path a build depends on outside its own sub-project.
+- `fixtures/` — artefacts that outlive a sub-project. `fixtures/legacy-export/` holds the real export document the desktop port's importer is built against; `fixtures/golden/` holds the parity fixtures that decide whether the port is correct. Backend tests read both, so these are the paths a build depends on outside its own sub-project.
 
 Always `cd` into the sub-project first. Nothing builds from the repo root.
 
@@ -65,8 +65,9 @@ Flyway migrations live in `src/main/resources/db/migration/`. Never edit an exis
 
 - Unit tests: Mockito, no Spring context, no DB (`usecase/`, gateway adapters).
 - Controller tests: `@WebMvcTest` slices (requires `spring-boot-starter-webmvc-test`, already added).
-- Testcontainers is used only by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`). Both are guarded by `DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed.
-- `legacyexport/LegacyExportFixtureTest` reads `../fixtures/legacy-export/` and is the only test that leaves the module. `backend-ci.yml` is path-filtered on `fixtures/**` as well as `backend/**`, so a fixture-only change still runs it.
+- Testcontainers is used by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`) and by `golden/` (`GoldenOracleTest`). All are guarded by `DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed.
+- `golden/GoldenOracleTest` replays every fixture in `../fixtures/golden/` through the real HTTP API and compares the response field by field. Regenerate with `./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true`; see `fixtures/golden/README.md`.
+- `legacyexport/LegacyExportFixtureTest` reads `../fixtures/legacy-export/`; with `GoldenOracleTest` these are the only tests that leave the module. `backend-ci.yml` is path-filtered on `fixtures/**` as well as `backend/**`, so a fixture-only change still runs both.
 
 ---
 

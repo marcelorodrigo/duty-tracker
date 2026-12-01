@@ -10,6 +10,7 @@ import com.github.marcelorodrigo.dutytracker.gateway.postgres.entity.OnCallPerio
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.CompensationRateJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.IncidentJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallPeriodJpaRepository;
+import com.github.marcelorodrigo.dutytracker.testsupport.DockerAvailableCondition;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;

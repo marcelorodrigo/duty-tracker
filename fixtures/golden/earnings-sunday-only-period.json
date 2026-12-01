@@ -1,0 +1,51 @@
+{
+  "description": "A single Sunday period with no incidents: one standby line on the Sunday/Holiday rate and a grand total equal to it.",
+  "expected": {
+    "body": {
+      "grandTotal": 12.10,
+      "incidentLines": [],
+      "periodEnd": "2025-12-07T23:00:00",
+      "periodId": 1,
+      "periodStart": "2025-12-07T14:00:00",
+      "standbyLines": [
+        {
+          "amount": 12.10,
+          "capped": false,
+          "compensationLabel": "On-call Sunday / Holiday",
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 9.0000
+        }
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-07T23:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-07T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods/1/earnings"
+  }
+}
