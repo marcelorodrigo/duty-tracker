@@ -13,7 +13,8 @@
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
     "test:unit": "vitest --project unit",
-    "test:nuxt": "vitest --project nuxt"
+    "test:nuxt": "vitest --project nuxt",
+    "prepare": "cd .. && husky frontend/.husky"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.151",
@@ -34,6 +35,8 @@
     "@vue/test-utils": "^2.5.1",
     "eslint": "^10.14.0",
     "happy-dom": "^21.0.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
     "typescript": "^6.0.3",
     "vitest": "5.1.0",
     "vue-tsc": "^3.3.14"

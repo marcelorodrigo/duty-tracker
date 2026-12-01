@@ -1,0 +1,6 @@
+# Git runs hooks from the repository root; the pnpm package is in frontend/.
+cd frontend || exit 1
+
+pnpm exec lint-staged
+pnpm typecheck
+pnpm test --run

@@ -135,7 +135,8 @@ Backend `:8080`, frontend `:3000` (nginx), Swagger UI `:8080/swagger-ui.html`, P
 - `frontend-ci.yml`: `pnpm install` → `pnpm lint`, plus a Sonar job running `pnpm build` → `pnpm test:coverage`. It does **not** run `typecheck`, so run it locally.
 - `backend-ci.yml`: `./mvnw -ntp -T1C verify … sonar` from `backend/` (Temurin 25) — Spotless, ArchUnit, and all tests run there.
 - Workflows are path-filtered (`frontend/**`, `backend/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
-- Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`). No pre-commit hooks.
+- Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`).
+- One pre-commit hook lives in `frontend/.husky/pre-commit` (installed by `pnpm install` via the `prepare` script, which points `core.hooksPath` at `frontend/.husky/_`). It runs `lint-staged` (ESLint `--fix` on staged frontend files only), `pnpm typecheck` and `pnpm test --run` — always, even for backend-only commits. Java formatting is enforced by Spotless in CI, not by the hook; `--no-verify` is the escape hatch.
 
 ---
 
