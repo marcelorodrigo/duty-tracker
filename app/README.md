@@ -84,6 +84,7 @@ them, so the components render without their theme classes.
 | CSP header on every `app://` response | `protocol-rules.ts` |
 | Single-instance lock that focuses the existing window | `platform/app.ts` |
 | Preload exposes one frozen object, no generic `invoke` | `preload/index.ts` |
+| No `node:*`/builtin or `electron` import, static or `import(...)` | `eslint.config.mjs` (renderer block) |
 
 ## TypeScript programs
 
@@ -94,16 +95,22 @@ them, so the components render without their theme classes.
 | `tsconfig.test.json` | `test/renderer` | yes (Vitest is a Node tool) |
 
 `src/renderer/src/env.d.ts` declares the asset modules by hand: `vite/client` drags Vite's Node-side
-typings into the renderer program. That is also why the compile-time part of "no Node in the
-renderer" is not airtight: Nuxt UI's type graph pulls `@types/node` in transitively whatever this
-config says. The enforceable guard is `no-restricted-imports` in `eslint.config.mjs`, which fails
-`pnpm lint` on `import fs` or `import electron` in a component.
+typings into the renderer program.
+
+That is also why the compile-time half of "no Node in the renderer" is not airtight. `import fs` in a
+component still typechecks, and the cause is specific: `en_gb` is typed through
+`Locale<Messages>`, whose type module (`@nuxt/ui/dist/runtime/types/index.d.ts`) re-exports every
+component, and those component types import `@nuxt/schema`, which references Vite and Node. Any
+Nuxt UI component in the program brings `@types/node` with it (`vue-tsc -p tsconfig.web.json
+--listFiles` shows 83 such files). The enforceable guard is therefore the ESLint block: no `node:*`,
+no bare builtin, no `electron`/`electron/*`, and no `import(...)` of any of them in a component.
 
 ## Architecture rules
 
 `.dependency-cruiser.cjs` encodes three rules, and `pnpm arch` fails on a violation:
 
-1. `domain` and `usecase` may not import `store`, `platform` or `electron`;
+1. `domain` and `usecase` may not import `store`, `platform` or `electron` (including Electron's
+   own subpaths, `electron/main` and friends);
 2. only `store` may import the SQLite driver (`node:sqlite`);
 3. only `platform` may import `electron` (the preload bridge is outside `src/main` and is the one
    other place that touches Electron).

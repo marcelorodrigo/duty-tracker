@@ -71,6 +71,8 @@ describe('architecture rules', () => {
         // Electron in the domain, and in an IPC handler.
         'only-platform-imports-electron: test/fixtures/depcruise/src/main/domain/leaky-domain.ts -> electron',
         'only-platform-imports-electron: test/fixtures/depcruise/src/main/ipc/leaky-ipc.ts -> electron',
+        // Electron's own subpath imports (`electron/main`) are the same violation.
+        'only-platform-imports-electron: test/fixtures/depcruise/src/main/ipc/leaky-ipc-subpath.ts -> electron/main',
         // The SQLite driver outside the store seam.
         'only-store-imports-sqlite: test/fixtures/depcruise/src/main/ipc/leaky-ipc.ts -> node:sqlite',
         // Business rules reaching into an adapter.
@@ -88,6 +90,7 @@ describe('architecture rules', () => {
 
     expect(flagged.some((file) => file.endsWith('store/connection.ts'))).toBe(false)
     expect(flagged.some((file) => file.endsWith('platform/allowed-platform.ts'))).toBe(false)
+    expect(flagged.some((file) => file.endsWith('platform/allowed-platform-subpath.ts'))).toBe(false)
   })
 
   it('exits non-zero so a violation fails the build', () => {

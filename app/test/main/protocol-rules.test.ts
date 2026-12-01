@@ -1,6 +1,10 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { appPathFor, contentSecurityPolicy } from '../../src/main/platform/protocol-rules'
+import {
+  appPathFor,
+  contentSecurityPolicy,
+  devServerRequestUrl
+} from '../../src/main/platform/protocol-rules'
 
 const rendererRoot = join('/opt', 'duty-tracker', 'out', 'renderer')
 
@@ -17,6 +21,24 @@ describe('appPathFor', () => {
     expect(appPathFor(rendererRoot, '/%2e%2e/%2e%2e/etc/passwd')).toBeNull()
     expect(appPathFor(rendererRoot, '/assets/../../../etc/passwd')).toBeNull()
     expect(appPathFor(rendererRoot, '/%zz')).toBeNull()
+  })
+})
+
+describe('devServerRequestUrl', () => {
+  it('stays on the dev server when the path starts with //', () => {
+    // `new URL('//evil.example/x', base)` would resolve protocol-relatively, to another origin.
+    expect(devServerRequestUrl('http://localhost:5173/', '//evil.example/x', '')).toBe(
+      'http://localhost:5173//evil.example/x'
+    )
+  })
+
+  it('keeps the path and the query string of the request', () => {
+    expect(devServerRequestUrl('http://localhost:5173/', '/@vite/client', '')).toBe(
+      'http://localhost:5173/@vite/client'
+    )
+    expect(devServerRequestUrl('http://localhost:5173/', '/src/main.ts', '?v=1')).toBe(
+      'http://localhost:5173/src/main.ts?v=1'
+    )
   })
 })
 

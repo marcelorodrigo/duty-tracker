@@ -52,6 +52,10 @@ const NODE_BUILTINS = [
   'zlib'
 ]
 
+// One pattern for the specifiers a component may not import at all, static or dynamic. `\/` is an
+// escaped slash: this string becomes the body of an esquery regex (`[value=/.../]`).
+const RESTRICTED_MODULE_PATTERN = `^(node:|electron($|\\/)|(${[...NODE_BUILTINS].join('|')})($|\\/))`
+
 export default defineConfig([
   // `test/fixtures` is deliberately wrong code: dependency-cruiser is what judges it.
   globalIgnores(['out/**', 'coverage/**', 'components.d.ts', 'test/fixtures/**']),
@@ -86,26 +90,35 @@ export default defineConfig([
       globals: globals.browser
     },
     rules: {
-      // The renderer is sandboxed and its program inherits no Node typings (tsconfig.web.json), but
-      // Nuxt UI's type graph drags `@types/node` in anyway. This rule is what actually stops a
-      // component from reaching for the filesystem.
+      // The renderer is sandboxed and its program declares no Node typings (tsconfig.web.json).
+      // This rule is the enforcement, because Nuxt UI's type graph - `Locale` re-exports every
+      // component, whose prop types import `@nuxt/schema` - drags `@types/node` into that program
+      // whatever the config says.
       'no-restricted-imports': [
         'error',
         {
-          paths: [
+          patterns: [
             {
-              name: 'electron',
+              group: ['node:*', ...NODE_BUILTINS, ...NODE_BUILTINS.map((name) => `${name}/*`)],
+              message:
+                'The renderer has no Node.js: filesystem, process and network work belongs to the main process behind an IPC operation (#487).'
+            },
+            {
+              group: ['electron', 'electron/*'],
               message:
                 'The sandboxed renderer reaches the main process through a named IPC operation (#487), never Electron directly.'
             }
-          ],
-          patterns: [
-            {
-              group: ['node:*', ...NODE_BUILTINS],
-              message:
-                'The renderer has no Node.js: filesystem, process and network work belongs to the main process behind an IPC operation (#487).'
-            }
           ]
+        }
+      ],
+      // `no-restricted-imports` only inspects static imports; `await import('node:fs')` is the same
+      // reach into Node, so it is banned by the expression that evaluates to a module name.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `ImportExpression > Literal[value=/${RESTRICTED_MODULE_PATTERN}/]`,
+          message:
+            'Dynamic imports of Node and Electron are as blocked as static ones: the renderer reaches the main process through a named IPC operation (#487).'
         }
       ]
     }

@@ -1,7 +1,7 @@
 import { net, protocol } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { APP_SCHEME, appPathFor, contentSecurityPolicy } from './protocol-rules'
+import { APP_SCHEME, appPathFor, contentSecurityPolicy, devServerRequestUrl } from './protocol-rules'
 
 const rendererRoot = join(__dirname, '../renderer')
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
@@ -33,7 +33,10 @@ export function registerAppProtocol(): void {
     const { pathname, search } = new URL(request.url)
 
     if (devServerUrl) {
-      return withPolicy(await net.fetch(new URL(`${pathname}${search}`, devServerUrl).href), policy)
+      return withPolicy(
+        await net.fetch(devServerRequestUrl(devServerUrl, pathname, search)),
+        policy
+      )
     }
 
     const file = appPathFor(rendererRoot, pathname)

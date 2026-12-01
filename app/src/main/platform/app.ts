@@ -38,6 +38,10 @@ function focusExistingWindow(): void {
   const [existing] = BrowserWindow.getAllWindows()
 
   if (existing === undefined) {
+    // The window was closed but the app is still running (macOS keeps it alive): a second launch
+    // has nothing to focus, so open the window the first launch should have produced.
+    createMainWindow()
+
     return
   }
 

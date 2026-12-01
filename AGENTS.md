@@ -136,10 +136,10 @@ pnpm test            # both vitest projects (watch mode; use `pnpm test --run` f
 
 `src/{main,preload,renderer}`; `src/main/platform/` is the only place Electron is imported and `src/main/index.ts` only calls `start()`. `src/main/{domain,usecase,store,ipc}` arrive with #486/#487.
 
-- `.dependency-cruiser.cjs` enforces the three layer rules from the decision record (#473): domain/usecase may not import store/platform/electron; only store may import `node:sqlite`; only platform may import `electron`. `pnpm arch` fails on a violation, and `test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/` to prove each rule bites.
+- `.dependency-cruiser.cjs` enforces the three layer rules from the decision record (#473): domain/usecase may not import store/platform/electron (subpaths like `electron/main` included); only store may import `node:sqlite`; only platform may import `electron`. `pnpm arch` fails on a violation, and `test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/` to prove each rule bites.
 - The renderer loads over a privileged `app://` scheme, never `file://`, in dev and production alike; the CSP is a header set by the same protocol handler.
 - Three tsconfigs: `tsconfig.node.json` (main, preload, node tests), `tsconfig.web.json` (renderer, `types: []`), and `tsconfig.test.json` (`test/renderer`, which needs Node because Vitest is a Node tool). `vite/client` is deliberately not loaded for the renderer — `src/renderer/src/env.d.ts` declares what it needs by hand.
-- Because Nuxt UI's type graph drags `@types/node` in transitively, `import fs` still typechecks in a component. `no-restricted-imports` in `eslint.config.mjs` is the enforceable guard: no `node:*`/builtin import and no `electron` import in the renderer.
+- `import fs` still typechecks in a component: `en_gb` is typed through `Locale`, whose type module re-exports every Nuxt UI component, and those component types import `@nuxt/schema` → Vite → Node. So the enforceable guard lives in `eslint.config.mjs`: `no-restricted-imports` for `node:*`/builtins/`electron`+`electron/*`, and `no-restricted-syntax` for `import(...)` of the same. Do not relax either to fix a lint error.
 - `electron.vite.config.mts` passes `ui({ root: __dirname })`: Nuxt UI writes its theme templates to `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root.
 - Never add a second Vite dev port: the page origin is `app://bundle`, so the HMR client cannot infer the dev server and both sides are pinned to 5173.
 

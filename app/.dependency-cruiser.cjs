@@ -16,7 +16,7 @@ module.exports = {
         'Domain and use cases hold the business rules and stay testable without a window or a database. They may not import the store, the platform layer, or Electron.',
       from: { path: '(^|/)src/main/(domain|usecase)/' },
       to: {
-        path: ['(^|/)src/main/(store|platform)/', '^electron$', '/node_modules/electron/']
+        path: ['(^|/)src/main/(store|platform)/', '^electron(/|$)', '/node_modules/electron/']
       }
     },
     {
@@ -33,7 +33,7 @@ module.exports = {
       comment:
         'Electron lives in the platform layer. Everything else runs, and is tested, without it. The preload is the bridge and may use Electron too; it is not under `src/main` and exposes only declared operations (#487).',
       from: { path: '(^|/)src/main/', pathNot: '(^|/)src/main/platform/' },
-      to: { path: ['^electron$', '/node_modules/electron/'] }
+      to: { path: ['^electron(/|$)', '/node_modules/electron/'] }
     }
   ],
   options: {

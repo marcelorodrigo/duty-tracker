@@ -48,6 +48,23 @@ export function contentSecurityPolicy(devServerUrl?: string): string {
   ].join('; ')
 }
 
+/**
+ * The dev server URL for an `app://` request. The path is assigned, not resolved as a URL reference:
+ * `new URL('//evil.example/x', devServerUrl)` would treat a path that starts with `//` as
+ * protocol-relative and send the request to another origin.
+ */
+export function devServerRequestUrl(
+  devServerUrl: string,
+  pathname: string,
+  search: string
+): string {
+  const url = new URL(devServerUrl)
+  url.pathname = pathname
+  url.search = search
+
+  return url.href
+}
+
 function decodePathname(pathname: string): string | null {
   try {
     return decodeURIComponent(pathname)
