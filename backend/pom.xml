@@ -290,6 +290,12 @@
                                 <importMapping>IncidentResponse=com.github.marcelorodrigo.dutytracker.usecase.response.incident.IncidentResponse</importMapping>
                                 <importMapping>IncidentListResponse=com.github.marcelorodrigo.dutytracker.usecase.response.incident.IncidentListResponse</importMapping>
                                 <importMapping>OvertimeEntriesResponse=com.github.marcelorodrigo.dutytracker.usecase.response.incident.OvertimeEntriesResponse</importMapping>
+                                <importMapping>ExportDataResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportDataResponse</importMapping>
+                                <importMapping>ExportProfileResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportProfileResponse</importMapping>
+                                <importMapping>ExportCompensationRateResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportCompensationRateResponse</importMapping>
+                                <importMapping>ExportOnCallPeriodResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportOnCallPeriodResponse</importMapping>
+                                <importMapping>ExportHolidayResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportHolidayResponse</importMapping>
+                                <importMapping>ExportIncidentResponse=com.github.marcelorodrigo.dutytracker.usecase.response.exportdata.ExportIncidentResponse</importMapping>
                                 <importMapping>ProblemDetail=org.springframework.http.ProblemDetail</importMapping>
                             </importMappings>
                             <configOptions>

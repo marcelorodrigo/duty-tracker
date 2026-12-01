@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class JpaIncidentGatewayTest {
@@ -114,6 +115,24 @@ class JpaIncidentGatewayTest {
         // then
         assertThat(result).containsExactlyElementsOf(incidents);
         verify(repository).findByOnCallPeriodIdOrderByStartDateTime(3L);
+    }
+
+    @Test
+    @DisplayName("should return every incident ordered by id")
+    void shouldReturnEveryIncidentOrderedById() {
+        // given
+        var sort = Sort.by(Sort.Direction.ASC, "id");
+        var entities = List.of(anEntity());
+        var incidents = List.of(anIncident());
+        when(repository.findAll(sort)).thenReturn(entities);
+        when(mapper.toDomainList(entities)).thenReturn(incidents);
+
+        // when
+        var result = gateway.findAll();
+
+        // then
+        assertThat(result).isEqualTo(incidents);
+        verify(repository).findAll(sort);
     }
 
     @Test

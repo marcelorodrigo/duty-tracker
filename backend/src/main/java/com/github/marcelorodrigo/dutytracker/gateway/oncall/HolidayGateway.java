@@ -12,6 +12,9 @@ public interface HolidayGateway {
 
     List<Holiday> findByOnCallPeriodId(Long onCallPeriodId);
 
+    /** Every row, ordered by id, for whole-state reads such as the export. */
+    List<Holiday> findAll();
+
     Map<Long, List<Holiday>> findByOnCallPeriodIds(List<Long> periodIds);
 
     void deleteByOnCallPeriodId(Long onCallPeriodId);

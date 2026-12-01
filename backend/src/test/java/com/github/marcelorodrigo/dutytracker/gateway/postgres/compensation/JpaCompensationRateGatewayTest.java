@@ -24,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class JpaCompensationRateGatewayTest {
@@ -95,6 +96,24 @@ class JpaCompensationRateGatewayTest {
         assertThat(result.content()).containsExactlyElementsOf(domains);
         assertThat(result.totalElements()).isEqualTo(1L);
         verify(repository).findAll(pageable);
+    }
+
+    @Test
+    @DisplayName("should return every compensation rate ordered by id")
+    void shouldReturnEveryCompensationRateOrderedById() {
+        // given
+        var sort = Sort.by(Sort.Direction.ASC, "id");
+        var entities = List.of(anEntity());
+        var domains = List.of(aDomain());
+        when(repository.findAll(sort)).thenReturn(entities);
+        when(mapper.toDomainList(entities)).thenReturn(domains);
+
+        // when
+        var result = gateway.findAll();
+
+        // then
+        assertThat(result).isEqualTo(domains);
+        verify(repository).findAll(sort);
     }
 
     @Test

@@ -13,6 +13,9 @@ public interface CompensationRateGateway {
 
     PageResult<CompensationRate> findAll(PaginationRequest pagination);
 
+    /** Every row, ordered by id, for whole-state reads such as the export. */
+    List<CompensationRate> findAll();
+
     List<CompensationRate> findByRateCategory(RateCategory rateCategory);
 
     List<CompensationRate> findByRateCategoryAndOvertimeDayType(

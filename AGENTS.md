@@ -54,13 +54,15 @@ The recurring pattern: a use case invokes its validator, loads/creates domain re
 
 When changing the API: edit the YAML → add/rename the `importMapping` if needed → `./mvnw generate-sources` → update the controller. Swagger UI serves this static file at `/swagger-ui.html`.
 
+`GET /api/v1/export` is a frozen contract: it emits the whole application state for the desktop app's importer. Temporal and decimal values are pre-formatted strings inside `ExportResponseMapper`, not Jackson-serialised domain types, and every timestamp keeps its sub-minute part when the stored value has one.
+
 Flyway migrations live in `src/main/resources/db/migration/`. Never edit an existing `V*` file; append a new one. `ddl-auto` is `validate`, so entity changes without a migration fail at startup.
 
 ### Testing
 
 - Unit tests: Mockito, no Spring context, no DB (`usecase/`, gateway adapters).
 - Controller tests: `@WebMvcTest` slices (requires `spring-boot-starter-webmvc-test`, already added).
-- Testcontainers is used only by `gateway/postgres/integration/PaginationTest`. It is guarded by `DockerAvailableCondition` and **silently skips** when Docker is not running, so a green local build does not prove it passed.
+- Testcontainers is used only by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`). Both are guarded by `DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed.
 
 ---
 

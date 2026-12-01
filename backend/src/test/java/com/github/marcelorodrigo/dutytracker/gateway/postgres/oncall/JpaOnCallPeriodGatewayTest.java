@@ -9,6 +9,7 @@ import com.github.marcelorodrigo.dutytracker.gateway.oncall.OnCallPeriodMapper;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.entity.OnCallPeriodEntity;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallPeriodJpaRepository;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class JpaOnCallPeriodGatewayTest {
@@ -90,6 +92,24 @@ class JpaOnCallPeriodGatewayTest {
 
         // then
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should return every on-call period ordered by id")
+    void shouldReturnEveryOnCallPeriodOrderedById() {
+        // given
+        var sort = Sort.by(Sort.Direction.ASC, "id");
+        var entities = List.of(anEntity());
+        var periods = List.of(aPeriod());
+        when(repository.findAll(sort)).thenReturn(entities);
+        when(mapper.toDomainList(entities)).thenReturn(periods);
+
+        // when
+        var result = gateway.findAll();
+
+        // then
+        assertThat(result).isEqualTo(periods);
+        verify(repository).findAll(sort);
     }
 
     @Test
