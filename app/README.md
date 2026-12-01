@@ -78,8 +78,10 @@ store decides what is in it.
 - **Migrations.** `001-schema.sql` is the Java V1 schema plus V3's column; `002-seed.sql` is V2. The
   runner applies everything above the file's `PRAGMA user_version` in a single transaction and bumps
   the version inside it, so an upgrade lands whole or not at all. The file is copied to
-  `<file>.v<version>.bak` first (after a WAL checkpoint, or the copy can miss committed pages). A
-  file from a newer build is refused rather than opened.
+  `<file>.v<version>.bak` first, after a `wal_checkpoint(TRUNCATE)`: without the checkpoint the copy
+  can miss committed pages that are still in the WAL, so a checkpoint that reports `busy` (a reader
+  holds an older snapshot) aborts the upgrade instead of writing a stale copy. A file from a newer
+  build is refused rather than opened.
 - **The unique index.** Postgres had `UNIQUE NULLS NOT DISTINCT`; SQLite compares NULLs as different
   values, so the index folds them to `''` — `COALESCE(overtime_day_type, ''), COALESCE(time_from, ''),
   COALESCE(time_to, '')` — which keeps the three base rates unique against a second copy of

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { backUpBeforeMigrating } from '../../../src/main/store/backup'
 import { openSqliteDatabase } from '../../../src/main/store/sqlite'
 import { migrate, MIGRATIONS, type Migration } from '../../../src/main/store/migrations'
 import { TempStore } from './temp-store'
@@ -233,5 +234,34 @@ describe('migrations', () => {
     temp.close()
 
     expect(existsSync(`${temp.file}.v0.bak`)).toBe(false)
+  })
+
+  it('refuses to copy a file a reader keeps from being checkpointed', () => {
+    const setup = openSqliteDatabase(temp.file)
+    migrate(setup, MIGRATIONS)
+    setup.close()
+
+    // A second connection holding a read snapshot keeps the pages committed after it in the WAL.
+    const reader = openSqliteDatabase(temp.file)
+    const writer = openSqliteDatabase(temp.file)
+
+    try {
+      reader.exec('BEGIN')
+      reader.all('SELECT id FROM engineer_profile')
+      writer.run(`INSERT INTO on_call_period (start_date_time, end_date_time, created_at)
+                  VALUES ('2026-04-27T00:00', '2026-05-04T00:00', '2026-04-20T10:00')`)
+
+      // Copying now would produce a file that predates the insert, which is worse than no copy.
+      expect(() => backUpBeforeMigrating(writer, temp.file, 2)).toThrow(/cannot checkpoint/)
+      expect(existsSync(`${temp.file}.v2.bak`)).toBe(false)
+
+      reader.exec('COMMIT')
+
+      // With the reader gone the same call succeeds and the copy holds the committed row.
+      expect(backUpBeforeMigrating(writer, temp.file, 2)).toBe(`${temp.file}.v2.bak`)
+    } finally {
+      reader.close()
+      writer.close()
+    }
   })
 })
