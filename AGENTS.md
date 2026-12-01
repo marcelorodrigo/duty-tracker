@@ -134,3 +134,19 @@ Backend `:8080`, frontend `:3000` (nginx), Swagger UI `:8080/swagger-ui.html`, P
 - `backend-ci.yml`: `./mvnw -ntp -T1C verify … sonar` from `backend/` (Temurin 25) — Spotless, ArchUnit, and all tests run there.
 - Workflows are path-filtered (`frontend/**`, `backend/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
 - Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`). No pre-commit hooks.
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues (`marcelorodrigo/duty-tracker`), driven by the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five state roles plus two category roles (`bug` / `enhancement`); label strings match the canonical names. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, plus the binding rules in `doc/`. See `docs/agents/domain.md`.
