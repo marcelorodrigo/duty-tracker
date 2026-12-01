@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+# Git runs hooks from the repository root; the pnpm package is in frontend/.
+root=$(git rev-parse --show-toplevel)
+cd "$root/frontend"
+
+pnpm exec lint-staged
+
+# lint-staged restores unstaged work when it finishes, so straight afterwards
+# the working tree is not what is being committed: a staged type error whose fix
+# is still unstaged would pass typecheck, and an unstaged error would block a
+# commit that is fine. Hide the unstaged and untracked work so that typecheck
+# and the tests see exactly the staged snapshot, then put it back.
+unstaged=$(mktemp -t pre-commit.XXXXXX)
+git -C "$root" diff --binary --no-color --no-ext-diff --output "$unstaged"
+
+untracked=no
+if [ -n "$(git -C "$root" ls-files --others --exclude-standard)" ]; then
+	untracked=yes
+fi
+
+if [ -s "$unstaged" ] || [ "$untracked" = yes ]; then
+	git -C "$root" checkout-index -a -f
+	if [ "$untracked" = yes ]; then
+		git -C "$root" stash push --keep-index --include-untracked --quiet \
+			--message "husky pre-commit: untracked files"
+	fi
+fi
+
+restore() {
+	status=$?
+	if [ "$untracked" = yes ]; then
+		git -C "$root" stash pop --quiet ||
+			printf 'husky: run "git stash pop" to get your untracked files back\n' >&2
+	fi
+	if [ -s "$unstaged" ]; then
+		git -C "$root" apply --whitespace=nowarn "$unstaged" &&
+			rm -f "$unstaged" ||
+			printf 'husky: run "git apply --whitespace=nowarn %s" to get your unstaged changes back\n' "$unstaged" >&2
+	else
+		rm -f "$unstaged"
+	fi
+	exit "$status"
+}
+trap restore EXIT
+
+pnpm typecheck
+pnpm test --run
