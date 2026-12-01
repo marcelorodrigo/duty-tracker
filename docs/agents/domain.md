@@ -16,8 +16,8 @@ If `GLOSSARY.md` or `docs/adr/` don't exist, **proceed silently**. Don't flag th
 ## File structure
 
 Single-context repo. This is the layout the skills read and maintain, not the current tree: today
-only `doc/`, `backend/`, `frontend/` and this `docs/agents/` directory exist. `GLOSSARY.md` and
-`docs/adr/` appear lazily, on the first resolved term or accepted decision.
+`doc/`, `docs/`, `fixtures/`, `backend/` and `frontend/` exist, plus the compose files at the root.
+`GLOSSARY.md` and `docs/adr/` appear lazily, on the first resolved term or accepted decision.
 
 ```
 /
@@ -28,6 +28,7 @@ only `doc/`, `backend/`, `frontend/` and this `docs/agents/` directory exist. `G
 │   │   └── 0002-<title>.md   (illustrative filename, not a real file)
 │   └── agents/          ← the files in this directory
 ├── doc/                 ← pre-existing compensation/spec prose (see above)
+├── fixtures/            ← artefacts outliving a sub-project (the legacy export document)
 ├── backend/
 └── frontend/
 ```

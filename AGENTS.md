@@ -6,6 +6,7 @@ Monorepo with two independent sub-projects and no shared tooling:
 
 - `backend/` — Spring Boot 4.1.2 / Java 25 / Maven. **The only place `./mvnw` exists** (there is no root POM).
 - `frontend/` — Nuxt 4.6 SPA (`ssr: false`) / Vue 3 / pnpm 11.6.0 / Node 26 (root `.nvmrc`).
+- `fixtures/` — artefacts that outlive a sub-project. `fixtures/legacy-export/` holds the real export document the desktop port's importer is built against; a backend test reads it, so this is the one path a build depends on outside its own sub-project.
 
 Always `cd` into the sub-project first. Nothing builds from the repo root.
 
@@ -63,6 +64,7 @@ Flyway migrations live in `src/main/resources/db/migration/`. Never edit an exis
 - Unit tests: Mockito, no Spring context, no DB (`usecase/`, gateway adapters).
 - Controller tests: `@WebMvcTest` slices (requires `spring-boot-starter-webmvc-test`, already added).
 - Testcontainers is used only by `gateway/postgres/integration/` (`PaginationTest`, `ExportRoundTripTest`). Both are guarded by `DockerAvailableCondition` and **silently skip** when Docker is not running, so a green local build does not prove they passed.
+- `legacyexport/LegacyExportFixtureTest` reads `../fixtures/legacy-export/` and is the only test that leaves the module. `backend-ci.yml` is path-filtered on `fixtures/**` as well as `backend/**`, so a fixture-only change still runs it.
 
 ---
 
