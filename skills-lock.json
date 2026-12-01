@@ -1,47 +1,33 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
-    "conventional-commit": {
-      "source": "marcelorodrigo/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/conventional-commit/SKILL.md",
-      "computedHash": "c09073f3bb5141fcefa8347051035c23ac2a87774ac3b1dec2a2afa583820dcf"
-    },
-    "create-pr": {
-      "source": "marcelorodrigo/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/create-pr/SKILL.md",
-      "computedHash": "851107d6564f0735181d4aae586027a0f5610ac8016ac0f4e9651a1306226447"
-    },
     "nuxt-ui": {
       "source": "nuxt/ui",
       "sourceType": "github",
       "skillPath": "skills/nuxt-ui/SKILL.md",
-      "computedHash": "2d58c6092b7028db223a819d5a37badc860a4036ca134a3e457ce7b056562f72"
-    },
-    "spring-boot-testing": {
-      "source": "marcelorodrigo/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/spring-boot-testing/SKILL.md",
-      "computedHash": "cce764647a50572949236f5f15793a22d02b87ab3b529d1f5de123eb0b67f7c2"
+      "computedHash": "b1163ed2a9609b0ed9a32ad21f721d5b2b2b0adb8f8b7e5facf049af75d3a98b",
+      "commit": "2af2eb873e25ace7943e93e6e2e93da945a35516"
     },
     "tailwindcss": {
       "source": "hairyf/skills",
       "sourceType": "github",
       "skillPath": "skills/tailwindcss/SKILL.md",
-      "computedHash": "676d95536c3c4a64215535ff09128d6e8d5163eb3fc204ed2cfde61e87b5d892"
+      "computedHash": "a7ad5b9be2a266f7f7c972bdc1d167c82088b1e11b64127ebe3037f0597d25c3",
+      "commit": "ffa1f904012f48f5bdf34ebb692daa09c778d47f"
     },
     "vitest": {
       "source": "antfu/skills",
       "sourceType": "github",
       "skillPath": "skills/vitest/SKILL.md",
-      "computedHash": "669c7275f7e1379b06b2bcfa593603aead4c983b951c7e8edbc09640aa38d0a1"
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990"
     },
     "vue-best-practices": {
       "source": "hyf0/vue-skills",
       "sourceType": "github",
       "skillPath": "skills/vue-best-practices/SKILL.md",
-      "computedHash": "3df585ad31aec78fe55c56c1411262737e6b231677a3153dec512a882fde80cd"
+      "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54",
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78"
     }
   }
 }
