@@ -1,0 +1,85 @@
+{
+  "description": "Each rate row rounds up on its own: 10 minutes before and 10 minutes after the hour become 2.0000 hours in two base lines, where rounding the incident once would give 1.0000.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "04:50:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "04:50:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "05:00:00",
+          "timeTo": "05:10:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "05:00:00",
+          "timeTo": "05:10:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T05:10",
+            "name": "INC-2093 Message queue backlog",
+            "startDateTime": "2025-12-01T04:50"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}

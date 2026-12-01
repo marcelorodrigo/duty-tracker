@@ -1,0 +1,46 @@
+{
+  "description": "A period that starts and ends on the same day is one entry of the elapsed hours, not a whole day.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "capped": false,
+          "date": "2025-12-03",
+          "dayLabel": "Wednesday",
+          "hours": 10.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        }
+      ],
+      "periodId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-03T18:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-03T08:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/oncall-periods/1/calculate"
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "description": "A full period report: a standby line per day including the holiday, the holiday list, and grouped overtime lines for an evening incident in the 35% slot, one on a holiday at 100%, and one that crosses midnight.",
+  "expected": {
+    "body": {
+      "holidays": [
+        {
+          "date": "2025-12-04",
+          "name": "Company day"
+        }
+      ],
+      "incidentCount": 3,
+      "incidentIds": [
+        1,
+        2,
+        3
+      ],
+      "overtimeLines": [
+        {
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "hours": 3.0000,
+          "incidentIds": [
+            1
+          ],
+          "isAllowanceEntry": false
+        },
+        {
+          "allowancePercentage": 35.0000,
+          "date": "2025-12-01",
+          "hours": 3.0000,
+          "incidentIds": [
+            1
+          ],
+          "isAllowanceEntry": true
+        },
+        {
+          "allowancePercentage": null,
+          "date": "2025-12-04",
+          "hours": 1.0000,
+          "incidentIds": [
+            2
+          ],
+          "isAllowanceEntry": false
+        },
+        {
+          "allowancePercentage": 100.0000,
+          "date": "2025-12-04",
+          "hours": 1.0000,
+          "incidentIds": [
+            2
+          ],
+          "isAllowanceEntry": true
+        },
+        {
+          "allowancePercentage": null,
+          "date": "2025-12-05",
+          "hours": 1.0000,
+          "incidentIds": [
+            3
+          ],
+          "isAllowanceEntry": false
+        },
+        {
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-05",
+          "hours": 1.0000,
+          "incidentIds": [
+            3
+          ],
+          "isAllowanceEntry": true
+        },
+        {
+          "allowancePercentage": null,
+          "date": "2025-12-06",
+          "hours": 1.0000,
+          "incidentIds": [
+            3
+          ],
+          "isAllowanceEntry": false
+        },
+        {
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-06",
+          "hours": 1.0000,
+          "incidentIds": [
+            3
+          ],
+          "isAllowanceEntry": true
+        }
+      ],
+      "periodEnd": "2025-12-08T14:00:00",
+      "periodId": 1,
+      "periodStart": "2025-12-01T14:00:00",
+      "standbyLines": [
+        {
+          "capped": false,
+          "date": "2025-12-01",
+          "dayLabel": "Monday",
+          "hours": 7.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-02",
+          "dayLabel": "Tuesday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-03",
+          "dayLabel": "Wednesday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-04",
+          "dayLabel": "Holiday",
+          "hours": 24.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-05",
+          "dayLabel": "Friday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-06",
+          "dayLabel": "Saturday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 24.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-08",
+          "dayLabel": "Monday",
+          "hours": 9.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-08T14:00",
+        "holidays": [
+          {
+            "date": "2025-12-04",
+            "name": "Company day"
+          }
+        ],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T21:30",
+            "name": "INC-2042 Pager storm",
+            "startDateTime": "2025-12-01T19:00"
+          },
+          {
+            "endDateTime": "2025-12-04T04:00",
+            "name": "INC-2077 Disk full",
+            "startDateTime": "2025-12-04T03:00"
+          },
+          {
+            "endDateTime": "2025-12-06T00:30",
+            "name": "INC-2088 Certificate expired",
+            "startDateTime": "2025-12-05T23:30"
+          }
+        ],
+        "startDateTime": "2025-12-01T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods/1/report"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "description": "A Saturday incident from 21:00 to 23:30 crosses the 50% and 75% Saturday slots, so it produces one base line and one allowance line per hourly rate row, not one pair for the whole incident.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "21:00:00",
+          "timeTo": "22:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "21:00:00",
+          "timeTo": "22:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "22:00:00",
+          "timeTo": "23:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 75.0000,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "22:00:00",
+          "timeTo": "23:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "23:00:00",
+          "timeTo": "23:30:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 75.0000,
+          "date": "2025-12-06",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "23:00:00",
+          "timeTo": "23:30:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-07T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-06T23:30",
+            "name": "INC-2042 Pager storm",
+            "startDateTime": "2025-12-06T21:00"
+          }
+        ],
+        "startDateTime": "2025-12-06T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}

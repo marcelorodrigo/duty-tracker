@@ -1,0 +1,85 @@
+{
+  "description": "A Monday incident from 04:00 to 06:00 outside 09:00-17:00 sits entirely in the 50% weekday slot; every hourly rate row becomes its own base and allowance line.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "05:00:00",
+          "timeTo": "06:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "05:00:00",
+          "timeTo": "06:00:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T06:00",
+            "name": "INC-1981 Users cannot order picanha",
+            "startDateTime": "2025-12-01T04:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}

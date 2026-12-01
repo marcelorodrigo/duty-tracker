@@ -1,0 +1,85 @@
+{
+  "description": "Overtime hours round up to whole hours and keep four decimal places: 1h15m of work becomes 2.0000 claimable hours, with the scale intact in the response.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "05:00:00",
+          "timeTo": "05:15:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "05:00:00",
+          "timeTo": "05:15:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T05:15",
+            "name": "INC-2055 Database failover",
+            "startDateTime": "2025-12-01T04:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "description": "A weekend-only profile: Monday to Friday are non-working days, so they are 24-hour days on the Monday-Saturday rate rather than 15-hour days. Saturday and Sunday are working days for this profile and keep the 15-hour working-day cap.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "capped": false,
+          "date": "2025-12-01",
+          "dayLabel": "Monday",
+          "hours": 10.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-02",
+          "dayLabel": "Tuesday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-03",
+          "dayLabel": "Wednesday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-04",
+          "dayLabel": "Thursday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-05",
+          "dayLabel": "Friday",
+          "hours": 24.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-06",
+          "dayLabel": "Saturday",
+          "hours": 15.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        },
+        {
+          "capped": true,
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 15.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        },
+        {
+          "capped": false,
+          "date": "2025-12-08",
+          "dayLabel": "Monday",
+          "hours": 14.0000,
+          "rateType": "WEEKDAY_SATURDAY"
+        }
+      ],
+      "periodId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-08T14:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-01T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "SATURDAY",
+        "SUNDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/oncall-periods/1/calculate"
+  }
+}

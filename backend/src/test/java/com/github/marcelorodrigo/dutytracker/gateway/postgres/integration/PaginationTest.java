@@ -10,6 +10,8 @@ import com.github.marcelorodrigo.dutytracker.gateway.postgres.entity.OnCallPerio
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.CompensationRateJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.IncidentJpaRepository;
 import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallPeriodJpaRepository;
+import com.github.marcelorodrigo.dutytracker.testsupport.DockerAvailableCondition;
+import com.github.marcelorodrigo.dutytracker.testsupport.PostgresTestSupport;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -28,7 +30,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ExtendWith(DockerAvailableCondition.class)
@@ -36,8 +37,7 @@ import org.testcontainers.utility.DockerImageName;
 @DisplayName("Pagination integration tests against PostgreSQL")
 class PaginationTest {
 
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
+    private static final PostgreSQLContainer<?> POSTGRES = PostgresTestSupport.newContainer();
 
     private static final int DATASET_SIZE = 250;
 
@@ -48,11 +48,7 @@ class PaginationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
-        registry.add("spring.flyway.enabled", () -> "true");
+        PostgresTestSupport.registerProperties(registry, POSTGRES);
     }
 
     private final OnCallPeriodJpaRepository onCallPeriodRepository;

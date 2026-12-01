@@ -1,0 +1,47 @@
+{
+  "description": "An incident entirely inside 09:00-17:00 earns no overtime: the endpoint answers 409 with a problem detail whose type is incident-during-working-hours.",
+  "expected": {
+    "body": {
+      "detail": "All hours fall within working hours",
+      "instance": "/api/v1/incidents/1/calculate",
+      "status": 409,
+      "title": "Incident during working hours",
+      "type": "http://localhost:8080/errors/incident-during-working-hours"
+    },
+    "status": 409
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T12:00",
+            "name": "INC-1981 Users cannot order picanha",
+            "startDateTime": "2025-12-01T10:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}
