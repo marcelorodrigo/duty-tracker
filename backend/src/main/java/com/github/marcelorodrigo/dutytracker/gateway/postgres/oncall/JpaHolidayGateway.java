@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -35,6 +36,11 @@ class JpaHolidayGateway implements HolidayGateway {
     @Override
     public List<Holiday> findByOnCallPeriodId(Long onCallPeriodId) {
         return mapper.toDomainList(repository.findByOnCallPeriodId(onCallPeriodId));
+    }
+
+    @Override
+    public List<Holiday> findAll() {
+        return mapper.toDomainList(repository.findAll(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Override

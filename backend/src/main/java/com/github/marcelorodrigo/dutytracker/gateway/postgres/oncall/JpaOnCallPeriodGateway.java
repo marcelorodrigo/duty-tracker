@@ -8,8 +8,10 @@ import com.github.marcelorodrigo.dutytracker.gateway.postgres.repository.OnCallP
 import com.github.marcelorodrigo.dutytracker.usecase.request.PaginationRequest;
 import com.github.marcelorodrigo.dutytracker.usecase.response.PageResult;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -35,6 +37,11 @@ class JpaOnCallPeriodGateway implements OnCallPeriodGateway {
     public PageResult<OnCallPeriod> findAll(PaginationRequest pagination) {
         return PaginationMapper.toPageResult(
                 repository.findAll(PaginationMapper.toPageRequest(pagination)).map(mapper::toDomain));
+    }
+
+    @Override
+    public List<OnCallPeriod> findAll() {
+        return mapper.toDomainList(repository.findAll(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Override

@@ -18,6 +18,9 @@ public interface IncidentGateway {
 
     PageResult<Incident> findAll(PaginationRequest pagination);
 
+    /** Every row, ordered by id, for whole-state reads such as the export. */
+    List<Incident> findAll();
+
     void deleteById(Long id);
 
     boolean existsOverlapping(Long onCallPeriodId, LocalDateTime start, LocalDateTime end, Long excludeId);

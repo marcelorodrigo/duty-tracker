@@ -1031,6 +1031,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 
+  # ── Export ────────────────────────────────────────────────────────────────
+
+  /api/v1/export:
+    get:
+      operationId: exportData
+      summary: Export the full application state
+      description: |
+        Emit the entire application state as one versioned JSON document, so a user on the Docker
+        version can hand their history to the desktop app. Decimal values are JSON strings because
+        a JSON number would lose the stored scale before the importer reads it. Temporal values are
+        ISO-8601 Europe/Amsterdam wall-clock, written at minute precision when the database holds
+        no smaller part (`2026-01-05T14:00`) and with seconds and fractional seconds when it does
+        (`2026-12-01T13:26:59.46214`), so `createdAt` survives the round trip unchanged. The one
+        exception is `exportedAt`, which is always minute precision.
+      tags:
+        - Export
+      responses:
+        '200':
+          description: Application state exported successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDataResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
 components:
   schemas:
 
@@ -1644,6 +1674,184 @@ components:
           format: date-time
         summary:
           type: string
+
+    # ── Export ────────────────────────────────────────────────────────────
+
+    ExportDataResponse:
+      type: object
+      description: |
+        Complete application state in one document. Every decimal is a JSON string: a JSON number
+        would lose the scale the importer needs to round-trip the value unchanged.
+      required:
+        - formatVersion
+        - exportedAt
+        - profile
+        - compensationRates
+        - onCallPeriods
+        - holidays
+        - incidents
+      properties:
+        formatVersion:
+          type: integer
+          format: int32
+          description: Version of this envelope. Importers must reject versions they do not know.
+          example: 1
+        exportedAt:
+          type: string
+          description: |
+            Export timestamp, Europe/Amsterdam wall-clock, **always minute precision**: two exports
+            of unchanged application state taken in the same minute are byte-identical. Stored
+            temporal values elsewhere in this document keep their seconds and fractional seconds
+            when the database holds them, so the envelope pattern below allows both shapes.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T14:00"
+        profile:
+          description: The engineer profile, or null when no profile exists.
+          anyOf:
+            - $ref: '#/components/schemas/ExportProfileResponse'
+            - type: 'null'
+        compensationRates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportCompensationRateResponse'
+        onCallPeriods:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportOnCallPeriodResponse'
+        holidays:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportHolidayResponse'
+        incidents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportIncidentResponse'
+
+    ExportProfileResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workingDays:
+          type: array
+          description: Day names, ordered Monday to Sunday.
+          items:
+            $ref: '#/components/schemas/DayOfWeek'
+          example: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]
+        workStartTime:
+          type: string
+          pattern: '^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "09:00"
+        workEndTime:
+          type: string
+          pattern: '^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "17:00"
+        hourlyRate:
+          type: string
+          description: Exact decimal, scale 2.
+          example: "25.50"
+        standbyWeekdaySaturdayPercentage:
+          type: string
+          description: Exact decimal, scale 5.
+          example: "0.06700"
+        standbyWeekdaySundayHolidayPercentage:
+          type: string
+          description: Exact decimal, scale 5.
+          example: "0.08400"
+        calendarFeedUrl:
+          type: ['string', 'null']
+          example: "https://app.incident.io/..."
+        createdAt:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T14:00"
+
+    ExportCompensationRateResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        rateCategory:
+          $ref: '#/components/schemas/RateCategory'
+        overtimeDayType:
+          description: Null for the on-call and overtime-base categories.
+          anyOf:
+            - $ref: '#/components/schemas/OvertimeDayType'
+            - type: 'null'
+        label:
+          type: string
+        timeFrom:
+          type: ['string', 'null']
+          pattern: '^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "09:00"
+        timeTo:
+          type: ['string', 'null']
+          pattern: '^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "10:00"
+        percentage:
+          type: string
+          description: Exact decimal, scale 4.
+          example: "100.0000"
+
+    ExportOnCallPeriodResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        startDateTime:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T00:00"
+        endDateTime:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-11T23:59"
+        createdAt:
+          type: string
+          example: "2026-01-05T14:00"
+
+    ExportHolidayResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        onCallPeriodId:
+          type: integer
+          format: int64
+        date:
+          type: string
+          format: date
+          example: "2026-01-06"
+        name:
+          type: string
+
+    ExportIncidentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        onCallPeriodId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        startDateTime:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T14:00"
+        endDateTime:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T15:30"
+        createdAt:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$'
+          example: "2026-01-05T14:00"
 
     # ── Enums ─────────────────────────────────────────────────────────────
 

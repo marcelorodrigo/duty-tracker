@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -48,6 +49,11 @@ class JpaIncidentGateway implements IncidentGateway {
     public PageResult<Incident> findAll(PaginationRequest pagination) {
         return PaginationMapper.toPageResult(
                 repository.findAll(PaginationMapper.toPageRequest(pagination)).map(mapper::toDomain));
+    }
+
+    @Override
+    public List<Incident> findAll() {
+        return mapper.toDomainList(repository.findAll(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Override
