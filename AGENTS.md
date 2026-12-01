@@ -43,6 +43,8 @@ infrastructure/   Spring config, converters, CORS, app properties
 
 The recurring pattern: a use case invokes its validator, loads/creates domain records through a gateway interface, and returns a response record. Mappers are MapStruct, boilerplate is Lombok (`@RequiredArgsConstructor`) — never hand-write what they generate.
 
+JSON is **Jackson 3**: `tools.jackson.databind.*`, with `isString()`/`asString()` on `JsonNode`. A `com.fasterxml.jackson` import is the old major and will not resolve.
+
 `ArchitectureTest` (ArchUnit) enforces three rules that are easy to break:
 
 - `domain` and `usecase` must not depend on `infrastructure`, `gateway.postgres`, or `gateway.controllers`.
@@ -134,12 +136,13 @@ Backend `:8080`, frontend `:3000` (nginx), Swagger UI `:8080/swagger-ui.html`, P
 
 ## CI and commits
 
-- `frontend-ci.yml`: `pnpm install` → `pnpm lint`, plus a Sonar job running `pnpm build` → `pnpm test:coverage`. It does **not** run `typecheck`, so run it locally.
+- `frontend-ci.yml`: `pnpm install` → `pnpm lint`, plus a Sonar job running `pnpm typecheck` → `pnpm build` → `pnpm test:coverage`.
 - `backend-ci.yml`: `./mvnw -ntp -T1C verify … sonar` from `backend/` (Temurin 25) — Spotless, ArchUnit, and all tests run there.
-- Workflows are path-filtered (`frontend/**`, `backend/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
+- Workflows are path-filtered (`frontend/**`, `backend/**`, `fixtures/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
 - Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`).
 - One pre-commit hook lives in `frontend/.husky/pre-commit`, installed by `pnpm install` through `frontend/scripts/install-hooks.sh`. It runs `lint-staged` (ESLint `--fix` on staged frontend files only), `pnpm typecheck` and `pnpm test --run` — always, even for backend-only commits. Java formatting is enforced by Spotless in CI, not by the hook; `--no-verify` is the escape hatch.
 - The hook checks the staged snapshot, not the working tree: unstaged and untracked work is parked and restored around the checks. The installer points `core.hooksPath` at `frontend/.husky/_`, but leaves a `core.hooksPath` that already points somewhere else alone and prints how to chain the two.
+- Review enforces `CODING_STANDARDS.md`: the judgement calls no check can decide (test placement, reading outside a sub-project, what a release document may claim). Mechanical rules live in the linters, not there.
 
 ---
 

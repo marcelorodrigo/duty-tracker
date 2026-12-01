@@ -61,6 +61,10 @@ jobs:
         working-directory: frontend
         run: pnpm install
 
+      - name: Typecheck
+        working-directory: frontend
+        run: pnpm typecheck
+
       - name: Build frontend
         working-directory: frontend
         run: pnpm build
