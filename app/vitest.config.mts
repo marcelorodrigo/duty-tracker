@@ -12,7 +12,7 @@ export default defineConfig({
       {
         test: {
           name: 'main',
-          include: ['test/main/*.{test,spec}.ts'],
+          include: ['test/main/**/*.{test,spec}.ts'],
           environment: 'node'
         }
       },
@@ -25,7 +25,7 @@ export default defineConfig({
         },
         test: {
           name: 'renderer',
-          include: ['test/renderer/*.{test,spec}.ts'],
+          include: ['test/renderer/**/*.{test,spec}.ts'],
           environment: 'happy-dom'
         }
       }
