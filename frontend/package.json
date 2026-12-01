@@ -14,7 +14,7 @@
     "test:coverage": "vitest --coverage",
     "test:unit": "vitest --project unit",
     "test:nuxt": "vitest --project nuxt",
-    "prepare": "cd .. && husky frontend/.husky"
+    "prepare": "sh scripts/install-hooks.sh"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.151",

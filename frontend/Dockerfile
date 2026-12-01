@@ -9,7 +9,9 @@ RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@1
 WORKDIR /app
 
 # Copy manifest files first to leverage layer caching
+# (`scripts/` too: the `prepare` script runs during install and needs it)
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY scripts ./scripts
 
 # Install dependencies (frozen lockfile for reproducibility)
 RUN pnpm install --frozen-lockfile
