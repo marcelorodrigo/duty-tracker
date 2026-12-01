@@ -19,6 +19,17 @@ Three kinds, three homes. Pick the home from what the test needs, not from what 
 A test that needs a database, a container or a file does not belong in `usecase/`. Shared container
 wiring goes in `testsupport/`.
 
+## What a test has to catch
+
+A test earns its place by the wrong implementation it would reject, and that implementation is
+statable in one sentence: "a port rounding the whole incident instead of each rate row", not
+"covers overtime". State it, then make the input decide the outcome.
+
+Golden fixtures are where this bites. Input that cannot separate the correct behaviour from the
+plausible wrong one passes either way, so vary it until the rule is the only thing that can produce
+the recorded answer — a different work window, a rate row that pays nothing, a boundary on the hour —
+and name that wrong implementation in the description.
+
 ## What a sub-project may read from outside itself
 
 `backend/` and `frontend/` build alone. A build may read a path outside its own sub-project only
@@ -47,8 +58,3 @@ tag — see [`docs/releases/README.md`](../docs/releases/README.md).
 A comment explains a decision the code cannot: a phase binding that differs from the default, a
 platform list that exists because of who runs the image, a unique index that reproduces a Postgres
 behaviour. If the code says it, delete the comment.
-
-## Changes land through a pull request
-
-`master` is the integration branch. Every change arrives as a PR with CI green, including one-line
-fixes — especially one-line fixes made in a hurry.
