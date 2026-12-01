@@ -1,5 +1,9 @@
 # Duty Tracker
 
+> **This is the final version of the Java/Docker stack.** Duty Tracker is moving to a single desktop
+> application; this release exists so you can export your data before you switch. See
+> [the release notes](./docs/releases/java-1.0.0.md) and [the decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473).
+
 **Backend** &nbsp;
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-backend&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-backend)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-backend&metric=coverage)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-backend)
@@ -73,6 +77,29 @@ At the end of the on-call period, export a structured report that maps directly 
 ## How It Fits Into the Process
 
 This tool does **not** submit anything to the HR system on your behalf. The submission still requires manual entry and approval from your Lead Engineering. Duty Tracker's job is to make sure you arrive at that step with accurate, complete data: so the submission takes minutes instead of requiring you to reconstruct a week of on-call from memory.
+
+---
+
+## Running, exporting, migrating
+
+The released images are published, so nothing is built:
+
+```bash
+docker compose -f docker-compose.release.yml up -d    # http://localhost:3000
+```
+
+Export everything this tool knows as one versioned JSON document:
+
+```bash
+curl -fsS http://localhost:8080/api/v1/export -o duty-tracker-export.json
+```
+
+Keep that file: it is what the [desktop app](https://github.com/marcelorodrigo/duty-tracker/issues/473)
+imports, and it is your rollback to this version. The full walkthrough, including which Docker volume
+holds your data, is in [`docs/releases/java-1.0.0.md`](./docs/releases/java-1.0.0.md).
+
+For development, `docker-compose.yml` still builds the stack from source (`./run.sh` for a clean
+build, `./feed.sh` to seed sample data).
 
 ---
 

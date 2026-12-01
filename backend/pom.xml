@@ -14,7 +14,7 @@
 
     <groupId>com.dutytracker</groupId>
     <artifactId>duty-tracker-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>duty-tracker-backend</name>
     <description>On-Call Hours Tracker — Spring Boot 4 REST API</description>
 

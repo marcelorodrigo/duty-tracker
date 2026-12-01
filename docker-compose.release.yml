@@ -1,0 +1,55 @@
+# The final Java/Docker release, pinned to the images published from the `java-1.0.0` tag.
+#
+# This file is frozen: it exists so a user can start the version that can export their data without
+# building anything, long after the Java source is gone. `docker-compose.yml` next to it still builds
+# from source for development.
+#
+#   docker compose -f docker-compose.release.yml up -d
+#
+# Your data lives in a Docker volume, not in this file. The project name is pinned so the volume name
+# stays stable no matter what directory you run from; override DUTY_TRACKER_DB_VOLUME if you cloned
+# the repository under another name and want to keep the existing volume.
+
+name: duty-tracker
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: dutytracker
+      POSTGRES_USER: dutytracker
+      POSTGRES_PASSWORD: dutytracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dutytracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/marcelorodrigo/duty-tracker-backend:java-1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: dutytracker
+      DB_USER: dutytracker
+      DB_PASSWORD: dutytracker
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/marcelorodrigo/duty-tracker-frontend:java-1.0.0
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+    name: ${DUTY_TRACKER_DB_VOLUME:-duty-tracker_postgres_data}
