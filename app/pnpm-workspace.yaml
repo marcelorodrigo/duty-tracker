@@ -1,0 +1,7 @@
+allowBuilds:
+  electron: true
+  vue-demi: false
+minimumReleaseAgeExclude:
+  - '@iconify-json/lucide@1.2.163'
+  - '@vitejs/plugin-vue@6.1.0'
+  - globals@17.15.0

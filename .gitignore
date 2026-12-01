@@ -15,6 +15,12 @@ frontend/.output/
 frontend/dist/
 frontend/.pnpm-debug.log
 
+# App
+app/out/
+app/coverage/
+app/auto-imports.d.ts
+app/components.d.ts
+
 # Node
 node_modules/
 *.log

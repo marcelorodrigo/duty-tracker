@@ -1,0 +1,130 @@
+# Duty Tracker desktop app
+
+The Electron application that replaces the Spring Boot + PostgreSQL + Docker stack. Today it is the
+skeleton: a hardened window that renders Vue over `app://`. The store and the IPC spine arrive in
+#486 and #487; see the epic (#475) and the decision record (#473).
+
+## Commands
+
+Run from `app/`.
+
+```bash
+pnpm install         # also fetches the Electron binary (~120 MB)
+pnpm dev             # window over app://, HMR from the Vite dev server
+pnpm build           # out/{main,preload,renderer}
+pnpm typecheck       # main + preload (tsc) and renderer (vue-tsc)
+pnpm lint            # eslint, including the "no Node in the renderer" rule
+pnpm arch            # dependency-cruiser layer rules
+pnpm test            # both vitest projects (watch; add --run for one shot)
+pnpm test:main       # node environment
+pnpm test:renderer   # happy-dom
+```
+
+To open the built bundle the way `pnpm dev` opens the dev one:
+
+```bash
+pnpm build && npx electron .
+```
+
+## Layout
+
+```
+src/
+├── main/
+│   ├── index.ts            # composition root: calls start()
+│   └── platform/           # the only place Electron is imported
+│       ├── app.ts          # single-instance lock, lifecycle, second-instance focus
+│       ├── window.ts       # BrowserWindow + its webPreferences
+│       ├── security.ts     # window-open, will-navigate and webview guards
+│       ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
+│       ├── protocol-rules.ts   # pure: path containment, CSP string
+│       ├── navigation-policy.ts # pure: internal vs external URLs
+│       └── permissions.ts  # denies every renderer permission request
+├── preload/index.ts        # contextBridge; empty and frozen until #487
+└── renderer/
+    ├── index.html
+    └── src/{main.ts,router.ts,App.vue,pages,assets/css}
+```
+
+`src/main/domain/`, `usecase/`, `store/` and `ipc/` appear with #486 and #487. The dependency rules
+already cover them, and `test/main/architecture.test.ts` proves that.
+
+## Loading the renderer over `app://`
+
+`file://` has an opaque origin, so it cannot be a CSP `'self'` and every asset request looks foreign.
+The app therefore registers `app` as a privileged, standard, secure scheme and handles it:
+
+- production: `appPathFor()` maps the request path into `out/renderer` and refuses anything that
+  resolves outside it (`/../../etc/passwd`, percent-encoded or not);
+- development: the same handler proxies to the Vite dev server, so the window origin is
+  `app://bundle` in both modes and the CSP does not change shape between them;
+- the CSP is a response header set by the handler. Development adds the HMR socket to
+  `connect-src`; nothing adds `'unsafe-eval'`.
+
+Routing is hash-based (`createWebHashHistory`): under `app://` there is no server-side fallback, so
+`/periods` would be a request for a file that does not exist.
+
+The dev server port is pinned to 5173 with `strictPort`. The page origin is `app://bundle`, so Vite's
+HMR client cannot infer the dev server from `location`; both sides have to be told the address.
+
+Nuxt UI is wired for Vite, not for Nuxt: `ui({ root: __dirname })` in `electron.vite.config.mts`
+must point at the app root. Nuxt UI writes its generated theme templates to
+`<root>/node_modules/.nuxt-ui`, and pointing `root` at `src/renderer` leaves Tailwind unable to scan
+them, so the components render without their theme classes.
+
+## Renderer hardening
+
+| Guard | Where |
+|---|---|
+| `contextIsolation`, `sandbox`, no `nodeIntegration` / `nodeIntegrationInWorker` / `nodeIntegrationInSubFrames` | `platform/window.ts` |
+| `webviewTag` off, and `will-attach-webview` prevented | `window.ts`, `security.ts` |
+| Window-open denied; `http`/`https`/`mailto` handed to `shell.openExternal`, every other scheme dropped | `security.ts`, `navigation-policy.ts` |
+| `will-navigate` limited to the `app://bundle` origin | `security.ts` |
+| Every permission request and check denied | `permissions.ts` |
+| CSP header on every `app://` response | `protocol-rules.ts` |
+| Single-instance lock that focuses the existing window | `platform/app.ts` |
+| Preload exposes one frozen object, no generic `invoke` | `preload/index.ts` |
+| No `node:*`/builtin or `electron` import, static or `import(...)` | `eslint.config.mjs` (renderer block) |
+
+## TypeScript programs
+
+| Config | Covers | Node types |
+|---|---|---|
+| `tsconfig.node.json` | main, preload, config files, `test/main` | yes |
+| `tsconfig.web.json` | `src/renderer` | `types: []`, no Vite client types |
+| `tsconfig.test.json` | `test/renderer` | yes (Vitest is a Node tool) |
+
+`src/renderer/src/env.d.ts` declares the asset modules by hand: `vite/client` drags Vite's Node-side
+typings into the renderer program.
+
+That is also why the compile-time half of "no Node in the renderer" is not airtight. `import fs` in a
+component still typechecks, and the cause is specific: `en_gb` is typed through
+`Locale<Messages>`, whose type module (`@nuxt/ui/dist/runtime/types/index.d.ts`) re-exports every
+component, and those component types import `@nuxt/schema`, which references Vite and Node. Any
+Nuxt UI component in the program brings `@types/node` with it (`vue-tsc -p tsconfig.web.json
+--listFiles` shows 83 such files). The enforceable guard is therefore the ESLint block: no `node:*`,
+no bare builtin, no `electron`/`electron/*`, and no `import(...)` of any of them in a component.
+
+## Architecture rules
+
+`.dependency-cruiser.cjs` encodes three rules, and `pnpm arch` fails on a violation:
+
+1. `domain` and `usecase` may not import `store`, `platform` or `electron` (including Electron's
+   own subpaths, `electron/main` and friends);
+2. only `store` may import the SQLite driver (`node:sqlite`);
+3. only `platform` may import `electron` (the preload bridge is outside `src/main` and is the one
+   other place that touches Electron).
+
+`test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/`, which holds
+one deliberate violation per rule plus the two allowed imports, and asserts both the exact violation
+list and the non-zero exit status CI depends on.
+
+## Tests
+
+| Project | Location | Environment |
+|---|---|---|
+| `main` | `test/main/*.{test,spec}.ts` | node |
+| `renderer` | `test/renderer/*.{test,spec}.ts` | happy-dom |
+
+The renderer test mounts `App.vue` with the real router and Nuxt UI plugin, so a broken component or
+theme wiring fails it. `test/fixtures/` holds inputs for the architecture test, not test code.

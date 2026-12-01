@@ -1,0 +1,44 @@
+/**
+ * Layer boundaries for the main process. ArchUnit enforced these in the Java app; here it is
+ * dependency-cruiser, and a violation fails `pnpm arch` (which CI runs) with a non-zero exit.
+ *
+ * Paths are matched with `(^|/)src/main/` so the fixture tree under `test/fixtures/depcruise`
+ * exercises exactly these rules.
+ *
+ * @type {import('dependency-cruiser').IConfiguration}
+ */
+module.exports = {
+  forbidden: [
+    {
+      name: 'domain-and-usecase-do-not-import-adapters',
+      severity: 'error',
+      comment:
+        'Domain and use cases hold the business rules and stay testable without a window or a database. They may not import the store, the platform layer, or Electron.',
+      from: { path: '(^|/)src/main/(domain|usecase)/' },
+      to: {
+        path: ['(^|/)src/main/(store|platform)/', '^electron(/|$)', '/node_modules/electron/']
+      }
+    },
+    {
+      name: 'only-store-imports-sqlite',
+      severity: 'error',
+      comment:
+        'The SQLite driver sits behind the store seam, so it can be swapped for another driver without touching callers.',
+      from: { pathNot: '(^|/)src/main/store/' },
+      to: { path: '^node:sqlite$' }
+    },
+    {
+      name: 'only-platform-imports-electron',
+      severity: 'error',
+      comment:
+        'Electron lives in the platform layer. Everything else runs, and is tested, without it. The preload is the bridge and may use Electron too; it is not under `src/main` and exposes only declared operations (#487).',
+      from: { path: '(^|/)src/main/', pathNot: '(^|/)src/main/platform/' },
+      to: { path: ['^electron(/|$)', '/node_modules/electron/'] }
+    }
+  ],
+  options: {
+    doNotFollow: { path: '/node_modules/' },
+    exclude: { path: '/node_modules/.nuxt-ui/' },
+    tsPreCompilationDeps: true
+  }
+}

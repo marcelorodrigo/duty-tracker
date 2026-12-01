@@ -2,10 +2,11 @@
 
 ## Repo layout
 
-Monorepo with two independent sub-projects and no shared tooling:
+Monorepo with three independent sub-projects and no shared tooling:
 
 - `backend/` — Spring Boot 4.1.2 / Java 25 / Maven. **The only place `./mvnw` exists** (there is no root POM).
 - `frontend/` — Nuxt 4.6 SPA (`ssr: false`) / Vue 3 / pnpm 11.6.0 / Node 26 (root `.nvmrc`).
+- `app/` — the Electron desktop app (Electron 45 / Vue 3 / electron-vite / pnpm 11.6.0 / Node 26) that replaces the two above; see `app/README.md`. It reads nothing outside itself, and nothing else reads it.
 - `fixtures/` — artefacts that outlive a sub-project. `fixtures/legacy-export/` holds the real export document the desktop port's importer is built against; `fixtures/golden/` holds the parity fixtures that decide whether the port is correct. Backend tests read both, so these are the paths a build depends on outside its own sub-project.
 
 Always `cd` into the sub-project first. Nothing builds from the repo root.
@@ -117,6 +118,42 @@ Wrong folder = not picked up by the intended project. Shared helpers are in `tes
 
 ---
 
+## App (Electron)
+
+Run from `app/`.
+
+```bash
+pnpm install         # also fetches the Electron binary; required before typecheck
+pnpm dev             # window over app:// with HMR (dev server pinned to :5173)
+pnpm build           # out/{main,preload,renderer}; also generates components.d.ts
+pnpm lint            # eslint, including the "no Node in the renderer" rule
+pnpm arch            # dependency-cruiser layer rules
+pnpm typecheck       # tsc for main+preload, vue-tsc for the renderer
+pnpm test            # both vitest projects (watch mode; use `pnpm test --run` for one-shot)
+```
+
+### Layout and rules
+
+`src/{main,preload,renderer}`; `src/main/platform/` is the only place Electron is imported and `src/main/index.ts` only calls `start()`. `src/main/{domain,usecase,store,ipc}` arrive with #486/#487.
+
+- `.dependency-cruiser.cjs` enforces the three layer rules from the decision record (#473): domain/usecase may not import store/platform/electron (subpaths like `electron/main` included); only store may import `node:sqlite`; only platform may import `electron`. `pnpm arch` fails on a violation, and `test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/` to prove each rule bites.
+- The renderer loads over a privileged `app://` scheme, never `file://`, in dev and production alike; the CSP is a header set by the same protocol handler.
+- Three tsconfigs: `tsconfig.node.json` (main, preload, node tests), `tsconfig.web.json` (renderer, `types: []`), and `tsconfig.test.json` (`test/renderer`, which needs Node because Vitest is a Node tool). `vite/client` is deliberately not loaded for the renderer — `src/renderer/src/env.d.ts` declares what it needs by hand.
+- `import fs` still typechecks in a component: `en_gb` is typed through `Locale`, whose type module re-exports every Nuxt UI component, and those component types import `@nuxt/schema` → Vite → Node. So the enforceable guard lives in `eslint.config.mjs`: `no-restricted-imports` for `node:*`/builtins/`electron`+`electron/*`, and `no-restricted-syntax` for `import(...)` of the same. Do not relax either to fix a lint error.
+- `electron.vite.config.mts` passes `ui({ root: __dirname })`: Nuxt UI writes its theme templates to `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root.
+- Never add a second Vite dev port: the page origin is `app://bundle`, so the HMR client cannot infer the dev server and both sides are pinned to 5173.
+
+### Tests
+
+| Project | Location | Environment |
+|---|---|---|
+| `main` | `test/main/*.{test,spec}.ts` | node |
+| `renderer` | `test/renderer/*.{test,spec}.ts` | happy-dom |
+
+`test/fixtures/` holds inputs (the dependency-cruiser violation tree), not test code.
+
+---
+
 ## Domain rules
 
 - `doc/` holds the compensation rules (standby hours, overtime, allowance percentages, edge cases). Change calculation behavior only against those docs.
@@ -140,7 +177,8 @@ Backend `:8080`, frontend `:3000` (nginx), Swagger UI `:8080/swagger-ui.html`, P
 - `master` is protected and the integration branch: every change arrives as a PR with CI green, including one-line fixes — especially one-line fixes made in a hurry. Branch first, then commit.
 - `frontend-ci.yml`: `pnpm install` → `pnpm lint`, plus a Sonar job running `pnpm typecheck` → `pnpm build` → `pnpm test:coverage`.
 - `backend-ci.yml`: `./mvnw -ntp -T1C verify … sonar` from `backend/` (Temurin 25) — Spotless, ArchUnit, and all tests run there.
-- Workflows are path-filtered (`frontend/**`, `backend/**`, `fixtures/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs.
+- `app-ci.yml`: `pnpm install --frozen-lockfile` → `pnpm lint` → `pnpm arch` → `pnpm build` → `pnpm typecheck` → `pnpm test --run`. The build comes before the typecheck because it generates `components.d.ts`.
+- Workflows are path-filtered (`frontend/**`, `backend/**`, `app/**`, `fixtures/**`) and pinned to `ubuntu-26.04`; both Sonar jobs skip Dependabot PRs. There is no Sonar project for `app/` yet.
 - Commit messages follow Conventional Commits (`feat(backend):`, `fix(frontend):`, `chore(deps):`).
 - One pre-commit hook lives in `frontend/.husky/pre-commit`, installed by `pnpm install` through `frontend/scripts/install-hooks.sh`. It runs `lint-staged` (ESLint `--fix` on staged frontend files only), `pnpm typecheck` and `pnpm test --run`, but only when something under `frontend/` is staged; a backend-only or docs-only commit skips the pnpm work entirely. Java formatting is enforced by Spotless in CI, not by the hook; `--no-verify` is the escape hatch.
 - The hook checks the staged snapshot, not the working tree: unstaged and untracked work is parked and restored around the checks. The installer points `core.hooksPath` at `frontend/.husky/_`, but leaves a `core.hooksPath` that already points somewhere else alone and prints how to chain the two.
