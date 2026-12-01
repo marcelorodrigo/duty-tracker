@@ -58,8 +58,12 @@ class LegacyExportFixtureTest {
                     .as("%s envelope version", fixture.getFileName())
                     .isEqualTo(ExportDataResponse.FORMAT_VERSION);
             assertThat(export.profile()).as("profile in %s", fixture).isNotNull();
-            assertThat(export.compensationRates()).as("compensation rates in %s", fixture).isNotEmpty();
-            assertThat(export.onCallPeriods()).as("on-call periods in %s", fixture).isNotEmpty();
+            assertThat(export.compensationRates())
+                    .as("compensation rates in %s", fixture)
+                    .isNotEmpty();
+            assertThat(export.onCallPeriods())
+                    .as("on-call periods in %s", fixture)
+                    .isNotEmpty();
             assertThat(export.holidays()).as("holidays in %s", fixture).isNotEmpty();
             assertThat(export.incidents()).as("incidents in %s", fixture).isNotEmpty();
         }
