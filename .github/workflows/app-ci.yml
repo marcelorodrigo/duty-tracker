@@ -6,11 +6,17 @@ on:
       - master
     paths:
       - 'app/**'
+      # The golden suite reads the parity fixtures, which live at the root because they outlive the
+      # Java tree (`app/AGENTS.md`): a fixture-only change still has to run this build.
+      - 'fixtures/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
       - 'app/**'
+      # The golden suite reads the parity fixtures, which live at the root because they outlive the
+      # Java tree (`app/AGENTS.md`): a fixture-only change still has to run this build.
+      - 'fixtures/**'
       - '.github/workflows/app-ci.yml'
 
 jobs:

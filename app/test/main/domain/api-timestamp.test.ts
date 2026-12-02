@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest'
+import { formatApiTimestamp } from '../../../src/main/domain/api-timestamp'
+
+describe('formatApiTimestamp', () => {
+  it('writes the seconds the Java API wrote, from a stored value that has none', () => {
+    // The store keeps '2025-12-15T14:00' (`clock.ts`); the API answered '2025-12-15T14:00:00', and a
+    // golden fixture compares that text.
+    expect(formatApiTimestamp('2025-12-15T14:00')).toBe('2025-12-15T14:00:00')
+  })
+
+  it('keeps a second and a fraction the stored value already had', () => {
+    // A row imported from the Java export keeps its sub-minute part; nothing here rounds it away.
+    expect(formatApiTimestamp('2026-12-01T15:36:37')).toBe('2026-12-01T15:36:37')
+    expect(formatApiTimestamp('2026-12-01T15:36:37.527185')).toBe('2026-12-01T15:36:37.527185')
+  })
+})

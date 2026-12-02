@@ -1,14 +1,30 @@
 import type { OperationHandlers } from '.'
+import type { Clock } from '../domain/clock'
 import type { Store } from '../store'
+import { createOnCallPeriod } from '../usecase/on-call-period/create'
+import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
+import { getOnCallPeriod } from '../usecase/on-call-period/get'
+import { listOnCallPeriods } from '../usecase/on-call-period/list'
+import { updateOnCallPeriod } from '../usecase/on-call-period/update'
 import { createGetProfile } from '../usecase/get-profile'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
  * makes the compiler reject a missing operation, and the registry only ever listens on the contract's
  * channel names.
+ *
+ * The clock is a parameter rather than a `systemClock()` default, so the only un-frozen clock in the
+ * app is the one `platform/app.ts` hands over and every test can say what "now" is.
  */
-export function createHandlers(store: Store): OperationHandlers {
+export function createHandlers(store: Store, clock: Clock): OperationHandlers {
   return {
-    'profile:get': createGetProfile(store.profile)
+    'profile:get': createGetProfile(store.profile),
+    'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
+    'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
+    'onCallPeriods:create': createOnCallPeriod(store.periods, clock),
+    // The update writes a range and prunes the holidays it no longer covers, so the use case gets the
+    // store's transaction: the two land together or not at all.
+    'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays, store.database),
+    'onCallPeriods:delete': deleteOnCallPeriod(store.periods)
   }
 }

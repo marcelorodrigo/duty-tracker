@@ -19,9 +19,11 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +37,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.auditing.DateTimeProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -70,7 +73,7 @@ class GoldenOracleTest {
     private static final String REGENERATE_COMMAND = "./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true";
 
     /** Tracks the committed count: losing a fixture has to fail, not quietly shrink the oracle. */
-    private static final int MINIMUM_FIXTURES = 19;
+    private static final int MINIMUM_FIXTURES = 26;
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
 
@@ -78,8 +81,13 @@ class GoldenOracleTest {
      * Every fixture is dated before this instant. Pinning it keeps the suite independent of the
      * machine clock — incidents may not be logged in the future — and says plainly that the fixtures
      * describe a slice of history, not "now".
+     *
+     * <p>It is a whole minute because the desktop port keeps timestamps to the minute
+     * ({@code app/src/main/domain/clock.ts}): a fixture that carried seconds in a {@code createdAt} would
+     * assert a precision the port does not claim, and every response that echoes one would disagree for
+     * a reason that has nothing to do with the rule under test. See {@code fixtures/golden/README.md}.
      */
-    private static final Instant FIXED_INSTANT = Instant.parse("2026-01-05T13:00:30Z");
+    private static final Instant FIXED_INSTANT = Instant.parse("2026-01-05T13:00:00Z");
 
     private static final PostgreSQLContainer<?> POSTGRES = PostgresTestSupport.newContainer();
 
@@ -109,6 +117,17 @@ class GoldenOracleTest {
         Clock fixedClock() {
             return Clock.fixed(FIXED_INSTANT, BusinessClock.BUSINESS_ZONE);
         }
+
+        /**
+         * {@code @CreatedDate} does not read the injected {@link Clock}: Spring Data auditing has its
+         * own, the machine's zone and its own "now". Pinning it here is what makes {@code createdAt}
+         * reproducible, and it makes the fixture say the same thing the port's business clock does.
+         */
+        @Bean
+        @Primary
+        DateTimeProvider fixedDateTimeProvider(Clock clock) {
+            return () -> Optional.of(LocalDateTime.now(clock));
+        }
     }
 
     @DynamicPropertySource
@@ -123,8 +142,8 @@ class GoldenOracleTest {
     }
 
     @Test
-    @DisplayName("keeps at least nineteen fixtures, each documenting what it protects")
-    void keepsAtLeastNineteenDocumentedFixtures() {
+    @DisplayName("keeps at least twenty-six fixtures, each documenting what it protects")
+    void keepsAtLeastTwentySixDocumentedFixtures() {
         var files = fixtureFiles();
         assertThat(files).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);
         assertThat(files)

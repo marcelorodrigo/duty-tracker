@@ -9,7 +9,13 @@ import { FakeRegistrar } from './fake-registrar'
 function registered(overrides: Partial<OperationHandlers> = {}): FakeRegistrar {
   const registrar = new FakeRegistrar()
 
-  registerOperations(registrar, { 'profile:get': () => SEEDED_PROFILE, ...overrides })
+  // This suite drives `profile:get` and answers every other channel with a rejection: the map needs an
+  // entry per declared operation, and each one's own suite is what proves it.
+  const unused = Object.fromEntries(
+    operationNames.map((name) => [name, () => Promise.reject(new Error(`${name} is not used here`))])
+  ) as unknown as OperationHandlers
+
+  registerOperations(registrar, { ...unused, 'profile:get': () => SEEDED_PROFILE, ...overrides })
 
   return registrar
 }

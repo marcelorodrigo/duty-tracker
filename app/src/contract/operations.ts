@@ -1,5 +1,11 @@
 import { z } from 'zod'
+import {
+  onCallPeriodListSchema,
+  onCallPeriodSchema,
+  periodPageQuerySchema
+} from './on-call-period'
 import { engineerProfileSchema } from './profile'
+import { wallClockTimestamp } from './values'
 
 /**
  * The named operations: one entry per IPC channel, each with the schemas both sides parse against.
@@ -13,6 +19,34 @@ export const operations = {
   'profile:get': {
     input: z.void(),
     output: engineerProfileSchema
+  },
+  'onCallPeriods:list': {
+    input: periodPageQuerySchema,
+    output: onCallPeriodListSchema
+  },
+  'onCallPeriods:get': {
+    input: z.object({ id: z.int() }),
+    output: onCallPeriodSchema
+  },
+  'onCallPeriods:create': {
+    input: z.object({
+      startDateTime: wallClockTimestamp,
+      endDateTime: wallClockTimestamp
+    }),
+    output: onCallPeriodSchema
+  },
+  'onCallPeriods:update': {
+    input: z.object({
+      id: z.int(),
+      startDateTime: wallClockTimestamp,
+      endDateTime: wallClockTimestamp
+    }),
+    output: onCallPeriodSchema
+  },
+  'onCallPeriods:delete': {
+    input: z.object({ id: z.int() }),
+    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    output: z.void()
   }
 } as const
 

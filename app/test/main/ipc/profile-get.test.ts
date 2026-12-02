@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { fixedClock } from '../../../src/main/domain/clock'
 import { registerOperations } from '../../../src/main/ipc'
 import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
@@ -17,7 +18,7 @@ describe('the profile:get operation', () => {
     store = temp.open()
     registrar = new FakeRegistrar()
 
-    registerOperations(registrar, createHandlers(store))
+    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z')))
   })
 
   afterEach(() => {

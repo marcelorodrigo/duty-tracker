@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { decimalString, timeOfDay, wallClockTimestamp } from './values'
 
 /** The `DayOfWeek` names, the same strings the Java enum serialised and the store column holds. */
 export const DAYS_OF_WEEK = [
@@ -13,25 +14,20 @@ export const DAYS_OF_WEEK = [
 
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number]
 
-// Every value is TEXT in the store, so each schema checks the format the columns promise. None of
-// these parse anything: turning '1.00' into money is the domain's job (#488).
-const decimal = z.string().regex(/^\d+\.\d+$/, 'Expected an exact decimal, such as 1.00')
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/, 'Expected HH:MM:SS')
-const timestamp = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Expected a wall-clock YYYY-MM-DDTHH:MM')
-
+// Every value is TEXT in the store, so each schema checks the format the columns promise
+// (`contract/values.ts`). None of these parse anything: turning '1.00' into money is the domain's job
+// (#488).
 export const engineerProfileSchema = z.object({
   id: z.int(),
   workingDays: z.array(z.enum(DAYS_OF_WEEK)),
-  workStartTime: time,
-  workEndTime: time,
-  hourlyRate: decimal,
-  standbyWeekdaySaturdayPercentage: decimal,
-  standbyWeekdaySundayHolidayPercentage: decimal,
+  workStartTime: timeOfDay,
+  workEndTime: timeOfDay,
+  hourlyRate: decimalString,
+  standbyWeekdaySaturdayPercentage: decimalString,
+  standbyWeekdaySundayHolidayPercentage: decimalString,
   calendarFeedUrl: z.string().nullable(),
   /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock. */
-  createdAt: timestamp
+  createdAt: wallClockTimestamp
 })
 
 export type EngineerProfile = z.infer<typeof engineerProfileSchema>

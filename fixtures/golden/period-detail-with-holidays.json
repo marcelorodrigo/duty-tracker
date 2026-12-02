@@ -1,0 +1,77 @@
+{
+  "description": "The detail body carries the period, its holidays in date order and the row's own createdAt, and never its incidents. A port that returns incidents here, drops the holidays, or rewrites createdAt changes this body.",
+  "expected": {
+    "body": {
+      "createdAt": "2026-01-05T14:00:00",
+      "endDateTime": "2025-12-15T14:00:00",
+      "holidays": [
+        {
+          "date": "2025-12-08",
+          "name": "Immaculate Conception"
+        },
+        {
+          "date": "2025-12-11",
+          "name": "Company day"
+        }
+      ],
+      "id": 2,
+      "startDateTime": "2025-12-08T14:00:00"
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-08T14:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-01T14:00"
+      },
+      {
+        "endDateTime": "2025-12-15T14:00",
+        "holidays": [
+          {
+            "date": "2025-12-08",
+            "name": "Immaculate Conception"
+          },
+          {
+            "date": "2025-12-11",
+            "name": "Company day"
+          }
+        ],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-10T04:00",
+            "name": "INC-1982 Database failover",
+            "startDateTime": "2025-12-10T02:00"
+          }
+        ],
+        "startDateTime": "2025-12-08T14:00"
+      },
+      {
+        "endDateTime": "2025-12-22T14:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-15T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods/2"
+  }
+}

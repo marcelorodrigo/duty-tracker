@@ -1,0 +1,41 @@
+{
+  "description": "An unknown sort field is refused with the whitelist spelled out in the message, not silently ignored or quietly defaulted. A port that accepts any column name, or answers with the default page, returns a body here instead of this problem detail.",
+  "expected": {
+    "body": {
+      "detail": "Unknown sort field 'bogus'. Allowed fields: [createdAt, endDateTime, id, startDateTime].",
+      "instance": "/api/v1/oncall-periods",
+      "status": 400,
+      "title": "Invalid pagination request",
+      "type": "http://localhost:8080/errors/invalid-pagination-request"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-08T14:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-01T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods?sort=bogus"
+  }
+}

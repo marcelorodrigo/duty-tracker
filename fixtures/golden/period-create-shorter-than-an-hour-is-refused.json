@@ -1,0 +1,38 @@
+{
+  "description": "A period of 59 minutes is refused while 60 would be accepted, because the rule is Java's truncated Duration.toHours(). A port that rounds to the nearest hour, compares whole days, or compares strings accepts this one.",
+  "expected": {
+    "body": {
+      "detail": "Period must be at least 1 hour",
+      "instance": "/api/v1/oncall-periods",
+      "status": 400,
+      "title": "Invalid on-call period",
+      "type": "http://localhost:8080/errors/invalid-oncall-period"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "endDateTime": "2025-12-01T14:59",
+      "startDateTime": "2025-12-01T14:00"
+    },
+    "method": "POST",
+    "path": "/api/v1/oncall-periods"
+  }
+}

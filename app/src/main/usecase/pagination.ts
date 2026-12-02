@@ -1,0 +1,146 @@
+import { InvalidPaginationError } from '../domain/errors'
+
+/**
+ * `PaginationSupport` and `PaginationRequest`, ported: the query the window sends in (`page`, `size`
+ * and a free-text `sort`) becomes the framework-neutral page the store is asked for.
+ *
+ * The numeric bounds are checked here as they were there — defensively, because the Java binding
+ * (@Min/@Max) already rejected them at the edge, and a port that skips the check would page from a
+ * negative offset. The sort whitelist is checked here and nowhere else, so an unknown field fails
+ * with the Java message instead of being silently ignored.
+ */
+
+export const DEFAULT_PAGE = 0
+export const DEFAULT_SIZE = 20
+export const MAX_SIZE = 100
+
+export type SortDirection = 'ASC' | 'DESC'
+
+export interface SortOrder {
+  readonly field: string
+  readonly direction: SortDirection
+}
+
+/** The page a use case asks the store for: zero-based, and always with its sorts resolved. */
+export interface PageRequest {
+  readonly page: number
+  readonly size: number
+  readonly sorts: readonly SortOrder[]
+}
+
+export interface PaginationRules {
+  /** Exactly the fields the Java controller put in its whitelist; nothing else may be sorted on. */
+  readonly sortableFields: readonly string[]
+  /** Applied when the query names no sort at all, as `PaginationSupport` did. */
+  readonly defaultSort: readonly SortOrder[]
+}
+
+export interface PageQuery {
+  readonly page?: number
+  readonly size?: number
+  readonly sort?: string
+}
+
+export function toPageRequest(query: PageQuery, rules: PaginationRules): PageRequest {
+  const page = query.page ?? DEFAULT_PAGE
+  const size = query.size ?? DEFAULT_SIZE
+
+  if (page < 0) {
+    throw new InvalidPaginationError('Page index must be zero or positive.')
+  }
+
+  if (size < 1) {
+    throw new InvalidPaginationError('Page size must be at least 1.')
+  }
+
+  if (size > MAX_SIZE) {
+    throw new InvalidPaginationError(`Page size must not exceed ${MAX_SIZE}.`)
+  }
+
+  const sorts =
+    query.sort === undefined || query.sort.trim() === ''
+      ? rules.defaultSort
+      : parseSort(query.sort, rules.sortableFields)
+
+  return { page, size, sorts }
+}
+
+/**
+ * `PaginationSupport.withIdTieBreaker`: a page sorted on a column with ties has no defined order
+ * without one, so `id ASC` is appended unless the query already sorts by id. Two periods of the
+ * same length must not swap places between two requests for the same page.
+ */
+export function withIdTieBreaker(request: PageRequest): PageRequest {
+  if (request.sorts.some((order) => order.field === 'id')) {
+    return request
+  }
+
+  return { ...request, sorts: [...request.sorts, { field: 'id', direction: 'ASC' }] }
+}
+
+/** `PaginationSupport.parseSort`: `field`, `-field`, `field,asc|desc`, `;`-separated. */
+function parseSort(sort: string, sortableFields: readonly string[]): SortOrder[] {
+  const orders: SortOrder[] = []
+
+  // `split(';', -1)` in Java kept a trailing empty spec, and the empty spec is an error rather than
+  // a spec that is quietly dropped — so `sort=id;` is refused, not read as `id`.
+  for (const spec of sort.split(';')) {
+    const token = spec.trim()
+
+    if (token === '') {
+      throw new InvalidPaginationError(
+        'Invalid sort specification: empty sort field is not allowed.'
+      )
+    }
+
+    orders.push(parseSortToken(token, sortableFields))
+  }
+
+  return orders
+}
+
+function parseSortToken(token: string, sortableFields: readonly string[]): SortOrder {
+  let direction: SortDirection = 'ASC'
+  let field = token
+
+  if (token.startsWith('-')) {
+    // Checked before the comma, as Java did: `-field,desc` is the field `field,desc`, which is not
+    // in the whitelist.
+    direction = 'DESC'
+    field = token.slice(1).trim()
+  } else if (token.includes(',')) {
+    const parts = token.split(',')
+
+    if (parts.length !== 2 || parts[0].trim() === '' || parts[1].trim() === '') {
+      throw new InvalidPaginationError(
+        `Invalid sort specification '${token}'. Use 'field', '-field', or 'field,asc|desc'.`
+      )
+    }
+
+    field = parts[0].trim()
+    direction = parseDirection(parts[1].trim())
+  }
+
+  if (!sortableFields.includes(field)) {
+    throw new InvalidPaginationError(
+      `Unknown sort field '${field}'. Allowed fields: ${allowedFields(sortableFields)}.`
+    )
+  }
+
+  return { field, direction }
+}
+
+function parseDirection(raw: string): SortDirection {
+  const direction = raw.toLowerCase()
+
+  if (direction !== 'asc' && direction !== 'desc') {
+    throw new InvalidPaginationError(`Invalid sort direction '${raw}'. Use 'asc' or 'desc'.`)
+  }
+
+  return direction === 'desc' ? 'DESC' : 'ASC'
+}
+
+/** The whitelist as the message spells it: Java's sorted `List.toString()`, brackets and all. */
+function allowedFields(sortableFields: readonly string[]): string {
+  return `[${[...sortableFields].sort().join(', ')}]`
+}
