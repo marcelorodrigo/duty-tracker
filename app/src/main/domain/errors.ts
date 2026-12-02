@@ -1,0 +1,169 @@
+import { AppError } from '../../contract/result'
+
+/**
+ * The Java exception set, one class per exception, each carrying the `ErrorCode` it becomes on the
+ * IPC boundary. The classes are the ones in `domain/exceptions` of the Java tree, minus
+ * `InvalidHolidaySuggestionRangeException`: holiday suggestions were removed with their endpoint
+ * (#473), so nothing can raise it.
+ *
+ * The messages are the Java messages, because the golden fixtures and the migration guide quote
+ * them. Where Java had a no-argument constructor the message is fixed here too; where it took one,
+ * the caller supplies it, exactly as the validators did.
+ *
+ * Every one of these is an `AppError`, so `src/main/ipc` turns it into its code instead of logging it
+ * as an unexpected failure and answering `INTERNAL`.
+ */
+export class ProfileAlreadyExistsError extends AppError {
+  constructor(message = 'An engineer profile already exists') {
+    super('PROFILE_ALREADY_EXISTS', message)
+  }
+}
+
+export class ProfileNotFoundError extends AppError {
+  constructor(message = 'No engineer profile found to delete') {
+    super('PROFILE_MISSING', message)
+  }
+}
+
+export class InvalidProfileError extends AppError {
+  constructor(message: string) {
+    super('INVALID_PROFILE', message)
+  }
+}
+
+export class InvalidHourlyRateError extends AppError {
+  constructor(message = 'Hourly rate must be greater than 1') {
+    super('INVALID_HOURLY_RATE', message)
+  }
+}
+
+export class InvalidStandbyPercentageError extends AppError {
+  constructor(message: string) {
+    super('INVALID_STANDBY_PERCENTAGE', message)
+  }
+}
+
+export class InvalidOnCallPeriodError extends AppError {
+  constructor(message: string) {
+    super('INVALID_ON_CALL_PERIOD', message)
+  }
+}
+
+export class OnCallPeriodNotFoundError extends AppError {
+  constructor(id: number) {
+    super('ON_CALL_PERIOD_MISSING', `On-call period not found: ${id}`)
+  }
+}
+
+export class OnCallPeriodOverlapError extends AppError {
+  constructor() {
+    super('ON_CALL_PERIOD_OVERLAP', 'The requested period overlaps with an existing on-call period.')
+  }
+}
+
+export class InvalidPaginationError extends AppError {
+  constructor(message: string) {
+    super('INVALID_PAGINATION', message)
+  }
+}
+
+export class InvalidIncidentError extends AppError {
+  constructor(message: string) {
+    super('INVALID_INCIDENT', message)
+  }
+}
+
+export class IncidentNotFoundError extends AppError {
+  constructor(id: number) {
+    super('INCIDENT_MISSING', `Incident not found: ${id}`)
+  }
+}
+
+export class IncidentOverlapError extends AppError {
+  constructor() {
+    super('INCIDENT_OVERLAP', 'Incident overlaps with an existing incident in the same on-call period')
+  }
+}
+
+export class IncidentDuringWorkingHoursError extends AppError {
+  constructor() {
+    super('INCIDENT_DURING_WORKING_HOURS', 'All hours fall within working hours')
+  }
+}
+
+export class HolidayAlreadyRegisteredError extends AppError {
+  constructor() {
+    super('HOLIDAY_ALREADY_REGISTERED', 'Holiday already registered for this date')
+  }
+}
+
+export class HolidayNotFoundError extends AppError {
+  constructor(message: string) {
+    super('HOLIDAY_MISSING', message)
+  }
+}
+
+export class InvalidCompensationRateError extends AppError {
+  constructor(message: string) {
+    super('INVALID_COMPENSATION_RATE', message)
+  }
+}
+
+export class DuplicateCompensationRateError extends AppError {
+  constructor(message: string) {
+    super('DUPLICATE_COMPENSATION_RATE', message)
+  }
+}
+
+export class CompensationRateNotFoundError extends AppError {
+  constructor(message: string) {
+    super('COMPENSATION_RATE_MISSING', message)
+  }
+}
+
+export class ProtectedCompensationRateError extends AppError {
+  readonly compensationRateId: number
+
+  constructor(compensationRateId: number) {
+    super(
+      'PROTECTED_COMPENSATION_RATE',
+      `Compensation rate ${compensationRateId} is protected and cannot be deleted; only OVERTIME_ALLOWANCE rates may be deleted`
+    )
+    this.compensationRateId = compensationRateId
+  }
+}
+
+export class CalendarFeedNotConfiguredError extends AppError {
+  constructor() {
+    super(
+      'CALENDAR_FEED_NOT_CONFIGURED',
+      'No calendar feed URL is configured in the engineer profile'
+    )
+  }
+}
+
+export class InvalidCalendarFeedUrlError extends AppError {
+  constructor(message: string) {
+    super('INVALID_CALENDAR_FEED_URL', message)
+  }
+}
+
+export class CalendarFeedAuthenticationError extends AppError {
+  constructor(
+    message = 'The calendar feed URL was rejected by the upstream server. Please check the URL in your profile.'
+  ) {
+    super('CALENDAR_FEED_AUTHENTICATION', message)
+  }
+}
+
+export class CalendarFeedFetchError extends AppError {
+  constructor(message: string) {
+    super('CALENDAR_FEED_FETCH', message)
+  }
+}
+
+export class CalendarFeedParseError extends AppError {
+  constructor(message: string, cause?: unknown) {
+    super('CALENDAR_FEED_PARSE', message, { cause })
+  }
+}

@@ -3,8 +3,9 @@
 The Electron application that replaces the Spring Boot + PostgreSQL + Docker stack. Today it is the
 shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
-only through named, validated operations. The domain arrives with #488–#498; see the epic (#475) and
-the decision record (#473).
+only through named, validated operations. The domain core — money, clock, temporal value objects and
+the Java error set — arrived with #488; the aggregates and use cases follow with #489–#498. See the
+epic (#475) and the decision record (#473).
 
 ## Commands
 
@@ -143,6 +144,15 @@ src/
 │   │   └── handlers.ts     # the operations this build answers, wired to their use cases
 │   ├── usecase/            # the business operations; no store, no Electron
 │   │   └── get-profile.ts  # profile:get (#487); create/update/delete follow in #489
+│   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
+│   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4, exactness assertion
+│   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
+│   │   ├── local-date.ts   # LocalDate: 'YYYY-MM-DD', civil-day arithmetic, day of week
+│   │   ├── local-time.ts   # LocalTime: 'HH:MM[:SS[.fff]]', toMinutes/toHours as Java had them
+│   │   ├── local-date-time.ts  # LocalDateTime: the Amsterdam wall-clock text every column holds
+│   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
+│   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
+│   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
 │   ├── platform/           # the only place Electron is imported
 │   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC wiring
 │   │   ├── ipc.ts          # ipcMain.handle behind the registrar interface
@@ -168,8 +178,36 @@ src/
     └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}
 ```
 
-`src/main/domain/` arrives with #488. The dependency rules already cover it, and
-`test/main/architecture.test.ts` proves that.
+## The domain core
+
+`src/main/domain/` holds the rules and no I/O: it may not import the store, the platform layer or
+Electron, and dependency-cruiser enforces that (`test/main/architecture.test.ts` proves the rule
+bites). These pieces arrived with #488 and every use case sits on them.
+
+- **Money.** `decimal.js`, never a float. `roundMoney` is `setScale(2, HALF_UP)`, `roundHours` is
+  `setScale(4, HALF_UP)`, and `exactlyAtScale` is `setScale(scale, UNNECESSARY)`: it throws instead
+  of rounding, in the place the Java overtime split asserted its whole hours. A stored `'0.06700'`
+  is read at its own scale and emitted with `formatDecimal`, so `15` comes out `'15.0000'`, never
+  `'15'` — the fixtures compare those strings.
+- **The `double` path.** `fromJavaDouble(raw)` is `new Decimal(String(raw))`, which is what
+  `BigDecimal.valueOf(double)` does through `Double.toString`. The standby-hours calculation is a
+  port of the Java `double` arithmetic (including the order of `+`/`-`/`Math.max`) and only then goes
+  through that string, so a handover at 09:10 rounds to `14.8333` for the same reason Java did.
+- **The clock.** `Clock` answers `now()` (`LocalDateTime`, to the minute, which is the store's
+  precision), `today()` and `nowInstant()`, always in `Europe/Amsterdam`; `fixedClock` freezes it in
+  tests. The composition root injects it into the use cases that read time, starting with the writes
+  in #489. Nothing else in `src/` may call `new Date()` or `Date.now()` — `eslint.config.mjs` fails
+  the build on it, with `clock.ts` as the one exception.
+- **Temporal values.** `LocalDate`, `LocalTime` and `LocalDateTime` are the stored strings with a
+  parser and a formatter; they never become an instant. `addDays` and `daysBetween` walk the civil
+  calendar with integer arithmetic, so the March day that lasts 23 real hours and the October day
+  that lasts 25 are both whole compensation days, exactly as Java's `LocalDate` treated them. The
+  sub-minute part of a timestamp (`…T15:36:37.527185`, which the legacy export carries) is preserved
+  rather than truncated.
+- **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
+  that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
+  The IPC registry therefore carries them across the boundary as their own codes instead of
+  `INTERNAL`.
 
 ## The IPC spine
 
@@ -187,9 +225,10 @@ all.
 - **The envelope.** Every call answers `{ ok: true, data }` or
   `{ ok: false, error: { code, message, details? } }`. Nothing thrown crosses the boundary:
   Electron's IPC copies little more than an error's message, so a code cannot survive as a thrown
-  field. `ErrorCode` is a closed union (`VALIDATION_FAILED`, `PROFILE_MISSING`, `INTERNAL`); a use
-  case throws `AppError` to choose one, and anything else becomes `INTERNAL` with a fixed message —
-  the real error, stack and all, stays in the main process's log.
+  field. `ErrorCode` is a closed union: one code per domain error (`errors.ts`), plus
+  `VALIDATION_FAILED` for a payload Zod rejected and `INTERNAL` for a bug. A use case throws
+  `AppError` to choose one, and anything else becomes `INTERNAL` with a fixed message — the real
+  error, stack and all, stays in the main process's log.
 - **Validation failures** carry `details: [{ field, message }]`, where `field` is the dotted path Zod
   reported (`''` for the payload as a whole), so a form can point at the input that failed.
 - **The bridge.** `src/preload/bridge.ts` builds one method per entry in `operationNames`, then
@@ -230,8 +269,8 @@ instead is #504.
   COALESCE(time_to, '')` — which keeps the three base rates unique against a second copy of
   themselves.
 - **Rows stay strings.** `records.ts` describes what a table hands back; turning `'0.06700'` into
-  money or `'2026-04-27T09:00'` into an instant is the domain's job (#488), so a repository never
-  makes that decision on its own.
+  money or `'2026-04-27T09:00'` into a wall-clock value is the domain's job (`domain/money.ts`,
+  `domain/local-date-time.ts`), so a repository never makes that decision on its own.
 
 ## Loading the renderer over `app://`
 
@@ -325,6 +364,12 @@ The store tests open a real `.db` file in a temporary directory (`test/main/stor
 because WAL, the pre-migration backup and "does it survive a reopen" do not exist in `:memory:`.
 They cover the pragmas, the cascade, the CHECK constraints, the NULL-folding unique index, the seed,
 the single-transaction runner, the backup copy, the refusal of a newer file, and each repository.
+
+The domain tests (`test/main/domain/`) need no store and no window: they pin the `BigDecimal`
+behaviours (`test/main/domain/money.test.ts`), the `double`-then-decimal standby path and its DST
+spring-forward and autumn-back days (`standby-hours.test.ts`), the clock's answer on both sides of
+each DST change, the temporal parsers' rejections, and the error-code table one row per Java
+exception.
 
 The IPC tests register the real operations against a fake registrar
 (`test/main/ipc/fake-registrar.ts`), so what they prove is the boundary itself — a payload the

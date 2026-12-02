@@ -4,8 +4,46 @@
  * the result instead, and nothing thrown ever crosses it.
  */
 
-/** The complete set of failures an operation may report. A code that is not here cannot be sent. */
-export type ErrorCode = 'VALIDATION_FAILED' | 'PROFILE_MISSING' | 'INTERNAL'
+/**
+ * The complete set of failures an operation may report. A code that is not here cannot be sent.
+ *
+ * One code per domain error (`src/main/domain/errors.ts` mirrors the Java exception set one for
+ * one), plus the two the boundary itself raises: `VALIDATION_FAILED` for a payload its Zod schema
+ * rejected, and `INTERNAL` for a bug. The names stay stable because they are the app's contract with
+ * its own UI, and `PROFILE_MISSING` is already documented that way. Written as data so the set can
+ * be checked at runtime — `errors.test.ts` fails if a domain error has no code or a code has no
+ * error.
+ */
+export const ERROR_CODES = [
+  'VALIDATION_FAILED',
+  'INTERNAL',
+  'PROFILE_MISSING',
+  'PROFILE_ALREADY_EXISTS',
+  'INVALID_PROFILE',
+  'INVALID_HOURLY_RATE',
+  'INVALID_STANDBY_PERCENTAGE',
+  'INVALID_ON_CALL_PERIOD',
+  'ON_CALL_PERIOD_MISSING',
+  'ON_CALL_PERIOD_OVERLAP',
+  'INVALID_PAGINATION',
+  'INVALID_INCIDENT',
+  'INCIDENT_MISSING',
+  'INCIDENT_OVERLAP',
+  'INCIDENT_DURING_WORKING_HOURS',
+  'HOLIDAY_ALREADY_REGISTERED',
+  'HOLIDAY_MISSING',
+  'INVALID_COMPENSATION_RATE',
+  'DUPLICATE_COMPENSATION_RATE',
+  'COMPENSATION_RATE_MISSING',
+  'PROTECTED_COMPENSATION_RATE',
+  'CALENDAR_FEED_NOT_CONFIGURED',
+  'INVALID_CALENDAR_FEED_URL',
+  'CALENDAR_FEED_AUTHENTICATION',
+  'CALENDAR_FEED_FETCH',
+  'CALENDAR_FEED_PARSE'
+] as const
+
+export type ErrorCode = (typeof ERROR_CODES)[number]
 
 /** One field-level complaint, so a form can point at the input that failed. */
 export interface FieldIssue {

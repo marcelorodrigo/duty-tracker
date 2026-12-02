@@ -1,10 +1,10 @@
 import type { EngineerProfile } from '../../contract/profile'
-import { AppError } from '../../contract/result'
+import { ProfileNotFoundError } from '../domain/errors'
 
 /**
  * The row this use case reads, in the strings the store keeps. Declared here rather than imported
  * from the store so the use case cannot reach the database (the #473 dependency rules);
- * `store.profile` satisfies it structurally, and #488 replaces it with domain types.
+ * `store.profile` satisfies it structurally, and #489 replaces it with the profile's domain type.
  */
 export interface ProfileRow {
   readonly id: number
@@ -29,7 +29,7 @@ export function createGetProfile(read: ProfileReader): () => EngineerProfile {
     const row = read.find()
 
     if (row === undefined) {
-      throw new AppError('PROFILE_MISSING', 'There is no engineer profile yet.')
+      throw new ProfileNotFoundError('There is no engineer profile yet.')
     }
 
     return {
