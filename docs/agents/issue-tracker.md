@@ -6,13 +6,18 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
+- **List issues**: `gh issue list --state open --json number,title --jq '.[] | "\(.number) \(.title)"'`, adding `--label` / `--milestone` filters as needed. List cheap, then read the two or three bodies you actually work on: a listing that carries every body and comment costs tens of thousands of tokens before any work starts.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
-- **Blocking**: a ticket is unblocked when every blocker is closed. **In this repo the edge is written as a `Blocked by:` line at the top of the child body** — read it there first; #473–#515 encode every edge that way. GitHub's **native issue dependencies** are the UI-visible form: add one with `gh issue create --blocked-by <n>,<n> ...` or `gh issue edit <child> --add-blocked-by <blocker>` (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). Where neither exists, the ticket has no blockers.
-- **Count open blockers**: when an edge is native, `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` counts it (open blockers only; 0 means startable), and `gh issue view <n> --json blockedBy --jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'` lists it. **Native edges report `0` for prose edges**, so a repo whose tickets use `Blocked by:` lines gets a false all-clear from both — check one known-blocked ticket before trusting either.
-- **Frontier**: the tickets whose blockers are all closed and nobody has claimed. One pass over prose edges, no per-issue calls:
-  `gh issue list --state open --json number,title,body --jq '.[] | select((.body | test("Blocked by") | not)) | "#\(.number) \(.title)"'`
-  then subtract the ones you already know are blocked, and drop epics (`--search '-label:epic'`).
+- **Blocking**: a ticket is unblocked when every blocker is closed. The edge is a **native GitHub issue dependency**, the only form this repo writes: `gh issue create --blocked-by <n>,<n> ...`, or `gh issue edit <child> --add-blocked-by <blocker>,<blocker>` afterwards. A ticket with no native dependency has no blockers. Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). A `Blocked by:` line in the body is invisible to every query below, so the body carries the acceptance criteria and nothing else; #473–#515 were migrated, and none are left in prose.
+- **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary` returns `{blocked_by, total_blocked_by}`: `blocked_by` counts the **open** blockers (0 means startable), `total_blocked_by` includes the closed ones.
+- **Frontier**: the tickets whose blockers are all closed and nobody has claimed, in one call:
+  ```bash
+  gh api --paginate 'repos/<owner>/<repo>/issues?state=open&per_page=100' \
+    --jq '.[] | select(.pull_request == null and .issue_dependencies_summary.blocked_by == 0)
+          | select(([.labels[].name] | index("epic")) | not)
+          | "#\(.number) \(.title)"'
+  ```
+  Confirmed working on this repo: three tickets, one per open milestone.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
@@ -36,6 +41,7 @@ When set to `yes`, PRs run through the same labels and states as issues, using t
 - **Read a PR**: `gh pr view <number>`, then `gh pr view <number> --comments` (off a TTY, `--comments` prints only the comments, not the body), and `gh pr diff <number>` for the diff.
 - **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
+- **Wait for a review or a merge** without polling: `gh event listen --resource <pr-url> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 30m` prints the next event and exits (status 8 on timeout). A `gh pr view` polling loop spends one call per tick and learns nothing new.
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
@@ -60,6 +66,6 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
 - **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: see **Blocking** under Conventions.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (see **Count open blockers**, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
+- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (see **Count open blockers**) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
