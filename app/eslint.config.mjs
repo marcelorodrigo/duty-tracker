@@ -92,6 +92,7 @@ export default defineConfig([
     files: [
       'src/main/**/*.ts',
       'src/preload/**/*.ts',
+      'scripts/**/*.mjs',
       '*.config.mts?',
       '.dependency-cruiser.cjs',
       'test/main/**/*.ts'

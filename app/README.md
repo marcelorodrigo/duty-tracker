@@ -14,14 +14,21 @@ Run from `app/`.
 ```bash
 pnpm install         # also fetches the Electron binary (~120 MB)
 pnpm dev             # window over app://, HMR from the Vite dev server
-pnpm build           # out/{main,preload,renderer}
+pnpm verify          # the gate: lint → arch → build → typecheck → test --run → parity
+pnpm build           # out/{main,preload,renderer}; also generates components.d.ts
 pnpm typecheck       # main + preload (tsc) and renderer (vue-tsc)
 pnpm lint            # eslint, including the "no Node in the renderer" rule
 pnpm arch            # dependency-cruiser layer rules
 pnpm test            # both vitest projects (watch; add --run for one shot)
 pnpm test:main       # node environment
 pnpm test:renderer   # happy-dom
+pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 ```
+
+`pnpm verify` is the same sequence `app-ci.yml` runs, in the same order, so a green local run and a
+green CI run mean the same thing. The build comes before the typecheck because it generates
+`components.d.ts`; the parity probe is last because it needs a JDK, which CI does not install — there
+it reports that it skipped.
 
 To open the built bundle the way `pnpm dev` opens the dev one:
 
@@ -208,6 +215,15 @@ bites). These pieces arrived with #488 and every use case sits on them.
   that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
   `INTERNAL`.
+
+### The parity probe
+
+`pnpm parity` runs `scripts/parity/RoundingProbe.java` under the local JDK, compares every
+standby-path `double` it emits with `money.ts`'s rounding, and fails on the first disagreement —
+12,959 values today, every handover hour and minute plus every within-day elapsed time. The golden
+fixtures cannot cover this: none of them produces a value that is inexactly representable in binary.
+The probe skips rather than fails when no JDK is on `PATH`, the way the backend's Dockerless tests
+skip, because without Java there is nothing to prove.
 
 ## The IPC spine
 
