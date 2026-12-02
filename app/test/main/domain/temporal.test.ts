@@ -12,9 +12,11 @@ import {
 import {
   compareLocalDateTimes,
   formatLocalDateTime,
+  isSameLocalDateTime,
   parseLocalDateTime
 } from '../../../src/main/domain/local-date-time'
 import {
+  compareLocalTimes,
   formatLocalTime,
   hoursAsDouble,
   minutesOfDay,
@@ -105,6 +107,23 @@ describe('local times', () => {
     // `hour + minute / 60.0`, the exact double Java produced.
     expect(hoursAsDouble(parseLocalTime('17:20:00'))).toBe(17 + 20 / 60)
   })
+
+  it('compares fractional seconds by value, at the nanosecond precision Java compares them', () => {
+    expect(compareLocalTimes(parseLocalTime('09:00:00.5'), parseLocalTime('09:00:00.50'))).toBe(0)
+    expect(compareLocalTimes(parseLocalTime('09:00:00'), parseLocalTime('09:00:00.0'))).toBe(0)
+    expect(compareLocalTimes(parseLocalTime('09:00:00.500'), parseLocalTime('09:00:00.5'))).toBe(0)
+    expect(
+      compareLocalTimes(parseLocalTime('09:00:00.5'), parseLocalTime('09:00:00.51'))
+    ).toBeLessThan(0)
+    expect(
+      compareLocalTimes(parseLocalTime('09:00:00.51'), parseLocalTime('09:00:00.5'))
+    ).toBeGreaterThan(0)
+  })
+
+  it('keeps each fraction as written, so comparing by value never rewrites the stored text', () => {
+    expect(formatLocalTime(parseLocalTime('09:00:00.5'))).toBe('09:00:00.5')
+    expect(formatLocalTime(parseLocalTime('09:00:00.50'))).toBe('09:00:00.50')
+  })
 })
 
 describe('local date-times', () => {
@@ -133,5 +152,20 @@ describe('local date-times', () => {
     expect(
       compareLocalDateTimes(parseLocalDateTime('2026-10-25T02:30'), parseLocalDateTime('2026-12-01T00:00'))
     ).toBeLessThan(0)
+  })
+
+  it('treats one value written with two precisions as the same date-time', () => {
+    expect(
+      isSameLocalDateTime(
+        parseLocalDateTime('2026-12-01T15:36:37.5'),
+        parseLocalDateTime('2026-12-01T15:36:37.50')
+      )
+    ).toBe(true)
+    expect(
+      isSameLocalDateTime(
+        parseLocalDateTime('2026-12-01T15:36:00'),
+        parseLocalDateTime('2026-12-01T15:36:00.0')
+      )
+    ).toBe(true)
   })
 })

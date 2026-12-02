@@ -14,6 +14,9 @@ export interface LocalTime {
   readonly fraction: string
 }
 
+/** Java's `LocalTime` holds nanoseconds, so a fraction never has more than nine digits. */
+const NANOSECOND_DIGITS = 9
+
 /** Builds a time of day, rejecting `24:00` and `09:60` rather than normalising them. */
 export function localTime(
   hour: number,
@@ -71,14 +74,25 @@ export function hoursAsDouble(time: LocalTime): number {
   return time.hour + time.minute / 60.0
 }
 
-/** `LocalTime.compareTo`. */
+/**
+ * `LocalTime.compareTo`. The fraction is compared at the precision Java compares it — nanoseconds —
+ * because Java stores seconds and nanos, so `.5`, `.50` and `.500000000` are one value. The digits
+ * are kept as written for formatting, so they are padded here instead of normalised.
+ */
 export function compareLocalTimes(left: LocalTime, right: LocalTime): number {
   return (
     left.hour - right.hour ||
     left.minute - right.minute ||
     left.second - right.second ||
-    left.fraction.localeCompare(right.fraction)
+    compareFractions(left.fraction, right.fraction)
   )
+}
+
+function compareFractions(left: string, right: string): number {
+  const paddedLeft = left.padEnd(NANOSECOND_DIGITS, '0')
+  const paddedRight = right.padEnd(NANOSECOND_DIGITS, '0')
+
+  return paddedLeft < paddedRight ? -1 : paddedLeft > paddedRight ? 1 : 0
 }
 
 function pad(value: number): string {
