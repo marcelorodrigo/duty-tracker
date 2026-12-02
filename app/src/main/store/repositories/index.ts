@@ -1,0 +1,33 @@
+import type { Database } from '../database'
+import {
+  createCompensationRateRepository,
+  type CompensationRateRepository
+} from './compensation-rate'
+import { createEngineerProfileRepository, type EngineerProfileRepository } from './engineer-profile'
+import { createHolidayRepository, type HolidayRepository } from './holiday'
+import { createIncidentRepository, type IncidentRepository } from './incident'
+import { createOnCallPeriodRepository, type OnCallPeriodRepository } from './on-call-period'
+
+export interface Repositories {
+  readonly profile: EngineerProfileRepository
+  readonly rates: CompensationRateRepository
+  readonly periods: OnCallPeriodRepository
+  readonly holidays: HolidayRepository
+  readonly incidents: IncidentRepository
+}
+
+export function createRepositories(database: Database): Repositories {
+  return {
+    profile: createEngineerProfileRepository(database),
+    rates: createCompensationRateRepository(database),
+    periods: createOnCallPeriodRepository(database),
+    holidays: createHolidayRepository(database),
+    incidents: createIncidentRepository(database)
+  }
+}
+
+export type { CompensationRateRepository } from './compensation-rate'
+export type { EngineerProfileRepository } from './engineer-profile'
+export type { HolidayRepository } from './holiday'
+export type { IncidentRepository } from './incident'
+export type { OnCallPeriodRepository } from './on-call-period'

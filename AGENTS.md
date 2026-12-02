@@ -134,7 +134,7 @@ pnpm test            # both vitest projects (watch mode; use `pnpm test --run` f
 
 ### Layout and rules
 
-`src/{main,preload,renderer}`; `src/main/platform/` is the only place Electron is imported and `src/main/index.ts` only calls `start()`. `src/main/{domain,usecase,store,ipc}` arrive with #486/#487.
+`src/{main,preload,renderer}`; `src/main/platform/` is the only place Electron is imported and `src/main/index.ts` only calls `start()`. `src/main/store/` holds SQLite: `database.ts` is the seam (`prepare`, `run`, `all`, `get`, `exec`, `transaction`), `sqlite.ts` its only implementation, `migrations/` the ported V1 schema and V2 seed applied by a `PRAGMA user_version` runner (one transaction, `.db` copied first), and `repositories/` one per table. Every stored value is `TEXT`: exact decimals at their stored scale, `HH:MM:SS`, `YYYY-MM-DD`, Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`. `src/main/{domain,usecase,ipc}` arrive with later tickets.
 
 - `.dependency-cruiser.cjs` enforces the three layer rules from the decision record (#473): domain/usecase may not import store/platform/electron (subpaths like `electron/main` included); only store may import `node:sqlite`; only platform may import `electron`. `pnpm arch` fails on a violation, and `test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/` to prove each rule bites.
 - The renderer loads over a privileged `app://` scheme, never `file://`, in dev and production alike; the CSP is a header set by the same protocol handler.
@@ -147,10 +147,12 @@ pnpm test            # both vitest projects (watch mode; use `pnpm test --run` f
 
 | Project | Location | Environment |
 |---|---|---|
-| `main` | `test/main/*.{test,spec}.ts` | node |
-| `renderer` | `test/renderer/*.{test,spec}.ts` | happy-dom |
+| `main` | `test/main/**/*.{test,spec}.ts` | node |
+| `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-`test/fixtures/` holds inputs (the dependency-cruiser violation tree), not test code.
+`test/fixtures/` holds inputs (the dependency-cruiser violation tree), not test code. The store tests
+under `test/main/store/` open a real `.db` file in a temporary directory (`temp-store.ts`), because
+WAL, the pre-migration copy and surviving a reopen do not exist in `:memory:`.
 
 ---
 

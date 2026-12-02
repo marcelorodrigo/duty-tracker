@@ -1,8 +1,9 @@
 # Duty Tracker desktop app
 
 The Electron application that replaces the Spring Boot + PostgreSQL + Docker stack. Today it is the
-skeleton: a hardened window that renders Vue over `app://`. The store and the IPC spine arrive in
-#486 and #487; see the epic (#475) and the decision record (#473).
+skeleton and the store: a hardened window that renders Vue over `app://`, on top of a local SQLite
+database that carries the ported Java schema and its seed. The IPC spine arrives in #487; see the
+epic (#475) and the decision record (#473).
 
 ## Commands
 
@@ -32,22 +33,62 @@ pnpm build && npx electron .
 src/
 ├── main/
 │   ├── index.ts            # composition root: calls start()
-│   └── platform/           # the only place Electron is imported
-│       ├── app.ts          # single-instance lock, lifecycle, second-instance focus
-│       ├── window.ts       # BrowserWindow + its webPreferences
-│       ├── security.ts     # window-open, will-navigate and webview guards
-│       ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
-│       ├── protocol-rules.ts   # pure: path containment, CSP string
-│       ├── navigation-policy.ts # pure: internal vs external URLs
-│       └── permissions.ts  # denies every renderer permission request
+│   ├── platform/           # the only place Electron is imported
+│   │   ├── app.ts          # single-instance lock, lifecycle, second-instance focus
+│   │   ├── window.ts       # BrowserWindow + its webPreferences
+│   │   ├── security.ts     # window-open, will-navigate and webview guards
+│   │   ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
+│   │   ├── protocol-rules.ts   # pure: path containment, CSP string
+│   │   ├── navigation-policy.ts # pure: internal vs external URLs
+│   │   └── permissions.ts  # denies every renderer permission request
+│   └── store/              # the only place the SQLite driver is imported
+│       ├── index.ts        # openStore({ file }): migrations, then the repositories
+│       ├── database.ts     # the seam: prepare, run, all, get, exec, transaction
+│       ├── sqlite.ts       # the one implementation, over node:sqlite
+│       ├── migrations.ts   # user_version runner + the list of migrations
+│       ├── backup.ts       # copies the .db (after a WAL checkpoint) before migrating
+│       ├── migrations/     # 001-schema.sql, 002-seed.sql
+│       └── repositories/   # one per table in records.ts: profile, rates, periods, holidays, incidents
 ├── preload/index.ts        # contextBridge; empty and frozen until #487
 └── renderer/
     ├── index.html
     └── src/{main.ts,router.ts,App.vue,pages,assets/css}
 ```
 
-`src/main/domain/`, `usecase/`, `store/` and `ipc/` appear with #486 and #487. The dependency rules
-already cover them, and `test/main/architecture.test.ts` proves that.
+`src/main/domain/`, `usecase/` and `ipc/` appear with the later tickets. The dependency rules already
+cover them, and `test/main/architecture.test.ts` proves that.
+
+## The store
+
+SQLite, one file, opened through `openStore({ file })`. The caller chooses the path — the platform
+layer will pass `app.getPath('userData')/duty-tracker.db` once the IPC spine opens it (#487) — and the
+store decides what is in it.
+
+- **The seam.** `Database` has `prepare`, `run`, `all`, `get`, `exec` and `transaction`. `sqlite.ts`
+  is the only module in the app that imports `node:sqlite`, and dependency-cruiser enforces it, so
+  swapping the driver is one file.
+- **Pragmas.** `journal_mode = WAL` and `foreign_keys = ON` are set on the connection as it opens.
+  Foreign keys are off by default in SQLite, and a cascade that is not enforced silently leaves
+  orphaned holidays and incidents behind when a period is deleted.
+- **Every value as `TEXT`.** Money and percentages keep their stored scale (`'0.06700'`), times are
+  `'HH:MM:SS'`, dates `'YYYY-MM-DD'`, timestamps Europe/Amsterdam wall-clock `'YYYY-MM-DDTHH:MM'`.
+  There is no `REAL` column and no `created_at DEFAULT`: SQLite's `now()` is UTC, so the caller
+  writes the business clock's value instead. The seed writes the epoch, because a seeded row is not
+  a user action and a UTC "now" would be a wrong instant rather than an honest placeholder.
+- **Migrations.** `001-schema.sql` is the Java V1 schema plus V3's column; `002-seed.sql` is V2. The
+  runner applies everything above the file's `PRAGMA user_version` in a single transaction and bumps
+  the version inside it, so an upgrade lands whole or not at all. The file is copied to
+  `<file>.v<version>.bak` first, after a `wal_checkpoint(TRUNCATE)`: without the checkpoint the copy
+  can miss committed pages that are still in the WAL, so a checkpoint that reports `busy` (a reader
+  holds an older snapshot) aborts the upgrade instead of writing a stale copy. A file from a newer
+  build is refused rather than opened.
+- **The unique index.** Postgres had `UNIQUE NULLS NOT DISTINCT`; SQLite compares NULLs as different
+  values, so the index folds them to `''` — `COALESCE(overtime_day_type, ''), COALESCE(time_from, ''),
+  COALESCE(time_to, '')` — which keeps the three base rates unique against a second copy of
+  themselves.
+- **Rows stay strings.** `records.ts` describes what a table hands back; turning `'0.06700'` into
+  money or `'2026-04-27T09:00'` into an instant is the domain's job (#488), so a repository never
+  makes that decision on its own.
 
 ## Loading the renderer over `app://`
 
@@ -123,8 +164,13 @@ list and the non-zero exit status CI depends on.
 
 | Project | Location | Environment |
 |---|---|---|
-| `main` | `test/main/*.{test,spec}.ts` | node |
-| `renderer` | `test/renderer/*.{test,spec}.ts` | happy-dom |
+| `main` | `test/main/**/*.{test,spec}.ts` | node |
+| `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
 The renderer test mounts `App.vue` with the real router and Nuxt UI plugin, so a broken component or
 theme wiring fails it. `test/fixtures/` holds inputs for the architecture test, not test code.
+
+The store tests open a real `.db` file in a temporary directory (`test/main/store/temp-store.ts`),
+because WAL, the pre-migration backup and "does it survive a reopen" do not exist in `:memory:`.
+They cover the pragmas, the cascade, the CHECK constraints, the NULL-folding unique index, the seed,
+the single-transaction runner, the backup copy, the refusal of a newer file, and each repository.
