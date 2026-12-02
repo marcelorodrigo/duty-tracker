@@ -1,9 +1,10 @@
 import { mount } from '@vue/test-utils'
 import ui from '@nuxt/ui/vue-plugin'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '@/App.vue'
 import HomePage from '@/pages/HomePage.vue'
+import { installBridge, SEEDED_PROFILE } from './support/bridge'
 
 async function mountApp() {
   const router = createRouter({
@@ -16,6 +17,14 @@ async function mountApp() {
 
   return mount(App, { global: { plugins: [router, ui] } })
 }
+
+beforeEach(() => {
+  installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('App', () => {
   it('renders the home route inside the UApp shell', async () => {

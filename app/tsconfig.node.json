@@ -21,6 +21,7 @@
     "electron.vite.config.mts",
     "vitest.config.mts",
     "src/main/**/*.ts",
+    "src/contract/**/*.ts",
     "src/preload/**/*.ts",
     "test/main/**/*.ts"
   ],

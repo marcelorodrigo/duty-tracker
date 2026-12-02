@@ -1,4 +1,10 @@
 import { app, BrowserWindow } from 'electron'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { registerOperations } from '../ipc'
+import { createHandlers } from '../ipc/handlers'
+import { openStore } from '../store'
+import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
 import { createMainWindow } from './window'
@@ -30,8 +36,21 @@ export function start(): void {
   void app.whenReady().then(() => {
     denyPermissions()
     registerAppProtocol()
+
+    const store = openStore({ file: join(userDataDirectory(), 'duty-tracker.db') })
+
+    app.once('will-quit', () => store.close())
+    registerOperations(electronRegistrar(), createHandlers(store))
     createMainWindow()
   })
+}
+
+/** Electron hands out the userData path before the directory exists, and SQLite will not create it. */
+function userDataDirectory(): string {
+  const directory = app.getPath('userData')
+  mkdirSync(directory, { recursive: true })
+
+  return directory
 }
 
 function focusExistingWindow(): void {
