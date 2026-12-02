@@ -28,6 +28,46 @@ To open the built bundle the way `pnpm dev` opens the dev one:
 pnpm build && npx electron .
 ```
 
+## Verifying the app by hand
+
+CI runs the tests, the linters, the architecture rules and the build, and none of them opens a window.
+A ticket whose definition of done is "the window renders", "the profile comes back over IPC" or "the
+screen shows the earnings" is proven by driving the real app. #509 turns this recipe into a Playwright
+smoke test; until then, run it by hand.
+
+Give the launch a throwaway profile and a debug port, so the run leaves nothing behind and the page is
+readable from the outside:
+
+```bash
+TMP=$(mktemp -d)
+pnpm build && npx electron . --user-data-dir="$TMP" --remote-debugging-port=9222 &
+curl -s http://127.0.0.1:9222/json/list   # url, title and webSocketDebuggerUrl of the page
+```
+
+`--user-data-dir` moves `app.getPath('userData')` with it, so `$TMP/duty-tracker.db` is the store this
+launch created. Two readers answer everything a DoD asks: the page over the debug port, and the file
+through `node:sqlite`.
+
+```js
+// the page: every IPC-visible fact, including the channel's own validation
+const [page] = await (await fetch('http://127.0.0.1:9222/json/list')).json()
+const ws = new WebSocket(page.webSocketDebuggerUrl)          // Node 26 has a global WebSocket
+await new Promise((open) => ws.addEventListener('open', open))
+ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: {
+  expression: 'window.dutyTracker.profile.get()', awaitPromise: true, returnByValue: true } }))
+ws.addEventListener('message', (event) => {
+  console.log(JSON.stringify(JSON.parse(event.data).result.result.value)); process.exit(0) })
+```
+
+```js
+// the store: what the migrations actually wrote, read-only while the app holds it in WAL
+const db = new DatabaseSync(process.argv[1], { readOnly: true })
+db.prepare('select rate_category, count(*) c from compensation_rate group by 1').all()
+```
+
+A launch that renders is not the same claim as a launch that seeds: read both, and paste the output into
+the epic when you close it. The definition of done is the one gate no CI job can see.
+
 ## Layout
 
 ```
