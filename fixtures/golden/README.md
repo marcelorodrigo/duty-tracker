@@ -2,9 +2,10 @@
 
 The parity oracle for the desktop port. Once the Java tree is deleted there is no other source of
 truth for the compensation rules, so every rule the port must reproduce is captured here as input
-plus the exact response the Java build produced, and
+plus the exact response the Java build produced,
 [`GoldenOracleTest`](../../backend/src/test/java/com/github/marcelorodrigo/dutytracker/golden/GoldenOracleTest.java)
-replays each one against the real HTTP API on a real PostgreSQL.
+replays each one against the real HTTP API on a real PostgreSQL, and the port replays the ones its
+operations cover (`app/test/main/golden/`).
 
 The goldens describe the code of the final Java release. `backend/src/main` is unchanged since the
 `java-1.0.0` tag (`git diff java-1.0.0 HEAD -- backend/src/main` is empty), so these responses are
@@ -48,7 +49,12 @@ build produced.
   values are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the
   same bytes.
 - Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
-  depends on when the suite runs.
+  depends on when the suite runs. The pinned instant is a whole minute, because the port keeps
+  timestamps to the minute (`app/src/main/domain/clock.ts`) while the Java API wrote seconds: a
+  fixture whose `createdAt` carried seconds would disagree with the port for a reason that has
+  nothing to do with the rule under test. `@CreatedDate` is Spring Data auditing, which reads its own
+  clock rather than the injected one, so the harness pins that too — otherwise `createdAt` would be
+  the moment the suite ran.
 
 ## Reference data a fixture relies on but does not contain
 
@@ -90,6 +96,13 @@ incident yields 50% for 21:00–22:00 and 75% for the two hours after, each roun
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |
 | `earnings-standby-plus-overtime` | Money: standby priced with the 160-hour factor, incident base and allowance, grand total |
 | `earnings-sunday-only-period` | A Sunday-only period: one Sunday/Holiday standby line, no incidents |
+| `period-list-default-page` | The default list page: `startDateTime DESC`, the id tie-breaker, and only the page's holidays attached |
+| `period-list-second-page-sorted-by-end-date` | An explicit `sort=endDateTime,asc` on page 1, so the page offset and the direction both have to be read |
+| `period-detail-with-holidays` | The detail body: holidays in date order, `createdAt`, and no incidents |
+| `period-list-unknown-sort-field-is-refused` | A sort field outside the whitelist is a 400 whose `detail` names the allowed fields, not a default page |
+| `period-create-overlap-is-refused` | An overlap of one hour is refused; the check is on the interval, not the dates |
+| `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated `Duration.toHours()` |
+| `period-create-ending-before-it-starts-is-refused` | The ordering check answers before the length check, with its own message |
 
 ## Regenerating
 

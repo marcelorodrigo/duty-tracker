@@ -148,6 +148,104 @@ describe('repositories', () => {
       expect(store.holidays.findByPeriodId(period.id)).toEqual([])
       expect(store.incidents.findByPeriodId(period.id)).toEqual([])
     })
+
+    it('rewrites the range and leaves the creation time alone', () => {
+      const period = store.periods.create(PERIOD)
+
+      expect(
+        store.periods.update(period.id, {
+          startDateTime: '2026-04-28T00:00',
+          endDateTime: '2026-05-05T00:00'
+        })
+      ).toBe(true)
+
+      expect(store.periods.findById(period.id)).toEqual({
+        id: period.id,
+        startDateTime: '2026-04-28T00:00',
+        endDateTime: '2026-05-05T00:00',
+        createdAt: PERIOD.createdAt
+      })
+    })
+
+    it('reports false when there is no period with that id', () => {
+      expect(
+        store.periods.update(999, { startDateTime: PERIOD.startDateTime, endDateTime: PERIOD.endDateTime })
+      ).toBe(false)
+    })
+
+    it('counts every period, not just the ones on a page', () => {
+      expect(store.periods.count()).toBe(0)
+
+      store.periods.create(PERIOD)
+      store.periods.create({
+        startDateTime: '2026-05-04T00:00',
+        endDateTime: '2026-05-11T00:00',
+        createdAt: '2026-04-20T10:00'
+      })
+
+      expect(store.periods.count()).toBe(2)
+    })
+
+    it('pages in the order it is asked for, and only that order', () => {
+      const first = store.periods.create(PERIOD)
+      const second = store.periods.create({
+        startDateTime: '2026-05-04T00:00',
+        endDateTime: '2026-05-11T00:00',
+        createdAt: '2026-04-20T10:00'
+      })
+      const third = store.periods.create({
+        startDateTime: '2026-05-11T00:00',
+        endDateTime: '2026-05-18T00:00',
+        createdAt: '2026-04-20T10:00'
+      })
+
+      // Every createdAt is the same, so only the tie-breaker can order these rows.
+      const page = store.periods.findPage({
+        limit: 2,
+        offset: 0,
+        sorts: [
+          { field: 'createdAt', direction: 'DESC' },
+          { field: 'id', direction: 'ASC' }
+        ]
+      })
+
+      expect(page.map((period) => period.id)).toEqual([first.id, second.id])
+
+      const rest = store.periods.findPage({
+        limit: 2,
+        offset: 2,
+        sorts: [{ field: 'startDateTime', direction: 'ASC' }]
+      })
+
+      expect(rest.map((period) => period.id)).toEqual([third.id])
+    })
+
+    it('refuses a sort field it has no column for, rather than interpolating it', () => {
+      expect(() =>
+        store.periods.findPage({
+          limit: 20,
+          offset: 0,
+          sorts: [{ field: 'id; DROP TABLE on_call_period', direction: 'ASC' }]
+        })
+      ).toThrow(/cannot sort on id; DROP TABLE on_call_period/)
+    })
+
+    it('treats periods that only touch at the boundary as not overlapping', () => {
+      const period = store.periods.create(PERIOD)
+
+      expect(
+        store.periods.existsOverlapping(PERIOD.endDateTime, '2026-05-11T00:00', null)
+      ).toBe(false)
+      expect(
+        store.periods.existsOverlapping('2026-04-20T00:00', PERIOD.startDateTime, null)
+      ).toBe(false)
+      expect(store.periods.existsOverlapping('2026-04-27T00:00', '2026-04-27T01:00', null)).toBe(
+        true
+      )
+      expect(
+        store.periods.existsOverlapping('2026-04-20T00:00', '2026-05-11T00:00', period.id)
+      ).toBe(false)
+    })
   })
 
   describe('holidays', () => {
@@ -171,6 +269,39 @@ describe('repositories', () => {
       expect(() =>
         store.holidays.create({ onCallPeriodId: period.id, name: 'Koningsdag again', date: '2026-04-27' })
       ).toThrow(/UNIQUE constraint failed/)
+    })
+
+    it('reads the holidays of several periods in one query', () => {
+      const first = store.periods.create(PERIOD)
+      const second = store.periods.create({
+        startDateTime: '2026-05-04T00:00',
+        endDateTime: '2026-05-11T00:00',
+        createdAt: '2026-04-20T10:00'
+      })
+
+      store.holidays.create({ onCallPeriodId: first.id, name: 'Koningsdag', date: '2026-04-27' })
+      store.holidays.create({ onCallPeriodId: second.id, name: 'Bevrijdingsdag', date: '2026-05-05' })
+
+      expect(store.holidays.findByPeriodIds([first.id, second.id])).toEqual([
+        expect.objectContaining({ onCallPeriodId: first.id, date: '2026-04-27' }),
+        expect.objectContaining({ onCallPeriodId: second.id, date: '2026-05-05' })
+      ])
+      expect(store.holidays.findByPeriodIds([])).toEqual([])
+    })
+
+    it('drops the holidays outside the range an update leaves behind', () => {
+      const period = store.periods.create(PERIOD)
+
+      store.holidays.create({ onCallPeriodId: period.id, name: 'Before', date: '2026-04-26' })
+      store.holidays.create({ onCallPeriodId: period.id, name: 'First day', date: '2026-04-27' })
+      store.holidays.create({ onCallPeriodId: period.id, name: 'After', date: '2026-05-05' })
+
+      // Both ends are inclusive: a holiday on the first or the last day of the range survives.
+      store.holidays.deleteOutOfRange(period.id, '2026-04-27', '2026-05-04')
+
+      expect(store.holidays.findByPeriodId(period.id).map((holiday) => holiday.name)).toEqual([
+        'First day'
+      ])
     })
 
     it('replaces the whole set for a period', () => {

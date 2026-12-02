@@ -62,3 +62,9 @@ Wrong folder = not picked up by the intended project. `test/fixtures/` holds inp
 The store tests under `test/main/store/` open a real `.db` file in a temporary directory
 (`temp-store.ts`), because WAL, the pre-migration copy and surviving a reopen do not exist in
 `:memory:`.
+
+`test/main/golden/` is the one suite that reads outside `app/`: it replays the committed parity
+fixtures from `../../fixtures/golden/` through the real store, use cases and operations, so the
+port's answer is compared with the one the Java build produced. The read is legitimate because the
+fixtures outlive the Java tree (`CODING_STANDARDS.md`, "What a sub-project may read from outside
+itself"), and `app-ci.yml` is path-filtered on `fixtures/**` so a fixture change runs this suite.

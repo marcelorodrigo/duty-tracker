@@ -5,4 +5,11 @@ import type { OperationName } from './operations'
  * schemas (and with them zod), so the list is written out here and `operations.test.ts` fails the
  * moment it and `operations` disagree.
  */
-export const operationNames = ['profile:get'] as const satisfies readonly OperationName[]
+export const operationNames = [
+  'profile:get',
+  'onCallPeriods:list',
+  'onCallPeriods:get',
+  'onCallPeriods:create',
+  'onCallPeriods:update',
+  'onCallPeriods:delete'
+] as const satisfies readonly OperationName[]

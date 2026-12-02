@@ -4,8 +4,8 @@ The Electron application that replaces the Spring Boot + PostgreSQL + Docker sta
 shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
 only through named, validated operations. The domain core — money, clock, temporal value objects and
-the Java error set — arrived with #488; the aggregates and use cases follow with #489–#498. See the
-epic (#475) and the decision record (#473).
+the Java error set — arrived with #488, and the on-call period's five operations with #491; the rest
+of the use cases follow with #489–#498. See the epics (#475, #476) and the decision record (#473).
 
 ## Commands
 
@@ -141,7 +141,9 @@ src/
 ├── contract/               # the shared language; imports neither Electron nor Node
 │   ├── operations.ts       # one entry per operation: channel name + Zod input + Zod output
 │   ├── names.ts            # the channel list the preload builds its bridge from
+│   ├── values.ts           # the stored text formats every schema shares (decimal, time, date)
 │   ├── profile.ts          # the engineer-profile schema and the day-of-week names
+│   ├── on-call-period.ts   # the period, its holidays, one page of them, and the list query
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -150,13 +152,17 @@ src/
 │   │   ├── index.ts        # registerOperations: one listener per declared operation
 │   │   └── handlers.ts     # the operations this build answers, wired to their use cases
 │   ├── usecase/            # the business operations; no store, no Electron
-│   │   └── get-profile.ts  # profile:get (#487); create/update/delete follow in #489
+│   │   ├── get-profile.ts  # profile:get (#487); create/update/delete follow in #489
+│   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
+│   │   └── on-call-period/ # the five period operations (#491): create, get, list, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
 │   │   ├── local-date.ts   # LocalDate: 'YYYY-MM-DD', civil-day arithmetic, day of week
 │   │   ├── local-time.ts   # LocalTime: 'HH:MM[:SS[.fff]]', toMinutes/toHours as Java had them
 │   │   ├── local-date-time.ts  # LocalDateTime: the Amsterdam wall-clock text every column holds
+│   │   ├── api-timestamp.ts   # the same value in the API's text: the seconds Java wrote
+│   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
 │   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
@@ -202,15 +208,19 @@ bites). These pieces arrived with #488 and every use case sits on them.
   through that string, so a handover at 09:10 rounds to `14.8333` for the same reason Java did.
 - **The clock.** `Clock` answers `now()` (`LocalDateTime`, to the minute, which is the store's
   precision), `today()` and `nowInstant()`, always in `Europe/Amsterdam`; `fixedClock` freezes it in
-  tests. The composition root injects it into the use cases that read time, starting with the writes
-  in #489. Nothing else in `src/` may call `new Date()` or `Date.now()` — `eslint.config.mjs` fails
-  the build on it, with `clock.ts` as the one exception.
+  tests. The composition root injects it into the use cases that read time, which is why `createHandlers`
+  takes the clock as an argument rather than defaulting it. Nothing else in `src/` may call `new Date()`
+  or `Date.now()` — `eslint.config.mjs` fails the build on it, with `clock.ts` as the one exception.
 - **Temporal values.** `LocalDate`, `LocalTime` and `LocalDateTime` are the stored strings with a
   parser and a formatter; they never become an instant. `addDays` and `daysBetween` walk the civil
   calendar with integer arithmetic, so the March day that lasts 23 real hours and the October day
   that lasts 25 are both whole compensation days, exactly as Java's `LocalDate` treated them. The
   sub-minute part of a timestamp (`…T15:36:37.527185`, which the legacy export carries) is preserved
   rather than truncated.
+- **Two forms of one timestamp.** The store keeps a minute (`'2025-12-15T14:00'`) and the operations
+  answer what the Java API answered, seconds included (`'2025-12-15T14:00:00'`), because the golden
+  fixtures compare that text. `domain/api-timestamp.ts` is the only place that bridges them, and every
+  operation that echoes a timestamp formats through it.
 - **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
   that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
@@ -224,6 +234,19 @@ standby-path `double` it emits with `money.ts`'s rounding, and fails on the firs
 fixtures cannot cover this: none of them produces a value that is inexactly representable in binary.
 The probe skips rather than fails when no JDK is on `PATH`, the way the backend's Dockerless tests
 skip, because without Java there is nothing to prove.
+
+### The golden fixtures
+
+`test/main/golden/` replays the fixtures in `../fixtures/golden/` — the responses the Java build
+produced, committed at the repository root because they outlive it — through the real store, use
+cases, schemas and envelope, and compares the answer field for field. That directory is the one place
+`app/` reads outside itself; `app/AGENTS.md` says why that is legitimate and `app-ci.yml` runs on
+`fixtures/**` because of it.
+
+What the replay proves is the boundary, not the calculation: the list and detail bodies of #491, the
+timestamps, the holiday order, and the message each refusal carries. A fixture whose request this
+replay does not route fails loudly rather than passing quietly, and a test asserts that every
+`period-*.json` file is in the case table — a fixture nobody replays is not an oracle.
 
 ## The IPC spine
 
@@ -250,6 +273,13 @@ all.
 - **The bridge.** `src/preload/bridge.ts` builds one method per entry in `operationNames`, then
   freezes the object. The list is written out separately so the preload does not ship Zod, and a test
   fails the moment it and `operations` disagree.
+- **What this build answers.** `profile:get` (#487) and the five on-call period operations (#491):
+  `onCallPeriods:list`, `get`, `create`, `update`, `delete`. Pagination is the Java
+  `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as
+  `field`, `-field`, `field,asc|desc` or several joined with `;`, and `id ASC` appended as the
+  tie-breaker unless the query sorts by id. A sort field outside the whitelist answers
+  `INVALID_PAGINATION` with the Java message; it is never ignored. `delete` answers with no data,
+  the way the Java endpoint answered 204.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
