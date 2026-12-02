@@ -34,23 +34,8 @@ jobs:
         working-directory: app
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
+      # One command for the gate: `pnpm verify` is the same sequence a local run uses. The parity
+      # probe in it needs a JDK, so here it reports that it skipped.
+      - name: Verify
         working-directory: app
-        run: pnpm lint
-
-      - name: Architecture rules
-        working-directory: app
-        run: pnpm arch
-
-      # The build generates `components.d.ts`, which the renderer typecheck reads.
-      - name: Build
-        working-directory: app
-        run: pnpm build
-
-      - name: Typecheck
-        working-directory: app
-        run: pnpm typecheck
-
-      - name: Test
-        working-directory: app
-        run: pnpm test --run
+        run: pnpm verify

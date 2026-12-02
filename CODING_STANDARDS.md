@@ -2,7 +2,8 @@
 
 Rules a review enforces that no linter can decide. Anything mechanical — formatting, imports,
 architecture rules, test wiring, commit format — is already a check, and the check wins over this
-file. See `AGENTS.md` for the build and layout facts these rules assume.
+file. See the root `AGENTS.md` and the sub-project's own `AGENTS.md` for the build and layout facts
+these rules assume.
 
 ## Where a test lives
 
@@ -58,3 +59,24 @@ tag — see [`docs/releases/README.md`](../docs/releases/README.md).
 A comment explains a decision the code cannot: a phase binding that differs from the default, a
 platform list that exists because of who runs the image, a unique index that reproduces a Postgres
 behaviour. If the code says it, delete the comment.
+
+## Porting the Java domain
+
+The desktop app reproduces the Java build's numbers, so a review of `app/` asks three questions no
+linter can answer.
+
+- **Same expression, same number.** A ported calculation keeps Java's order of operations,
+  including its `double` arithmetic, and names the class and method it came from in a comment. A
+  reordered `preWork + postWork`, a division moved before a subtraction, or an early trip through
+  `Decimal` is a different number at scale 4, so it is a defect even when it reads more clearly.
+- **Compare the value, not the spelling.** A value object may keep text verbatim so a stored value
+  round-trips byte for byte, but its equality and ordering compare the value: `09:00:00.5`,
+  `09:00:00.50` and `09:00:00.500000000` are one time, as Java's nanosecond `LocalTime` has it. The
+  test names that equivalence, because a comparison by spelling passes every single-spelling test.
+- **Mirror the error set, and record the omissions.** One domain error per Java exception, each with
+  its `ErrorCode`; where an exception went with a removed feature, the class file says so (the
+  holiday-suggestion exception is the one omission, per #473). A new code with no Java counterpart
+  is a decision, not a convenience. `ERROR_CODES` and `errors.test.ts` hold the two sides equal.
+
+When a claim is "this matches Java", the evidence is a runnable probe or a fixture, not a reading of
+both sources: `pnpm parity` in `app/` is the one for the decimal path (`app/README.md`).
