@@ -22,7 +22,9 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),
-    'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays),
+    // The update writes a range and prunes the holidays it no longer covers, so the use case gets the
+    // store's transaction: the two land together or not at all.
+    'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays, store.database),
     'onCallPeriods:delete': deleteOnCallPeriod(store.periods)
   }
 }

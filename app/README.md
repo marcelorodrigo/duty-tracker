@@ -221,6 +221,10 @@ bites). These pieces arrived with #488 and every use case sits on them.
   answer what the Java API answered, seconds included (`'2025-12-15T14:00:00'`), because the golden
   fixtures compare that text. `domain/api-timestamp.ts` is the only place that bridges them, and every
   operation that echoes a timestamp formats through it.
+- **The contract checks values, not just shapes.** `contract/values.ts` refuses `'2026-02-30T10:00'` and
+  `'2025-12-01T25:00'` in the schema, so a form gets `VALIDATION_FAILED` with the field path instead of
+  a `RangeError` the boundary can only answer as `INTERNAL`. The leap-year rule is restated there: the
+  renderer compiles against `contract/` and must not pull `src/main/domain` into its program.
 - **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
   that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
@@ -279,7 +283,8 @@ all.
   `field`, `-field`, `field,asc|desc` or several joined with `;`, and `id ASC` appended as the
   tie-breaker unless the query sorts by id. A sort field outside the whitelist answers
   `INVALID_PAGINATION` with the Java message; it is never ignored. `delete` answers with no data,
-  the way the Java endpoint answered 204.
+  the way the Java endpoint answered 204, and `update` runs its save and the holiday prune in one
+  transaction — what Java's `@Transactional` bought — so a failure between them leaves neither.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.

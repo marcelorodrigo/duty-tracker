@@ -120,6 +120,24 @@ describe('the onCallPeriods operations', () => {
       })
     })
 
+    it('refuses a date the calendar does not have, in the schema, with the field path', async () => {
+      // '2026-02-30' has the shape of a timestamp and names a day that never existed. Reaching the
+      // parser would throw a RangeError, which the boundary can only answer as INTERNAL.
+      await expect(
+        invoke('onCallPeriods:create', {
+          startDateTime: '2026-02-30T10:00',
+          endDateTime: '2026-03-02T10:00'
+        })
+      ).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: expect.any(String),
+          details: [{ field: 'startDateTime', message: expect.any(String) }]
+        }
+      })
+    })
+
     it('refuses a payload whose timestamps are not the store’s form', async () => {
       await expect(
         invoke('onCallPeriods:create', { startDateTime: '2025-12-01', endDateTime: '2025-12-08' })

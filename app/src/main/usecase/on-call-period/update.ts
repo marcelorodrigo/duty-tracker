@@ -24,6 +24,11 @@ export interface UpdateHolidayStore {
   deleteOutOfRange(periodId: number, startDate: string, endDate: string): void
 }
 
+/** What the store's `transaction` (§`main/store/database.ts`) offers a use case that needs one. */
+export interface TransactionRunner {
+  transaction<Result>(work: () => Result): Result
+}
+
 /**
  * `UpdateOnCallPeriodUseCase` (#491).
  *
@@ -33,11 +38,15 @@ export interface UpdateHolidayStore {
  * pruned after the save, in the same call, so shortening a period cannot leave a holiday stranded on a
  * day it no longer covers.
  *
- * Java wrapped the three writes in `@Transactional`; here the store is one connection and the registry
- * runs one operation at a time, so they land together without a transaction the use-case layer would
- * have to reach for.
+ * The save and the prune run inside one transaction, which is what Java's `@Transactional` bought: a
+ * failure between them would otherwise leave the new range stored and the holidays that fall outside
+ * it still attached.
  */
-export function updateOnCallPeriod(periods: PeriodUpdater, holidays: UpdateHolidayStore) {
+export function updateOnCallPeriod(
+  periods: PeriodUpdater,
+  holidays: UpdateHolidayStore,
+  transactions: TransactionRunner
+) {
   return (input: OnCallPeriodUpdate): OnCallPeriod => {
     const start = parseLocalDateTime(input.startDateTime)
     const end = parseLocalDateTime(input.endDateTime)
@@ -48,29 +57,27 @@ export function updateOnCallPeriod(periods: PeriodUpdater, holidays: UpdateHolid
       throw new OnCallPeriodOverlapError()
     }
 
-    const existing = periods.findById(input.id)
+    return transactions.transaction(() => {
+      const existing = periods.findById(input.id)
 
-    if (existing === undefined) {
-      throw new OnCallPeriodNotFoundError(input.id)
-    }
+      if (existing === undefined) {
+        throw new OnCallPeriodNotFoundError(input.id)
+      }
 
-    periods.update(existing.id, {
-      startDateTime: formatLocalDateTime(start),
-      endDateTime: formatLocalDateTime(end)
+      periods.update(existing.id, {
+        startDateTime: formatLocalDateTime(start),
+        endDateTime: formatLocalDateTime(end)
+      })
+
+      const saved = periods.findById(existing.id)
+
+      if (saved === undefined) {
+        throw new Error(`on-call period ${existing.id} is missing right after it was updated`)
+      }
+
+      holidays.deleteOutOfRange(saved.id, formatLocalDate(start.date), formatLocalDate(end.date))
+
+      return toPeriodResponse(saved, holidays.findByPeriodId(saved.id))
     })
-
-    const saved = periods.findById(existing.id)
-
-    if (saved === undefined) {
-      throw new Error(`on-call period ${existing.id} is missing right after it was updated`)
-    }
-
-    holidays.deleteOutOfRange(
-      saved.id,
-      formatLocalDate(start.date),
-      formatLocalDate(end.date)
-    )
-
-    return toPeriodResponse(saved, holidays.findByPeriodId(saved.id))
   }
 }
