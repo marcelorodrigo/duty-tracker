@@ -1,9 +1,10 @@
 # Duty Tracker desktop app
 
 The Electron application that replaces the Spring Boot + PostgreSQL + Docker stack. Today it is the
-skeleton and the store: a hardened window that renders Vue over `app://`, on top of a local SQLite
-database that carries the ported Java schema and its seed. The IPC spine arrives in #487; see the
-epic (#475) and the decision record (#473).
+shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
+local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
+only through named, validated operations. The domain arrives with #488–#498; see the epic (#475) and
+the decision record (#473).
 
 ## Commands
 
@@ -31,10 +32,22 @@ pnpm build && npx electron .
 
 ```
 src/
+├── contract/               # the shared language; imports neither Electron nor Node
+│   ├── operations.ts       # one entry per operation: channel name + Zod input + Zod output
+│   ├── names.ts            # the channel list the preload builds its bridge from
+│   ├── profile.ts          # the engineer-profile schema and the day-of-week names
+│   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
+│   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
 │   ├── index.ts            # composition root: calls start()
+│   ├── ipc/                # Electron-free: parse input, run the use case, parse output
+│   │   ├── index.ts        # registerOperations: one listener per declared operation
+│   │   └── handlers.ts     # the operations this build answers, wired to their use cases
+│   ├── usecase/            # the business operations; no store, no Electron
+│   │   └── get-profile.ts  # profile:get (#487); create/update/delete follow in #489
 │   ├── platform/           # the only place Electron is imported
-│   │   ├── app.ts          # single-instance lock, lifecycle, second-instance focus
+│   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC wiring
+│   │   ├── ipc.ts          # ipcMain.handle behind the registrar interface
 │   │   ├── window.ts       # BrowserWindow + its webPreferences
 │   │   ├── security.ts     # window-open, will-navigate and webview guards
 │   │   ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
@@ -49,20 +62,52 @@ src/
 │       ├── backup.ts       # copies the .db (after a WAL checkpoint) before migrating
 │       ├── migrations/     # 001-schema.sql, 002-seed.sql
 │       └── repositories/   # one per table in records.ts: profile, rates, periods, holidays, incidents
-├── preload/index.ts        # contextBridge; empty and frozen until #487
+├── preload/
+│   ├── index.ts            # contextBridge: exactly the declared operations, nothing else
+│   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
 └── renderer/
     ├── index.html
-    └── src/{main.ts,router.ts,App.vue,pages,assets/css}
+    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}
 ```
 
-`src/main/domain/`, `usecase/` and `ipc/` appear with the later tickets. The dependency rules already
-cover them, and `test/main/architecture.test.ts` proves that.
+`src/main/domain/` arrives with #488. The dependency rules already cover it, and
+`test/main/architecture.test.ts` proves that.
+
+## The IPC spine
+
+The renderer has one route to the main process: a named operation. There is no `ipcRenderer` and no
+`invoke(channel, payload)` in the window, so a channel the app did not declare cannot be reached at
+all.
+
+- **The contract.** One entry per operation in `src/contract/operations.ts`: the key is the channel
+  name, the value is the Zod schema of its input and of its output. The preload nests the name, so
+  `profile:get` is `window.dutyTracker.profile.get()`. The directory imports neither Electron nor
+  Node, because the renderer compiles against it; dependency-cruiser fails the build if that changes.
+- **The registry.** `registerOperations` listens on exactly the declared channel names and, per
+  call, parses the payload, runs the use case and parses the result. A channel that is not in the
+  contract gets no listener; invoking one fails the way Electron fails, with `No handler registered`.
+- **The envelope.** Every call answers `{ ok: true, data }` or
+  `{ ok: false, error: { code, message, details? } }`. Nothing thrown crosses the boundary:
+  Electron's IPC copies little more than an error's message, so a code cannot survive as a thrown
+  field. `ErrorCode` is a closed union (`VALIDATION_FAILED`, `PROFILE_MISSING`, `INTERNAL`); a use
+  case throws `AppError` to choose one, and anything else becomes `INTERNAL` with a fixed message —
+  the real error, stack and all, stays in the main process's log.
+- **Validation failures** carry `details: [{ field, message }]`, where `field` is the dotted path Zod
+  reported (`''` for the payload as a whole), so a form can point at the input that failed.
+- **The bridge.** `src/preload/bridge.ts` builds one method per entry in `operationNames`, then
+  freezes the object. The list is written out separately so the preload does not ship Zod, and a test
+  fails the moment it and `operations` disagree.
+
+Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
+`handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
 
 ## The store
 
-SQLite, one file, opened through `openStore({ file })`. The caller chooses the path — the platform
-layer will pass `app.getPath('userData')/duty-tracker.db` once the IPC spine opens it (#487) — and the
-store decides what is in it.
+SQLite, one file, opened through `openStore({ file })`. The caller chooses the path —
+`platform/app.ts` passes `app.getPath('userData')/duty-tracker.db` — and the store decides what is in
+it. If the file cannot be opened or upgraded, the app says so in a native dialog and quits, rather
+than running with no window and no message; the first-run flow that repairs or recreates a store
+instead is #504.
 
 - **The seam.** `Database` has `prepare`, `run`, `all`, `get`, `exec` and `transaction`. `sqlite.ts`
   is the only module in the app that imports `node:sqlite`, and dependency-cruiser enforces it, so
@@ -124,15 +169,15 @@ them, so the components render without their theme classes.
 | Every permission request and check denied | `permissions.ts` |
 | CSP header on every `app://` response | `protocol-rules.ts` |
 | Single-instance lock that focuses the existing window | `platform/app.ts` |
-| Preload exposes one frozen object, no generic `invoke` | `preload/index.ts` |
+| A frozen `window.dutyTracker` with one method per declared operation, and no generic `invoke` | `src/preload/bridge.ts` |
 | No `node:*`/builtin or `electron` import, static or `import(...)` | `eslint.config.mjs` (renderer block) |
 
 ## TypeScript programs
 
 | Config | Covers | Node types |
 |---|---|---|
-| `tsconfig.node.json` | main, preload, config files, `test/main` | yes |
-| `tsconfig.web.json` | `src/renderer` | `types: []`, no Vite client types |
+| `tsconfig.node.json` | main, preload, contract, config files, `test/main` | yes |
+| `tsconfig.web.json` | `src/renderer`, `src/contract` | `types: []`, no Vite client types |
 | `tsconfig.test.json` | `test/renderer` | yes (Vitest is a Node tool) |
 
 `src/renderer/src/env.d.ts` declares the asset modules by hand: `vite/client` drags Vite's Node-side
@@ -148,13 +193,19 @@ no bare builtin, no `electron`/`electron/*`, and no `import(...)` of any of them
 
 ## Architecture rules
 
-`.dependency-cruiser.cjs` encodes three rules, and `pnpm arch` fails on a violation:
+`.dependency-cruiser.cjs` encodes five rules, and `pnpm arch` fails on a violation:
 
 1. `domain` and `usecase` may not import `store`, `platform` or `electron` (including Electron's
    own subpaths, `electron/main` and friends);
 2. only `store` may import the SQLite driver (`node:sqlite`);
 3. only `platform` may import `electron` (the preload bridge is outside `src/main` and is the one
-   other place that touches Electron).
+   other place that touches Electron);
+4. `contract` may not import Electron;
+5. `contract` may not import a Node core module.
+
+Rules 4 and 5 exist because the contract is what all three sides compile against: an Electron or
+`node:fs` import there would put a platform inside the sandboxed renderer by proxy. Note
+`tsconfig.web.json` includes `src/contract`, so those files also compile without Node typings.
 
 `test/main/architecture.test.ts` runs the same config over `test/fixtures/depcruise/`, which holds
 one deliberate violation per rule plus the two allowed imports, and asserts both the exact violation
@@ -168,9 +219,19 @@ list and the non-zero exit status CI depends on.
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
 The renderer test mounts `App.vue` with the real router and Nuxt UI plugin, so a broken component or
-theme wiring fails it. `test/fixtures/` holds inputs for the architecture test, not test code.
+theme wiring fails it; the profile it shows comes from a stub bridge built to the contract's shape.
+`test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
+profile that the main and renderer suites compare against.
 
 The store tests open a real `.db` file in a temporary directory (`test/main/store/temp-store.ts`),
 because WAL, the pre-migration backup and "does it survive a reopen" do not exist in `:memory:`.
 They cover the pragmas, the cascade, the CHECK constraints, the NULL-folding unique index, the seed,
 the single-transaction runner, the backup copy, the refusal of a newer file, and each repository.
+
+The IPC tests register the real operations against a fake registrar
+(`test/main/ipc/fake-registrar.ts`), so what they prove is the boundary itself — a payload the
+schema rejects, an error that must not cross, a result that does not match its schema, a channel
+nobody registered — without a running Electron. `profile-get.test.ts` adds a real SQLite file and the
+real preload bridge, so the seeded profile travels the whole way from the store to a
+`bridge.profile.get()` call; `platform/ipc.test.ts` mocks Electron to prove `ipcMain.handle`
+receives each channel and the event is dropped. What is left for #509 is the window itself.

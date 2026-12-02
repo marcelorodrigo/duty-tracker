@@ -59,6 +59,12 @@ function target(to: string): string {
     return 'electron'
   }
 
+  // A bare specifier is a Node core module: dependency-cruiser drops the `node:` prefix, so
+  // `node:fs` arrives as `fs`.
+  if (!to.includes('/')) {
+    return to
+  }
+
   return relative(appRoot, to).split(sep).join('/')
 }
 
@@ -68,6 +74,9 @@ describe('architecture rules', () => {
 
     expect(summary.violations.map(describeViolation).sort()).toEqual(
       [
+        // The contract may not reach for a platform: it is what main, preload and renderer share.
+        'contract-imports-no-electron: test/fixtures/depcruise/src/contract/leaky-contract-electron.ts -> electron',
+        'contract-imports-no-node-core: test/fixtures/depcruise/src/contract/leaky-contract-node.ts -> fs',
         // Electron in the domain, and in an IPC handler.
         'only-platform-imports-electron: test/fixtures/depcruise/src/main/domain/leaky-domain.ts -> electron',
         'only-platform-imports-electron: test/fixtures/depcruise/src/main/ipc/leaky-ipc.ts -> electron',

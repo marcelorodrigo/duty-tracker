@@ -34,6 +34,22 @@ module.exports = {
         'Electron lives in the platform layer. Everything else runs, and is tested, without it. The preload is the bridge and may use Electron too; it is not under `src/main` and exposes only declared operations (#487).',
       from: { path: '(^|/)src/main/', pathNot: '(^|/)src/main/platform/' },
       to: { path: ['^electron(/|$)', '/node_modules/electron/'] }
+    },
+    {
+      name: 'contract-imports-no-electron',
+      severity: 'error',
+      comment:
+        'The contract is the one language main, preload and renderer share, so it stays platform-free: a schema importing Electron would drag the platform into the renderer through the bridge types.',
+      from: { path: '(^|/)src/contract/' },
+      to: { path: ['^electron(/|$)', '/node_modules/electron/'] }
+    },
+    {
+      name: 'contract-imports-no-node-core',
+      severity: 'error',
+      comment:
+        'Same reason as electron: a Node core module in a shared schema is Node in the renderer by proxy, and the renderer has none.',
+      from: { path: '(^|/)src/contract/' },
+      to: { dependencyTypes: ['core'] }
     }
   ],
   options: {

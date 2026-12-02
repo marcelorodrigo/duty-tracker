@@ -1,5 +1,10 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
+import type { OperationName } from '../contract/operations'
+import { createBridge } from './bridge'
 
-// The IPC spine (#487) exposes the named operations here. Until then the bridge is empty and
-// frozen: the renderer has no generic `invoke` escape hatch to reach the main process with.
-contextBridge.exposeInMainWorld('dutyTracker', Object.freeze({}))
+// One named method per declared operation, and nothing else: no generic `invoke` reaches the
+// renderer, so a channel the contract does not declare has no path across the boundary.
+contextBridge.exposeInMainWorld(
+  'dutyTracker',
+  createBridge((channel: OperationName, payload: unknown) => ipcRenderer.invoke(channel, payload))
+)
