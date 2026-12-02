@@ -69,13 +69,13 @@ describe('registerOperations', () => {
   it("keeps an AppError's own code instead of flattening it to INTERNAL", async () => {
     const registrar = registered({
       'profile:get': () => {
-        throw new AppError('PROFILE_MISSING', 'There is no engineer profile yet.')
+        throw new AppError('PROFILE_MISSING', 'No profile to read.')
       }
     })
 
     await expect(registrar.invoke('profile:get')).resolves.toEqual({
       ok: false,
-      error: { code: 'PROFILE_MISSING', message: 'There is no engineer profile yet.' }
+      error: { code: 'PROFILE_MISSING', message: 'No profile to read.' }
     })
   })
 

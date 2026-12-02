@@ -1,0 +1,41 @@
+{
+  "description": "A work window whose end is not after its start is refused with the Java validator's message. A port that swapped the two, or that accepted an equal start and end because 'a window exists', changes this body.",
+  "expected": {
+    "body": {
+      "detail": "workEndTime must be after workStartTime",
+      "instance": "/api/v1/profile",
+      "status": 400,
+      "title": "Invalid engineer profile",
+      "type": "http://localhost:8080/errors/invalid-engineer-profile"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "workEndTime": "09:00",
+      "workStartTime": "17:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/v1/profile"
+  }
+}

@@ -22,7 +22,7 @@ describe('HomePage', () => {
 
     const text = (await mountHomePage()).text()
 
-    expect(text).toContain('FRIDAY, MONDAY, THURSDAY, TUESDAY, WEDNESDAY')
+    expect(text).toContain('MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY')
     expect(text).toContain('09:00:00 – 17:00:00')
     expect(text).toContain('1.00')
     expect(text).toContain('0.06700')
@@ -33,12 +33,12 @@ describe('HomePage', () => {
   it('shows the envelope message when the profile cannot be read, instead of an empty page', async () => {
     installBridge(async () => ({
       ok: false,
-      error: { code: 'PROFILE_MISSING', message: 'There is no engineer profile yet.' }
+      error: { code: 'PROFILE_MISSING', message: 'No engineer profile found to delete' }
     }))
 
     const wrapper = await mountHomePage()
 
-    expect(wrapper.text()).toContain('There is no engineer profile yet.')
+    expect(wrapper.text()).toContain('No engineer profile found to delete')
     expect(wrapper.text()).not.toContain('Reading the profile…')
   })
 })

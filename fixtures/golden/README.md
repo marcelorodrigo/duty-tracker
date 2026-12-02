@@ -39,15 +39,20 @@ build produced.
 }
 ```
 
-- `given` is seeded through the public API in a fixed order — profile (`PUT /api/v1/profile`), then
-  each period (`POST /api/v1/oncall-periods`), its holidays (`PUT …/{id}/holidays`) and its incidents
-  (`POST /api/v1/incidents`). Incidents take their `onCallPeriodId` from the period they sit under, so
-  ids are implied by position and are always 1, 2, 3… — the harness truncates the user tables and
-  restarts their identities before every fixture.
+- `given` is seeded through the public API in a fixed order — the profile (`POST /api/v1/profile`),
+  then each period (`POST /api/v1/oncall-periods`), its holidays (`PUT …/{id}/holidays`) and its
+  incidents (`POST /api/v1/incidents`). Incidents take their `onCallPeriodId` from the period they sit
+  under, so ids are implied by position and are always 1, 2, 3… — the harness truncates the user
+  tables and restarts their identities before every fixture. `"profile": null` says the fixture starts
+  with no profile at all (a create, or the read's refusal); every other fixture states the profile it
+  starts from, so none inherits the one before it.
 - `expected` is written by the capture, never by hand. Numbers keep the scale the build emitted
   (`15.0000`, `0.06700`), so a port that calculates with floats fails on `15.0` even though the
   values are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the
-  same bytes.
+  same bytes. For the profile's create and update, the scale the build emitted is the *request's* own
+  (`15.5`, `0.071`), because those use cases answered the value before the column rounded it; the
+  port answers the column's scale, and `app/test/main/golden/profile-parity.test.ts` says where and
+  why it restores it before comparing.
 - Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
   depends on when the suite runs. The pinned instant is a whole minute, because the port keeps
   timestamps to the minute (`app/src/main/domain/clock.ts`) while the Java API wrote seconds: a
@@ -103,6 +108,18 @@ incident yields 50% for 21:00–22:00 and 75% for the two hours after, each roun
 | `period-create-overlap-is-refused` | An overlap of one hour is refused; the check is on the interval, not the dates |
 | `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated `Duration.toHours()` |
 | `period-create-ending-before-it-starts-is-refused` | The ordering check answers before the length check, with its own message |
+| `profile-create-applies-the-java-defaults` | A create's Java defaults (1, 0.067, 0.084), the set of days collapsing a duplicate and answering in calendar order |
+| `profile-create-is-refused-when-one-exists` | A second profile is a 409, after the field rules have passed |
+| `profile-get-lists-working-days-in-calendar-order` | The read: calendar order, not the column's alphabetical order, and the stored scale |
+| `profile-get-reports-a-missing-profile` | Reading with no row is a 404 with the Java message, not an empty body |
+| `profile-update-applies-the-new-values` | An update writes every field, answers calendar order, and keeps the request's values |
+| `profile-update-keeps-the-feed-url-when-the-request-omits-it` | An omitted value keeps the stored one; only a blank clears it |
+| `profile-update-refuses-an-empty-working-day-set` | The day-set rule, first in the validator's order |
+| `profile-update-refuses-a-work-window-that-does-not-advance` | `workEndTime` must be after `workStartTime` |
+| `profile-update-refuses-a-rate-not-greater-than-one` | Exactly 1.00 is refused: the boundary the rule is strict about |
+| `profile-update-refuses-a-standby-percentage-below-the-floor` | The 0.001 floor, and that its message names the field |
+| `profile-update-refuses-a-feed-url-outside-the-incident-io-host` | The calendar-feed URL host rule |
+| `profile-delete-answers-no-content` | Delete is a 204 with no body |
 
 ## Regenerating
 

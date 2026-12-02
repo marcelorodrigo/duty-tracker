@@ -1,0 +1,43 @@
+{
+  "description": "A standby percentage under 0.001 is refused, and the message names the field it came from: the Saturday percentage passes and the Sunday one fails, so a port that checked only one of them answers 200. The rule is strict, so 0.001 itself is accepted.",
+  "expected": {
+    "body": {
+      "detail": "standbyWeekdaySundayHolidayPercentage must be at least 0.001 when provided",
+      "instance": "/api/v1/profile",
+      "status": 400,
+      "title": "Invalid standby percentage",
+      "type": "http://localhost:8080/errors/invalid-standby-percentage"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "standbyWeekdaySaturdayPercentage": 0.07000,
+      "standbyWeekdaySundayHolidayPercentage": 0.00090,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/v1/profile"
+  }
+}

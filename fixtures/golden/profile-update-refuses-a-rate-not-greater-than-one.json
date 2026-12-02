@@ -1,0 +1,42 @@
+{
+  "description": "An hourly rate of exactly 1.00 is refused: the rule is 'greater than one', so the boundary value is the case a port using 'at least one' accepts. The problem detail carries the Java exception's message.",
+  "expected": {
+    "body": {
+      "detail": "Hourly rate must be greater than 1",
+      "instance": "/api/v1/profile",
+      "status": 400,
+      "title": "Invalid hourly rate",
+      "type": "http://localhost:8080/errors/invalid-hourly-rate"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "hourlyRate": 1.00,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/v1/profile"
+  }
+}

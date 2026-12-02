@@ -73,7 +73,7 @@ class GoldenOracleTest {
     private static final String REGENERATE_COMMAND = "./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true";
 
     /** Tracks the committed count: losing a fixture has to fail, not quietly shrink the oracle. */
-    private static final int MINIMUM_FIXTURES = 26;
+    private static final int MINIMUM_FIXTURES = 38;
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
 
@@ -142,8 +142,8 @@ class GoldenOracleTest {
     }
 
     @Test
-    @DisplayName("keeps at least twenty-six fixtures, each documenting what it protects")
-    void keepsAtLeastTwentySixDocumentedFixtures() {
+    @DisplayName("keeps at least thirty-eight fixtures, each documenting what it protects")
+    void keepsAtLeastThirtyEightDocumentedFixtures() {
         var files = fixtureFiles();
         assertThat(files).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);
         assertThat(files)
@@ -178,14 +178,27 @@ class GoldenOracleTest {
 
     /**
      * Truncates the user-owned tables and restarts their identities, so every fixture starts from
-     * the migrated reference data and its own period and incident ids are always 1, 2, 3…
+     * the migrated reference data and its own rows are always 1, 2, 3… Every fixture states its own
+     * profile, or states that it has none, so nothing is inherited from the fixture before it.
      */
     private void resetDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE incident, holiday, on_call_period RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute(
+                "TRUNCATE TABLE incident, holiday, on_call_period, engineer_profile RESTART IDENTITY CASCADE");
     }
 
+    /**
+     * Seeds through the public API in a fixed order — the profile, then each period with its holidays
+     * and incidents — so the create endpoints the port implements are the ones the fixtures were
+     * captured through, and ids are predictable.
+     */
     private void seedThroughTheApi(GoldenFixture fixture) throws IOException, InterruptedException {
-        expectSuccess(call("PUT", "/api/v1/profile", fixture.profile()), "PUT /api/v1/profile");
+        var profile = fixture.profile();
+        if (profile != null) {
+            var created = expectSuccess(call("POST", "/api/v1/profile", profile), "POST /api/v1/profile");
+            assertThat(created.get("id").asLong())
+                    .as("%s expects profile ids to restart at 1", fixture.name())
+                    .isEqualTo(1);
+        }
 
         long periodId = 0;
         for (var period : fixture.periods()) {

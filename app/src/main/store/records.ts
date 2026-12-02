@@ -35,6 +35,9 @@ export interface EngineerProfileRecord {
 /** Everything an update may write; `createdAt` is the row's own history, not an editable value. */
 export type EngineerProfileValues = Omit<EngineerProfileRecord, 'id' | 'createdAt'>
 
+/** Everything a create writes; the id is the database's, the creation time the business clock's. */
+export type EngineerProfileInsert = Omit<EngineerProfileRecord, 'id'>
+
 export interface CompensationRateRecord {
   readonly id: number
   readonly rateCategory: RateCategory
