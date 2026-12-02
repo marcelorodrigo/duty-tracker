@@ -152,9 +152,10 @@ pnpm test            # both vitest projects (watch mode; use `pnpm test --run` f
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-`test/fixtures/` holds inputs (the dependency-cruiser violation tree), not test code. The store tests
-under `test/main/store/` open a real `.db` file in a temporary directory (`temp-store.ts`), because
-WAL, the pre-migration copy and surviving a reopen do not exist in `:memory:`.
+`test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree and the seeded
+profile both suites compare against. The store tests under `test/main/store/` open a real `.db` file
+in a temporary directory (`temp-store.ts`), because WAL, the pre-migration copy and surviving a
+reopen do not exist in `:memory:`.
 
 ---
 

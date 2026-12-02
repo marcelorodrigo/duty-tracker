@@ -218,7 +218,8 @@ list and the non-zero exit status CI depends on.
 
 The renderer test mounts `App.vue` with the real router and Nuxt UI plugin, so a broken component or
 theme wiring fails it; the profile it shows comes from a stub bridge built to the contract's shape.
-`test/fixtures/` holds inputs for the architecture test, not test code.
+`test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
+profile that the main and renderer suites compare against.
 
 The store tests open a real `.db` file in a temporary directory (`test/main/store/temp-store.ts`),
 because WAL, the pre-migration backup and "does it survive a reopen" do not exist in `:memory:`.
@@ -229,4 +230,6 @@ The IPC tests register the real operations against a fake registrar
 (`test/main/ipc/fake-registrar.ts`), so what they prove is the boundary itself — a payload the
 schema rejects, an error that must not cross, a result that does not match its schema, a channel
 nobody registered — without a running Electron. `profile-get.test.ts` adds a real SQLite file, so
-the seeded profile travels the whole way from the store to the envelope.
+the seeded profile travels the whole way from the store to the envelope; `platform/ipc.test.ts`
+mocks Electron to prove `ipcMain.handle` receives each channel and the event is dropped. What is
+left for #509 is the window itself.

@@ -57,35 +57,37 @@ function registerOperation<Name extends OperationName>(
   handler: OperationHandler<Name>
 ): void {
   registrar.handle(name, async (payload) => {
-    const input = schemas.input.safeParse(payload)
-
-    if (!input.success) {
-      return failure(
-        'VALIDATION_FAILED',
-        'The request did not pass validation.',
-        fieldIssues(input.error)
-      )
-    }
-
-    let data: OperationOutput<Name>
-
+    // Everything is guarded, not just the handler: a schema that throws — a getter on the data, a
+    // bug in a refinement — has to answer with an envelope too, or a raw rejection crosses the
+    // boundary the envelope exists to keep shut.
     try {
-      data = await handler(input.data)
+      const input = schemas.input.safeParse(payload)
+
+      if (!input.success) {
+        return failure(
+          'VALIDATION_FAILED',
+          'The request did not pass validation.',
+          fieldIssues(input.error)
+        )
+      }
+
+      const output = schemas.output.safeParse(await handler(input.data))
+
+      if (!output.success) {
+        // A bug in this app: the renderer gets the code and the detail stays in the main process's
+        // log, where the stack trace is useful and page code cannot read it.
+        console.error(
+          `[ipc] ${name} returned a result that does not match its contract`,
+          output.error
+        )
+
+        return failure('INTERNAL', UNEXPECTED)
+      }
+
+      return success(output.data)
     } catch (error) {
       return toFailure(error)
     }
-
-    const output = schemas.output.safeParse(data)
-
-    if (!output.success) {
-      // A bug in this app: the renderer gets the code and the detail stays in the main process's
-      // log, where the stack trace is useful and cannot be read by page code.
-      console.error(`[ipc] ${name} returned a result that does not match its contract`, output.error)
-
-      return failure('INTERNAL', UNEXPECTED)
-    }
-
-    return success(output.data)
   })
 }
 

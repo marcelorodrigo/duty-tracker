@@ -4,11 +4,11 @@ import { AppError } from '../../contract/result'
 /**
  * The row this use case reads, in the strings the store keeps. Declared here rather than imported
  * from the store so the use case cannot reach the database (the #473 dependency rules);
- * `store.profile` satisfies it structurally.
+ * `store.profile` satisfies it structurally, and #488 replaces it with domain types.
  */
 export interface ProfileRow {
   readonly id: number
-  /** Comma-separated `DayOfWeek` names, in whatever order the column was last written. */
+  /** Comma-separated `DayOfWeek` names, sorted, as `records.ts` documents the column. */
   readonly workingDays: string
   readonly workStartTime: string
   readonly workEndTime: string
@@ -34,7 +34,9 @@ export function createGetProfile(read: ProfileReader): () => EngineerProfile {
 
     return {
       id: row.id,
-      workingDays: sortedDayNames(row.workingDays),
+      // The column is a sorted CSV of day names; the operation's output schema is what rejects a
+      // name that is not a day.
+      workingDays: row.workingDays.split(',') as EngineerProfile['workingDays'],
       workStartTime: row.workStartTime,
       workEndTime: row.workEndTime,
       hourlyRate: row.hourlyRate,
@@ -44,14 +46,4 @@ export function createGetProfile(read: ProfileReader): () => EngineerProfile {
       createdAt: row.createdAt
     }
   }
-}
-
-/**
- * The column is a comma-separated set, so its order is whatever wrote it last; the response
- * carries the set as a sorted array, the shape the Java API emitted. The cast is the one place a
- * stored string becomes a day name, and the operation's output schema is what rejects a name that
- * is not a day.
- */
-function sortedDayNames(stored: string): EngineerProfile['workingDays'] {
-  return stored.split(',').sort() as EngineerProfile['workingDays']
 }

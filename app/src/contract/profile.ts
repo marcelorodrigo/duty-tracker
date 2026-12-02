@@ -30,7 +30,7 @@ export const engineerProfileSchema = z.object({
   standbyWeekdaySaturdayPercentage: decimal,
   standbyWeekdaySundayHolidayPercentage: decimal,
   calendarFeedUrl: z.string().nullable(),
-  /** Europe/Amsterdam wall-clock, written by the business clock. */
+  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock. */
   createdAt: timestamp
 })
 

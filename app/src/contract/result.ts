@@ -14,10 +14,13 @@ export interface FieldIssue {
   readonly message: string
 }
 
+/**
+ * What a failed operation reports. `details` is set when the failure has field-level detail, which
+ * `VALIDATION_FAILED` always does and nothing else does today.
+ */
 export interface FailureError {
   readonly code: ErrorCode
   readonly message: string
-  /** Present on `VALIDATION_FAILED`, absent otherwise. */
   readonly details?: readonly FieldIssue[]
 }
 

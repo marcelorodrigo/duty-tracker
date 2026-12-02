@@ -23,7 +23,8 @@
     "src/main/**/*.ts",
     "src/contract/**/*.ts",
     "src/preload/**/*.ts",
-    "test/main/**/*.ts"
+    "test/main/**/*.ts",
+    "test/fixtures/*.ts"
   ],
-  "exclude": ["test/fixtures"]
+  "exclude": ["test/fixtures/depcruise"]
 }

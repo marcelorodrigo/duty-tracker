@@ -1,10 +1,12 @@
 import type { OperationInput, OperationName, OperationOutput } from './operations'
 import type { Result } from './result'
 
-/** `profile:get` → `profile`. */
+/**
+ * Splits an operation name the way the preload nests it: the namespace before the colon, the method
+ * after it, so `profile:get` is `profile.get`.
+ */
 type Namespace<Name extends OperationName> = Name extends `${infer Head}:${string}` ? Head : never
 
-/** `profile:get` → `get`. */
 type Method<Name extends OperationName> = Name extends `${string}:${infer Tail}` ? Tail : never
 
 /**
