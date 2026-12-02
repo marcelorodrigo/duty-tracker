@@ -35,38 +35,96 @@ A ticket whose definition of done is "the window renders", "the profile comes ba
 screen shows the earnings" is proven by driving the real app. #509 turns this recipe into a Playwright
 smoke test; until then, run it by hand.
 
-Give the launch a throwaway profile and a debug port, so the run leaves nothing behind and the page is
-readable from the outside:
+Build once to completion, then launch that bundle against a throwaway profile on a debug port:
 
 ```bash
+pnpm build
 TMP=$(mktemp -d)
-pnpm build && npx electron . --user-data-dir="$TMP" --remote-debugging-port=9222 &
+npx electron . --user-data-dir="$TMP" --remote-debugging-port=9222 &
+until curl -sf http://127.0.0.1:9222/json/list > /dev/null; do sleep 0.2; done   # wait for the page
 curl -s http://127.0.0.1:9222/json/list   # url, title and webSocketDebuggerUrl of the page
 ```
 
 `--user-data-dir` moves `app.getPath('userData')` with it, so `$TMP/duty-tracker.db` is the store this
-launch created. Two readers answer everything a DoD asks: the page over the debug port, and the file
-through `node:sqlite`.
+launch created and your own profile is untouched. Three readers answer what a DoD asks: the bridge over
+the debug port, the screen it renders, and the file through `node:sqlite`. Save each snippet as the
+file named in its first comment, and run the `node` command under it.
 
 ```js
-// the page: every IPC-visible fact, including the channel's own validation
+// page-check.mjs — the page: the IPC answer, and the screen that renders it
 const [page] = await (await fetch('http://127.0.0.1:9222/json/list')).json()
-const ws = new WebSocket(page.webSocketDebuggerUrl)          // Node 26 has a global WebSocket
+const ws = new WebSocket(page.webSocketDebuggerUrl) // Node 26 ships a global WebSocket
 await new Promise((open) => ws.addEventListener('open', open))
-ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: {
-  expression: 'window.dutyTracker.profile.get()', awaitPromise: true, returnByValue: true } }))
-ws.addEventListener('message', (event) => {
-  console.log(JSON.stringify(JSON.parse(event.data).result.result.value)); process.exit(0) })
+
+function evaluate(expression) {
+  const id = Math.floor(Math.random() * 1e9)
+  ws.send(
+    JSON.stringify({
+      id,
+      method: 'Runtime.evaluate',
+      params: { expression, awaitPromise: true, returnByValue: true }
+    })
+  )
+
+  return new Promise((resolve) => {
+    const onMessage = (event) => {
+      const message = JSON.parse(event.data)
+      if (message.id !== id) return
+      ws.removeEventListener('message', onMessage)
+      resolve(message.result.result.value)
+    }
+
+    ws.addEventListener('message', onMessage)
+  })
+}
+
+console.log(JSON.stringify(await evaluate('window.dutyTracker.profile.get()'))) // the IPC bridge
+console.log(await evaluate('document.body.innerText')) // what the window actually shows
+process.exit(0)
+```
+
+```bash
+node page-check.mjs
 ```
 
 ```js
-// the store: what the migrations actually wrote, read-only while the app holds it in WAL
-const db = new DatabaseSync(process.argv[1], { readOnly: true })
-db.prepare('select rate_category, count(*) c from compensation_rate group by 1').all()
+// store-check.mjs — the store: what the migrations wrote, read-only while the app holds it in WAL
+import { DatabaseSync } from 'node:sqlite'
+
+const db = new DatabaseSync(process.argv[2], { readOnly: true })
+const rows = (sql) => JSON.stringify(db.prepare(sql).all())
+
+console.log(rows('select rate_category, count(*) c from compensation_rate group by 1'))
+console.log(
+  rows(`select rate_category, percentage from compensation_rate
+        where overtime_day_type is null order by rate_category`)
+)
 ```
 
-A launch that renders is not the same claim as a launch that seeds: read both, and paste the output into
-the epic when you close it. The definition of done is the one gate no CI job can see.
+```bash
+node store-check.mjs "$TMP/duty-tracker.db"
+```
+
+The window counts as rendered when the second `page-check` line shows the `Duty Tracker` heading and
+the seed's values — `09:00:00 – 17:00:00`, `1.00`, `0.06700`, `0.08400`, `None` — and no longer the
+`Reading the profile…` placeholder it displays while the IPC call is in flight. A bridge that answers
+into a blank window passes the first line and fails this one.
+
+The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SATURDAY`, one
+`ONCALL_SUNDAY_HOLIDAY`, one `OVERTIME_BASE` and 72 `OVERTIME_ALLOWANCE` rows. A count cannot tell a
+correct seed from 75 rows of the wrong percentages, so the second line reads the three base rates —
+`0.0000`, `0.0000`, `100.0000` — the values `002-seed.sql` ships.
+
+Once all three readers print what is described above, stop the window this recipe launched and delete
+its profile:
+
+```bash
+pkill -f -- "--user-data-dir=$TMP"   # only the window launched above carries that argument
+rm -rf "$TMP"
+```
+
+A launch that renders is not the same claim as a launch that seeds: read every line, and paste the
+output into the epic when you close it. The definition of done is the one gate no CI job can see.
 
 ## Layout
 
