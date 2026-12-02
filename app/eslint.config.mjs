@@ -56,6 +56,22 @@ const NODE_BUILTINS = [
 // escaped slash: this string becomes the body of an esquery regex (`[value=/.../]`).
 const RESTRICTED_MODULE_PATTERN = `^(node:|electron($|\\/)|(${[...NODE_BUILTINS].join('|')})($|\\/))`
 
+// Reading the clock is `src/main/domain/clock.ts`'s job (#488): a `new Date()` in a use case is a
+// time a test cannot freeze, and a wall-clock value the machine's zone can shift. Tests are exempt
+// because a fixed instant is exactly what they need to build.
+const CLOCK_SYNTAX = [
+  {
+    selector: "NewExpression[callee.name='Date']",
+    message:
+      'Read the time through the injected Clock (src/main/domain/clock.ts), never `new Date()` (#488).'
+  },
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message:
+      'Read the time through the injected Clock (src/main/domain/clock.ts), never `Date.now()` (#488).'
+  }
+]
+
 export default defineConfig([
   // `test/fixtures` is deliberately wrong code: dependency-cruiser is what judges it.
   globalIgnores(['out/**', 'coverage/**', 'components.d.ts', 'test/fixtures/**']),
@@ -82,6 +98,15 @@ export default defineConfig([
     ],
     languageOptions: {
       globals: globals.node
+    }
+  },
+  {
+    // The rendering side of the rule, which the renderer block below re-lists next to its own
+    // expression; `ignores` keeps the port itself, the one legitimate reader.
+    files: ['src/**/*.ts', 'src/**/*.vue'],
+    ignores: ['src/main/domain/clock.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...CLOCK_SYNTAX]
     }
   },
   {
@@ -115,6 +140,7 @@ export default defineConfig([
       // reach into Node, so it is banned by the expression that evaluates to a module name.
       'no-restricted-syntax': [
         'error',
+        ...CLOCK_SYNTAX,
         {
           selector: `ImportExpression > Literal[value=/${RESTRICTED_MODULE_PATTERN}/]`,
           message:

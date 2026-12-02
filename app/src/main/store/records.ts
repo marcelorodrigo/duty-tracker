@@ -1,8 +1,9 @@
 /**
  * The shapes the five tables hand back and take in. Dates, times, timestamps and money stay the
  * strings the database stores: turning '0.06700' into money for a calculation is the domain's job
- * (#488), and turning '2026-04-27T09:00' into an instant is the same job. A repository that parsed
- * them here would give the domain two ways to interpret the same column.
+ * (`domain/money.ts`), and turning '2026-04-27T09:00' into a wall-clock value is the same job
+ * (`domain/local-date-time.ts`). A repository that parsed them here would give the domain two ways
+ * to interpret the same column.
  */
 
 /** `compensation_rate.rate_category`, mirroring the Java enum and the column's CHECK constraint. */
