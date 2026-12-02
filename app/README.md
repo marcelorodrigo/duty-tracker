@@ -105,7 +105,9 @@ Adding an operation is therefore: schemas in `operations`, the name in `operatio
 
 SQLite, one file, opened through `openStore({ file })`. The caller chooses the path —
 `platform/app.ts` passes `app.getPath('userData')/duty-tracker.db` — and the store decides what is in
-it.
+it. If the file cannot be opened or upgraded, the app says so in a native dialog and quits, rather
+than running with no window and no message; the first-run flow that repairs or recreates a store
+instead is #504.
 
 - **The seam.** `Database` has `prepare`, `run`, `all`, `get`, `exec` and `transaction`. `sqlite.ts`
   is the only module in the app that imports `node:sqlite`, and dependency-cruiser enforces it, so
@@ -229,7 +231,7 @@ the single-transaction runner, the backup copy, the refusal of a newer file, and
 The IPC tests register the real operations against a fake registrar
 (`test/main/ipc/fake-registrar.ts`), so what they prove is the boundary itself — a payload the
 schema rejects, an error that must not cross, a result that does not match its schema, a channel
-nobody registered — without a running Electron. `profile-get.test.ts` adds a real SQLite file, so
-the seeded profile travels the whole way from the store to the envelope; `platform/ipc.test.ts`
-mocks Electron to prove `ipcMain.handle` receives each channel and the event is dropped. What is
-left for #509 is the window itself.
+nobody registered — without a running Electron. `profile-get.test.ts` adds a real SQLite file and the
+real preload bridge, so the seeded profile travels the whole way from the store to a
+`bridge.profile.get()` call; `platform/ipc.test.ts` mocks Electron to prove `ipcMain.handle`
+receives each channel and the event is dropped. What is left for #509 is the window itself.

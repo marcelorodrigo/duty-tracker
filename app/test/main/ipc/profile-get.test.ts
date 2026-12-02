@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registerOperations } from '../../../src/main/ipc'
 import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
+import { createBridge } from '../../../src/preload/bridge'
 import { SEEDED_PROFILE } from '../../fixtures/profile'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
@@ -36,6 +37,17 @@ describe('the profile:get operation', () => {
     await expect(registrar.invoke('profile:get')).resolves.toEqual({
       ok: false,
       error: { code: 'PROFILE_MISSING', message: 'There is no engineer profile yet.' }
+    })
+  })
+
+  it('carries the seeded profile from the database to the preload bridge in one call', async () => {
+    // The whole chain the window uses, minus Electron: the real bridge over the real registry over
+    // the seeded store, with both schemas parsing in between.
+    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload))
+
+    await expect(bridge.profile.get()).resolves.toEqual({
+      ok: true,
+      data: { ...SEEDED_PROFILE, id: expect.any(Number) }
     })
   })
 })

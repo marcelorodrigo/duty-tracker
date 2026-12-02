@@ -1,9 +1,9 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { registerOperations } from '../ipc'
 import { createHandlers } from '../ipc/handlers'
-import { openStore } from '../store'
+import { openStore, type Store } from '../store'
 import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
@@ -37,20 +37,44 @@ export function start(): void {
     denyPermissions()
     registerAppProtocol()
 
-    const store = openStore({ file: join(userDataDirectory(), 'duty-tracker.db') })
+    const store = openStoreOrReport()
 
+    if (store === undefined) {
+      return
+    }
+
+    // Handlers before the window: a page that loads first would call a channel nobody listens on.
     app.once('will-quit', () => store.close())
     registerOperations(electronRegistrar(), createHandlers(store))
     createMainWindow()
   })
 }
 
-/** Electron hands out the userData path before the directory exists, and SQLite will not create it. */
-function userDataDirectory(): string {
-  const directory = app.getPath('userData')
-  mkdirSync(directory, { recursive: true })
+/**
+ * Opens the store, or tells the user why it could not and quits. Letting the rejection escape would
+ * leave the app running with no window and no message; #504 is where a first-run flow repairs a
+ * store instead of closing.
+ */
+function openStoreOrReport(): Store | undefined {
+  const file = join(app.getPath('userData'), 'duty-tracker.db')
 
-  return directory
+  try {
+    // Electron hands out the userData path before the directory exists, and SQLite will not create
+    // it.
+    mkdirSync(dirname(file), { recursive: true })
+
+    return openStore({ file })
+  } catch (error) {
+    console.error(`[startup] ${file} could not be opened`, error)
+
+    dialog.showErrorBox(
+      'Duty Tracker could not start',
+      'Your database could not be opened or upgraded, so Duty Tracker has to close. Restart the app; if it fails again, restore the database from a backup.'
+    )
+    app.quit()
+
+    return undefined
+  }
 }
 
 function focusExistingWindow(): void {
