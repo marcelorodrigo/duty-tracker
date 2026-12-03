@@ -1,4 +1,4 @@
-import { AppError } from '../../contract/result'
+import { AppError, type FieldIssue } from '../../contract/result'
 
 /**
  * The Java exception set, one class per exception, each carrying the `ErrorCode` it becomes on the
@@ -26,20 +26,20 @@ export class ProfileNotFoundError extends AppError {
 }
 
 export class InvalidProfileError extends AppError {
-  constructor(message: string) {
-    super('INVALID_PROFILE', message)
+  constructor(message: string, field?: string) {
+    super('INVALID_PROFILE', message, fieldDetails(field, message))
   }
 }
 
 export class InvalidHourlyRateError extends AppError {
-  constructor(message = 'Hourly rate must be greater than 1') {
-    super('INVALID_HOURLY_RATE', message)
+  constructor(message = 'Hourly rate must be greater than 1', field?: string) {
+    super('INVALID_HOURLY_RATE', message, fieldDetails(field, message))
   }
 }
 
 export class InvalidStandbyPercentageError extends AppError {
-  constructor(message: string) {
-    super('INVALID_STANDBY_PERCENTAGE', message)
+  constructor(message: string, field?: string) {
+    super('INVALID_STANDBY_PERCENTAGE', message, fieldDetails(field, message))
   }
 }
 
@@ -143,8 +143,8 @@ export class CalendarFeedNotConfiguredError extends AppError {
 }
 
 export class InvalidCalendarFeedUrlError extends AppError {
-  constructor(message: string) {
-    super('INVALID_CALENDAR_FEED_URL', message)
+  constructor(message: string, field?: string) {
+    super('INVALID_CALENDAR_FEED_URL', message, fieldDetails(field, message))
   }
 }
 
@@ -166,4 +166,17 @@ export class CalendarFeedParseError extends AppError {
   constructor(message: string, cause?: unknown) {
     super('CALENDAR_FEED_PARSE', message, { cause })
   }
+}
+
+/**
+ * The one addition the port makes to a Java validation failure: the input a form has to point at.
+ * The Java problem detail carried only `detail`, so it could not say which field it meant; the
+ * message stays Java's, which is what a golden fixture compares. A failure that is not about one
+ * field passes none, and the envelope omits `details`.
+ */
+function fieldDetails(
+  field: string | undefined,
+  message: string
+): { readonly details?: readonly FieldIssue[] } {
+  return field === undefined ? {} : { details: [{ field, message }] }
 }

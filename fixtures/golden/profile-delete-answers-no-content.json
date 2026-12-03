@@ -1,0 +1,28 @@
+{
+  "description": "Delete removes the one profile and answers 204 with no body, the way the Java endpoint did. A port that echoes the deleted row, or that keeps the row and answers 200, changes this body.",
+  "expected": {
+    "body": null,
+    "status": 204
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/profile"
+  }
+}

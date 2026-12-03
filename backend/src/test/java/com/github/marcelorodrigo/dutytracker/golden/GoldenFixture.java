@@ -35,9 +35,19 @@ record GoldenFixture(Path file, JsonNode document) {
         return required("description").asString();
     }
 
-    /** The profile every fixture must state, so no fixture inherits the one before it. */
+    /**
+     * The profile the fixture starts from, created through the API before its request; {@code null}
+     * for a fixture that starts with no profile at all (a create, or the read's refusal).
+     */
     ObjectNode profile() {
-        return (ObjectNode) requiredObject("given").get("profile");
+        var value = requiredObject("given").get("profile");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isObject()) {
+            throw new IllegalStateException(name() + " needs \"given.profile\" to be an object or null");
+        }
+        return (ObjectNode) value;
     }
 
     List<JsonNode> periods() {

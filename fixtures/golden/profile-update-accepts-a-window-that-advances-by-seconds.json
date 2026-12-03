@@ -1,0 +1,46 @@
+{
+  "description": "A work window that advances within one minute is legal: the Java validator compared LocalTime, seconds included, so 09:00:00 to 09:00:30 is after while 09:00:00 to 09:00:00 is not. A port that compares the truncated minute refuses a window this body accepts.",
+  "expected": {
+    "body": {
+      "calendarFeedUrl": null,
+      "hourlyRate": 10.00,
+      "id": 1,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "09:00:30",
+      "workStartTime": "09:00:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "workEndTime": "09:00:30",
+      "workStartTime": "09:00:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/v1/profile"
+  }
+}

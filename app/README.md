@@ -4,8 +4,9 @@ The Electron application that replaces the Spring Boot + PostgreSQL + Docker sta
 shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
 only through named, validated operations. The domain core — money, clock, temporal value objects and
-the Java error set — arrived with #488, and the on-call period's five operations with #491; the rest
-of the use cases follow with #489–#498. See the epics (#475, #476) and the decision record (#473).
+the Java error set — arrived with #488, the on-call period's five operations with #491 and the
+profile's four with #489; the rest of the use cases follow with #490 and #492–#498. See the epics
+(#475, #476) and the decision record (#473).
 
 ## Commands
 
@@ -123,6 +124,15 @@ The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SAT
 correct seed from 75 rows of the wrong percentages, so the second line reads the three base rates —
 `0.0000`, `0.0000`, `100.0000` — the values `002-seed.sql` ships.
 
+The profile also has a temporary debug route, `app://bundle/index.html#/debug/profile` (`#/debug/profile`
+from the page). It drives create, read, update and delete over the real bridge and renders the
+envelope each one answers, which is how #489's four operations are demonstrated by hand; #503 replaces
+it with the settings screens. Set the hash over the debug port to reach it:
+
+```js
+await evaluate(`location.hash = '#/debug/profile'`)
+```
+
 Once all three readers print what is described above, stop the window this recipe launched and delete
 its profile:
 
@@ -152,16 +162,19 @@ src/
 │   │   ├── index.ts        # registerOperations: one listener per declared operation
 │   │   └── handlers.ts     # the operations this build answers, wired to their use cases
 │   ├── usecase/            # the business operations; no store, no Electron
-│   │   ├── get-profile.ts  # profile:get (#487); create/update/delete follow in #489
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
+│   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
 │   │   └── on-call-period/ # the five period operations (#491): create, get, list, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
-│   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4, exactness assertion
+│   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
 │   │   ├── local-date.ts   # LocalDate: 'YYYY-MM-DD', civil-day arithmetic, day of week
 │   │   ├── local-time.ts   # LocalTime: 'HH:MM[:SS[.fff]]', toMinutes/toHours as Java had them
 │   │   ├── local-date-time.ts  # LocalDateTime: the Amsterdam wall-clock text every column holds
 │   │   ├── api-timestamp.ts   # the same value in the API's text: the seconds Java wrote
+│   │   ├── working-days.ts    # the day set: alphabetical in the column, calendar order in a response
+│   │   ├── engineer-profile.ts # the profile's validators, defaults and column scales
+│   │   ├── calendar-feed-url.ts # CalendarFeedUrlValidator: HTTPS, app.incident.io, no local host
 │   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
 │   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
@@ -188,7 +201,7 @@ src/
 │   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
 └── renderer/
     ├── index.html
-    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}
+    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489)
 ```
 
 ## The domain core
@@ -228,7 +241,34 @@ bites). These pieces arrived with #488 and every use case sits on them.
 - **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
   that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
-  `INTERNAL`.
+  `INTERNAL`. A profile validation failure also carries the field it came from (`details`), which the
+  Java problem detail could not say; the message stays Java's.
+- **Working days are a set with two orders.** `domain/working-days.ts` reads the column's
+  alphabetical CSV (`'FRIDAY,MONDAY,…'`, what Java's `DayOfWeekSetConverter` wrote) and answers
+  `DayOfWeek.getValue()` order (`'MONDAY,…'`, what its use cases sorted). A duplicate collapses on
+  the way in, and the response's order never comes from the request's.
+- **The profile's rules.** `domain/engineer-profile.ts` is the two Java validators in their order —
+  a non-empty day set, a work window that advances, a rate above 1, both standby percentages at
+  least 0.001, an incident.io feed URL — then the use-case defaults (`1.00`, `0.06700`, `0.08400`)
+  and the columns' scales. `domain/calendar-feed-url.ts` is `CalendarFeedUrlValidator`'s host and
+  private-address rules, message for message.
+
+### The profile's operations
+
+The four operations #489 adds are `profile:create`, `get`, `update`, `delete`, ported from
+`CreateEngineerProfileUseCase` and its three siblings. The behaviour a reader has to know:
+
+- **Create** takes a set of days in any order and a work window; the rate, both percentages and the
+  feed URL are optional, and the Java defaults fill in what is missing. It refuses a second profile
+  with `PROFILE_ALREADY_EXISTS`, after the field rules, as the Java validator ordered them.
+- **Update** writes the whole profile. A rate or percentage the request omits keeps the stored one,
+  because that is the fallback `UpdateEngineerProfileUseCase` applied; an absent `calendarFeedUrl`
+  keeps the stored URL, a blank one clears it. No profile is `PROFILE_MISSING`.
+- **Delete** answers nothing (the Java 204) and is not idempotent the way the period delete is:
+  Java threw on a store with no profile, so the port answers `PROFILE_MISSING` too.
+- **The response** is the Java `EngineerProfileResponse` field for field, and that response never had
+  a `createdAt`: the column is the store's own history. A golden fixture captures the Java body, so a
+  port that added the field would have an answer the fixture does not describe.
 
 ### The parity probe
 
@@ -248,9 +288,21 @@ cases, schemas and envelope, and compares the answer field for field. That direc
 `fixtures/**` because of it.
 
 What the replay proves is the boundary, not the calculation: the list and detail bodies of #491, the
-timestamps, the holiday order, and the message each refusal carries. A fixture whose request this
-replay does not route fails loudly rather than passing quietly, and a test asserts that every
-`period-*.json` file is in the case table — a fixture nobody replays is not an oracle.
+profile's four operations (#489), the timestamps, the holiday order, the decimals at their columns'
+scale, and the message each refusal carries. A fixture whose request this replay does not route fails
+loudly rather than passing quietly, and a test asserts that every `period-*.json` and `profile-*.json`
+file is in its case table — a fixture nobody replays is not an oracle.
+
+Every fixture now seeds through the operations the app answers: the profile through `profile:create`
+(the capture truncates the table and does the same), each period through `onCallPeriods:create`. That
+is why "this matches Java" covers the profile a later calculation reads, not only the body in front of
+the assertion — #494's earnings fixtures will enter through it.
+
+One bridge is explicit. Java serialised each `BigDecimal` at whatever scale it held: the column's on a
+read (`12.50`), the request's own on a create or update (`15.5`, `0.071`), because those use cases
+answered the value before it was written back. The port answers every decimal at its column's scale
+(#488), so `profile-parity.test.ts` restores the fixture's numbers to scale 2 and 5 before comparing.
+The value is what the fixture proves; the spelling is the port's documented difference.
 
 ## The IPC spine
 
@@ -277,14 +329,16 @@ all.
 - **The bridge.** `src/preload/bridge.ts` builds one method per entry in `operationNames`, then
   freezes the object. The list is written out separately so the preload does not ship Zod, and a test
   fails the moment it and `operations` disagree.
-- **What this build answers.** `profile:get` (#487) and the five on-call period operations (#491):
-  `onCallPeriods:list`, `get`, `create`, `update`, `delete`. Pagination is the Java
-  `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as
-  `field`, `-field`, `field,asc|desc` or several joined with `;`, and `id ASC` appended as the
-  tie-breaker unless the query sorts by id. A sort field outside the whitelist answers
-  `INVALID_PAGINATION` with the Java message; it is never ignored. `delete` answers with no data,
-  the way the Java endpoint answered 204, and `update` runs its save and the holiday prune in one
-  transaction — what Java's `@Transactional` bought — so a failure between them leaves neither.
+- **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
+  `update`, `delete` — and the five on-call period operations (#491): `onCallPeriods:list`, `get`,
+  `create`, `update`, `delete`. The profile's rules are above; its days answer in calendar order
+  whichever order the request used. Pagination is the Java `PaginationSupport` ported — `page`/`size`
+  with the same defaults and bounds, `sort` as `field`, `-field`, `field,asc|desc` or several joined
+  with `;`, and `id ASC` appended as the tie-breaker unless the query sorts by id. A sort field
+  outside the whitelist answers `INVALID_PAGINATION` with the Java message; it is never ignored.
+  `delete` answers with no data, the way the Java endpoint answered 204, and the period `update` runs
+  its save and the holiday prune in one transaction — what Java's `@Transactional` bought — so a
+  failure between them leaves neither.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.

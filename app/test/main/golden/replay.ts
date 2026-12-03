@@ -27,6 +27,7 @@ export interface GivenProfile {
   readonly hourlyRate: number
   readonly standbyWeekdaySaturdayPercentage: number
   readonly standbyWeekdaySundayHolidayPercentage: number
+  readonly calendarFeedUrl?: string | null
 }
 
 export interface GivenPeriod {
@@ -44,8 +45,9 @@ export interface GoldenFixture {
   readonly name: string
   readonly description: string
   readonly given: {
-    readonly profile: GivenProfile
-    readonly onCallPeriods: readonly GivenPeriod[]
+    /** `null` for a fixture that starts with no profile, as a first run does. */
+    readonly profile?: GivenProfile | null
+    readonly onCallPeriods?: readonly GivenPeriod[]
   }
   readonly request: {
     readonly method: string
@@ -73,26 +75,28 @@ export function readFixture(name: string): GoldenFixture {
 }
 
 /**
- * Seeds a fresh store the way the capture seeded PostgreSQL and replays the fixture's one request
- * through the real registry: store, use cases, both schemas and the `Result` envelope.
+ * Seeds a fresh store the way the capture seeded PostgreSQL — the profile first (created through the
+ * operation, so every golden enters through the profile use case), then each period through the
+ * create operation so its id is 1, 2, 3… — and replays the fixture's one request through the real
+ * registry: store, use cases, both schemas and the `Result` envelope.
  *
- * Periods go through the create operation, so their ids are 1, 2, 3… as in the fixture. Holidays and
- * incidents are written straight through the repositories, because #492 and #493 are what give them
- * operations of their own — and a period response carries holidays as stored and never an incident.
+ * Holidays and incidents are written straight through the repositories, because #492 and #493 are
+ * what give them operations of their own — and a period response carries holidays as stored and
+ * never an incident.
  */
 export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promise<Result<unknown>> {
   const temp = new TempStore()
   const store = temp.open()
 
   try {
-    seedProfile(store, fixture.given.profile)
-
     const registrar = new FakeRegistrar()
     registerOperations(registrar, createHandlers(store, clock))
 
+    await seedProfile(fixture, registrar, store)
+
     let periodId = 0
 
-    for (const period of fixture.given.onCallPeriods) {
+    for (const period of fixture.given.onCallPeriods ?? []) {
       periodId += 1
 
       const created = await registrar.invoke('onCallPeriods:create', {
@@ -124,17 +128,92 @@ export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promi
 }
 
 /**
+ * The capture truncates the profile table and creates the fixture's profile through `POST`, so this
+ * deletes the seeded row and does the same through `profile:create`. The row keeps the id the seed
+ * had (SQLite renumbers an empty table from one), which is what the fixture's profile body says.
+ */
+async function seedProfile(
+  fixture: GoldenFixture,
+  registrar: FakeRegistrar,
+  store: Store
+): Promise<void> {
+  const existing = store.profile.find()
+
+  if (existing !== undefined) {
+    store.profile.deleteById(existing.id)
+  }
+
+  if (fixture.given.profile === undefined || fixture.given.profile === null) {
+    return
+  }
+
+  const created = await registrar.invoke('profile:create', profilePayload(fixture.given.profile))
+
+  if (!created.ok) {
+    throw new Error(`${fixture.name} could not seed its profile: ${created.error.message}`)
+  }
+}
+
+interface ProfileRequest {
+  readonly workingDays?: readonly string[] | null
+  readonly workStartTime?: string | null
+  readonly workEndTime?: string | null
+  readonly hourlyRate?: number | null
+  readonly standbyWeekdaySaturdayPercentage?: number | null
+  readonly standbyWeekdaySundayHolidayPercentage?: number | null
+  readonly calendarFeedUrl?: string | null
+}
+
+/**
+ * The fixture's profile in the strings the boundary accepts. Two conversions, both because the
+ * fixture is HTTP-level JSON and the app's contract is the store's text: times lose their optional
+ * seconds (`'09:00'` → `'09:00:00'`), and a number becomes the exact decimal it is — never rounded
+ * here, so the operation's validation and the column's scale decide, as they do in production. A
+ * rate of `1.004` passes validation and is stored as `1.00`; rounding it to `1.00` first would make
+ * the replay refuse an input the app accepts.
+ */
+function profilePayload(profile: ProfileRequest) {
+  return {
+    workingDays: profile.workingDays ?? null,
+    workStartTime: withSeconds(profile.workStartTime),
+    workEndTime: withSeconds(profile.workEndTime),
+    hourlyRate: exactDecimal(profile.hourlyRate),
+    standbyWeekdaySaturdayPercentage: exactDecimal(profile.standbyWeekdaySaturdayPercentage),
+    standbyWeekdaySundayHolidayPercentage: exactDecimal(
+      profile.standbyWeekdaySundayHolidayPercentage
+    ),
+    calendarFeedUrl: profile.calendarFeedUrl ?? null
+  }
+}
+
+/**
  * The fixture's request as the operation and payload the window would send. Only the routes the
  * replayed fixtures use are wired, so a fixture naming another one fails loudly instead of passing.
  */
 function request(fixture: GoldenFixture): [string, unknown] {
   const url = new URL(`http://localhost${fixture.request.path}`)
+  const profile = url.pathname === '/api/v1/profile'
   const periods = url.pathname === '/api/v1/oncall-periods'
   const onePeriod = /^\/api\/v1\/oncall-periods\/(\d+)$/.exec(url.pathname)
   const query = (name: string): number | undefined => {
     const value = url.searchParams.get(name)
 
     return value === null ? undefined : Number(value)
+  }
+
+  if (profile) {
+    const body = fixture.request.body as ProfileRequest | undefined
+
+    switch (fixture.request.method) {
+      case 'GET':
+        return ['profile:get', undefined]
+      case 'POST':
+        return ['profile:create', profilePayload(body ?? {})]
+      case 'PUT':
+        return ['profile:update', profilePayload(body ?? {})]
+      case 'DELETE':
+        return ['profile:delete', undefined]
+    }
   }
 
   if (fixture.request.method === 'GET' && periods) {
@@ -162,28 +241,25 @@ function request(fixture: GoldenFixture): [string, unknown] {
 }
 
 /**
- * The profile the fixture states, in the strings the store keeps. Money is stored at scale 2 and the
- * percentages at scale 5 (`records.ts`); the fixture holds them as JSON numbers, which JavaScript
- * reads as `10`, so the scale is restored here rather than guessed later by a calculation.
+ * A fixture's number as the decimal text the boundary accepts, unrounded. `String(number)` is the
+ * shortest text that parses back to the same double, and the `.0` keeps a whole number a
+ * `decimalString`, which requires a decimal point. An absent value stays absent, so a create defaults
+ * and an update keeps the stored value.
  */
-function seedProfile(store: Store, profile: GivenProfile): void {
-  const existing = store.profile.find()
-
-  if (existing === undefined) {
-    throw new Error('the store has no seeded profile row to update')
+function exactDecimal(value: number | null | undefined): string | undefined {
+  if (value === null || value === undefined) {
+    return undefined
   }
 
-  store.profile.update(existing.id, {
-    workingDays: [...profile.workingDays].sort().join(','),
-    workStartTime: withSeconds(profile.workStartTime),
-    workEndTime: withSeconds(profile.workEndTime),
-    hourlyRate: profile.hourlyRate.toFixed(2),
-    standbyWeekdaySaturdayPct: profile.standbyWeekdaySaturdayPercentage.toFixed(5),
-    standbySundayHolidayPct: profile.standbyWeekdaySundayHolidayPercentage.toFixed(5),
-    calendarFeedUrl: null
-  })
+  const text = String(value)
+
+  return text.includes('.') ? text : `${text}.0`
 }
 
-function withSeconds(time: string): string {
+function withSeconds(time: string | null | undefined): string | undefined {
+  if (time === null || time === undefined) {
+    return undefined
+  }
+
   return time.length === 5 ? `${time}:00` : time
 }

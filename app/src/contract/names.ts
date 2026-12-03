@@ -6,7 +6,10 @@ import type { OperationName } from './operations'
  * moment it and `operations` disagree.
  */
 export const operationNames = [
+  'profile:create',
   'profile:get',
+  'profile:update',
+  'profile:delete',
   'onCallPeriods:list',
   'onCallPeriods:get',
   'onCallPeriods:create',

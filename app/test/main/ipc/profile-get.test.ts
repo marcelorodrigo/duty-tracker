@@ -37,7 +37,7 @@ describe('the profile:get operation', () => {
 
     await expect(registrar.invoke('profile:get')).resolves.toEqual({
       ok: false,
-      error: { code: 'PROFILE_MISSING', message: 'There is no engineer profile yet.' }
+      error: { code: 'PROFILE_MISSING', message: 'No engineer profile found to delete' }
     })
   })
 

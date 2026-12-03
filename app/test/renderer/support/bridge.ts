@@ -21,3 +21,17 @@ export function installBridge(answer: () => Promise<Result<EngineerProfile>>): v
 
   vi.stubGlobal('dutyTracker', bridge)
 }
+
+/**
+ * Installs a stub that answers any operation by name, for a page that drives several of them (the
+ * debug route, and the screens that replace it). The bridge is still the real one, so a channel the
+ * contract does not declare has no method to call.
+ */
+export function installOperationsBridge(
+  answer: (channel: OperationName, payload: unknown) => Promise<Result<unknown>>
+): void {
+  vi.stubGlobal(
+    'dutyTracker',
+    createBridge((channel, payload) => answer(channel, payload))
+  )
+}

@@ -1,0 +1,39 @@
+{
+  "description": "The read answers the stored days in calendar order (Monday first), not the alphabetical order the column keeps, and keeps the rate's and the percentages' scale. A port that echoed 'MONDAY,SATURDAY,THURSDAY' as stored, or that re-read '12.5' as '12.50' by accident rather than by the column's scale, changes this body.",
+  "expected": {
+    "body": {
+      "calendarFeedUrl": null,
+      "hourlyRate": 12.50,
+      "id": 1,
+      "standbyWeekdaySaturdayPercentage": 0.07000,
+      "standbyWeekdaySundayHolidayPercentage": 0.09000,
+      "workEndTime": "16:30:00",
+      "workStartTime": "08:30:00",
+      "workingDays": [
+        "MONDAY",
+        "THURSDAY",
+        "SATURDAY"
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 12.50,
+      "standbyWeekdaySaturdayPercentage": 0.07000,
+      "standbyWeekdaySundayHolidayPercentage": 0.09000,
+      "workEndTime": "16:30",
+      "workStartTime": "08:30",
+      "workingDays": [
+        "THURSDAY",
+        "MONDAY",
+        "SATURDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/profile"
+  }
+}

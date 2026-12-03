@@ -1,0 +1,52 @@
+{
+  "description": "An update writes every field it is given and answers the days in calendar order — a duplicate in the set collapses. A port that answered the days in the order they were sent, or that kept the stored values instead of the ones the request wrote, changes this body.",
+  "expected": {
+    "body": {
+      "calendarFeedUrl": null,
+      "hourlyRate": 15.5,
+      "id": 1,
+      "standbyWeekdaySaturdayPercentage": 0.071,
+      "standbyWeekdaySundayHolidayPercentage": 0.089,
+      "workEndTime": "19:00:00",
+      "workStartTime": "07:00:00",
+      "workingDays": [
+        "MONDAY",
+        "SUNDAY"
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "hourlyRate": 15.5,
+      "standbyWeekdaySaturdayPercentage": 0.071,
+      "standbyWeekdaySundayHolidayPercentage": 0.089,
+      "workEndTime": "19:00",
+      "workStartTime": "07:00",
+      "workingDays": [
+        "SUNDAY",
+        "MONDAY",
+        "SUNDAY"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/v1/profile"
+  }
+}

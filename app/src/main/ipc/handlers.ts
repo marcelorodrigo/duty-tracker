@@ -6,7 +6,10 @@ import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
 import { getOnCallPeriod } from '../usecase/on-call-period/get'
 import { listOnCallPeriods } from '../usecase/on-call-period/list'
 import { updateOnCallPeriod } from '../usecase/on-call-period/update'
-import { createGetProfile } from '../usecase/get-profile'
+import { createProfile } from '../usecase/profile/create'
+import { deleteProfile } from '../usecase/profile/delete'
+import { getProfile } from '../usecase/profile/get'
+import { updateProfile } from '../usecase/profile/update'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -18,7 +21,10 @@ import { createGetProfile } from '../usecase/get-profile'
  */
 export function createHandlers(store: Store, clock: Clock): OperationHandlers {
   return {
-    'profile:get': createGetProfile(store.profile),
+    'profile:create': createProfile(store.profile, clock),
+    'profile:get': getProfile(store.profile),
+    'profile:update': updateProfile(store.profile),
+    'profile:delete': deleteProfile(store.profile),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),

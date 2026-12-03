@@ -73,6 +73,40 @@ describe('repositories', () => {
         })
       ).toBe(false)
     })
+
+    it('creates a profile and returns it as stored, with the id the database assigned', () => {
+      store.database.run('DELETE FROM engineer_profile')
+
+      const created = store.profile.create({
+        workingDays: 'FRIDAY,MONDAY',
+        workStartTime: '09:00:00',
+        workEndTime: '17:00:00',
+        hourlyRate: '1.00',
+        standbyWeekdaySaturdayPct: '0.06700',
+        standbySundayHolidayPct: '0.08400',
+        calendarFeedUrl: null,
+        createdAt: '2026-04-20T10:00'
+      })
+
+      expect(created).toEqual({
+        id: 1,
+        workingDays: 'FRIDAY,MONDAY',
+        workStartTime: '09:00:00',
+        workEndTime: '17:00:00',
+        hourlyRate: '1.00',
+        standbyWeekdaySaturdayPct: '0.06700',
+        standbySundayHolidayPct: '0.08400',
+        calendarFeedUrl: null,
+        createdAt: '2026-04-20T10:00'
+      })
+      expect(store.profile.find()).toEqual(created)
+    })
+
+    it('deletes the profile and reports whether anything was deleted', () => {
+      expect(store.profile.deleteById(1)).toBe(true)
+      expect(store.profile.find()).toBeUndefined()
+      expect(store.profile.deleteById(1)).toBe(false)
+    })
   })
 
   describe('compensation rates', () => {

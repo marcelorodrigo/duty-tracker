@@ -1,0 +1,41 @@
+{
+  "description": "The app has one engineer: a second create answers 409 with the validator's message, after the field rules have passed. A port that replaced the row, or that answered a field error instead of the conflict, changes this body.",
+  "expected": {
+    "body": {
+      "detail": "An engineer profile already exists",
+      "instance": "/api/v1/profile",
+      "status": 409,
+      "title": "Profile already exists",
+      "type": "http://localhost:8080/errors/profile-already-exists"
+    },
+    "status": 409
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY"
+      ]
+    },
+    "method": "POST",
+    "path": "/api/v1/profile"
+  }
+}

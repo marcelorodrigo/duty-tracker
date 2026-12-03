@@ -4,7 +4,7 @@ import {
   onCallPeriodSchema,
   periodPageQuerySchema
 } from './on-call-period'
-import { engineerProfileSchema } from './profile'
+import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { wallClockTimestamp } from './values'
 
 /**
@@ -16,9 +16,22 @@ import { wallClockTimestamp } from './values'
  * `.dependency-cruiser.cjs` fails the build if that ever changes.
  */
 export const operations = {
+  'profile:create': {
+    input: engineerProfileInputSchema,
+    output: engineerProfileSchema
+  },
   'profile:get': {
     input: z.void(),
     output: engineerProfileSchema
+  },
+  'profile:update': {
+    input: engineerProfileInputSchema,
+    output: engineerProfileSchema
+  },
+  'profile:delete': {
+    input: z.void(),
+    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    output: z.void()
   },
   'onCallPeriods:list': {
     input: periodPageQuerySchema,

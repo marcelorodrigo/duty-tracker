@@ -22,6 +22,9 @@ export const MONEY_SCALE = 2
 /** The scale standby and allowance hours are reported at: `15.0000`, `2.0000`. */
 export const HOURS_SCALE = 4
 
+/** The scale the percentage columns keep — Java's `NUMERIC(10,5)`: `0.06700`, `100.00000`. */
+export const PERCENTAGE_SCALE = 5
+
 /** What Java threw from `setScale(scale, RoundingMode.UNNECESSARY)`: an `ArithmeticException`. */
 export class InexactDecimalError extends Error {
   readonly value: string
@@ -62,6 +65,14 @@ export function roundMoney(value: Decimal): Decimal {
 /** `setScale(4, RoundingMode.HALF_UP)`: standby hours and overtime hours. */
 export function roundHours(value: Decimal): Decimal {
   return value.toDecimalPlaces(HOURS_SCALE, Decimal.ROUND_HALF_UP)
+}
+
+/**
+ * `setScale(5, RoundingMode.HALF_UP)`, which is what Postgres did to a percentage written to
+ * `NUMERIC(10,5)`: `0.07` reads back as `0.07000`, and a sixth decimal rounds away from zero.
+ */
+export function roundPercentage(value: Decimal): Decimal {
+  return value.toDecimalPlaces(PERCENTAGE_SCALE, Decimal.ROUND_HALF_UP)
 }
 
 /**
