@@ -26,37 +26,33 @@ export interface ReportOvertimeSegment {
   readonly entry: OvertimeEntry
 }
 
-/** One grouped line, with the decimals still exact; the response mapper does the formatting. */
+/**
+ * One grouped line: the accumulator while the segments are walked, and the answer afterwards. The
+ * decimals stay exact; the response mapper does the formatting.
+ */
 export interface GroupedOvertimeLine {
   readonly date: LocalDate
   readonly isAllowanceEntry: boolean
   readonly allowancePercentage: Decimal | null
-  readonly hours: Decimal
-  readonly incidentIds: readonly number[]
-}
-
-interface Group {
-  readonly date: LocalDate
-  readonly isAllowanceEntry: boolean
-  readonly allowancePercentage: Decimal | null
   hours: Decimal
-  readonly incidentIds: number[]
+  incidentIds: number[]
 }
 
 /**
- * The grouping itself. The key is the date's text, the flag and the percentage's text, which is how
- * Java's record key compared them for values read from one column — every allowance percentage of
- * one line comes from the same `NUMERIC(10,4)` row, so the texts are the column's own scale.
+ * The grouping itself. Java's key was a record of the date, the flag and the percentage, compared
+ * with `BigDecimal.equals` — scale-sensitive, so `50.0` and `50.0000` would have been two lines. The
+ * port keys by the percentage's value, which is the same thing for every value this table produces:
+ * each line's percentage comes from one `NUMERIC(10,4)` row, so the texts agree on their scale.
+ * `hoursSummary` in `earnings.ts` has the same value-based choice for the same reason.
  */
 export function groupOvertimeLines(
   segments: readonly ReportOvertimeSegment[]
 ): GroupedOvertimeLine[] {
-  const groups = new Map<string, Group>()
+  const groups = new Map<string, GroupedOvertimeLine>()
 
   for (const segment of segments) {
     const entry = segment.entry
     const key = groupKey(entry)
-    const hours = entry.isAllowanceEntry ? entry.allowanceHours : entry.overtimeHours
     let group = groups.get(key)
 
     if (group === undefined) {
@@ -70,24 +66,35 @@ export function groupOvertimeLines(
       groups.set(key, group)
     }
 
-    group.hours = group.hours.plus(hours!)
+    group.hours = group.hours.plus(claimedHours(entry))
 
     if (!group.incidentIds.includes(segment.incidentId)) {
       group.incidentIds.push(segment.incidentId)
     }
   }
 
-  return [...groups.values()].map((group) => ({
-    date: group.date,
-    isAllowanceEntry: group.isAllowanceEntry,
-    allowancePercentage: group.allowancePercentage,
-    hours: group.hours,
-    incidentIds: group.incidentIds
-  }))
+  return [...groups.values()]
 }
 
 function groupKey(entry: OvertimeEntry): string {
   const percentage = entry.allowancePercentage === null ? '' : entry.allowancePercentage.toString()
 
   return `${formatLocalDate(entry.date)}|${entry.isAllowanceEntry}|${percentage}`
+}
+
+/**
+ * The hours the line claims: the base hours on a base line, the allowance hours on the allowance
+ * line it prices. The calculation writes exactly one of the two, which is the invariant the entry
+ * type expresses through `isAllowanceEntry`.
+ */
+function claimedHours(entry: OvertimeEntry): Decimal {
+  const hours = entry.isAllowanceEntry ? entry.allowanceHours : entry.overtimeHours
+
+  if (hours === null) {
+    throw new Error(
+      `Overtime entry for ${formatLocalDate(entry.date)} has no ${entry.isAllowanceEntry ? 'allowance' : 'overtime'} hours`
+    )
+  }
+
+  return hours
 }

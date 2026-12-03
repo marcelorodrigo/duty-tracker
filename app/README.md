@@ -7,11 +7,9 @@ only through named, validated operations. The domain core — money, clock, temp
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
 #490, the incident's five with #493, the standby day entries and earnings with #494, the incident
-
 overtime operation with #495 and the MyHR period report with #496; the calendar-feed preview (#497)
-and the import (#498) follow. The error set
-is Java's, plus the one holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
-(#475, #476) and the decision record (#473).
+and the import (#498) follow. The error set is Java's, plus the one holiday refusal #492 adds
+(`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics (#475, #476) and the decision record (#473).
 
 ## Commands
 
@@ -362,7 +360,10 @@ the period, its holidays, the one profile, its incidents and the rate table, and
   `GroupOvertimeLinesUseCase`: segments group by date, option and allowance percentage, the hours are
   summed as claimed (never re-rounded), each incident is named once per line, and the lines keep the
   order their keys first appeared in. An incident wholly inside working hours is absent, as it is
-  from earnings; an empty period is a valid report with zero incidents and no overtime lines.
+  from earnings; an empty period is a valid report with zero incidents and no overtime lines. The
+  body has no grand total — Java's record does not carry one — so the report reconciles through its
+  lines: the standby half equals `onCallPeriods:calculate` and the grouped hours equal the
+  `incidents:calculate` claims, which `calculations.test.ts` asserts.
 
 ### The parity probe
 
@@ -440,10 +441,11 @@ all.
 - **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
   `update`, `delete` — the five on-call period operations (#491): `onCallPeriods:list`, `get`,
   `create`, `update`, `delete`, the period's holiday read and replace (#492):
-  `onCallPeriods:getHolidays`, `replaceHolidays`, the two calculations (#494):
-  `onCallPeriods:calculate`, `getEarnings`, the compensation-rate table's four (#490):
-  `compensationRates:list`, `create`, `update`, `delete`, and the incident's five (#493):
-  `incidents:log`, `list`, `get`, `update`, `delete`. The profile's rules are above; its days
+  `onCallPeriods:getHolidays`, `replaceHolidays`, the three calculations: the day entries and
+  earnings (#494) and the report (#496): `onCallPeriods:calculate`, `getEarnings`, `getReport`, the
+  compensation-rate table's four (#490): `compensationRates:list`, `create`, `update`, `delete`, and
+  the incident's five (#493): `incidents:log`, `list`, `get`, `update`, `delete`, plus its overtime
+  calculation (#495): `incidents:calculate`. The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
   `-field`, `field,asc|desc` or several joined with `;`. The period list appends `id ASC` as its

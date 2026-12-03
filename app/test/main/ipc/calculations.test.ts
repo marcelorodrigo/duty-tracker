@@ -236,13 +236,9 @@ describe('the calculation operations', () => {
         endDateTime: '2025-12-03T12:00'
       })
 
-      const result = await invoke('onCallPeriods:getReport', { id: 1 })
+      const report = unwrap<OnCallPeriodReport>(await invoke('onCallPeriods:getReport', { id: 1 }))
 
-      if (!result.ok) {
-        throw new Error(result.error.message)
-      }
-
-      expect(result.data).toMatchObject({ incidentCount: 1, incidentIds: [1], overtimeLines: [] })
+      expect(report).toMatchObject({ incidentCount: 1, incidentIds: [1], overtimeLines: [] })
     })
 
     it('groups two incidents of one Saturday slot into one base and one allowance line', async () => {
@@ -260,13 +256,9 @@ describe('the calculation operations', () => {
         endDateTime: '2025-12-06T10:30'
       })
 
-      const result = await invoke('onCallPeriods:getReport', { id: 1 })
+      const report = unwrap<OnCallPeriodReport>(await invoke('onCallPeriods:getReport', { id: 1 }))
 
-      if (!result.ok) {
-        throw new Error(result.error.message)
-      }
-
-      expect((result.data as { overtimeLines: unknown[] }).overtimeLines).toEqual([
+      expect(report.overtimeLines).toEqual([
         {
           date: '2025-12-06',
           isAllowanceEntry: false,

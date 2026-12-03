@@ -94,16 +94,12 @@ function request(
   const profiles = { find: vi.fn(() => options.profile) }
   const holidays = { findByPeriodId: vi.fn(() => options.holidays ?? []) }
   const incidents = { findByPeriodId: vi.fn(() => options.incidents ?? []) }
+  const periods = { findById: vi.fn(() => options.period) }
 
   return {
-    report: generatePeriodReport(
-      { findById: vi.fn(() => options.period) },
-      holidays,
-      profiles,
-      incidents,
-      rates
-    ),
+    report: generatePeriodReport(periods, holidays, profiles, incidents, rates),
     rates,
+    periods,
     profiles,
     holidays,
     incidents
@@ -195,7 +191,7 @@ describe('the period report', () => {
   })
 
   it('reads the period’s rows once, however many incidents it has', () => {
-    const { report, profiles, holidays, incidents } = request({
+    const { report, periods, profiles, holidays, incidents } = request({
       period: WEEKEND_PERIOD,
       profile: PROFILE,
       incidents: [
@@ -207,6 +203,7 @@ describe('the period report', () => {
 
     report({ id: 1 })
 
+    expect(periods.findById).toHaveBeenCalledTimes(1)
     expect(profiles.find).toHaveBeenCalledTimes(1)
     expect(holidays.findByPeriodId).toHaveBeenCalledTimes(1)
     expect(incidents.findByPeriodId).toHaveBeenCalledTimes(1)

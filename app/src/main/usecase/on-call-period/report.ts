@@ -1,20 +1,14 @@
 import type { OnCallPeriodReport } from '../../../contract/report'
 import { formatApiTimestamp } from '../../domain/api-timestamp'
-import {
-  IncidentDuringWorkingHoursError,
-  OnCallPeriodNotFoundError,
-  ProfileNotFoundError
-} from '../../domain/errors'
+import { OnCallPeriodNotFoundError, ProfileNotFoundError } from '../../domain/errors'
 import { groupOvertimeLines, type ReportOvertimeSegment } from '../../domain/grouped-overtime'
 import { formatLocalDate } from '../../domain/local-date'
 import { HOURS_SCALE, RATE_PERCENTAGE_SCALE, formatDecimal } from '../../domain/money'
-import type { OvertimeContext } from '../../domain/overtime'
 import {
   buildOvertimeContext,
-  overtimeEntriesFor,
+  incidentsWithOvertime,
   type CalculationRateReader
 } from '../incident/calculate'
-import type { IncidentRow } from '../incident/response'
 import { standbyEntriesFor, toDayEntryResponse, type CalculationProfileReader } from './day-entries'
 import type { CalculationIncidentReader } from './earnings'
 import type { PeriodFinder, PeriodHolidayReader } from './get'
@@ -39,6 +33,10 @@ import { toHolidayResponse } from './response'
  *
  * An empty period — no incidents, no holidays — is a valid report with zero incidents and no
  * overtime lines; only its standby lines remain, because those come from the period's dates alone.
+ *
+ * Java's response carries no grand total, so the report cannot answer one: its lines reconcile with
+ * the two calculations instead, which is what `calculations.test.ts` asserts — the standby lines are
+ * `onCallPeriods:calculate`'s entries and the grouped hours are the `incidents:calculate` claims.
  */
 export function generatePeriodReport(
   periods: PeriodFinder,
@@ -66,6 +64,9 @@ export function generatePeriodReport(
     const holidayRows = holidays.findByPeriodId(period.id)
     const incidentRows = incidents.findByPeriodId(period.id)
     const context = buildOvertimeContext(profile, holidayRows, rates)
+    const segments: ReportOvertimeSegment[] = incidentsWithOvertime(incidentRows, context).flatMap(
+      ({ incident, entries }) => entries.map((entry) => ({ incidentId: incident.id, entry }))
+    )
 
     return {
       periodId: period.id,
@@ -75,7 +76,7 @@ export function generatePeriodReport(
       incidentIds: incidentRows.map((incident) => incident.id),
       holidays: holidayRows.map(toHolidayResponse),
       standbyLines: standbyEntriesFor(period, profile, holidayRows).map(toDayEntryResponse),
-      overtimeLines: groupOvertimeLines(reportSegments(incidentRows, context)).map((line) => ({
+      overtimeLines: groupOvertimeLines(segments).map((line) => ({
         date: formatLocalDate(line.date),
         isAllowanceEntry: line.isAllowanceEntry,
         allowancePercentage:
@@ -87,31 +88,4 @@ export function generatePeriodReport(
       }))
     }
   }
-}
-
-/**
- * Java's incident loop: every incident's segments tagged with the incident that produced them, with
- * the working-hours refusal skipped. The context is built once, so the loop is arithmetic only.
- */
-function reportSegments(
-  incidentRows: readonly IncidentRow[],
-  context: OvertimeContext
-): ReportOvertimeSegment[] {
-  const segments: ReportOvertimeSegment[] = []
-
-  for (const incident of incidentRows) {
-    try {
-      for (const entry of overtimeEntriesFor(incident, context)) {
-        segments.push({ incidentId: incident.id, entry })
-      }
-    } catch (error) {
-      if (error instanceof IncidentDuringWorkingHoursError) {
-        continue
-      }
-
-      throw error
-    }
-  }
-
-  return segments
 }
