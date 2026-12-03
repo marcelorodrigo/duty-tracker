@@ -58,6 +58,11 @@ build produced.
   why it restores it before comparing. The rate fixtures have the same bridge at `NUMERIC(10,4)`, plus
   a spelling one: a slot boundary is the Java API's `'00:00:00'` and the port's `'00:00'`, and
   `rates-parity.test.ts` records both.
+- An incident update answers `createdAt: null` in the capture. That is a bug of that build, not a
+  rule: its mapper dropped the audit field, the merge handed the null back, and the column — not
+  updatable — kept the row's value. The port answers the row as stored, and
+  `app/test/main/golden/incident-parity.test.ts` records the bridge, as it does for the profile's and
+  the rate table's decimal scales.
 - Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
   depends on when the suite runs. The pinned instant is a whole minute, because the port keeps
   timestamps to the minute (`app/src/main/domain/clock.ts`) while the Java API wrote seconds: a
@@ -120,6 +125,22 @@ next one.
 | `period-create-overlap-is-refused` | An overlap of one hour is refused; the check is on the interval, not the dates |
 | `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated `Duration.toHours()` |
 | `period-create-ending-before-it-starts-is-refused` | The ordering check answers before the length check, with its own message |
+| `incident-list-default-page` | The incident list's default: every period's incidents, earliest start first, and a working-hours incident among them |
+| `incident-list-for-a-period` | `onCallPeriodId` narrows both the page and its totals; an explicit `sort=startDateTime,desc` is applied |
+| `incident-list-second-page-sorted-by-start-date` | The page offset is read from the request while the totals still describe all three incidents |
+| `incident-list-unknown-sort-field-is-refused` | The incident controller's own sort whitelist, in the message that names it |
+| `incident-detail` | The incident body's six fields, seconds and all, including the period it belongs to |
+| `incident-detail-refuses-a-non-positive-id` | An id of `0` is a 400 naming the id rule, before any lookup |
+| `incident-detail-reports-a-missing-incident` | Reading an id that is not there is a 404 naming it |
+| `incident-log-a-new-incident` | A log answers 201 with the stored row, stamped by the injected clock |
+| `incident-log-accepts-an-incident-inside-working-hours` | A window wholly inside 09:00–17:00 is a valid row; the calculation is what refuses it |
+| `incident-log-refuses-an-overlap` | The overlap is asked on the interval, strict on both sides, and answers 409 |
+| `incident-log-refuses-a-range-outside-the-period` | An end past the period's end is a 400 naming `endDateTime` |
+| `incident-log-refuses-a-future-range` | The future rule reads the injected clock and answers before the window is compared |
+| `incident-update-writes-the-name-and-range` | An update writes the name and both timestamps and keeps the period (its `createdAt` is the bridge above) |
+| `incident-update-refuses-an-overlap` | Moving an incident onto another in the same period is a 409: the row under update is excluded, not the query |
+| `incident-delete-answers-no-content` | Delete is a 204 with no body |
+| `incident-delete-refuses-a-missing-incident` | A repeated incident delete is a 404 naming the id, not the period delete's quiet 204 |
 | `profile-create-applies-the-java-defaults` | A create's Java defaults (1, 0.067, 0.084), the set of days collapsing a duplicate and answering in calendar order |
 | `profile-create-is-refused-when-one-exists` | A second profile is a 409, after the field rules have passed |
 | `profile-get-lists-working-days-in-calendar-order` | The read: calendar order, not the column's alphabetical order, and the stored scale |

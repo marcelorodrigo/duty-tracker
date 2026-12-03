@@ -74,7 +74,7 @@ class GoldenOracleTest {
     private static final String REGENERATE_COMMAND = "./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true";
 
     /** Tracks the committed count: losing a fixture has to fail, not quietly shrink the oracle. */
-    private static final int MINIMUM_FIXTURES = 56;
+    private static final int MINIMUM_FIXTURES = 72;
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
 
@@ -149,7 +149,7 @@ class GoldenOracleTest {
     }
 
     @Test
-    @DisplayName("keeps at least fifty-six fixtures, each documenting what it protects")
+    @DisplayName("keeps at least seventy-two fixtures, each documenting what it protects")
     void keepsAtLeastFiftySixDocumentedFixtures() {
         var files = fixtureFiles();
         assertThat(files).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);

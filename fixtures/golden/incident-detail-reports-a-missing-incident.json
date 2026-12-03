@@ -1,0 +1,21 @@
+{
+  "description": "Reading an incident that is not there is a 404 whose message names the id, not an empty body and not a 500; the port answers the same text under INCIDENT_MISSING.",
+  "expected": {
+    "body": {
+      "detail": "Incident not found: 99",
+      "instance": "/api/v1/incidents/99",
+      "status": 404,
+      "title": "Incident not found",
+      "type": "http://localhost:8080/errors/incident-not-found"
+    },
+    "status": 404
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/incidents/99"
+  }
+}

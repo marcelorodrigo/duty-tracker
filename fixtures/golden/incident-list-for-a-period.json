@@ -1,0 +1,68 @@
+{
+  "description": "The onCallPeriodId query narrows both the page and its totals to one period, and an explicit descending sort is applied to it; a port that lists every incident, or that counts the whole table beside a filtered page, changes this body.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "createdAt": "2026-01-05T14:00:00",
+          "endDateTime": "2025-12-02T22:00:00",
+          "id": 3,
+          "name": "INC-1984 Search returns nothing",
+          "onCallPeriodId": 2,
+          "startDateTime": "2025-12-02T20:00:00"
+        },
+        {
+          "createdAt": "2026-01-05T14:00:00",
+          "endDateTime": "2025-12-02T03:00:00",
+          "id": 2,
+          "name": "INC-1983 Checkout is down",
+          "onCallPeriodId": 2,
+          "startDateTime": "2025-12-02T01:00:00"
+        }
+      ],
+      "page": 0,
+      "size": 20,
+      "totalElements": 2,
+      "totalPages": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T04:00",
+            "name": "INC-1981 Database failover",
+            "startDateTime": "2025-12-01T02:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      },
+      {
+        "endDateTime": "2025-12-03T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-02T03:00",
+            "name": "INC-1983 Checkout is down",
+            "startDateTime": "2025-12-02T01:00"
+          },
+          {
+            "endDateTime": "2025-12-02T22:00",
+            "name": "INC-1984 Search returns nothing",
+            "startDateTime": "2025-12-02T20:00"
+          }
+        ],
+        "startDateTime": "2025-12-02T00:00"
+      }
+    ],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/incidents?onCallPeriodId=2&sort=startDateTime,desc"
+  }
+}

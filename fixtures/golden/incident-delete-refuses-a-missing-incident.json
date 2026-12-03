@@ -1,0 +1,21 @@
+{
+  "description": "Deleting an incident that is not there is a 404 naming the id, because the Java delete validator looked the row up first. A port that treats a repeated delete as success changes this response.",
+  "expected": {
+    "body": {
+      "detail": "Incident not found: 99",
+      "instance": "/api/v1/incidents/99",
+      "status": 404,
+      "title": "Incident not found",
+      "type": "http://localhost:8080/errors/incident-not-found"
+    },
+    "status": 404
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/incidents/99"
+  }
+}

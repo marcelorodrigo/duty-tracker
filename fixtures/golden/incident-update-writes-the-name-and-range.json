@@ -1,0 +1,40 @@
+{
+  "description": "An update writes the name and both timestamps and keeps the period and createdAt, answering the row as stored. A port that re-stamps createdAt, moves the incident to another period, or answers the request body changes this response.",
+  "expected": {
+    "body": {
+      "createdAt": null,
+      "endDateTime": "2025-12-01T04:30:00",
+      "id": 1,
+      "name": "INC-1981 Database failover (escalated)",
+      "onCallPeriodId": 1,
+      "startDateTime": "2025-12-01T01:30:00"
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T04:00",
+            "name": "INC-1981 Database failover",
+            "startDateTime": "2025-12-01T02:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "endDateTime": "2025-12-01T04:30",
+      "name": "INC-1981 Database failover (escalated)",
+      "startDateTime": "2025-12-01T01:30"
+    },
+    "method": "PUT",
+    "path": "/api/v1/incidents/1"
+  }
+}

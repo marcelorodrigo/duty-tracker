@@ -1,0 +1,40 @@
+{
+  "description": "An incident that overlaps an existing one in the same period is a 409, because the overlap is asked on the interval and the bounds are strict; a port that compares dates, or that only checks the start, changes this body.",
+  "expected": {
+    "body": {
+      "detail": "Incident overlaps with an existing incident in the same on-call period",
+      "instance": "/api/v1/incidents",
+      "status": 409,
+      "title": "Incident overlap",
+      "type": "http://localhost:8080/errors/incident-overlap"
+    },
+    "status": 409
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T04:00",
+            "name": "INC-1981 Database failover",
+            "startDateTime": "2025-12-01T02:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "endDateTime": "2025-12-01T05:00",
+      "name": "INC-1982 Failover follow-up",
+      "onCallPeriodId": 1,
+      "startDateTime": "2025-12-01T03:00"
+    },
+    "method": "POST",
+    "path": "/api/v1/incidents"
+  }
+}

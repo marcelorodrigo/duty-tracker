@@ -1,0 +1,21 @@
+{
+  "description": "Reading an id that is not a positive number is a 400 whose message names the id rule, not a lookup: the Java get validator checked the id before the repository was asked. A port that answers INCIDENT_MISSING for it changes this response.",
+  "expected": {
+    "body": {
+      "detail": "Incident id must be a positive number",
+      "instance": "/api/v1/incidents/0",
+      "status": 400,
+      "title": "Invalid incident",
+      "type": "http://localhost:8080/errors/invalid-incident"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/incidents/0"
+  }
+}
