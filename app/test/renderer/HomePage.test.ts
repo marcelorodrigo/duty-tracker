@@ -17,7 +17,7 @@ async function mountHomePage() {
 
   await flushPromises()
 
-  return wrapper
+  return { wrapper, router }
 }
 
 function answer(page: OnCallPeriodList) {
@@ -35,7 +35,7 @@ describe('HomePage', () => {
   it('shows the period in progress with its status and the links into its three screens', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const wrapper = await mountHomePage()
+    const { wrapper } = await mountHomePage()
     const current = wrapper.get('[data-testid="current-period"]')
 
     expect(current.text()).toContain('Active')
@@ -50,7 +50,7 @@ describe('HomePage', () => {
       answer({ ...HISTORY_PAGE, content: [SCHEDULED_PERIOD], totalElements: 1 })
     )
 
-    const current = (await mountHomePage()).get('[data-testid="current-period"]')
+    const current = (await mountHomePage()).wrapper.get('[data-testid="current-period"]')
 
     expect(current.text()).toContain('Scheduled')
     expect(current.text()).toContain('12 Jan 2026 14:00')
@@ -59,7 +59,7 @@ describe('HomePage', () => {
   it('lists the ended periods only, newest first, with a link to the full history', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const wrapper = await mountHomePage()
+    const { wrapper } = await mountHomePage()
 
     // The past section carries the ended period and not the one in progress or the one scheduled.
     expect(wrapper.text()).toContain('Past periods')
@@ -73,7 +73,7 @@ describe('HomePage', () => {
       answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
     )
 
-    const wrapper = await mountHomePage()
+    const { wrapper } = await mountHomePage()
 
     expect(wrapper.get('[data-testid="no-current-period"]').text()).toContain(
       'No on-call period yet'
@@ -86,16 +86,28 @@ describe('HomePage', () => {
       'onCallPeriods:list': () => failure('INTERNAL', 'The periods could not be read')
     })
 
-    const wrapper = await mountHomePage()
+    const { wrapper } = await mountHomePage()
 
     expect(wrapper.text()).toContain('The periods could not be read')
     expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
   })
 
+  it('does not follow the card\'s link when its delete button is clicked', async () => {
+    installMockBridge(answer(HISTORY_PAGE))
+
+    const { wrapper, router } = await mountHomePage()
+
+    await wrapper.get('[aria-label="Delete the period from 29/12/2025"]').trigger('click')
+    await flushPromises()
+
+    // The confirmation opened and the card's link was not followed.
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
   it('counts the current period\'s holidays and names the past ones', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const text = (await mountHomePage()).text()
+    const text = (await mountHomePage()).wrapper.text()
 
     expect(text).toContain('2 holidays')
     expect(text).toContain(PAST_PERIOD.holidays[0]!.name)

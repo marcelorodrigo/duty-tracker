@@ -64,18 +64,15 @@ const holidayCount = computed(() => props.period.holidays.length)
         </ul>
       </div>
 
-      <!-- `prevent` keeps the buttons from following the card's link. -->
-      <div
-        class="flex shrink-0 gap-1"
-        @click.prevent
-      >
+      <div class="flex shrink-0 gap-1">
+        <!-- `prevent` keeps each button from following the card's link. -->
         <UButton
           :aria-label="`Edit the period from ${formatDateShort(period.startDateTime)}`"
           icon="i-lucide-pencil"
           variant="ghost"
           size="sm"
           color="neutral"
-          @click="$emit('edit', period)"
+          @click.prevent="$emit('edit', period)"
         />
         <UButton
           :aria-label="`Delete the period from ${formatDateShort(period.startDateTime)}`"
@@ -83,7 +80,7 @@ const holidayCount = computed(() => props.period.holidays.length)
           variant="ghost"
           size="sm"
           color="error"
-          @click="$emit('delete', period)"
+          @click.prevent="$emit('delete', period)"
         />
       </div>
     </div>
