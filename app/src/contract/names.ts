@@ -17,6 +17,8 @@ export const operationNames = [
   'onCallPeriods:delete',
   'onCallPeriods:getHolidays',
   'onCallPeriods:replaceHolidays',
+  'onCallPeriods:calculate',
+  'onCallPeriods:getEarnings',
   'incidents:log',
   'incidents:list',
   'incidents:get',

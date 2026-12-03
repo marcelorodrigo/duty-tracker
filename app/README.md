@@ -6,7 +6,8 @@ local SQLite database that carries the ported Java schema and its seed, reachabl
 only through named, validated operations. The domain core — money, clock, temporal value objects and
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
-#490 and the incident's five with #493; the calculation use cases follow with #494–#498. The error set
+#490, the incident's five with #493, and the standby day entries and earnings with #494; the rest of
+the calculation use cases follow with #495–#498. The error set
 is Java's, plus the one holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
 (#475, #476) and the decision record (#473).
 
@@ -152,7 +153,16 @@ overtime calculation is what refuses it.
 await evaluate(`location.hash = '#/debug/incidents'`)
 ```
 
-Once all three readers print what is described above, stop the window this recipe launched and delete
+The calculations have one too, `#/debug/earnings` (#494): it reads a period's day entries and its
+earnings over the bridge, so the standby hours, the incident subtotals and the grand total are
+provable by hand. A period has to exist first, and an incident wholly inside 09:00–17:00 is absent
+from the earnings lines rather than priced at zero.
+
+```js
+await evaluate(`location.hash = '#/debug/earnings'`)
+```
+
+Once all four readers print what is described above, stop the window this recipe launched and delete
 its profile:
 
 ```bash
@@ -176,6 +186,7 @@ src/
 │   ├── on-call-period.ts   # the period, its holidays, one page of them, and the list query
 │   ├── compensation-rate.ts # the rate table's schemas, its enums and the HH:mm slot boundary
 │   ├── incident.ts         # the incident, one page of them, and the log/update/edit payloads
+│   ├── earnings.ts         # day entries, standby lines, incident lines and the grand total
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -187,7 +198,8 @@ src/
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
 │   │   ├── on-call-period/ # the period's operations: create, get, list, update, delete (#491),
-│   │   │                   #   then the holiday read and replace (#492)
+│   │   │                   #   the holiday read and replace (#492), then the day entries and the
+│   │   │                   #   earnings (#494)
 │   │   ├── compensation-rate/ # the four rate operations (#490): list, create, update, delete
 │   │   └── incident/       # the five incident operations (#493): log, list, get, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
@@ -204,7 +216,8 @@ src/
 │   │   ├── holiday.ts        # a holiday inside the period, and no repeated date in one set
 │   │   ├── incident.ts       # the incident's field rules, then its window inside the period
 │   │   ├── compensation-rate.ts # the rate validators, the slot spellings and the column's scale
-│   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
+│   │   ├── standby-hours.ts    # raw hours per day, the day entries, and the double-then-decimal path
+│   │   ├── overtime.ts         # the overtime segments, their allowance slots and the midnight split
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
 │   ├── platform/           # the only place Electron is imported
@@ -230,7 +243,8 @@ src/
 └── renderer/
     ├── index.html
     └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489),
-                                                                  #   debug/rates (#490), debug/incidents (#493)
+                                                                  #   debug/rates (#490), debug/incidents (#493),
+                                                                  #   debug/earnings (#494)
 ```
 
 ## The domain core
@@ -307,6 +321,31 @@ The four operations #489 adds are `profile:create`, `get`, `update`, `delete`, p
   a `createdAt`: the column is the store's own history. A golden fixture captures the Java body, so a
   port that added the field would have an answer the fixture does not describe.
 
+### The calculations
+
+`onCallPeriods:calculate` is `CalculateOnCallDayEntriesUseCase` and `onCallPeriods:getEarnings` is
+`CalculateEarningsUseCase` (#494). The rules themselves are in `domain/`; the use cases read the
+period, its holidays, the one profile, its incidents and the rate table, and write nothing.
+
+- **Day entries.** One per date from the start date to the end date, inclusive. A boundary day is the
+  part of the day outside the work window when it is a working day and the rest of the day when it is
+  not; an interior day is 24 hours; a period inside one day is the elapsed hours. A working day in the
+  middle is capped at 15 with `capped: true`. A stored holiday is not a working day, so it is 24
+  uncapped hours; its label is `Holiday` and its rate type `SUNDAY_HOLIDAY`, as Sunday's always is.
+  Every hour goes through the Java `double` expression first, then `BigDecimal.valueOf`, then
+  `HALF_UP` at scale 4 — the path `standby-hours.test.ts` and the parity probe pin.
+- **Earnings.** Each standby line is hours × hourly rate × 160 × the day's percentage ÷ 100, rounded
+  at scale 2. Each incident line is its overtime entries priced at the base rate or their allowance
+  percentage; an incident wholly inside working hours is absent, because the calculation refuses it
+  rather than pricing zero. The grand total is the two sums added, rounded once more at scale 2. The
+  `hoursSummary` text groups the allowance hours by percentage, highest first, exactly as Java built
+  it.
+- **Overtime.** `domain/overtime.ts` is #495's subject pulled forward because earnings need it: the
+  segments outside the work window, the allowance slots inside each, the midnight split, and one
+  claimable hour floor per sub-segment. The rate type follows the day the incident started. The
+  `incidents:calculate` operation that exposes it on its own, and the query-count proof that
+  `loadContext` reads the period only once, remain #495's.
+
 ### The parity probe
 
 `pnpm parity` runs `scripts/parity/RoundingProbe.java` under the local JDK, compares every
@@ -324,19 +363,22 @@ cases, schemas and envelope, and compares the answer field for field. That direc
 `app/` reads outside itself; `app/AGENTS.md` says why that is legitimate and `app-ci.yml` runs on
 `fixtures/**` because of it.
 
-What the replay proves is the boundary, not the calculation: the list and detail bodies of #491, the
-holiday read and replace of #492, the profile's four operations (#489), the compensation-rate table's
-read and mutations (#490), the timestamps, the holiday order, the decimals at their columns' scale,
-and the message each refusal carries. A fixture whose request this replay does not route fails
-loudly rather than passing quietly, and a test asserts that every `period-*.json`, `holiday-*.json`,
-`profile-*.json` and `rates-*.json` file is in its case table — a fixture nobody replays is not an
+What the replay proves is the boundary and, where a fixture reaches one, the calculation itself: the
+list and detail bodies of #491, the holiday read and replace of #492, the profile's four operations
+(#489), the compensation-rate table's read and mutations (#490), the day entries and earnings of
+#494, the timestamps, the holiday order, the decimals at their columns' scale, and the message each
+refusal carries. The calculations are replayed rather than mirrored: the fixtures price the same
+hours the Java build priced, through the same slots, and the answer is compared line for line. A
+fixture whose request this replay does not route fails loudly rather than passing quietly, and a test
+asserts that every `period-*.json`, `holiday-*.json`, `profile-*.json`, `rates-*.json`,
+`standby-*.json` and `earnings-*.json` file is in its case table — a fixture nobody replays is not an
 oracle.
 
 Every fixture now seeds through the operations the app answers: the profile through `profile:create`
 (the capture truncates the table and does the same), each period through `onCallPeriods:create`, and
 each period's holidays through `onCallPeriods:replaceHolidays` (the capture's
 `PUT …/{id}/holidays`). That is why "this matches Java" covers the holidays a later calculation
-reads, not only the body in front of the assertion — #494's earnings fixtures will enter through it,
+reads, not only the body in front of the assertion — #494's earnings fixtures enter through it,
 and `holiday-list-keeps-the-stored-set` is the December week those fixtures price.
 
 One bridge is explicit. Java serialised each `BigDecimal` at whatever scale it held: the column's on a
@@ -346,7 +388,9 @@ answered the value before it was written back. The port answers every decimal at
 The value is what the fixture proves; the spelling is the port's documented difference. The rate
 fixtures have the same bridge at `NUMERIC(10,4)`, plus one more: a slot boundary leaves the Java API
 as `'00:00:00'` and the port as `'00:00'`, because the table is edited in minutes
-(`rates-parity.test.ts`).
+(`rates-parity.test.ts`). The standby and earnings fixtures have it too: their hours are captured as
+numbers (`15.0000` parses as 15) and come back at scale 4, their money at scale 2, so
+`standby-parity.test.ts` and `earnings-parity.test.ts` restore the scale before comparing.
 
 ## The IPC spine
 
@@ -376,7 +420,8 @@ all.
 - **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
   `update`, `delete` — the five on-call period operations (#491): `onCallPeriods:list`, `get`,
   `create`, `update`, `delete`, the period's holiday read and replace (#492):
-  `onCallPeriods:getHolidays`, `replaceHolidays`, the compensation-rate table's four (#490):
+  `onCallPeriods:getHolidays`, `replaceHolidays`, the two calculations (#494):
+  `onCallPeriods:calculate`, `getEarnings`, the compensation-rate table's four (#490):
   `compensationRates:list`, `create`, `update`, `delete`, and the incident's five (#493):
   `incidents:log`, `list`, `get`, `update`, `delete`. The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
@@ -554,9 +599,10 @@ the single-transaction runner, the backup copy, the refusal of a newer file, and
 
 The domain tests (`test/main/domain/`) need no store and no window: they pin the `BigDecimal`
 behaviours (`test/main/domain/money.test.ts`), the `double`-then-decimal standby path and its DST
-spring-forward and autumn-back days (`standby-hours.test.ts`), the clock's answer on both sides of
-each DST change, the temporal parsers' rejections, and the error-code table one row per Java
-exception.
+spring-forward and autumn-back days, the day entries' cap, labels and rate types
+(`standby-hours.test.ts`), the overtime segmentation and midnight split (`overtime.test.ts`), the
+clock's answer on both sides of each DST change, the temporal parsers' rejections, and the error-code
+table one row per Java exception.
 
 The IPC tests register the real operations against a fake registrar
 (`test/main/ipc/fake-registrar.ts`), so what they prove is the boundary itself — a payload the

@@ -214,6 +214,9 @@ function request(fixture: GoldenFixture): [string, unknown] {
   const periods = url.pathname === '/api/v1/oncall-periods'
   const onePeriod = /^\/api\/v1\/oncall-periods\/(\d+)$/.exec(url.pathname)
   const periodHolidays = /^\/api\/v1\/oncall-periods\/(\d+)\/holidays$/.exec(url.pathname)
+  const periodCalculation = /^\/api\/v1\/oncall-periods\/(\d+)\/(calculate|earnings)$/.exec(
+    url.pathname
+  )
   const rates = url.pathname === '/api/v1/compensation-rates'
   const oneRate = /^\/api\/v1\/compensation-rates\/(\d+)$/.exec(url.pathname)
   const incidents = url.pathname === '/api/v1/incidents'
@@ -262,6 +265,18 @@ function request(fixture: GoldenFixture): [string, unknown] {
       'onCallPeriods:replaceHolidays',
       { id: Number(periodHolidays[1]), holidays: fixture.request.body }
     ]
+  }
+
+  if (periodCalculation !== null) {
+    const id = Number(periodCalculation[1])
+
+    if (fixture.request.method === 'POST' && periodCalculation[2] === 'calculate') {
+      return ['onCallPeriods:calculate', { id }]
+    }
+
+    if (fixture.request.method === 'GET' && periodCalculation[2] === 'earnings') {
+      return ['onCallPeriods:getEarnings', { id }]
+    }
   }
 
   if (fixture.request.method === 'POST' && periods) {

@@ -5,6 +5,7 @@ import { parseLocalTime } from '../../../src/main/domain/local-time'
 import { HOURS_SCALE, formatDecimal } from '../../../src/main/domain/money'
 import {
   rawStandbyHours,
+  standbyDayEntries,
   standbyHours,
   type StandbyPeriod
 } from '../../../src/main/domain/standby-hours'
@@ -133,3 +134,122 @@ function civilDayHours(day: string, fromOffset: string, toOffset: string): numbe
     3_600_000
   )
 }
+
+describe('standby day entries', () => {
+  const MONDAY_TO_FRIDAY = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']
+
+  function entries(
+    start: string,
+    end: string,
+    workingDays: readonly string[],
+    holidays: readonly string[] = []
+  ) {
+    return standbyDayEntries(
+      period(start, end),
+      workingDays as never,
+      new Set(holidays),
+      WORK_WINDOW
+    ).map((entry) => ({
+      date: formatLocalDate(entry.date),
+      dayLabel: entry.dayLabel,
+      hours: formatDecimal(entry.hours, HOURS_SCALE),
+      rateType: entry.rateType,
+      capped: entry.capped
+    }))
+  }
+
+  // `standby-full-week-mon-to-fri`: the cap, the two uncapped weekend days, both rate types.
+  it('caps an interior working day at 15 and reports the cap', () => {
+    const week = entries('2025-12-01T14:00', '2025-12-08T14:00', MONDAY_TO_FRIDAY)
+
+    expect(week[0]).toEqual({
+      date: '2025-12-01',
+      dayLabel: 'Monday',
+      hours: '7.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    })
+    expect(week[1]).toEqual({
+      date: '2025-12-02',
+      dayLabel: 'Tuesday',
+      hours: '15.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: true
+    })
+    expect(week[5]).toEqual({
+      date: '2025-12-06',
+      dayLabel: 'Saturday',
+      hours: '24.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    })
+    expect(week[6]).toEqual({
+      date: '2025-12-07',
+      dayLabel: 'Sunday',
+      hours: '24.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: false
+    })
+    expect(week[7]).toEqual({
+      date: '2025-12-08',
+      dayLabel: 'Monday',
+      hours: '9.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    })
+  })
+
+  // `standby-holiday-removes-the-15-hour-cap`: a holiday is 24 hours at the Sunday/Holiday rate.
+  it('turns a working-day holiday into an uncapped Sunday/Holiday day', () => {
+    const week = entries('2025-12-01T14:00', '2025-12-08T14:00', MONDAY_TO_FRIDAY, [
+      '2025-12-02'
+    ])
+
+    expect(week[1]).toEqual({
+      date: '2025-12-02',
+      dayLabel: 'Holiday',
+      hours: '24.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: false
+    })
+  })
+
+  // The `doc/` disagreement the fixtures record: a Sunday the profile works is capped like any day.
+  it('caps a Sunday the profile works, at the Sunday/Holiday rate', () => {
+    const week = entries('2025-12-01T14:00', '2025-12-08T14:00', ['SATURDAY', 'SUNDAY'])
+
+    expect(week[6]).toEqual({
+      date: '2025-12-07',
+      dayLabel: 'Sunday',
+      hours: '15.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: true
+    })
+  })
+
+  // `standby-weekend-shift-worker`: a non-working weekday is 24 hours on the Monday–Saturday rate.
+  it('pays a non-working weekday 24 hours on the Monday–Saturday rate', () => {
+    const week = entries('2025-12-01T14:00', '2025-12-08T14:00', ['SATURDAY', 'SUNDAY'])
+
+    expect(week[1]).toEqual({
+      date: '2025-12-02',
+      dayLabel: 'Tuesday',
+      hours: '24.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    })
+  })
+
+  // `standby-single-day-period`: a period inside one day is the elapsed hours, cap or no cap.
+  it('keeps a single-day period at its elapsed hours', () => {
+    expect(entries('2025-12-03T08:00', '2025-12-03T18:00', MONDAY_TO_FRIDAY)).toEqual([
+      {
+        date: '2025-12-03',
+        dayLabel: 'Wednesday',
+        hours: '10.0000',
+        rateType: 'WEEKDAY_SATURDAY',
+        capped: false
+      }
+    ])
+  })
+})

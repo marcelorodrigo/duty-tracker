@@ -1,5 +1,14 @@
 import type Decimal from 'decimal.js'
-import { isSameLocalDate, type LocalDate } from './local-date'
+import type { StandbyRateType } from '../../contract/earnings'
+import type { DayOfWeek } from '../../contract/profile'
+import {
+  addDays,
+  compareLocalDates,
+  dayOfWeek,
+  formatLocalDate,
+  isSameLocalDate,
+  type LocalDate
+} from './local-date'
 import type { LocalDateTime } from './local-date-time'
 import { hoursAsDouble, type LocalTime } from './local-time'
 import { fromJavaDouble, roundHours } from './money'
@@ -12,8 +21,8 @@ import { fromJavaDouble, roundHours } from './money'
  * The rules it implements (`doc/on-call-compensation.md`): a full interior day is 24 hours; a period
  * that starts on a day covers what is left of it (the hours outside the work window on a working
  * day, the whole rest of the day otherwise); a period that ends on a day covers what came before it;
- * and a period inside one day is simply the elapsed hours. The 15-hour cap on working days belongs
- * to the caller (#494), because Java applied it to this result before rounding.
+ * and a period inside one day is simply the elapsed hours. The 15-hour cap on working days is
+ * `standbyDayEntries` below, applied to this result before rounding, as Java applied it.
  *
  * Time is wall-clock throughout: a day here is 24 hours of the Amsterdam clock, including the March
  * day that lasts 23 real hours and the October day that lasts 25. That is not a bug to be fixed
@@ -89,4 +98,66 @@ export function rawStandbyHours(
  */
 export function standbyHours(rawHours: number): Decimal {
   return roundHours(fromJavaDouble(rawHours))
+}
+
+/** The claimable hours of a working day in the middle of a period: the cap Java applied. */
+const WORKING_DAY_CAP = 15.0
+
+/** One date of the period, as `CalculateOnCallDayEntriesUseCase` answered it. */
+export interface StandbyDayEntry {
+  readonly date: LocalDate
+  readonly dayLabel: string
+  readonly hours: Decimal
+  readonly rateType: StandbyRateType
+  readonly capped: boolean
+}
+
+/**
+ * `CalculateOnCallDayEntriesUseCase`'s loop (#494): every date the period covers, its label, the
+ * rate type and the hours, capped at 15 on a working day in the middle of the period.
+ *
+ * Three rules are easy to miss and all three are Java's:
+ *
+ * - a stored holiday is not a working day, so it is 24 uncapped hours at the Sunday/Holiday rate
+ *   even when the date is a Monday the profile works;
+ * - the cap needs *all three* of working day, not a boundary day, and more than 15 raw hours, so the
+ *   partial first and last days of a handover week keep their 7 and 9 hours;
+ * - Sunday is always the Sunday/Holiday rate, but a Sunday the profile works is still capped when it
+ *   sits in the middle of a period — the disagreement `fixtures/golden/README.md` records between
+ *   `doc/` and the build.
+ */
+export function standbyDayEntries(
+  period: StandbyPeriod,
+  workingDays: readonly DayOfWeek[],
+  holidayDates: ReadonlySet<string>,
+  window: WorkWindow
+): StandbyDayEntry[] {
+  const entries: StandbyDayEntry[] = []
+  let day = period.start.date
+
+  while (compareLocalDates(day, period.end.date) <= 0) {
+    const weekday = dayOfWeek(day)
+    const holiday = holidayDates.has(formatLocalDate(day))
+    const workingDay = workingDays.includes(weekday) && !holiday
+    const partialDay =
+      isSameLocalDate(day, period.start.date) || isSameLocalDate(day, period.end.date)
+    const rawHours = rawStandbyHours(period, day, workingDay, window)
+    const capped = workingDay && !partialDay && rawHours > WORKING_DAY_CAP
+
+    entries.push({
+      date: day,
+      dayLabel: holiday ? 'Holiday' : dayName(weekday),
+      hours: standbyHours(capped ? WORKING_DAY_CAP : rawHours),
+      rateType: holiday || weekday === 'SUNDAY' ? 'SUNDAY_HOLIDAY' : 'WEEKDAY_SATURDAY',
+      capped
+    })
+    day = addDays(day, 1)
+  }
+
+  return entries
+}
+
+/** `DayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)`: `'MONDAY'` becomes `'Monday'`. */
+function dayName(day: DayOfWeek): string {
+  return day.charAt(0) + day.slice(1).toLowerCase()
 }
