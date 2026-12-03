@@ -33,7 +33,7 @@ import { wallClockTimestamp } from './values'
 /**
  * The named operations: one entry per IPC channel, each with the schemas both sides parse against.
  * The key is the channel name, and the preload turns `namespace:method` into a nested method — so
- * `profile:get` is `window.dutyTracker.profile.get()`.
+ * `profile:get` is `window.api.profile.get()`.
  *
  * Nothing in this directory may import Electron or Node: the renderer compiles against it too, and
  * `.dependency-cruiser.cjs` fails the build if that ever changes.

@@ -2,7 +2,7 @@ import ui from '@nuxt/ui/vue-plugin'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OperationName } from '../../src/contract/operations'
-import ProfileDebugPage from '@/pages/ProfileDebugPage.vue'
+import ProfileDebugPage from '~/pages/ProfileDebugPage.vue'
 import { installOperationsBridge, SEEDED_PROFILE } from './support/bridge'
 
 interface Call {

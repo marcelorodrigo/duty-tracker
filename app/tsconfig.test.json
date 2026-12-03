@@ -10,6 +10,6 @@
     "test/renderer/**/*.ts",
     "src/renderer/src/**/*.ts",
     "src/renderer/src/**/*.vue",
-    "components.d.ts"
+    "src/renderer/components.d.ts"
   ]
 }

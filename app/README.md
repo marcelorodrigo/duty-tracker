@@ -8,9 +8,11 @@ the Java error set — arrived with #488, the on-call period's five operations a
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
 #490, the incident's five with #493, the standby day entries and earnings with #494, the incident
 overtime operation with #495, the MyHR period report with #496, the calendar-feed preview with #497
-and the legacy export's import and export with #498. The error set is Java's, plus the one holiday
-refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the
-epics (#475, #476) and the decision record (#473).
+and the legacy export's import and export with #498. The renderer's foundation — the twelve routes,
+the shell, the typed client over the preload bridge and the Pinia Colada query layer — arrived with
+#499. The error set is Java's, plus the one holiday refusal #492 adds
+(`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the epics (#475, #476)
+and the decision record (#473).
 
 ## Commands
 
@@ -97,7 +99,7 @@ function evaluate(expression) {
   })
 }
 
-console.log(JSON.stringify(await evaluate('window.dutyTracker.profile.get()'))) // the IPC bridge
+console.log(JSON.stringify(await evaluate('window.api.profile.get()'))) // the IPC bridge
 console.log(await evaluate('document.body.innerText')) // what the window actually shows
 process.exit(0)
 ```
@@ -218,7 +220,7 @@ src/
 │   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
 │   ├── calendar-feed.ts    # the preview: one event schema and the two lists it answers
 │   ├── legacy-export.ts    # the export document: envelope, five table schemas, the import result
-│   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
+│   ├── bridge.ts           # the `window.api` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
 │   ├── index.ts            # composition root: calls start()
@@ -281,10 +283,19 @@ src/
 │   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
 └── renderer/
     ├── index.html
-    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489),
-                                                                  #   debug/rates (#490), debug/incidents (#493),
-                                                                  #   debug/earnings (#494), debug/calendar-feed (#497),
-                                                                  #   debug/migration (#498)
+    └── src/
+        ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI
+        ├── App.vue             # the shell: header, settings link, colour-mode toggle, <RouterView>
+        ├── router.ts           # the 12 routes over hash history, plus the milestone-3 debug routes
+        ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
+        ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
+        ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
+        ├── components/         # AppLogo, PagePlaceholder
+        ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
+        │                       #   settings/{profile,allowance}, the 404, and the debug routes
+        ├── utils/              # mutationGuard and the allowance table's pivot rows
+        ├── types/              # Page<Item>
+        └── assets/             # css and the two logos
 ```
 
 ## The domain core
@@ -531,7 +542,7 @@ all.
 
 - **The contract.** One entry per operation in `src/contract/operations.ts`: the key is the channel
   name, the value is the Zod schema of its input and of its output. The preload nests the name, so
-  `profile:get` is `window.dutyTracker.profile.get()`. The directory imports neither Electron nor
+  `profile:get` is `window.api.profile.get()`. The directory imports neither Electron nor
   Node, because the renderer compiles against it; dependency-cruiser fails the build if that changes.
 - **The registry.** `registerOperations` listens on exactly the declared channel names and, per
   call, parses the payload, runs the use case and parses the result. A channel that is not in the
@@ -663,6 +674,43 @@ must point at the app root. Nuxt UI writes its generated theme templates to
 `<root>/node_modules/.nuxt-ui`, and pointing `root` at `src/renderer` leaves Tailwind unable to scan
 them, so the components render without their theme classes.
 
+## The renderer
+
+The renderer kept the Nuxt frontend's architecture and lost the framework. What that means in code:
+
+- **Twelve routes, hash history.** `router.ts` lists the screens the Nuxt tree had — home, the past
+  list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
+  tabs with their index redirect, and the 404 catch-all — and keeps the milestone-3 debug routes in
+  a separate `debugRoutes` list. A screen ticket deletes its own debug route; when the last one has
+  landed, that list goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
+  `/settings/profile` and lands the unknown path on the catch-all.
+- **The shell.** `App.vue` is `UApp` → `UHeader` (the logo, the settings link, `UColorModeButton`) →
+  `UMain` → `<RouterView>`, which is the header and the container the Nuxt `app.vue` rendered. The
+  colour mode comes from Nuxt UI's Vue plugin, and `AppLogo` picks its light or dark asset with
+  Tailwind's `dark:` variant rather than reading the mode itself.
+- **The typed client.** `api()` returns `window.api`, typed by the shared contract;
+  there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
+  result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying
+  the code, the message and its `details`. `fieldErrors()` keys those details by the dotted field a
+  form marked, and `rethrowValidationFailure()` is the rule that a `VALIDATION_FAILED` belongs to
+  the form while every other refusal was already toasted.
+- **The query layer.** `queries/` holds one `defineQueryOptions` or `defineMutation` per operation,
+  keyed by `queries/keys.ts`; `composables/` wraps them with `data`/`pending`/`error` so a component
+  never calls `useQuery` or `useMutation`. The transport is the only thing that changed: a query is
+  `call(() => api().profile.get())` instead of a `$fetch` to the Spring backend. Pinia Colada owns
+  caching and invalidation, the optimistic writes and the generation guard are the frontend's
+  (`utils/mutationGuard.ts`), and `state-management.md` in `frontend/docs/` still describes the
+  convention.
+- **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
+  imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
+  Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
+  `components.d.ts` is generated from it — and `~/` is the one source alias, configured in
+  `electron.vite.config.mts`, `vitest.config.mts` and `tsconfig.web.json`.
+- **Components and icons are local.** `components.d.ts` is generated at the renderer root, because
+  that is electron-vite's Vite root, and both tsconfigs include it from there. The icon collections
+  are bundled through `icon.clientBundle.scan`, so the handful of `i-lucide-*` names the components
+  mention are in the built JavaScript; the build never asks Iconify for one at runtime.
+
 ## Renderer hardening
 
 | Guard | Where |
@@ -674,7 +722,7 @@ them, so the components render without their theme classes.
 | Every permission request and check denied | `permissions.ts` |
 | CSP header on every `app://` response | `protocol-rules.ts` |
 | Single-instance lock that focuses the existing window | `platform/app.ts` |
-| A frozen `window.dutyTracker` with one method per declared operation, and no generic `invoke` | `src/preload/bridge.ts` |
+| A frozen `window.api` with one method per declared operation, and no generic `invoke` | `src/preload/bridge.ts` |
 | No `node:*`/builtin or `electron` import, static or `import(...)` | `eslint.config.mjs` (renderer block) |
 
 ## TypeScript programs
@@ -723,8 +771,11 @@ list and the non-zero exit status CI depends on.
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-The renderer test mounts `App.vue` with the real router and Nuxt UI plugin, so a broken component or
-theme wiring fails it; the profile it shows comes from a stub bridge built to the contract's shape.
+The renderer tests mount `App.vue` with the real router, Pinia, Pinia Colada and Nuxt UI plugin, so
+a broken component, query or theme wiring fails them; the profile the home screen shows comes from a
+stub bridge built by the real `createBridge`, and the theme classes are asserted against the built
+component. `Router.test.ts` covers the twelve screens and the settings redirect, and
+`envelope.test.ts` pins the envelope-to-error and envelope-to-toast mapping, field details included.
 `test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
 profile that the main and renderer suites compare against.
 

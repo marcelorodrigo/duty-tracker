@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LegacyImportResult } from '../../src/contract/legacy-export'
 import type { OperationName } from '../../src/contract/operations'
 import type { Result } from '../../src/contract/result'
-import MigrationDebugPage from '@/pages/MigrationDebugPage.vue'
+import MigrationDebugPage from '~/pages/MigrationDebugPage.vue'
 import { installOperationsBridge } from './support/bridge'
 
 interface Call {

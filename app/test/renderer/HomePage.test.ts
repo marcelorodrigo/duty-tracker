@@ -1,11 +1,17 @@
-import ui from '@nuxt/ui/vue-plugin'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import HomePage from '@/pages/HomePage.vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import HomePage from '~/pages/HomePage.vue'
+import { appRoutes } from '~/router'
+import { appPlugins } from './support/app'
 import { installBridge, SEEDED_PROFILE } from './support/bridge'
 
 async function mountHomePage() {
-  const wrapper = mount(HomePage, { global: { plugins: [ui] } })
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+  await router.push('/')
+  await router.isReady()
+
+  const wrapper = mount(HomePage, { global: { plugins: appPlugins([router]) } })
 
   await flushPromises()
 
@@ -17,7 +23,7 @@ afterEach(() => {
 })
 
 describe('HomePage', () => {
-  it('renders the profile the main process hands back through the bridge', async () => {
+  it('renders the profile the main process hands back over the bridge', async () => {
     installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
 
     const text = (await mountHomePage()).text()
@@ -40,5 +46,17 @@ describe('HomePage', () => {
 
     expect(wrapper.text()).toContain('No engineer profile found to delete')
     expect(wrapper.text()).not.toContain('Reading the profile…')
+  })
+
+  it('gives a Nuxt UI component its theme classes in a plain Vite build', async () => {
+    installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+
+    const wrapper = await mountHomePage()
+
+    // Rejects a build where Nuxt UI's components do not resolve or its theme templates are not
+    // scanned: the button then renders without the `bg-primary` / `text-inverted` pair.
+    expect(wrapper.get('a[href="/oncall/new"]').classes()).toEqual(
+      expect.arrayContaining(['bg-primary', 'text-inverted'])
+    )
   })
 })

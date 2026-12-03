@@ -51,13 +51,30 @@ run `pnpm test` alone for a fast pass.
 - Three tsconfigs: `tsconfig.node.json` (main, preload, contract, node tests),
   `tsconfig.web.json` (renderer and contract, `types: []`) and `tsconfig.test.json`
   (`test/renderer`, which needs Node because Vitest is a Node tool). `vite/client` is deliberately
-  not loaded for the renderer.
+  not loaded for the renderer. Both web configs include `src/renderer/components.d.ts`, which is
+  where the plugin generates it (electron-vite's Vite root), not `<app>/components.d.ts`.
+- `~/` is the renderer's one source alias, set in `electron.vite.config.mts`, `vitest.config.mts` and
+  `tsconfig.web.json`. Do not add a second name for the same root.
+- The renderer has no Nuxt auto-imports: Vue's APIs, `vue-router`, the composables and the app's own
+  components are imported where they are used (`autoImport: false` in the Nuxt UI plugin). Nuxt UI's
+  components are still resolved by that plugin — that is the integration — and a page imports its
+  own components explicitly.
+- The renderer's data flow is `queries/` → `composables/` → component. A page may call the bridge
+  only if it is a `#/debug/*` route rendering raw envelopes on purpose. `api()` is the typed client,
+  `call()` in `src/renderer/src/api/index.ts` is the one place the envelope is unwrapped, and an
+  `ok: false` becomes an `ApiError`. A `VALIDATION_FAILED` goes to the form via
+  `fieldErrors`/`rethrowValidationFailure`; every other failure becomes a toast in the mutation
+  (`reportFailure`). Pinia Colada owns the caches, so invalidate the affected `QUERY_KEYS` branch on
+  every write.
 - `import fs` still typechecks in a component: Nuxt UI's `Locale` type drags `@nuxt/schema` → Vite →
   Node into the renderer program. The enforceable guard is `eslint.config.mjs`
   (`no-restricted-imports` and `no-restricted-syntax` for `node:*`, builtins and `electron`). Do not
   relax it to fix a lint error.
 - `electron.vite.config.mts` passes `ui({ root: __dirname })`: Nuxt UI writes its theme templates to
-  `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root.
+  `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root. The same call
+  bundles the `i-lucide-*` icons through `icon.clientBundle.scan`, so a component's icon is data in
+  the build, never a runtime Iconify request; a new icon collection needs its `@iconify-json/*`
+  package installed or the build fails.
 
 ## Tests
 
@@ -65,6 +82,10 @@ run `pnpm test` alone for a fast pass.
 |---|---|---|
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
+
+The renderer tests mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada + Nuxt UI), so a
+composable that needs the query cache works in a test the way it works in the window. `Router.test.ts`
+visits every screen and `envelope.test.ts` covers the envelope's two failure paths.
 
 Wrong folder = not picked up by the intended project. `test/fixtures/` holds inputs, not test code.
 The store tests under `test/main/store/` open a real `.db` file in a temporary directory

@@ -6,7 +6,7 @@ declare global {
      * What the preload exposes (`src/preload/index.ts`). The renderer has no other route to the
      * main process: no Node, no Electron, no generic invoke.
      */
-    readonly dutyTracker: DutyTrackerBridge
+    readonly api: DutyTrackerBridge
   }
 }
 

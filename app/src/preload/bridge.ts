@@ -9,7 +9,7 @@ import type { OperationName } from '../contract/operations'
 export type Invoke = (channel: OperationName, payload: unknown) => Promise<unknown>
 
 /**
- * Builds `window.dutyTracker` from the contract's channel list: one nested method per declared
+ * Builds `window.api` from the contract's channel list: one nested method per declared
  * operation (`profile:get` → `profile.get`), and no way to name a channel that is not in it. The
  * object is frozen so page code cannot swap an operation for its own function.
  */
