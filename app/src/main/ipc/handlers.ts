@@ -5,6 +5,11 @@ import { createCompensationRate } from '../usecase/compensation-rate/create'
 import { deleteCompensationRate } from '../usecase/compensation-rate/delete'
 import { listCompensationRates } from '../usecase/compensation-rate/list'
 import { updateCompensationRate } from '../usecase/compensation-rate/update'
+import { deleteIncident } from '../usecase/incident/delete'
+import { getIncident } from '../usecase/incident/get'
+import { listIncidents } from '../usecase/incident/list'
+import { logIncident } from '../usecase/incident/log'
+import { updateIncident } from '../usecase/incident/update'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
 import { getOnCallPeriod } from '../usecase/on-call-period/get'
@@ -42,6 +47,13 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     // hands it the set and nothing else.
     'onCallPeriods:getHolidays': getHolidays(store.periods, store.holidays),
     'onCallPeriods:replaceHolidays': replaceHolidays(store.periods, store.holidays),
+    // The incident operations read the period only to prove it exists and to bound the window, so
+    // they get the two repositories they need and the clock that stamps a new row.
+    'incidents:log': logIncident(store.periods, store.incidents, clock),
+    'incidents:list': listIncidents(store.incidents),
+    'incidents:get': getIncident(store.incidents),
+    'incidents:update': updateIncident(store.incidents, store.periods, clock),
+    'incidents:delete': deleteIncident(store.incidents),
     'compensationRates:list': listCompensationRates(store.rates),
     'compensationRates:create': createCompensationRate(store.rates),
     'compensationRates:update': updateCompensationRate(store.rates),

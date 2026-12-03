@@ -5,9 +5,9 @@ shell, the store and the IPC spine: a hardened window that renders Vue over `app
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
 only through named, validated operations. The domain core — money, clock, temporal value objects and
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
-and replace with #491 and #492, the profile's four with #489 and the compensation-rate table's four
-with #490; the rest of the use cases follow with #493–#498. The error set is Java's, plus the one
-holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
+and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
+#490 and the incident's five with #493; the calculation use cases follow with #494–#498. The error set
+is Java's, plus the one holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
 (#475, #476) and the decision record (#473).
 
 ## Commands
@@ -143,6 +143,15 @@ without a screen of their own.
 await evaluate(`location.hash = '#/debug/rates'`)
 ```
 
+Incidents have one too, `#/debug/incidents` (#493): it reads a period's page into a list and sends log,
+get, update and delete over the bridge. A period has to exist first — log against id 1 on a fresh
+profile — and an incident wholly inside 09:00–17:00 is accepted here, because the row is valid and the
+overtime calculation is what refuses it.
+
+```js
+await evaluate(`location.hash = '#/debug/incidents'`)
+```
+
 Once all three readers print what is described above, stop the window this recipe launched and delete
 its profile:
 
@@ -166,6 +175,7 @@ src/
 │   ├── profile.ts          # the engineer-profile schema and the day-of-week names
 │   ├── on-call-period.ts   # the period, its holidays, one page of them, and the list query
 │   ├── compensation-rate.ts # the rate table's schemas, its enums and the HH:mm slot boundary
+│   ├── incident.ts         # the incident, one page of them, and the log/update/edit payloads
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -178,7 +188,8 @@ src/
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
 │   │   ├── on-call-period/ # the period's operations: create, get, list, update, delete (#491),
 │   │   │                   #   then the holiday read and replace (#492)
-│   │   └── compensation-rate/ # the four rate operations (#490): list, create, update, delete
+│   │   ├── compensation-rate/ # the four rate operations (#490): list, create, update, delete
+│   │   └── incident/       # the five incident operations (#493): log, list, get, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
@@ -191,6 +202,7 @@ src/
 │   │   ├── calendar-feed-url.ts # CalendarFeedUrlValidator: HTTPS, app.incident.io, no local host
 │   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
 │   │   ├── holiday.ts        # a holiday inside the period, and no repeated date in one set
+│   │   ├── incident.ts       # the incident's field rules, then its window inside the period
 │   │   ├── compensation-rate.ts # the rate validators, the slot spellings and the column's scale
 │   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
@@ -217,7 +229,8 @@ src/
 │   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
 └── renderer/
     ├── index.html
-    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489), debug/rates (#490)
+    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489),
+                                                                  #   debug/rates (#490), debug/incidents (#493)
 ```
 
 ## The domain core
@@ -363,12 +376,14 @@ all.
 - **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
   `update`, `delete` — the five on-call period operations (#491): `onCallPeriods:list`, `get`,
   `create`, `update`, `delete`, the period's holiday read and replace (#492):
-  `onCallPeriods:getHolidays`, `replaceHolidays`, and the compensation-rate table's four (#490):
-  `compensationRates:list`, `create`, `update`, `delete`. The profile's rules are above; its days
+  `onCallPeriods:getHolidays`, `replaceHolidays`, the compensation-rate table's four (#490):
+  `compensationRates:list`, `create`, `update`, `delete`, and the incident's five (#493):
+  `incidents:log`, `list`, `get`, `update`, `delete`. The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
   `-field`, `field,asc|desc` or several joined with `;`. The period list appends `id ASC` as its
-  tie-breaker, as its controller did; the rate list does not, because that controller did not. A sort
+  tie-breaker, as its controller did; the rate list and the incident list do not, because those
+  controllers did not. A sort
   field outside a whitelist answers `INVALID_PAGINATION` with the Java message; it is never ignored.
   `delete` answers with no data, the way the Java endpoint answered 204, and the period `update` runs
   its save and the holiday prune in one transaction — what Java's `@Transactional` bought — so a
@@ -382,6 +397,20 @@ all.
   `HOLIDAY_ALREADY_REGISTERED` — the Java exception for it, which the unique column used to turn into
   a 500 — at the row that repeats the date. The period's dates are inclusive at both ends, as the
   prune on `update` is.
+- **The incidents.** `incidents:log` runs Java's validator order — name and window first, then the
+  period, then the window inside it, then the overlap — so a request that is wrong twice answers the
+  field rule, and a missing period is `INVALID_INCIDENT` with Java's `Period not found` (a 400, not
+  the 404 the period's own operations answer). A window wholly inside working hours is accepted: the
+  row is valid, and `INCIDENT_DURING_WORKING_HOURS` is the overtime calculation's refusal (#495),
+  which is why `overtime-during-working-hours-is-refused` and
+  `incident-log-accepts-an-incident-inside-working-hours` are the two halves of one rule. The overlap
+  query is strict on both sides, so incidents that share a boundary do not collide, and `update`
+  excludes the row it is writing — an incident may keep its own range while it is renamed. `delete`
+  is Java's, validator included: a repeated delete answers `INCIDENT_MISSING` rather than the quiet
+  204 a repeated period delete gets, because the Java incident delete looked the row up first and
+  answered 404. The `log` response is the stored row; the `update` response is the stored row too,
+  where the Java build answered `createdAt: null` because its mapper dropped the audit field on a
+  merge — `incident-parity.test.ts` records that bridge.
 - **The rate table.** `compensationRates:create` is always an `OVERTIME_ALLOWANCE` slot, as the Java
   use case hardcoded it; the duplicate lookup compares times as values, so `'18:00'` collides with
   the stored `'18:00:00'`, and the table's unique index is the same rule as a backstop rather than an

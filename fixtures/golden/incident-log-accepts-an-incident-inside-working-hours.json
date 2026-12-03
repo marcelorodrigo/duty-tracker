@@ -1,0 +1,48 @@
+{
+  "description": "An incident wholly inside 09:00-17:00 is accepted when it is logged: the row is valid, and the overtime calculation is the operation that refuses it (see overtime-during-working-hours-is-refused). A port that refuses the working-hours window at logging time changes this body.",
+  "expected": {
+    "body": {
+      "createdAt": "2026-01-05T14:00:00",
+      "endDateTime": "2025-12-01T12:00:00",
+      "id": 1,
+      "name": "INC-1982 Users cannot log in",
+      "onCallPeriodId": 1,
+      "startDateTime": "2025-12-01T10:00:00"
+    },
+    "status": 201
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.0,
+      "standbyWeekdaySaturdayPercentage": 0.067,
+      "standbyWeekdaySundayHolidayPercentage": 0.084,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "body": {
+      "endDateTime": "2025-12-01T12:00",
+      "name": "INC-1982 Users cannot log in",
+      "onCallPeriodId": 1,
+      "startDateTime": "2025-12-01T10:00"
+    },
+    "method": "POST",
+    "path": "/api/v1/incidents"
+  }
+}

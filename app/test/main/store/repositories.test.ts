@@ -537,6 +537,124 @@ describe('repositories', () => {
       expect(store.incidents.findByPeriodId(period.id)).toEqual([])
       expect(store.incidents.deleteById(incident.id)).toBe(false)
     })
+
+    describe('paging', () => {
+      const SECOND_PERIOD = {
+        startDateTime: '2026-05-04T00:00',
+        endDateTime: '2026-05-11T00:00',
+        createdAt: '2026-04-20T10:00'
+      }
+
+      const stored = (periodId: number, name: string, start: string, end: string) =>
+        store.incidents.create({
+          onCallPeriodId: periodId,
+          name,
+          startDateTime: start,
+          endDateTime: end,
+          createdAt: '2026-05-04T12:00'
+        })
+
+      /** Two periods and four incidents, in the order a fixture would seed them. */
+      function seed(): { first: number; second: number } {
+        const first = store.periods.create(PERIOD).id
+        const second = store.periods.create(SECOND_PERIOD).id
+
+        stored(first, 'INC-1', '2026-04-28T02:00', '2026-04-28T04:00')
+        stored(first, 'INC-2', '2026-04-29T20:00', '2026-04-30T02:00')
+        stored(second, 'INC-3', '2026-05-05T10:00', '2026-05-05T12:00')
+        stored(second, 'INC-4', '2026-05-06T09:00', '2026-05-06T09:30')
+
+        return { first, second }
+      }
+
+      it('pages every incident, in the order asked for, and counts all of them', () => {
+        seed()
+
+        const page = store.incidents.findPage({
+          limit: 2,
+          offset: 0,
+          sorts: [{ field: 'startDateTime', direction: 'ASC' }],
+          onCallPeriodId: null
+        })
+
+        expect(page.map((row) => row.name)).toEqual(['INC-1', 'INC-2'])
+        expect(store.incidents.count(null)).toBe(4)
+        expect(
+          store.incidents
+            .findPage({
+              limit: 2,
+              offset: 2,
+              sorts: [{ field: 'startDateTime', direction: 'ASC' }],
+              onCallPeriodId: null
+            })
+            .map((row) => row.name)
+        ).toEqual(['INC-3', 'INC-4'])
+      })
+
+      it('filters by period, and counts only that period', () => {
+        const { first, second } = seed()
+
+        expect(
+          store.incidents
+            .findPage({
+              limit: 10,
+              offset: 0,
+              sorts: [{ field: 'startDateTime', direction: 'ASC' }],
+              onCallPeriodId: second
+            })
+            .map((row) => row.name)
+        ).toEqual(['INC-3', 'INC-4'])
+        expect(store.incidents.count(second)).toBe(2)
+        expect(store.incidents.count(first)).toBe(2)
+      })
+
+      it('orders a column in both directions, and maps it to the API’s field name', () => {
+        seed()
+
+        const descending = store.incidents.findPage({
+          limit: 2,
+          offset: 0,
+          sorts: [{ field: 'endDateTime', direction: 'DESC' }],
+          onCallPeriodId: null
+        })
+
+        expect(descending.map((row) => row.name)).toEqual(['INC-4', 'INC-3'])
+        expect(() =>
+          store.incidents.findPage({
+            limit: 1,
+            offset: 0,
+            sorts: [{ field: 'name; DROP TABLE incident', direction: 'ASC' }],
+            onCallPeriodId: null
+          })
+        ).toThrow(/it is not a column of incident/)
+      })
+
+      it('answers the overlap query against the interval, not the dates', () => {
+        const { first } = seed()
+        const existing = store.incidents.findByPeriodId(first)[0]
+
+        // INC-1 is 02:00–04:00: both bounds are strict, so touching it is not an overlap.
+        expect(
+          store.incidents.existsOverlapping(first, '2026-04-28T04:00', '2026-04-28T06:00', null)
+        ).toBe(false)
+        expect(
+          store.incidents.existsOverlapping(first, '2026-04-28T03:59', '2026-04-28T06:00', null)
+        ).toBe(true)
+        // The row under update is excluded, or an update that keeps its own range would refuse.
+        expect(
+          store.incidents.existsOverlapping(
+            first,
+            '2026-04-28T02:00',
+            '2026-04-28T04:00',
+            existing.id
+          )
+        ).toBe(false)
+        // Another period's incidents are not in the way.
+        expect(store.incidents.existsOverlapping(2, '2026-04-28T02:00', '2026-04-28T04:00', null)).toBe(
+          false
+        )
+      })
+    })
   })
 
   describe('the file', () => {

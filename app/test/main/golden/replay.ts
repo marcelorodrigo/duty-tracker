@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Result } from '../../../src/contract/result'
 import type { Clock } from '../../../src/main/domain/clock'
-import { formatLocalDateTime } from '../../../src/main/domain/local-date-time'
 import { registerOperations } from '../../../src/main/ipc'
 import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
@@ -80,10 +79,10 @@ export function readFixture(name: string): GoldenFixture {
  * create operation so its id is 1, 2, 3… — and replays the fixture's one request through the real
  * registry: store, use cases, both schemas and the `Result` envelope.
  *
- * Holidays go through `onCallPeriods:replaceHolidays`, which is what the capture's `PUT …/holidays`
- * does; incidents are still written straight through the repository, because #493 is what gives
- * them operations of their own — and a period response carries holidays as stored and never an
- * incident.
+ * Holidays go through `onCallPeriods:replaceHolidays` and incidents through `incidents:log`, which is
+ * what the capture's `PUT …/holidays` and `POST /api/v1/incidents` do. Seeding them through the
+ * operations rather than the repository means every fixture's `given` is validated by the port's own
+ * rules — a period and an incident the app would refuse cannot be seeded into a parity case.
  *
  * The compensation-rate table is the fifth table the migrations seed and no fixture seeds: a rate
  * fixture starts from the same 75 rows the Java build's Flyway seed left, and the mutations it asks
@@ -127,11 +126,16 @@ export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promi
       }
 
       for (const incident of period.incidents ?? []) {
-        store.incidents.create({
+        const logged = await registrar.invoke('incidents:log', {
           onCallPeriodId: periodId,
-          createdAt: formatLocalDateTime(clock.now()),
           ...incident
         })
+
+        if (!logged.ok) {
+          throw new Error(
+            `${fixture.name} could not seed period ${periodId}'s incident ${incident.name}: ${logged.error.message}`
+          )
+        }
       }
     }
 
@@ -212,12 +216,14 @@ function request(fixture: GoldenFixture): [string, unknown] {
   const periodHolidays = /^\/api\/v1\/oncall-periods\/(\d+)\/holidays$/.exec(url.pathname)
   const rates = url.pathname === '/api/v1/compensation-rates'
   const oneRate = /^\/api\/v1\/compensation-rates\/(\d+)$/.exec(url.pathname)
+  const incidents = url.pathname === '/api/v1/incidents'
+  const oneIncident = /^\/api\/v1\/incidents\/(\d+)$/.exec(url.pathname)
   const query = (name: string): number | undefined => {
     const value = url.searchParams.get(name)
 
     return value === null ? undefined : Number(value)
   }
-  /** The list query both paginated tables take: `page`, `size` and the free-text `sort`. */
+  /** The list query every paginated table takes: `page`, `size` and the free-text `sort`. */
   const pageQuery = () => ({
     page: query('page'),
     size: query('size'),
@@ -279,6 +285,31 @@ function request(fixture: GoldenFixture): [string, unknown] {
 
   if (fixture.request.method === 'DELETE' && oneRate !== null) {
     return ['compensationRates:delete', { id: Number(oneRate[1]) }]
+  }
+
+  if (fixture.request.method === 'POST' && incidents) {
+    // The capture's body is already the app's shape: an incident's timestamps are whole minutes and
+    // the boundary's `wallClockTimestamp` is that same text, so nothing is rewritten here.
+    return ['incidents:log', fixture.request.body]
+  }
+
+  if (fixture.request.method === 'GET' && incidents) {
+    return [
+      'incidents:list',
+      { ...pageQuery(), onCallPeriodId: query('onCallPeriodId') ?? null }
+    ]
+  }
+
+  if (fixture.request.method === 'GET' && oneIncident !== null) {
+    return ['incidents:get', { id: Number(oneIncident[1]) }]
+  }
+
+  if (fixture.request.method === 'PUT' && oneIncident !== null) {
+    return ['incidents:update', { id: Number(oneIncident[1]), ...(fixture.request.body as object) }]
+  }
+
+  if (fixture.request.method === 'DELETE' && oneIncident !== null) {
+    return ['incidents:delete', { id: Number(oneIncident[1]) }]
   }
 
   throw new Error(

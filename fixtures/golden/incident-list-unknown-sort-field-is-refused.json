@@ -1,0 +1,21 @@
+{
+  "description": "A sort field outside the incident controller's whitelist is a 400 whose detail names the allowed fields, not a default page: the whitelist is the controller's, and it is enforced rather than silently dropped.",
+  "expected": {
+    "body": {
+      "detail": "Unknown sort field 'start_date_time'. Allowed fields: [createdAt, endDateTime, id, name, onCallPeriodId, startDateTime].",
+      "instance": "/api/v1/incidents",
+      "status": 400,
+      "title": "Invalid pagination request",
+      "type": "http://localhost:8080/errors/invalid-pagination-request"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/incidents?sort=start_date_time"
+  }
+}

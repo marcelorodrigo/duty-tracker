@@ -6,6 +6,13 @@ import {
   compensationRateSchema
 } from './compensation-rate'
 import {
+  incidentEditSchema,
+  incidentListQuerySchema,
+  incidentListSchema,
+  incidentLogSchema,
+  incidentSchema
+} from './incident'
+import {
   holidaySchema,
   onCallPeriodListSchema,
   onCallPeriodSchema
@@ -76,6 +83,27 @@ export const operations = {
   'onCallPeriods:replaceHolidays': {
     input: z.object({ id: z.int(), holidays: z.array(holidaySchema) }),
     output: z.array(holidaySchema)
+  },
+  'incidents:log': {
+    input: incidentLogSchema,
+    output: incidentSchema
+  },
+  'incidents:list': {
+    input: incidentListQuerySchema,
+    output: incidentListSchema
+  },
+  'incidents:get': {
+    input: z.object({ id: z.int() }),
+    output: incidentSchema
+  },
+  'incidents:update': {
+    input: incidentEditSchema,
+    output: incidentSchema
+  },
+  'incidents:delete': {
+    input: z.object({ id: z.int() }),
+    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    output: z.void()
   },
   'compensationRates:list': {
     input: pageQuerySchema,

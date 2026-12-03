@@ -1,0 +1,53 @@
+{
+  "description": "The second page of a size-2 list holds the third incident, so the offset is read from the request rather than ignored, while totalElements and totalPages still describe all three. A port that always answers page 0 changes this body.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "createdAt": "2026-01-05T14:00:00",
+          "endDateTime": "2025-12-01T22:00:00",
+          "id": 3,
+          "name": "INC-1983 Checkout is down",
+          "onCallPeriodId": 1,
+          "startDateTime": "2025-12-01T20:00:00"
+        }
+      ],
+      "page": 1,
+      "size": 2,
+      "totalElements": 3,
+      "totalPages": 2
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T04:00",
+            "name": "INC-1981 Database failover",
+            "startDateTime": "2025-12-01T02:00"
+          },
+          {
+            "endDateTime": "2025-12-01T12:00",
+            "name": "INC-1982 Users cannot log in",
+            "startDateTime": "2025-12-01T10:00"
+          },
+          {
+            "endDateTime": "2025-12-01T22:00",
+            "name": "INC-1983 Checkout is down",
+            "startDateTime": "2025-12-01T20:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/incidents?page=1&size=2"
+  }
+}
