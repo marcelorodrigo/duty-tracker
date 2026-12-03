@@ -8,6 +8,10 @@ const rendererSrc = fileURLToPath(new URL('./src/renderer/src', import.meta.url)
 
 export default defineConfig({
   test: {
+    // The JUnit XML is what SonarCloud reads to attribute coverage to individual tests
+    // (`sonar.javascript.junit.reportsPaths`); one file collects both projects' results.
+    reporters: ['default', 'junit'],
+    outputFile: { junit: './coverage/junit.xml' },
     projects: [
       {
         test: {

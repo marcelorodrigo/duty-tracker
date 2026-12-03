@@ -40,8 +40,31 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      - name: Build and analyze
+      - name: Build and test
+        working-directory: backend
+        run: ./mvnw -ntp -T1C verify
+
+      - name: Detect backend source changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A push to master always analyses. A PR analyses only when it touched `backend/`, so a
+          # fixtures-only change still runs the golden tests without analysing unchanged sources.
+          if [ -z "$BASE_REF" ]; then
+            echo "src=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --quiet origin "$BASE_REF"
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- backend; then
+            echo "src=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "src=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SonarQube Scan
+        if: steps.changes.outputs.src == 'true'
         working-directory: backend
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_BACKEND }}
-        run: ./mvnw -ntp -T1C verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=marcelorodrigo_duty-tracker-backend
+        run: ./mvnw -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=marcelorodrigo_duty-tracker-backend
