@@ -136,7 +136,8 @@ next one.
 | `incident-log-a-new-incident` | A log answers 201 with the stored row, stamped by the injected clock |
 | `incident-log-accepts-an-incident-inside-working-hours` | A window wholly inside 09:00–17:00 is a valid row; the calculation is what refuses it |
 | `incident-log-accepts-a-window-that-touches-the-previous-one` | The overlap query is strict on both sides: an incident starting where the last one ended is accepted |
-| `incident-log-refuses-an-overlap` | The overlap is asked on the interval, strict on both sides, and answers 409 |
+| `incident-log-refuses-an-overlap` | An incident starting inside an existing one is a 409 |
+| `incident-log-refuses-a-window-that-starts-before-the-existing-one` | The mirror case: a start outside and an end inside is refused too, so the whole interval is compared |
 | `incident-log-refuses-a-range-outside-the-period` | An end past the period's end is a 400 naming `endDateTime` |
 | `incident-log-refuses-a-future-range` | The future rule reads the injected clock and answers before the window is compared with the period |
 | `incident-update-writes-the-name-and-range` | An update writes the name and both timestamps and keeps the period (its `createdAt` is the bridge above) |
