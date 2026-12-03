@@ -113,6 +113,7 @@ incident yields 50% for 21:00–22:00 and 75% for the two hours after, each roun
 | `profile-get-lists-working-days-in-calendar-order` | The read: calendar order, not the column's alphabetical order, and the stored scale |
 | `profile-get-reports-a-missing-profile` | Reading with no row is a 404 with the Java message, not an empty body |
 | `profile-update-applies-the-new-values` | An update writes every field, answers calendar order, and keeps the request's values |
+| `profile-update-clears-the-feed-url-when-it-is-blank` | A blank feed URL is a value: it clears the stored one, where an omitted one keeps it |
 | `profile-update-accepts-a-window-that-advances-by-seconds` | The work window is compared at LocalTime precision: advancing by 30 seconds is after |
 | `profile-update-keeps-the-feed-url-when-the-request-omits-it` | An omitted value keeps the stored one; only a blank clears it |
 | `profile-update-refuses-an-empty-working-day-set` | The day-set rule, first in the validator's order |

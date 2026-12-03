@@ -78,6 +78,12 @@ describe('ProfileDebugPage', () => {
       'profile:delete'
     ])
 
+    // The blank feed input reaches the operation as a blank string, which is the value that clears
+    // the stored URL; `null` would mean "leave it alone".
+    expect(calls.find(({ channel }) => channel === 'profile:update')?.payload).toMatchObject({
+      calendarFeedUrl: ''
+    })
+
     // Delete answers `{ ok: true, data: undefined }`, which the page renders as the envelope without
     // a profile: a page that showed the deleted row would be showing what the boundary refuses.
     const answer = JSON.parse(wrapper.get('[data-test="answer"]').text()) as { ok: boolean }
