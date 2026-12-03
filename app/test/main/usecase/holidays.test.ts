@@ -1,125 +1,121 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { OnCallPeriodNotFoundError } from '../../../src/main/domain/errors'
-import type { Store } from '../../../src/main/store'
 import { getHolidays } from '../../../src/main/usecase/on-call-period/get-holidays'
+import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period/response'
 import { replaceHolidays } from '../../../src/main/usecase/on-call-period/replace-holidays'
-import { TempStore } from '../store/temp-store'
 
-const PERIOD = {
+const PERIOD: PeriodRow = {
+  id: 1,
   startDateTime: '2025-12-01T14:00',
   endDateTime: '2025-12-08T14:00',
   createdAt: '2026-01-05T14:00'
 }
 
+/** A period row in the store's text, with a holiday row as the repository answers it. */
+const stored = (date: string, name: string): HolidayRow & { id: number; onCallPeriodId: number } => ({
+  id: 7,
+  onCallPeriodId: PERIOD.id,
+  date,
+  name
+})
+
+const periods = (found: PeriodRow | undefined = PERIOD) => ({
+  findById: vi.fn((id: number) => (found !== undefined && id === found.id ? found : undefined))
+})
+
 describe('the holiday use cases', () => {
-  let temp: TempStore
-  let store: Store
-
-  beforeEach(() => {
-    temp = new TempStore()
-    store = temp.open()
-  })
-
-  afterEach(() => {
-    temp.dispose()
-  })
-
   describe('getHolidays', () => {
-    it('answers the stored set in date order, whatever order it was written in', () => {
-      const period = store.periods.create(PERIOD)
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-05', name: 'Sinterklaas' })
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-02', name: 'Company day' })
+    it('answers date and name, dropping the id and the period the row belongs to', () => {
+      const read = getHolidays(periods(), {
+        findByPeriodId: () => [stored('2025-12-02', 'Company day'), stored('2025-12-05', 'Sinterklaas')]
+      })
 
-      expect(getHolidays(store.periods, store.holidays)({ id: period.id })).toEqual([
+      expect(read({ id: PERIOD.id })).toEqual([
         { date: '2025-12-02', name: 'Company day' },
         { date: '2025-12-05', name: 'Sinterklaas' }
       ])
     })
 
     it('reports a missing period with its id, rather than an empty list', () => {
-      expect(() => getHolidays(store.periods, store.holidays)({ id: 42 })).toThrow(
+      const findByPeriodId = vi.fn(() => [])
+
+      expect(() => getHolidays(periods(undefined), { findByPeriodId })({ id: 42 })).toThrow(
         new OnCallPeriodNotFoundError(42)
       )
+      expect(findByPeriodId).not.toHaveBeenCalled()
     })
   })
 
   describe('replaceHolidays', () => {
-    it('replaces the whole set and answers it in date order', () => {
-      const period = store.periods.create(PERIOD)
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-02', name: 'Old day' })
+    it('writes the whole set against the period it looked up, and answers it as submitted', () => {
+      // Java's `saveAll` echoed the request's order, and this body is that echo; the read is the
+      // operation that answers date order.
+      const replaceForPeriod = vi.fn()
+      const replace = replaceHolidays(periods(), { replaceForPeriod })
 
-      const replaced = replaceHolidays(store.periods, store.holidays)({
-        id: period.id,
-        holidays: [
-          { date: '2025-12-05', name: 'Sinterklaas' },
-          { date: '2025-12-03', name: 'Company day' }
-        ]
-      })
-
-      expect(replaced).toEqual([
-        { date: '2025-12-03', name: 'Company day' },
-        { date: '2025-12-05', name: 'Sinterklaas' }
+      expect(
+        replace({
+          id: PERIOD.id,
+          holidays: [
+            { date: '2025-12-05', name: 'Sinterklaas' },
+            { date: '2025-12-02', name: 'Company day' }
+          ]
+        })
+      ).toEqual([
+        { date: '2025-12-05', name: 'Sinterklaas' },
+        { date: '2025-12-02', name: 'Company day' }
       ])
-      expect(store.holidays.findByPeriodId(period.id).map((holiday) => holiday.name)).toEqual([
-        'Company day',
-        'Sinterklaas'
+      expect(replaceForPeriod).toHaveBeenCalledWith(PERIOD.id, [
+        { date: '2025-12-05', name: 'Sinterklaas' },
+        { date: '2025-12-02', name: 'Company day' }
       ])
     })
 
     it('accepts an empty set and clears the holidays', () => {
-      const period = store.periods.create(PERIOD)
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-02', name: 'Company day' })
+      const replaceForPeriod = vi.fn()
 
-      expect(replaceHolidays(store.periods, store.holidays)({ id: period.id, holidays: [] })).toEqual(
+      expect(replaceHolidays(periods(), { replaceForPeriod })({ id: PERIOD.id, holidays: [] })).toEqual(
         []
       )
-      expect(store.holidays.findByPeriodId(period.id)).toEqual([])
+      expect(replaceForPeriod).toHaveBeenCalledWith(PERIOD.id, [])
     })
 
-    it('leaves the previous set intact when a date is outside the period', () => {
-      // The rules run before the delete, so a refusal cannot be the half of a replacement that the
-      // transaction had already committed.
-      const period = store.periods.create(PERIOD)
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-02', name: 'Company day' })
+    it('refuses a date outside the period before anything is written', () => {
+      const replaceForPeriod = vi.fn()
+      const replace = replaceHolidays(periods(), { replaceForPeriod })
 
       expect(() =>
-        replaceHolidays(store.periods, store.holidays)({
-          id: period.id,
-          holidays: [{ date: '2025-12-09', name: 'Too late' }]
-        })
+        replace({ id: PERIOD.id, holidays: [{ date: '2025-12-09', name: 'Too late' }] })
       ).toThrow('Holiday date must fall within the on-call period 2025-12-01 to 2025-12-08')
-
-      expect(store.holidays.findByPeriodId(period.id).map((holiday) => holiday.name)).toEqual([
-        'Company day'
-      ])
+      expect(replaceForPeriod).not.toHaveBeenCalled()
     })
 
-    it('leaves the previous set intact when the same date is submitted twice', () => {
-      const period = store.periods.create(PERIOD)
-      store.holidays.create({ onCallPeriodId: period.id, date: '2025-12-02', name: 'Company day' })
+    it('refuses a repeated date before anything is written', () => {
+      const replaceForPeriod = vi.fn()
+      const replace = replaceHolidays(periods(), { replaceForPeriod })
 
       expect(() =>
-        replaceHolidays(store.periods, store.holidays)({
-          id: period.id,
+        replace({
+          id: PERIOD.id,
           holidays: [
             { date: '2025-12-03', name: 'Company day' },
             { date: '2025-12-03', name: 'The same day again' }
           ]
         })
       ).toThrow('Holiday already registered for this date')
-
-      expect(store.holidays.findByPeriodId(period.id).map((holiday) => holiday.name)).toEqual([
-        'Company day'
-      ])
+      expect(replaceForPeriod).not.toHaveBeenCalled()
     })
 
     it('reports a missing period with its id, before looking at the dates', () => {
+      const replaceForPeriod = vi.fn()
+
       expect(() =>
-        replaceHolidays(store.periods, store.holidays)({
+        replaceHolidays(periods(undefined), { replaceForPeriod })({
           id: 42,
           holidays: [{ date: '2025-12-02', name: 'Company day' }]
         })
       ).toThrow(new OnCallPeriodNotFoundError(42))
+      expect(replaceForPeriod).not.toHaveBeenCalled()
     })
   })
 })

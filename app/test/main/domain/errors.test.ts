@@ -35,9 +35,10 @@ interface Case {
 }
 
 /**
- * The Java exception set of the final release, one row per class. A missing row means an exception
- * the port cannot report; a changed message means the golden fixtures and the migration guide quote
- * something the app no longer says.
+ * The Java exception set of the final release, one row per class, plus the one class #492 adds (a
+ * holiday dated outside its period, which Java stored and never read). A missing row means an
+ * exception the port cannot report; a changed message means the golden fixtures and the migration
+ * guide quote something the app no longer says.
  */
 const CASES: readonly Case[] = [
   {

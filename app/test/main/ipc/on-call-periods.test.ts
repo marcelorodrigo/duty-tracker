@@ -202,10 +202,12 @@ describe('the onCallPeriods operations', () => {
       })
     })
 
-    it('replaces the set wholesale and answers it in date order', async () => {
+    it('replaces the set wholesale and answers it as submitted, while the read sorts it', async () => {
       const { id } = await create(PERIOD)
       store.holidays.create({ onCallPeriodId: id, name: 'Old day', date: '2025-12-02' })
 
+      // The replace echoes the request's order, as Java's `saveAll` did; the read is what answers
+      // date order. Both are asserted, because a port that sorted here would diverge invisibly.
       await expect(
         invoke('onCallPeriods:replaceHolidays', {
           id,
@@ -217,12 +219,12 @@ describe('the onCallPeriods operations', () => {
       ).resolves.toEqual({
         ok: true,
         data: [
-          { date: '2025-12-03', name: 'Company day' },
-          { date: '2025-12-05', name: 'Sinterklaas' }
+          { date: '2025-12-05', name: 'Sinterklaas' },
+          { date: '2025-12-03', name: 'Company day' }
         ]
       })
 
-      // The old row is gone and the period's detail body agrees: one set, replaced rather than merged.
+      // The old row is gone and the period's detail body answers the stored set: replaced, not merged.
       await expect(invoke('onCallPeriods:get', { id })).resolves.toEqual({
         ok: true,
         data: periodBody(id, PERIOD, [

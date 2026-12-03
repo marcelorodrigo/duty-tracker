@@ -6,7 +6,8 @@ local SQLite database that carries the ported Java schema and its seed, reachabl
 only through named, validated operations. The domain core — money, clock, temporal value objects and
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489 and the compensation-rate table's four
-with #490; the rest of the use cases follow with #493–#498. See the epics
+with #490; the rest of the use cases follow with #493–#498. The error set is Java's, plus the one
+holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
 (#475, #476) and the decision record (#473).
 
 ## Commands
@@ -254,10 +255,11 @@ bites). These pieces arrived with #488 and every use case sits on them.
   a `RangeError` the boundary can only answer as `INTERNAL`. The leap-year rule is restated there: the
   renderer compiles against `contract/` and must not pull `src/main/domain` into its program.
 - **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
-  that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
+  that went with its endpoint (#473) and plus the one holiday refusal the Java API did not have
+  (`HolidayDateOutOfPeriodError`, #492), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
-  `INTERNAL`. A profile validation failure also carries the field it came from (`details`), which the
-  Java problem detail could not say; the message stays Java's.
+  `INTERNAL`. A validation failure also carries the field it came from (`details`), which the Java
+  problem detail could not say; the message stays Java's.
 - **Working days are a set with two orders.** `domain/working-days.ts` reads the column's
   alphabetical CSV (`'FRIDAY,MONDAY,…'`, what Java's `DayOfWeekSetConverter` wrote) and answers
   `DayOfWeek.getValue()` order (`'MONDAY,…'`, what its use cases sorted). A duplicate collapses on
@@ -373,7 +375,8 @@ all.
   failure between them leaves neither.
 - **The holidays.** `onCallPeriods:getHolidays` answers the stored set in date order;
   `replaceHolidays` replaces it whole, in one transaction (`store.holidays.replaceForPeriod`), so a
-  failed write leaves the previous set intact. An empty array is a value: it clears the holidays. Two
+  failed write leaves the previous set intact, and answers the submitted set in the request's own
+  order — what Java's `saveAll` echoed. An empty array is a value: it clears the holidays. Two
   refusals the Java API did not have carry the offending row's path so a form can mark it: a date
   outside the period is `HOLIDAY_DATE_OUT_OF_PERIOD` with `holidays.<n>.date`, and a repeated date is
   `HOLIDAY_ALREADY_REGISTERED` — the Java exception for it, which the unique column used to turn into

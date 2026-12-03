@@ -44,7 +44,7 @@ export function validateHolidays(holidays: readonly HolidayInput[], range: Holid
 
   const outside = dates.flatMap((date, index) =>
     compareLocalDates(date, range.start) < 0 || compareLocalDates(date, range.end) > 0
-      ? [issue(index, message)]
+      ? [dateIssue(index, message)]
       : []
   )
 
@@ -59,7 +59,7 @@ export function validateHolidays(holidays: readonly HolidayInput[], range: Holid
     const day = formatLocalDate(date)
 
     if (seen.has(day)) {
-      repeated.push(issue(index, 'Holiday already registered for this date'))
+      repeated.push(dateIssue(index, 'Holiday already registered for this date'))
     }
 
     seen.add(day)
@@ -70,7 +70,7 @@ export function validateHolidays(holidays: readonly HolidayInput[], range: Holid
   }
 }
 
-function issue(index: number, message: string): FieldIssue {
+function dateIssue(index: number, message: string): FieldIssue {
   return { field: `holidays.${index}.date`, message }
 }
 

@@ -4,14 +4,14 @@ import { validateHolidays, type HolidayInput } from '../../domain/holiday'
 import { parseLocalDateTime } from '../../domain/local-date-time'
 import type { PeriodFinder } from './get'
 import type { HolidaySet } from './inputs'
-import { toHolidayResponse, type HolidayRow } from './response'
+import { toHolidayResponse } from './response'
 
 export interface HolidayReplacer {
   /**
    * `HolidayGateway.deleteByOnCallPeriodId` followed by `saveAll`, in one transaction:
    * `store.holidays.replaceForPeriod` is where the two halves land together or not at all.
    */
-  replaceForPeriod(periodId: number, holidays: readonly HolidayInput[]): HolidayRow[]
+  replaceForPeriod(periodId: number, holidays: readonly HolidayInput[]): void
 }
 
 /**
@@ -23,9 +23,10 @@ export interface HolidayReplacer {
  * before the transaction, so a refused set never opens one: the previous holidays are not deleted
  * and re-inserted, they are simply left alone.
  *
- * The answer is the stored set, read back in date order — Java echoed `saveAll`'s list in request
- * order, which is the same array whenever the screen submits a calendar, and the read's order when
- * it does not.
+ * The answer is the submitted set in the request's own order, which is what Java's `saveAll`
+ * echoed back. The read is the operation that answers date order, so the two differ on purpose and
+ * as the Java API did; `holiday-replace-writes-the-new-set` submits its dates out of order to keep
+ * that visible.
  */
 export function replaceHolidays(periods: PeriodFinder, holidays: HolidayReplacer) {
   return (input: HolidaySet): Holiday[] => {
@@ -40,6 +41,8 @@ export function replaceHolidays(periods: PeriodFinder, holidays: HolidayReplacer
       end: parseLocalDateTime(period.endDateTime).date
     })
 
-    return holidays.replaceForPeriod(period.id, input.holidays).map(toHolidayResponse)
+    holidays.replaceForPeriod(period.id, input.holidays)
+
+    return input.holidays.map(toHolidayResponse)
   }
 }
