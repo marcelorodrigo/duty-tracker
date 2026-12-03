@@ -78,5 +78,19 @@ linter can answer.
   holiday-suggestion exception is the one omission, per #473). A new code with no Java counterpart
   is a decision, not a convenience. `ERROR_CODES` and `errors.test.ts` hold the two sides equal.
 
+### Known Java behaviour the port reproduces
+
+These are reproduced rather than fixed, because the port answers what the build answered:
+
+- **A window longer than 24 hours.** Incident validation accepts it, and the overtime split prices it
+  by time-of-day only, so a 30-hour incident is mis-priced. Correcting the calculation is a deliberate
+  deviation, not a review fix.
+- **Two messages for one missing profile.** Earnings answers Java's no-arg
+  `'No engineer profile found to delete'`; day entries answers `'EngineerProfile not found'`. Each
+  call site threw its own, so the divergence is Java's.
+
+Changing either takes a #473 deviation row and a follow-up issue, so the port's answer changes once,
+intentionally.
+
 When a claim is "this matches Java", the evidence is a runnable probe or a fixture, not a reading of
 both sources: `pnpm parity` in `app/` is the one for the decimal path (`app/README.md`).

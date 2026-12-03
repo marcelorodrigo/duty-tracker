@@ -47,6 +47,12 @@ A ticket whose definition of done is "the window renders", "the profile comes ba
 screen shows the earnings" is proven by driving the real app. #509 turns this recipe into a Playwright
 smoke test; until then, run it by hand.
 
+One caveat before you start: started from an agent's shell, the launch can stall before the app is
+ready. Chromium initialises (the DevTools line appears) but `app.whenReady()` never runs: the main
+thread blocks in `-[NSApplication _handleAEOpenEvent:]`, `/json/list` stays `[]`, and no
+`duty-tracker.db` appears. Launch it from Terminal.app, or ask the user to launch while you drive the
+debug port.
+
 Build once to completion, then launch that bundle against a throwaway profile on a debug port:
 
 ```bash

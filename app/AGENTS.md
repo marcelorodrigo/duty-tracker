@@ -1,8 +1,11 @@
 # app (Electron)
 
-The desktop app that replaces the Spring Boot + PostgreSQL stack. `app/README.md` is the long form —
-layout, store, IPC spine, renderer hardening, the by-hand verification recipe — and this file is the
-binding summary for work inside `app/`.
+The desktop app that replaces the Spring Boot + PostgreSQL stack. `app/README.md` is the long form
+and this file is the binding summary for work inside `app/`. Reach the section the work needs:
+
+- porting a calculation → README § *The domain core*, § *The calculations*, § *The golden fixtures*;
+- adding an operation → § *The IPC spine*;
+- proving something by hand → § *Verifying the app by hand* (it can stall from an agent's shell).
 
 ## Commands
 
