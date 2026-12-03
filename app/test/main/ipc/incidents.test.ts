@@ -163,6 +163,24 @@ describe('the incidents operations', () => {
       })
     })
 
+    it('refuses a payload with no name at the boundary, naming the field', async () => {
+      // Java's record let the name be absent, so its validator answered `name is required`; the
+      // contract makes it a required field, and a screen always sends one. A blank name still gets
+      // the domain's Java message.
+      await invoke('onCallPeriods:create', PERIOD)
+
+      const result = await invoke('incidents:log', {
+        onCallPeriodId: 1,
+        startDateTime: FAILOVER.startDateTime,
+        endDateTime: FAILOVER.endDateTime
+      })
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'name' }] }
+      })
+    })
+
     it('reports a period that is not there with the Java message', async () => {
       await expect(invoke('incidents:log', { onCallPeriodId: 1, ...FAILOVER })).resolves.toEqual({
         ok: false,

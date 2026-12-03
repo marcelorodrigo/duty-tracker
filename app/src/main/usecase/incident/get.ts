@@ -1,5 +1,6 @@
 import type { Incident } from '../../../contract/incident'
-import { IncidentNotFoundError, InvalidIncidentError } from '../../domain/errors'
+import { IncidentNotFoundError } from '../../domain/errors'
+import { requirePositiveIncidentId } from '../../domain/incident'
 import type { IncidentId } from './inputs'
 import { toIncidentResponse, type IncidentRow } from './response'
 
@@ -14,9 +15,7 @@ export interface IncidentFinder {
  */
 export function getIncident(incidents: IncidentFinder) {
   return (input: IncidentId): Incident => {
-    if (!Number.isInteger(input.id) || input.id <= 0) {
-      throw new InvalidIncidentError('Incident id must be a positive number')
-    }
+    requirePositiveIncidentId(input.id)
 
     const incident = incidents.findById(input.id)
 

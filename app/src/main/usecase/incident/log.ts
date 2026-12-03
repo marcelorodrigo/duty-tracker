@@ -2,12 +2,9 @@ import type { Incident } from '../../../contract/incident'
 import type { Clock } from '../../domain/clock'
 import { IncidentOverlapError, InvalidIncidentError } from '../../domain/errors'
 import { validateIncidentFields, validateIncidentWindow } from '../../domain/incident'
-import {
-  formatLocalDateTime,
-  parseLocalDateTime,
-  type LocalDateTime
-} from '../../domain/local-date-time'
+import { formatLocalDateTime, parseLocalDateTime } from '../../domain/local-date-time'
 import type { NewIncident } from './inputs'
+import { toPeriodWindow, type IncidentPeriodFinder } from './period'
 import { toIncidentResponse, type IncidentRow } from './response'
 
 /** The store verbs `IncidentGateway` offered this use case. */
@@ -29,19 +26,6 @@ export interface IncidentLogger {
 }
 
 /**
- * The period as the store answers it: the wall-clock text of its range, not a parsed value. The
- * use case parses, so no repository ever has to know what a `LocalDateTime` is.
- */
-export interface IncidentPeriodFinder {
-  findById(id: number): StoredPeriodWindow | undefined
-}
-
-interface StoredPeriodWindow {
-  readonly startDateTime: string
-  readonly endDateTime: string
-}
-
-/**
  * `LogIncidentUseCase` (#493) and its validator, in the order Java ran them: the period id, the
  * incident's own values, the period lookup, the window inside it, then the overlap question.
  *
@@ -53,14 +37,6 @@ interface StoredPeriodWindow {
  * `createdAt` is the business clock's, read once so the value the validator compared and the value
  * the row keeps are the same minute.
  */
-/** The stored range, as the wall-clock values the domain compares. */
-function parsed(period: StoredPeriodWindow): { startDateTime: LocalDateTime; endDateTime: LocalDateTime } {
-  return {
-    startDateTime: parseLocalDateTime(period.startDateTime),
-    endDateTime: parseLocalDateTime(period.endDateTime)
-  }
-}
-
 export function logIncident(
   periods: IncidentPeriodFinder,
   incidents: IncidentLogger,
@@ -83,7 +59,7 @@ export function logIncident(
       throw new InvalidIncidentError('Period not found')
     }
 
-    validateIncidentWindow(start, end, parsed(period))
+    validateIncidentWindow(start, end, toPeriodWindow(period))
 
     if (incidents.existsOverlapping(input.onCallPeriodId, input.startDateTime, input.endDateTime, null)) {
       throw new IncidentOverlapError()

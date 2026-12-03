@@ -1,4 +1,5 @@
-import { IncidentNotFoundError, InvalidIncidentError } from '../../domain/errors'
+import { IncidentNotFoundError } from '../../domain/errors'
+import { requirePositiveIncidentId } from '../../domain/incident'
 import type { IncidentId } from './inputs'
 import type { IncidentRow } from './response'
 
@@ -15,14 +16,11 @@ export interface IncidentDeleter {
  * That difference is the Java build's, not the port's: the period delete had no validator and its
  * `deleteById` threw out of Spring Data, so the API answered a 500; the incident delete answered a
  * 404 a fixture records. Keeping it is the parity, and `INCIDENT_MISSING` is what the screen shows.
- *
- * The answer is nothing, because the Java endpoint replied 204.
+ * The operation answers nothing, as the Java endpoint's 204 did.
  */
 export function deleteIncident(incidents: IncidentDeleter) {
   return (input: IncidentId): void => {
-    if (!Number.isInteger(input.id) || input.id <= 0) {
-      throw new InvalidIncidentError('Incident id must be a positive number')
-    }
+    requirePositiveIncidentId(input.id)
 
     if (incidents.findById(input.id) === undefined) {
       throw new IncidentNotFoundError(input.id)

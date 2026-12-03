@@ -128,15 +128,17 @@ next one.
 | `incident-list-default-page` | The incident list's default: every period's incidents, earliest start first, and a working-hours incident among them |
 | `incident-list-for-a-period` | `onCallPeriodId` narrows both the page and its totals; an explicit `sort=startDateTime,desc` is applied |
 | `incident-list-second-page-sorted-by-start-date` | The page offset is read from the request while the totals still describe all three incidents |
+| `incident-list-sorted-by-name` | `sort=name`: the whitelist's text column, ordered as Postgres ordered it (upper case before lower) |
 | `incident-list-unknown-sort-field-is-refused` | The incident controller's own sort whitelist, in the message that names it |
 | `incident-detail` | The incident body's six fields, seconds and all, including the period it belongs to |
 | `incident-detail-refuses-a-non-positive-id` | An id of `0` is a 400 naming the id rule, before any lookup |
 | `incident-detail-reports-a-missing-incident` | Reading an id that is not there is a 404 naming it |
 | `incident-log-a-new-incident` | A log answers 201 with the stored row, stamped by the injected clock |
 | `incident-log-accepts-an-incident-inside-working-hours` | A window wholly inside 09:00–17:00 is a valid row; the calculation is what refuses it |
+| `incident-log-accepts-a-window-that-touches-the-previous-one` | The overlap query is strict on both sides: an incident starting where the last one ended is accepted |
 | `incident-log-refuses-an-overlap` | The overlap is asked on the interval, strict on both sides, and answers 409 |
 | `incident-log-refuses-a-range-outside-the-period` | An end past the period's end is a 400 naming `endDateTime` |
-| `incident-log-refuses-a-future-range` | The future rule reads the injected clock and answers before the window is compared |
+| `incident-log-refuses-a-future-range` | The future rule reads the injected clock and answers before the window is compared with the period |
 | `incident-update-writes-the-name-and-range` | An update writes the name and both timestamps and keeps the period (its `createdAt` is the bridge above) |
 | `incident-update-refuses-an-overlap` | Moving an incident onto another in the same period is a 409: the row under update is excluded, not the query |
 | `incident-delete-answers-no-content` | Delete is a 204 with no body |

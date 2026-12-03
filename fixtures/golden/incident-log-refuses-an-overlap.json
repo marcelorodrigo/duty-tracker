@@ -1,5 +1,5 @@
 {
-  "description": "An incident that overlaps an existing one in the same period is a 409, because the overlap is asked on the interval and the bounds are strict; a port that compares dates, or that only checks the start, changes this body.",
+  "description": "An incident that straddles an existing one in the same period is a 409, and the whole row is left out of the table; the strict bounds that make a shared end legal are `incident-log-accepts-a-window-that-touches-the-previous-one`'s job. A port that answers 400, that looks only at the start, or that stores the row before refusing it changes this response.",
   "expected": {
     "body": {
       "detail": "Incident overlaps with an existing incident in the same on-call period",

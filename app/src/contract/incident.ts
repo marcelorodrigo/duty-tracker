@@ -40,9 +40,16 @@ export const incidentListSchema = z.object({
 export type IncidentList = z.infer<typeof incidentListSchema>
 
 /**
- * What `incidents:log` accepts: the Java `LogIncidentRequest`. The name and the two dates are
- * required fields here because the Java binding was `@NotNull` on the dates, and its validator
- * answered a blank name itself — that rule stays in the domain, where its message does.
+ * What `incidents:log` accepts: the Java `LogIncidentRequest`.
+ *
+ * The two dates are required here because the Java binding was `@NotNull` on them; the name is
+ * required too, although Java's record let it be absent, because the alternative is a payload that
+ * reaches the use case as `string | undefined` for the sake of a case no screen sends. A missing
+ * name is therefore `VALIDATION_FAILED` naming the field, while a blank one is the domain's
+ * `name is required` — the Java message, which a fixture compares.
+ *
+ * The timestamps are whole minutes, the store's own text. The Java binding also parsed seconds; the
+ * store cannot keep them, and every operation in this port states its times the way the column does.
  */
 export const incidentLogSchema = z.object({
   onCallPeriodId: z.int(),

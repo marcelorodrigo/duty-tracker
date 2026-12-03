@@ -5,13 +5,14 @@ import {
   IncidentOverlapError,
   InvalidIncidentError
 } from '../../domain/errors'
-import { validateIncidentFields, validateIncidentWindow } from '../../domain/incident'
 import {
-  formatLocalDateTime,
-  parseLocalDateTime,
-  type LocalDateTime
-} from '../../domain/local-date-time'
+  requirePositiveIncidentId,
+  validateIncidentFields,
+  validateIncidentWindow
+} from '../../domain/incident'
+import { formatLocalDateTime, parseLocalDateTime } from '../../domain/local-date-time'
 import type { IncidentUpdate } from './inputs'
+import { toPeriodWindow, type IncidentPeriodFinder } from './period'
 import { toIncidentResponse, type IncidentRow } from './response'
 
 export interface IncidentUpdater {
@@ -31,19 +32,6 @@ export interface IncidentUpdater {
 }
 
 /**
- * The period as the store answers it: the wall-clock text of its range, not a parsed value. The
- * use case parses, so no repository ever has to know what a `LocalDateTime` is.
- */
-export interface IncidentPeriodFinder {
-  findById(id: number): StoredPeriodWindow | undefined
-}
-
-interface StoredPeriodWindow {
-  readonly startDateTime: string
-  readonly endDateTime: string
-}
-
-/**
  * `UpdateIncidentUseCase` (#493) and its validator, in Java's order: the id, the row it names, the
  * values, the period that row belongs to, the window inside it, then the overlap question with the
  * row itself excluded.
@@ -52,23 +40,13 @@ interface StoredPeriodWindow {
  * the period is read from the *stored* row, not from the payload: an incident cannot move between
  * periods through an update, as the Java request had no field for it either.
  */
-/** The stored range, as the wall-clock values the domain compares. */
-function parsed(period: StoredPeriodWindow): { startDateTime: LocalDateTime; endDateTime: LocalDateTime } {
-  return {
-    startDateTime: parseLocalDateTime(period.startDateTime),
-    endDateTime: parseLocalDateTime(period.endDateTime)
-  }
-}
-
 export function updateIncident(
   incidents: IncidentUpdater,
   periods: IncidentPeriodFinder,
   clock: Clock
 ) {
   return (input: IncidentUpdate): Incident => {
-    if (!Number.isInteger(input.id) || input.id <= 0) {
-      throw new InvalidIncidentError('Incident id must be a positive number')
-    }
+    requirePositiveIncidentId(input.id)
 
     const existing = incidents.findById(input.id)
 
@@ -87,7 +65,7 @@ export function updateIncident(
       throw new InvalidIncidentError('On-call period not found')
     }
 
-    validateIncidentWindow(start, end, parsed(period))
+    validateIncidentWindow(start, end, toPeriodWindow(period))
 
     if (
       incidents.existsOverlapping(existing.onCallPeriodId, input.startDateTime, input.endDateTime, existing.id)

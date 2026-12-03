@@ -1,5 +1,5 @@
 {
-  "description": "An incident that starts after the injected clock is a 400, whatever else it looks like: the future rule reads the business clock, not the machine's, and it answers before the window is compared with the period. A port that skips the future check changes this response.",
+  "description": "An incident in January is refused by the future rule even though its window is also outside the December period it names, so the future check answers before the window is compared. The rule reads the injected business clock, not the machine's. A port that validates the window first, or that skips the future check, changes this response.",
   "expected": {
     "body": {
       "detail": "Incident startDateTime cannot be in the future",
@@ -13,10 +13,10 @@
   "given": {
     "onCallPeriods": [
       {
-        "endDateTime": "2026-01-08T00:00",
+        "endDateTime": "2025-12-02T00:00",
         "holidays": [],
         "incidents": [],
-        "startDateTime": "2026-01-01T00:00"
+        "startDateTime": "2025-12-01T00:00"
       }
     ],
     "profile": null

@@ -68,17 +68,30 @@ export function validateIncidentWindow(
   end: LocalDateTime,
   period: PeriodWindow
 ): void {
-  if (
-    compareLocalDateTimes(start, period.startDateTime) < 0 ||
-    compareLocalDateTimes(start, period.endDateTime) > 0
-  ) {
+  if (!withinPeriod(start, period)) {
     throw new InvalidIncidentError('Incident startDateTime must be within the on-call period')
   }
 
-  if (
-    compareLocalDateTimes(end, period.startDateTime) < 0 ||
-    compareLocalDateTimes(end, period.endDateTime) > 0
-  ) {
+  if (!withinPeriod(end, period)) {
     throw new InvalidIncidentError('Incident endDateTime must be within the on-call period')
   }
+}
+
+/**
+ * The id rule `GetIncidentValidator`, `UpdateIncidentValidator` and `DeleteIncidentValidator` each
+ * opened with: an id that cannot name a row is a field refusal, not a lookup that comes back empty —
+ * so `0` answers the rule rather than `INCIDENT_MISSING`, as a fixture records.
+ */
+export function requirePositiveIncidentId(id: number): void {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new InvalidIncidentError('Incident id must be a positive number')
+  }
+}
+
+/** Java compared against both bounds, inclusive: `!before(start) && !after(end)`. */
+function withinPeriod(value: LocalDateTime, period: PeriodWindow): boolean {
+  return (
+    compareLocalDateTimes(value, period.startDateTime) >= 0 &&
+    compareLocalDateTimes(value, period.endDateTime) <= 0
+  )
 }
