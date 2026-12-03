@@ -1,6 +1,6 @@
 import type { RateCategory } from '../../../contract/compensation-rate'
 import type { OvertimeEntries } from '../../../contract/overtime'
-import { IncidentNotFoundError } from '../../domain/errors'
+import { IncidentNotFoundError, IncidentDuringWorkingHoursError } from '../../domain/errors'
 import { requirePositiveIncidentId } from '../../domain/incident'
 import { formatLocalDate } from '../../domain/local-date'
 import { parseLocalDateTime } from '../../domain/local-date-time'
@@ -103,7 +103,7 @@ export function buildOvertimeContext(
 /**
  * Java's `calculate(incident, context)`: one incident against a context already loaded for its
  * period. The domain refuses an incident wholly inside working hours, and that refusal is the
- * caller's to handle — earnings skips it, the standalone operation answers with it.
+ * caller's to handle — earnings and the report skip it, the standalone operation answers with it.
  */
 export function overtimeEntriesFor(
   incident: IncidentRow,
@@ -116,6 +116,39 @@ export function overtimeEntriesFor(
     },
     context
   )
+}
+
+/** One incident and the overtime segments it contributes, in the order the calculation emitted them. */
+export interface IncidentOvertime {
+  readonly incident: IncidentRow
+  readonly entries: readonly OvertimeEntry[]
+}
+
+/**
+ * The per-incident loop two use cases share — earnings and the report both walk a period's incidents
+ * and drop the one that falls wholly inside working hours. The skip belongs with the calculation
+ * that refuses it, so neither caller restates the catch; the incident itself is kept in the pair
+ * because each caller still needs its id and name.
+ */
+export function incidentsWithOvertime(
+  incidentRows: readonly IncidentRow[],
+  context: OvertimeContext
+): IncidentOvertime[] {
+  const calculated: IncidentOvertime[] = []
+
+  for (const incident of incidentRows) {
+    try {
+      calculated.push({ incident, entries: overtimeEntriesFor(incident, context) })
+    } catch (error) {
+      if (error instanceof IncidentDuringWorkingHoursError) {
+        continue
+      }
+
+      throw error
+    }
+  }
+
+  return calculated
 }
 
 /**

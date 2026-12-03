@@ -6,7 +6,6 @@ import type { ProfileRow } from '../profile/response'
 import { formatApiTimestamp } from '../../domain/api-timestamp'
 import {
   CompensationRateNotFoundError,
-  IncidentDuringWorkingHoursError,
   OnCallPeriodNotFoundError,
   ProfileNotFoundError
 } from '../../domain/errors'
@@ -21,7 +20,7 @@ import {
 import type { OvertimeEntry } from '../../domain/overtime'
 import {
   buildOvertimeContext,
-  overtimeEntriesFor,
+  incidentsWithOvertime,
   type CalculationRateReader
 } from '../incident/calculate'
 import { standbyEntriesFor, type CalculationProfileReader } from './day-entries'
@@ -162,25 +161,16 @@ function incidentEarnings(
   const lines: IncidentEarningLine[] = []
   let total = new Decimal(0)
 
-  for (const incident of incidentRows) {
-    try {
-      const entries = overtimeEntriesFor(incident, context)
-      const subtotal = incidentSubtotal(entries, hourlyRate, overtimeBasePercentage)
+  for (const { incident, entries } of incidentsWithOvertime(incidentRows, context)) {
+    const subtotal = incidentSubtotal(entries, hourlyRate, overtimeBasePercentage)
 
-      lines.push({
-        incidentId: incident.id,
-        incidentName: incident.name,
-        hoursSummary: hoursSummary(entries),
-        subtotal: formatMoney(subtotal)
-      })
-      total = total.plus(subtotal)
-    } catch (error) {
-      if (error instanceof IncidentDuringWorkingHoursError) {
-        continue
-      }
-
-      throw error
-    }
+    lines.push({
+      incidentId: incident.id,
+      incidentName: incident.name,
+      hoursSummary: hoursSummary(entries),
+      subtotal: formatMoney(subtotal)
+    })
+    total = total.plus(subtotal)
   }
 
   return { lines, total }

@@ -19,6 +19,7 @@ import { getOnCallPeriod } from '../usecase/on-call-period/get'
 import { getHolidays } from '../usecase/on-call-period/get-holidays'
 import { listOnCallPeriods } from '../usecase/on-call-period/list'
 import { replaceHolidays } from '../usecase/on-call-period/replace-holidays'
+import { generatePeriodReport } from '../usecase/on-call-period/report'
 import { updateOnCallPeriod } from '../usecase/on-call-period/update'
 import { createProfile } from '../usecase/profile/create'
 import { deleteProfile } from '../usecase/profile/delete'
@@ -54,6 +55,15 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     // rate table, and write nothing: the golden fixtures replay them through these two channels.
     'onCallPeriods:calculate': calculateDayEntries(store.periods, store.holidays, store.profile),
     'onCallPeriods:getEarnings': calculateEarnings(
+      store.periods,
+      store.holidays,
+      store.profile,
+      store.incidents,
+      store.rates
+    ),
+    // The report composes both calculations: the day entries, then the overtime of every incident
+    // grouped into MyHR lines. Every read happens once per period.
+    'onCallPeriods:getReport': generatePeriodReport(
       store.periods,
       store.holidays,
       store.profile,

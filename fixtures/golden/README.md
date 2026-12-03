@@ -59,7 +59,8 @@ build produced.
   a spelling one: a slot boundary is the Java API's `'00:00:00'` and the port's `'00:00'`, and
   `rates-parity.test.ts` records both. `overtime-parity.test.ts` has the same bridge for the hours
   and the allowance percentage, which the capture wrote as JSON numbers and the port answers at
-  scale 4.
+  scale 4; `report-parity.test.ts` restores the same three: the grouped hours and the allowance
+  percentage at scale 4, and the standby hours it also carries.
 - An incident update answers `createdAt: null` in the capture. That is a bug of that build, not a
   rule: its mapper dropped the audit field, the merge handed the null back, and the column — not
   updatable — kept the row's value. The port answers the row as stored, and
@@ -117,6 +118,7 @@ next one.
 | `overtime-during-working-hours-is-refused` | An incident entirely inside working hours is a 409 problem detail |
 | `report-full-week-with-holiday-and-incidents` | Full report: standby lines, holidays, grouped overtime across 35%, 100% and midnight-crossing slots |
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |
+| `report-empty-period` | A period with no incidents and no holidays is a report, not an error: no overtime lines, zero incidents, the standby lines of its dates |
 | `earnings-standby-plus-overtime` | Money: standby priced with the 160-hour factor, incident base and allowance, grand total |
 | `earnings-sunday-only-period` | A Sunday-only period: one Sunday/Holiday standby line, no incidents |
 | `period-list-default-page` | The default list page: `startDateTime DESC`, the id tie-breaker, and only the page's holidays attached |
