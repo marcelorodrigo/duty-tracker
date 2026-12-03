@@ -7,6 +7,7 @@ import { createBridge } from '../../../src/preload/bridge'
 import { SEEDED_PROFILE } from '../../fixtures/profile'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
+import { unavailableCalendarFeed } from '../support/calendar-feed'
 
 describe('the profile:get operation', () => {
   let temp: TempStore
@@ -18,7 +19,7 @@ describe('the profile:get operation', () => {
     store = temp.open()
     registrar = new FakeRegistrar()
 
-    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z')))
+    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed))
   })
 
   afterEach(() => {

@@ -38,6 +38,18 @@ const WALL_CLOCK = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23'
 })
 
+// The same zone at the precision an ICS occurrence carries: `businessWallClockWithSeconds` (#497).
+const WALL_CLOCK_WITH_SECONDS = new Intl.DateTimeFormat('en-GB', {
+  timeZone: BUSINESS_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+})
+
 /** The clock production uses. The only reader of the machine's time zone-independent instant. */
 export function systemClock(): Clock {
   return {
@@ -79,5 +91,21 @@ export function businessWallClock(instant: Date): LocalDateTime {
   return localDateTime(
     localDate(read('year'), read('month'), read('day')),
     localTime(read('hour'), read('minute'))
+  )
+}
+
+/**
+ * The same wall clock at the precision a calendar occurrence carries (#497): the seconds survive, and
+ * the sub-second part does not exist to begin with. The store keeps minutes, so this is the one
+ * caller that asks for more than `businessWallClock`.
+ */
+export function businessWallClockWithSeconds(instant: Date): LocalDateTime {
+  const parts = WALL_CLOCK_WITH_SECONDS.formatToParts(instant)
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value)
+
+  return localDateTime(
+    localDate(read('year'), read('month'), read('day')),
+    localTime(read('hour'), read('minute'), read('second'))
   )
 }

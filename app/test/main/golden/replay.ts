@@ -6,6 +6,7 @@ import { registerOperations } from '../../../src/main/ipc'
 import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
 import { FakeRegistrar } from '../ipc/fake-registrar'
+import { unavailableCalendarFeed } from '../support/calendar-feed'
 import { TempStore } from '../store/temp-store'
 
 /**
@@ -94,7 +95,7 @@ export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promi
 
   try {
     const registrar = new FakeRegistrar()
-    registerOperations(registrar, createHandlers(store, clock))
+    registerOperations(registrar, createHandlers(store, clock, unavailableCalendarFeed))
 
     await seedProfile(fixture, registrar, store)
 

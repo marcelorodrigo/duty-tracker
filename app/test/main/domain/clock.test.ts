@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { BUSINESS_ZONE, businessWallClock, fixedClock, systemClock } from '../../../src/main/domain/clock'
+import {
+  BUSINESS_ZONE,
+  businessWallClock,
+  businessWallClockWithSeconds,
+  fixedClock,
+  systemClock
+} from '../../../src/main/domain/clock'
 import { formatLocalDate } from '../../../src/main/domain/local-date'
 import { formatLocalDateTime } from '../../../src/main/domain/local-date-time'
+import { formatLocalTime } from '../../../src/main/domain/local-time'
 
 describe('the business clock', () => {
   it('is fixed to Europe/Amsterdam', () => {
@@ -9,6 +16,13 @@ describe('the business clock', () => {
     expect(formatLocalDateTime(businessWallClock(new Date('2026-07-01T12:00:00Z')))).toBe(
       '2026-07-01T14:00'
     )
+  })
+
+  it('adds the seconds an ICS occurrence carries, which the store does not keep', () => {
+    const value = businessWallClockWithSeconds(new Date('2026-07-01T12:34:56Z'))
+
+    expect(formatLocalDate(value.date)).toBe('2026-07-01')
+    expect(formatLocalTime(value.time, { withSeconds: true })).toBe('14:34:56')
   })
 
   it('skips the hour Amsterdam does not have in March', () => {

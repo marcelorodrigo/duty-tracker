@@ -1,6 +1,9 @@
 import type { OperationHandlers } from '.'
+import { parseCalendarFeed } from '../domain/calendar-feed'
 import type { Clock } from '../domain/clock'
+import type { CalendarFeedGateway } from '../gateway/calendar-feed'
 import type { Store } from '../store'
+import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
 import { createCompensationRate } from '../usecase/compensation-rate/create'
 import { deleteCompensationRate } from '../usecase/compensation-rate/delete'
 import { listCompensationRates } from '../usecase/compensation-rate/list'
@@ -32,9 +35,15 @@ import { updateProfile } from '../usecase/profile/update'
  * channel names.
  *
  * The clock is a parameter rather than a `systemClock()` default, so the only un-frozen clock in the
- * app is the one `platform/app.ts` hands over and every test can say what "now" is.
+ * app is the one `platform/app.ts` hands over and every test can say what "now" is. The calendar
+ * feed gateway is a parameter for the same reason: no suite should reach the network to prove a
+ * channel, and the composition root is where the real one is chosen.
  */
-export function createHandlers(store: Store, clock: Clock): OperationHandlers {
+export function createHandlers(
+  store: Store,
+  clock: Clock,
+  calendarFeed: CalendarFeedGateway
+): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),
     'profile:get': getProfile(store.profile),
@@ -88,6 +97,9 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     'compensationRates:list': listCompensationRates(store.rates),
     'compensationRates:create': createCompensationRate(store.rates),
     'compensationRates:update': updateCompensationRate(store.rates),
-    'compensationRates:delete': deleteCompensationRate(store.rates)
+    'compensationRates:delete': deleteCompensationRate(store.rates),
+    // The feed is fetched in the main process and parsed by the ported parser; the profile's URL is
+    // the only input, as the Java endpoint had no body.
+    'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed)
   }
 }
