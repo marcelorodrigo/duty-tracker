@@ -16,6 +16,7 @@ import { api } from '../api'
 const feedUrl = ref<string | null>(null)
 const preview = ref<CalendarFeedPreview | null>(null)
 const answer = ref('')
+const previewing = ref(false)
 
 async function readProfile(): Promise<void> {
   const result = await api().profile.get()
@@ -24,10 +25,22 @@ async function readProfile(): Promise<void> {
 }
 
 async function fetchPreview(): Promise<void> {
-  const result = await api().calendarFeed.preview()
+  // One request at a time: a second click would race the first answer, and the slower one would
+  // overwrite the newer state. The button is disabled too, but the guard is what makes it true.
+  if (previewing.value) {
+    return
+  }
 
-  answer.value = JSON.stringify(result, null, 2)
-  preview.value = result.ok ? result.data : null
+  previewing.value = true
+
+  try {
+    const result = await api().calendarFeed.preview()
+
+    answer.value = JSON.stringify(result, null, 2)
+    preview.value = result.ok ? result.data : null
+  } finally {
+    previewing.value = false
+  }
 }
 
 onMounted(readProfile)
@@ -54,6 +67,8 @@ onMounted(readProfile)
       <UButton
         data-test="preview"
         label="Preview feed"
+        :disabled="previewing"
+        :loading="previewing"
         @click="fetchPreview()"
       />
       <span
@@ -95,8 +110,8 @@ onMounted(readProfile)
           </thead>
           <tbody>
             <tr
-              v-for="event in list.events"
-              :key="`${event.startDateTime}-${event.summary}`"
+              v-for="(event, index) in list.events"
+              :key="`${event.startDateTime}-${event.summary}-${index}`"
             >
               <td>{{ event.startDateTime }}</td>
               <td>{{ event.endDateTime }}</td>

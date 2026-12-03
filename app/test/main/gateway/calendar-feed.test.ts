@@ -96,6 +96,16 @@ describe('the calendar feed gateway', () => {
     )
   })
 
+  it('aborts a response it refuses to read, so the connection is released', async () => {
+    const { feed, calls } = gateway(new Response('unread body', { status: 500 }))
+
+    await refusal(() => feed.fetch(FEED_URL))
+
+    // The body of a refused response is never consumed; aborting is what releases the socket
+    // instead of leaving it to the upstream's own timeout.
+    expect(calls[0]?.signal.aborted).toBe(true)
+  })
+
   it.each([400, 429, 500, 503])('reports upstream HTTP %i as a fetch failure', async (status) => {
     const { feed } = gateway(new Response(null, { status }))
 

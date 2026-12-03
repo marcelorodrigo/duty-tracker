@@ -80,6 +80,11 @@ export function createHttpCalendarFeedGateway(
 
         return await deadlineFor(controller, readBody(response))
       } catch (error) {
+        // A response we are not going to read — a redirect, a refusal status, a body already declared
+        // too large — is otherwise left open until the socket's own timeout; aborting releases it.
+        // A successful body has been fully read before this point, so it is untouched.
+        controller.abort()
+
         // The URL rule and the status refusals are already this app's own errors; anything else is
         // the network, and Java answered that with the one fetch message.
         if (error instanceof AppError) {

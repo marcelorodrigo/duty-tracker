@@ -22,7 +22,11 @@ import { localTime } from './local-time'
  * - **Sub-daily recurrence rules are dropped before expansion.** `SECONDLY`, `MINUTELY` and `HOURLY`
  *   would each be millions of occurrences inside the window; the rule is refused, not truncated.
  * - **The result is capped at a thousand occurrences**, taking the head of the feed in the order the
- *   components appear. It is a deterministic cut, not a sample.
+ *   components appear. It is a deterministic cut, not a sample, and the expansion stops once the
+ *   cap is reached.
+ * - **A `RECURRENCE-ID` override replaces its occurrence** when it shares the master's UID: the
+ *   replacement's own start, end and summary are what the preview proposes. ical4j ignored overrides
+ *   and only related siblings by recurrence id, which `app/README.md` records.
  * - **Times are the business wall clock at second precision.** A floating time is already wall-clock
  *   and is read as written; a UTC or `TZID` time is an instant, converted through Europe/Amsterdam
  *   the way `ZonedDateTime` was.
@@ -59,20 +63,32 @@ export function parseCalendarFeed(ics: string, clock: Clock): CalendarFeedEvent[
   const now = businessWallClockWithSeconds(clock.nowInstant())
   const windowStart = addWallClockYears(now, -RECURRENCE_YEARS_BACK)
   const windowEnd = addWallClockYears(now, RECURRENCE_YEARS_FORWARD)
-  const events: CalendarFeedEvent[] = []
 
-  for (const component of readEvents(ics)) {
-    const occurrences = occurrencesOf(component, windowStart, windowEnd)
+  // ical4j validated a document while building it, so everything a feed can get wrong — a property
+  // value, a recurrence rule, a date — reached Java as the parse refusal. `ical.js` parses lazily, so
+  // the same failures surface while a component is hydrated and expanded; the boundary covers all
+  // three, and the same document answers the same code.
+  try {
+    const events: CalendarFeedEvent[] = []
 
-    if (events.length + occurrences.length > MAX_PARSED_EVENTS) {
-      events.push(...occurrences.slice(0, MAX_PARSED_EVENTS - events.length))
-      break
+    for (const component of readEvents(ics)) {
+      if (events.length === MAX_PARSED_EVENTS) {
+        break
+      }
+
+      events.push(
+        ...occurrencesOf(component, windowStart, windowEnd, MAX_PARSED_EVENTS - events.length)
+      )
     }
 
-    events.push(...occurrences)
-  }
+    return events
+  } catch (error) {
+    if (error instanceof CalendarFeedParseError) {
+      throw error
+    }
 
-  return events
+    throw new CalendarFeedParseError(`Failed to parse calendar feed: ${messageOf(error)}`, error)
+  }
 }
 
 /**
@@ -90,19 +106,21 @@ export function addWallClockYears(value: LocalDateTime, years: number): LocalDat
 }
 
 function readEvents(ics: string): ICAL.Component[] {
-  try {
-    return new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents('vevent')
-  } catch (error) {
-    throw new CalendarFeedParseError(`Failed to parse calendar feed: ${messageOf(error)}`, error)
-  }
+  return new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents('vevent')
 }
 
+/**
+ * The occurrences of one `VEVENT` inside the window, at most `remaining` of them. The caller passes
+ * what is left of the cap, so a full answer stops a series instead of expanding occurrences it would
+ * then slice away; feed order and the window filters are unchanged.
+ */
 function occurrencesOf(
   component: ICAL.Component,
   windowStart: LocalDateTime,
-  windowEnd: LocalDateTime
+  windowEnd: LocalDateTime,
+  remaining: number
 ): CalendarFeedEvent[] {
-  const event = new ICAL.Event(component)
+  const event = new ICAL.Event(component, { exceptions: sameSeriesOverrides(component) })
   const dtStart = event.startDate as ICAL.Time | null
 
   // `vevent.getStartDate().orElse(null)` and its two refusals: no DTSTART, or a DTSTART that is a
@@ -118,25 +136,52 @@ function occurrencesOf(
 
   // `RecurExpansion.next()` answers `undefined` once the series is exhausted, despite what its
   // generated type says, so the loop tests the value rather than `null`.
-  while (next !== undefined && next !== null) {
-    const startDateTime = wallClockOf(next)
-
-    // The expansion is ordered, so the first occurrence past the window ends it — the bound
-    // `ical.js` does not take.
-    if (compareLocalDateTimes(startDateTime, windowEnd) >= 0) {
+  while (next !== undefined && next !== null && occurrences.length < remaining) {
+    // The expansion is ordered by the recurrence id, so the window bound is on that id: an override
+    // that moved one occurrence far ahead must not end the series for the ones after it.
+    if (compareLocalDateTimes(wallClockOf(next), windowEnd) >= 0) {
       break
     }
 
-    if (compareLocalDateTimes(startDateTime, windowStart) >= 0) {
-      const { endDate } = event.getOccurrenceDetails(next)
+    const occurrence = event.getOccurrenceDetails(next)
+    const startDateTime = wallClockOf(occurrence.startDate)
 
-      occurrences.push({ summary, startDateTime, endDateTime: wallClockOf(endDate) })
+    if (compareLocalDateTimes(startDateTime, windowStart) >= 0) {
+      occurrences.push({
+        // A replacement carries the summary it was given; an ordinary occurrence is the master.
+        summary: occurrence.item.summary ?? summary,
+        startDateTime,
+        endDateTime: wallClockOf(occurrence.endDate)
+      })
     }
 
     next = expansion.next()
   }
 
   return occurrences
+}
+
+/**
+ * The `RECURRENCE-ID` components that belong to this one. `ical.js` relates every sibling exception
+ * by recurrence id alone, so an override from an unrelated series could otherwise rewrite this
+ * event's range; Java's ical4j never looked at a sibling at all, so this is also the narrower rule.
+ */
+function sameSeriesOverrides(component: ICAL.Component): ICAL.Component[] {
+  const parent = component.parent
+  const uid = component.getFirstPropertyValue('uid')
+
+  if (parent === null || uid === null || component.hasProperty('recurrence-id')) {
+    return []
+  }
+
+  return parent
+    .getAllSubcomponents('vevent')
+    .filter(
+      (candidate) =>
+        candidate !== component &&
+        candidate.hasProperty('recurrence-id') &&
+        candidate.getFirstPropertyValue('uid') === uid
+    )
 }
 
 /** `Ical4jCalendarFeedParser.hasHighFrequencyRecurrence`: the RRULE's frequency, never an RDATE. */

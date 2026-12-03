@@ -128,6 +128,25 @@ describe('the calendar feed parser', () => {
     expect(parse('no-dtstart')).toEqual([])
   })
 
+  it('applies a same-series override and ignores an unrelated series', () => {
+    // ical.js relates exceptions by recurrence id alone, so "Unrelated" — a different UID — would
+    // otherwise rewrite the third occurrence's end (to 07:00). "Moved" is the same series and is
+    // the replacement the preview should propose, with its own summary and range. Java's ical4j
+    // applied neither; `app/README.md` records that this is the port's deliberate difference.
+    expect(parse('recurrence-override')).toEqual([
+      occurrence('Master', '2026-01-01T09:00:00', '2026-01-01T17:00:00'),
+      occurrence('Moved', '2026-01-02T14:00:00', '2026-01-02T18:00:00'),
+      occurrence('Master', '2026-01-03T09:00:00', '2026-01-03T17:00:00')
+    ])
+  })
+
+  it('refuses a calendar whose recurrence rule is malformed', () => {
+    // ical4j validated the rule while building the calendar, so this was a parse failure there.
+    // `ical.js` reads it lazily; the parse boundary has to answer the same code.
+    expect(() => parse('malformed-recurrence')).toThrow(CalendarFeedParseError)
+    expect(() => parse('malformed-recurrence')).toThrow(/Failed to parse calendar feed/)
+  })
+
   it('answers nothing for an event before the window', () => {
     // Java expanded every recurrence into `now − 1 year … now + 10 years`, so a one-off from 2024
     // outside that range was not in the set at all.

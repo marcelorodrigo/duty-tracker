@@ -48,6 +48,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function previewCalls(calls: readonly Call[]): readonly Call[] {
+  return calls.filter((call) => call.channel === 'calendarFeed:preview')
+}
+
 describe('CalendarFeedDebugPage', () => {
   it('reads the feed URL off the profile when it opens', async () => {
     const { calls, wrapper } = await mountPage()
@@ -66,6 +70,50 @@ describe('CalendarFeedDebugPage', () => {
     expect(wrapper.get('[data-test="events-upcoming"]').text()).toContain('On-call')
     expect(wrapper.get('[data-test="empty-past"]').text()).toBe('Nothing in this list.')
     expect(wrapper.get('[data-test="answer"]').text()).toContain('"ok": true')
+  })
+
+  it('ignores a second preview click while the first is in flight', async () => {
+    const calls: Call[] = []
+    let releasePreview: ((result: Result<unknown>) => void) | undefined
+
+    installOperationsBridge(async (channel, payload) => {
+      calls.push({ channel, payload })
+
+      if (channel === 'profile:get') {
+        return {
+          ok: true,
+          data: { ...SEEDED_PROFILE, calendarFeedUrl: 'https://app.incident.io/feed.ics' }
+        }
+      }
+
+      return new Promise<Result<unknown>>((resolve) => {
+        releasePreview = resolve
+      })
+    })
+
+    const wrapper = mount(CalendarFeedDebugPage, { global: { plugins: [ui] } })
+
+    await flushPromises()
+
+    const button = wrapper.get('[data-test="preview"]')
+
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(previewCalls(calls)).toHaveLength(1)
+
+    // A disabled button is the visible half; the page's own guard is what a second call meets.
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(previewCalls(calls)).toHaveLength(1)
+
+    releasePreview?.({ ok: true, data: PREVIEW })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="events-upcoming"]').text()).toContain('On-call')
+    expect(button.attributes('disabled')).toBeUndefined()
   })
 
   it('shows the refusal envelope instead of a list when the feed cannot be read', async () => {

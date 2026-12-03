@@ -401,7 +401,9 @@ has a failure of its own:
   seconds — an instant when the ICS named a zone, the written wall clock when it floated. The window
   is compared on that wall clock for both kinds, where Java compared instants for a zoned occurrence
   and wall-clock values for a floating one; the two orderings agree outside the hour Amsterdam
-  repeats in October.
+  repeats in October. A `RECURRENCE-ID` override that shares the master's UID replaces its
+  occurrence's start, end and summary, and one from another series is ignored — Java's `ical4j`
+  applied no override at all, and `ical.js` relates siblings by recurrence id alone.
 - **The use case** (`usecase/calendar-feed/preview.ts`) reads the one profile, refuses a missing one
   or a missing URL with `CALENDAR_FEED_NOT_CONFIGURED` before any work, then answers two lists of at
   most a hundred: `upcoming` soonest-first from now on, `past` most-recent-first inside the last
