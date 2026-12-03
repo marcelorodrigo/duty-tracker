@@ -5,6 +5,7 @@ import {
   compensationRateListSchema,
   compensationRateSchema
 } from './compensation-rate'
+import { earningsSchema, onCallDayEntriesSchema } from './earnings'
 import {
   incidentEditSchema,
   incidentListQuerySchema,
@@ -83,6 +84,16 @@ export const operations = {
   'onCallPeriods:replaceHolidays': {
     input: z.object({ id: z.int(), holidays: z.array(holidaySchema) }),
     output: z.array(holidaySchema)
+  },
+  // `POST …/{id}/calculate`: the day entries of a period, and the shared first half of earnings.
+  'onCallPeriods:calculate': {
+    input: z.object({ id: z.int() }),
+    output: onCallDayEntriesSchema
+  },
+  // `GET …/{id}/earnings`: the money view — standby lines, incident lines, the grand total.
+  'onCallPeriods:getEarnings': {
+    input: z.object({ id: z.int() }),
+    output: earningsSchema
   },
   'incidents:log': {
     input: incidentLogSchema,

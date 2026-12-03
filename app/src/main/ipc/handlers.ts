@@ -11,7 +11,9 @@ import { listIncidents } from '../usecase/incident/list'
 import { logIncident } from '../usecase/incident/log'
 import { updateIncident } from '../usecase/incident/update'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
+import { calculateDayEntries } from '../usecase/on-call-period/day-entries'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
+import { calculateEarnings } from '../usecase/on-call-period/earnings'
 import { getOnCallPeriod } from '../usecase/on-call-period/get'
 import { getHolidays } from '../usecase/on-call-period/get-holidays'
 import { listOnCallPeriods } from '../usecase/on-call-period/list'
@@ -47,6 +49,16 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     // hands it the set and nothing else.
     'onCallPeriods:getHolidays': getHolidays(store.periods, store.holidays),
     'onCallPeriods:replaceHolidays': replaceHolidays(store.periods, store.holidays),
+    // The two calculations read the period, its holidays, the one profile, its incidents and the
+    // rate table, and write nothing: the golden fixtures replay them through these two channels.
+    'onCallPeriods:calculate': calculateDayEntries(store.periods, store.holidays, store.profile),
+    'onCallPeriods:getEarnings': calculateEarnings(
+      store.periods,
+      store.holidays,
+      store.profile,
+      store.incidents,
+      store.rates
+    ),
     // The incident operations read the period only to prove it exists and to bound the window, so
     // they get the two repositories they need and the clock that stamps a new row.
     'incidents:log': logIncident(store.periods, store.incidents, clock),
