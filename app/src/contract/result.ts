@@ -32,6 +32,7 @@ export const ERROR_CODES = [
   'INCIDENT_DURING_WORKING_HOURS',
   'HOLIDAY_ALREADY_REGISTERED',
   'HOLIDAY_MISSING',
+  'HOLIDAY_DATE_OUT_OF_PERIOD',
   'INVALID_COMPENSATION_RATE',
   'DUPLICATE_COMPENSATION_RATE',
   'COMPENSATION_RATE_MISSING',
@@ -53,8 +54,9 @@ export interface FieldIssue {
 }
 
 /**
- * What a failed operation reports. `details` is set when the failure has field-level detail, which
- * `VALIDATION_FAILED` always does and nothing else does today.
+ * What a failed operation reports. `details` is set when the failure has field-level detail:
+ * `VALIDATION_FAILED` always, and the domain refusals that are about an input — the profile's, the
+ * rate table's and a holiday's — carry the field they came from.
  */
 export interface FailureError {
   readonly code: ErrorCode

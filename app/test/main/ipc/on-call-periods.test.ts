@@ -178,6 +178,155 @@ describe('the onCallPeriods operations', () => {
     })
   })
 
+  describe('holidays', () => {
+    const OUTSIDE = 'Holiday date must fall within the on-call period 2025-12-01 to 2025-12-08'
+
+    it('reads the period’s stored set in date order', async () => {
+      const { id } = await create(PERIOD)
+      store.holidays.create({ onCallPeriodId: id, name: 'Sinterklaas', date: '2025-12-05' })
+      store.holidays.create({ onCallPeriodId: id, name: 'Company day', date: '2025-12-02' })
+
+      await expect(invoke('onCallPeriods:getHolidays', { id })).resolves.toEqual({
+        ok: true,
+        data: [
+          { date: '2025-12-02', name: 'Company day' },
+          { date: '2025-12-05', name: 'Sinterklaas' }
+        ]
+      })
+    })
+
+    it('reports ON_CALL_PERIOD_MISSING when the period is not stored', async () => {
+      await expect(invoke('onCallPeriods:getHolidays', { id: 42 })).resolves.toEqual({
+        ok: false,
+        error: { code: 'ON_CALL_PERIOD_MISSING', message: 'On-call period not found: 42' }
+      })
+    })
+
+    it('replaces the set wholesale and answers it in date order', async () => {
+      const { id } = await create(PERIOD)
+      store.holidays.create({ onCallPeriodId: id, name: 'Old day', date: '2025-12-02' })
+
+      await expect(
+        invoke('onCallPeriods:replaceHolidays', {
+          id,
+          holidays: [
+            { date: '2025-12-05', name: 'Sinterklaas' },
+            { date: '2025-12-03', name: 'Company day' }
+          ]
+        })
+      ).resolves.toEqual({
+        ok: true,
+        data: [
+          { date: '2025-12-03', name: 'Company day' },
+          { date: '2025-12-05', name: 'Sinterklaas' }
+        ]
+      })
+
+      // The old row is gone and the period's detail body agrees: one set, replaced rather than merged.
+      await expect(invoke('onCallPeriods:get', { id })).resolves.toEqual({
+        ok: true,
+        data: periodBody(id, PERIOD, [
+          { date: '2025-12-03', name: 'Company day' },
+          { date: '2025-12-05', name: 'Sinterklaas' }
+        ])
+      })
+    })
+
+    it('accepts an empty set and clears the holidays', async () => {
+      const { id } = await create(PERIOD)
+      store.holidays.create({ onCallPeriodId: id, name: 'Company day', date: '2025-12-02' })
+
+      await expect(invoke('onCallPeriods:replaceHolidays', { id, holidays: [] })).resolves.toEqual({
+        ok: true,
+        data: []
+      })
+
+      expect(store.holidays.findByPeriodId(id)).toEqual([])
+    })
+
+    it('refuses a date outside the period, carrying the row in the field path', async () => {
+      const { id } = await create(PERIOD)
+      store.holidays.create({ onCallPeriodId: id, name: 'Company day', date: '2025-12-02' })
+
+      await expect(
+        invoke('onCallPeriods:replaceHolidays', {
+          id,
+          holidays: [
+            { date: '2025-12-03', name: 'Inside' },
+            { date: '2025-12-09', name: 'Past the end' }
+          ]
+        })
+      ).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'HOLIDAY_DATE_OUT_OF_PERIOD',
+          message: OUTSIDE,
+          details: [{ field: 'holidays.1.date', message: OUTSIDE }]
+        }
+      })
+
+      // The refusal happened before the transaction: the stored set is the one it was.
+      expect(store.holidays.findByPeriodId(id).map((holiday) => holiday.name)).toEqual([
+        'Company day'
+      ])
+    })
+
+    it('refuses a repeated date with the Java message, at the row that repeats it', async () => {
+      const { id } = await create(PERIOD)
+
+      await expect(
+        invoke('onCallPeriods:replaceHolidays', {
+          id,
+          holidays: [
+            { date: '2025-12-02', name: 'Company day' },
+            { date: '2025-12-02', name: 'Company day again' }
+          ]
+        })
+      ).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'HOLIDAY_ALREADY_REGISTERED',
+          message: 'Holiday already registered for this date',
+          details: [
+            { field: 'holidays.1.date', message: 'Holiday already registered for this date' }
+          ]
+        }
+      })
+
+      expect(store.holidays.findByPeriodId(id)).toEqual([])
+    })
+
+    it('refuses a holiday whose date the calendar does not have, before the use case runs', async () => {
+      const { id } = await create(PERIOD)
+
+      await expect(
+        invoke('onCallPeriods:replaceHolidays', {
+          id,
+          holidays: [{ date: '2026-02-30', name: 'Never' }]
+        })
+      ).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: expect.any(String),
+          details: [{ field: 'holidays.0.date', message: expect.any(String) }]
+        }
+      })
+    })
+
+    it('reports ON_CALL_PERIOD_MISSING when the period is not stored', async () => {
+      await expect(
+        invoke('onCallPeriods:replaceHolidays', {
+          id: 42,
+          holidays: [{ date: '2025-12-02', name: 'Company day' }]
+        })
+      ).resolves.toEqual({
+        ok: false,
+        error: { code: 'ON_CALL_PERIOD_MISSING', message: 'On-call period not found: 42' }
+      })
+    })
+  })
+
   describe('list', () => {
     it('answers the newest period first, with the Java page arithmetic', async () => {
       const first = await create(PERIOD)
@@ -405,6 +554,18 @@ describe('the onCallPeriods operations', () => {
         totalElements: 1,
         totalPages: 1
       }
+    })
+
+    await expect(
+      bridge.onCallPeriods.replaceHolidays({
+        id: 1,
+        holidays: [{ date: '2025-12-02', name: 'Company day' }]
+      })
+    ).resolves.toEqual({ ok: true, data: [{ date: '2025-12-02', name: 'Company day' }] })
+
+    await expect(bridge.onCallPeriods.getHolidays({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: [{ date: '2025-12-02', name: 'Company day' }]
     })
   })
 })

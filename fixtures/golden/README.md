@@ -113,6 +113,9 @@ next one.
 | `period-list-default-page` | The default list page: `startDateTime DESC`, the id tie-breaker, and only the page's holidays attached |
 | `period-list-second-page-sorted-by-end-date` | An explicit `sort=endDateTime,asc` on page 1, so the page offset and the direction both have to be read |
 | `period-detail-with-holidays` | The detail body: holidays in date order, `createdAt`, and no incidents |
+| `holiday-list-keeps-the-stored-set` | The holiday read: a bare array of date and name in date order, including the holiday that removes Tuesday's 15-hour cap |
+| `holiday-replace-writes-the-new-set` | A replace drops the previous set and answers only the new one |
+| `holiday-replace-clears-the-set` | An empty set is a value: it clears the period's holidays rather than changing nothing |
 | `period-list-unknown-sort-field-is-refused` | A sort field outside the whitelist is a 400 whose `detail` names the allowed fields, not a default page |
 | `period-create-overlap-is-refused` | An overlap of one hour is refused; the check is on the interval, not the dates |
 | `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated `Duration.toHours()` |

@@ -8,7 +8,9 @@ import { updateCompensationRate } from '../usecase/compensation-rate/update'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
 import { getOnCallPeriod } from '../usecase/on-call-period/get'
+import { getHolidays } from '../usecase/on-call-period/get-holidays'
 import { listOnCallPeriods } from '../usecase/on-call-period/list'
+import { replaceHolidays } from '../usecase/on-call-period/replace-holidays'
 import { updateOnCallPeriod } from '../usecase/on-call-period/update'
 import { createProfile } from '../usecase/profile/create'
 import { deleteProfile } from '../usecase/profile/delete'
@@ -36,6 +38,10 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     // store's transaction: the two land together or not at all.
     'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays, store.database),
     'onCallPeriods:delete': deleteOnCallPeriod(store.periods),
+    // The replace's delete and insert are one transaction inside the repository, so the use case
+    // hands it the set and nothing else.
+    'onCallPeriods:getHolidays': getHolidays(store.periods, store.holidays),
+    'onCallPeriods:replaceHolidays': replaceHolidays(store.periods, store.holidays),
     'compensationRates:list': listCompensationRates(store.rates),
     'compensationRates:create': createCompensationRate(store.rates),
     'compensationRates:update': updateCompensationRate(store.rates),

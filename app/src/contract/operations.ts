@@ -6,6 +6,7 @@ import {
   compensationRateSchema
 } from './compensation-rate'
 import {
+  holidaySchema,
   onCallPeriodListSchema,
   onCallPeriodSchema
 } from './on-call-period'
@@ -66,6 +67,15 @@ export const operations = {
     input: z.object({ id: z.int() }),
     // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
     output: z.void()
+  },
+  'onCallPeriods:getHolidays': {
+    input: z.object({ id: z.int() }),
+    // The Java endpoint answered a bare array of `HolidayResponse`, with no wrapper around it.
+    output: z.array(holidaySchema)
+  },
+  'onCallPeriods:replaceHolidays': {
+    input: z.object({ id: z.int(), holidays: z.array(holidaySchema) }),
+    output: z.array(holidaySchema)
   },
   'compensationRates:list': {
     input: pageQuerySchema,
