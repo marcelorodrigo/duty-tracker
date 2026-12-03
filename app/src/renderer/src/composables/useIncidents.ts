@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Incident, IncidentEdit, IncidentLogInput } from '../../../contract/incident'
-import { rethrowValidationFailure } from '~/api'
+import { rethrowFieldFailure } from '~/api'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import {
   fetchIncident,
@@ -71,8 +71,8 @@ export function useIncidents(onCallPeriodId: number) {
       await loadNext()
       closeDialog()
     } catch (error) {
-      // The incident fields are the form's: a validation failure is rethrown with its details.
-      rethrowValidationFailure(error)
+      // The incident fields are the form's: a failure naming one is rethrown with its details.
+      rethrowFieldFailure(error)
     }
   }
 
@@ -84,7 +84,7 @@ export function useIncidents(onCallPeriodId: number) {
       closeDialog()
     } catch (error) {
       // Same contract as `create`.
-      rethrowValidationFailure(error)
+      rethrowFieldFailure(error)
     }
   }
 
@@ -95,7 +95,7 @@ export function useIncidents(onCallPeriodId: number) {
       await loadNext()
       closeDeleteModal()
     } catch (error) {
-      rethrowValidationFailure(error)
+      rethrowFieldFailure(error)
     }
   }
 

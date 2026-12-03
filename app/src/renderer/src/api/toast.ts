@@ -1,4 +1,4 @@
-import { isValidationFailure, messageForError } from './errors'
+import { isApiError, messageForError } from './errors'
 
 /** The slice of Nuxt UI's toast service this module needs, so the mapping is testable without a UI. */
 export interface ToastSink {
@@ -11,12 +11,13 @@ export interface ToastSink {
 }
 
 /**
- * Reports a failed mutation, in one place and in one of two ways: a validation failure belongs to
- * the form that sent the payload (it carries `details`, keyed by field), and everything else is a
- * toast. A mutation that calls this in `onError` therefore needs no per-screen error rendering.
+ * Reports a failed mutation, in one place and in one of two ways: a failure that names fields
+ * belongs to the form that sent the payload (it carries `details`, keyed by field, so the screen
+ * marks the input or row), and everything else is a toast. A mutation that calls this in `onError`
+ * therefore needs no per-screen error rendering.
  */
 export function reportFailure(toast: ToastSink, error: unknown, title: string): void {
-  if (isValidationFailure(error)) {
+  if (isApiError(error) && error.details.length > 0) {
     return
   }
 

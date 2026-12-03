@@ -1,0 +1,123 @@
+import { computed, watch, type Ref } from 'vue'
+import type { OnCallPeriod } from '../../../contract/on-call-period'
+import { useInfiniteList } from '~/composables/useInfiniteList'
+import { useNow } from '~/composables/useNow'
+import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
+import { fetchOnCallPeriodsPage } from '~/queries/onCallPeriods'
+import { periodStatus, type PeriodStatus } from '~/utils/dates'
+
+/** The two orders the past list offers, as the operation's Java pagination syntax. */
+export type OnCallPeriodSort = 'newest' | 'oldest'
+
+const SORT_PARAMETER: Record<OnCallPeriodSort, string> = {
+  newest: '-startDateTime',
+  oldest: 'startDateTime'
+}
+
+export interface UseOnCallPeriodsOptions {
+  /** Reactive because the past screen's order select changes it; a change reloads from page 0. */
+  sort?: Ref<OnCallPeriodSort>
+}
+
+/**
+ * The paged period list plus the split the home and past screens render (#500): the ones that have
+ * not ended, and the ones that have, each ordered the way the operation answered.
+ *
+ * The split needs the clock, so it comes from `clock:now`; until that answer arrives both lists are
+ * empty rather than guessed. The delete confirmation lives here too, because both screens offer it.
+ */
+export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
+  const sortParameter = computed(() =>
+    options.sort === undefined ? undefined : SORT_PARAMETER[options.sort.value]
+  )
+
+  const {
+    items: periods,
+    pending,
+    error,
+    hasMore,
+    loadNext,
+    reset,
+    sentinelRef
+  } = useInfiniteList<OnCallPeriod>({
+    fetchPage: (page, size) => fetchOnCallPeriodsPage(page, size, sortParameter.value)
+  })
+
+  const { now } = useNow()
+
+  function statusOf(period: OnCallPeriod): PeriodStatus | null {
+    return now.value === null
+      ? null
+      : periodStatus(period.startDateTime, period.endDateTime, now.value)
+  }
+
+  const activePeriods = computed(() =>
+    now.value === null
+      ? []
+      : periods.value.filter((period) => {
+        const status = statusOf(period)
+
+        return status === 'active' || status === 'scheduled'
+      })
+  )
+
+  const pastPeriods = computed(() =>
+    now.value === null ? [] : periods.value.filter((period) => statusOf(period) === 'past')
+  )
+
+  /**
+   * The period the home screen calls "current": the one in progress, or — when none is — the next
+   * handover. The operation orders newest first, so the next scheduled period is the last of its
+   * group.
+   */
+  const currentPeriod = computed<OnCallPeriod | null>(() => {
+    const active = activePeriods.value.filter((period) => statusOf(period) === 'active')
+
+    if (active.length > 0) {
+      return active[0] ?? null
+    }
+
+    return activePeriods.value.at(-1) ?? null
+  })
+
+  // The operation is not filtered by status, so page 0 can hold only the current period while the
+  // past section is still empty. Keep asking for pages until a past period turns up or the list ends.
+  watch(
+    () => [pending.value, error.value, hasMore.value, pastPeriods.value.length] as const,
+    async ([isPending, failure, more, pastCount]) => {
+      if (!isPending && failure === null && more && pastCount === 0) {
+        await loadNext()
+      }
+    }
+  )
+
+  // A new order is a new list: the pages already accumulated were sorted the other way.
+  watch(sortParameter, () => {
+    reset()
+    void loadNext()
+  })
+
+  // A deleted row leaves the accumulated pages stale, so the list starts again from the first page.
+  const deletion = useOnCallPeriodDelete({
+    onDeleted: async () => {
+      reset()
+      await loadNext()
+    }
+  })
+
+  return {
+    periods,
+    activePeriods,
+    pastPeriods,
+    currentPeriod,
+    pending,
+    error,
+    hasMore,
+    loadNext,
+    reset,
+    sentinelRef,
+    now,
+    statusOf,
+    deletion
+  }
+}

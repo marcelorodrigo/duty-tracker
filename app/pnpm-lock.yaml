@@ -11,6 +11,9 @@ importers:
       '@iconify-json/lucide':
         specifier: ^1.2.163
         version: 1.2.163
+      '@internationalized/date':
+        specifier: 3.12.4
+        version: 3.12.4
       '@nuxt/ui':
         specifier: ^4.13.1
         version: 4.13.1(c6ef478b71271b2d8371f5a15ccec8ee)

@@ -47,12 +47,14 @@ export function messageForError(value: unknown, fallback = 'Please try again.'):
 }
 
 /**
- * The half of the failure contract a form owns: a validation failure is rethrown so the screen that
- * sent the payload can read `details` and mark its inputs. Every other failure was reported when the
- * mutation settled (a toast), so a wrapper that catches it does nothing.
+ * The half of the failure contract a form owns: a failure that names fields is rethrown so the
+ * screen that sent the payload can read `details` and mark its inputs or rows. A contract refusal
+ * (`VALIDATION_FAILED`) and a domain refusal that carries a field path — a holiday's row, a
+ * profile's input — both qualify; every other failure was reported as a toast when the mutation
+ * settled, so a wrapper that catches it does nothing.
  */
-export function rethrowValidationFailure(value: unknown): void {
-  if (isValidationFailure(value)) {
+export function rethrowFieldFailure(value: unknown): void {
+  if (isApiError(value) && value.details.length > 0) {
     throw value
   }
 }

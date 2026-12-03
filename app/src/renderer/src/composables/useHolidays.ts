@@ -1,7 +1,7 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import type { Holiday } from '../../../contract/on-call-period'
-import { rethrowValidationFailure } from '~/api'
+import { rethrowFieldFailure } from '~/api'
 import { holidaysQuery, useSaveHolidays } from '~/queries/holidays'
 
 export function useHolidays(periodId: number) {
@@ -19,16 +19,16 @@ export function useHolidays(periodId: number) {
 
   /**
    * Replaces the period's holiday set whole, as the operation does. A failure is either a toast
-   * (the mutation reports it) or a validation failure the caller catches and maps onto the rows it
-   * submitted.
+   * (the mutation reports it) or a failure that names the rows, which the caller catches and maps
+   * onto the rows it submitted.
    */
   async function saveHolidays(updated: Holiday[]): Promise<void> {
     try {
       await saveHolidaysMutation({ periodId, holidays: updated })
     } catch (error) {
-      // The rows are the form's input: a validation failure is rethrown with its details, and any
+      // The rows are the form's input: a failure that names one is rethrown with its details, and any
       // other refusal was toasted when the mutation settled.
-      rethrowValidationFailure(error)
+      rethrowFieldFailure(error)
     }
   }
 

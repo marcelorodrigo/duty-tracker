@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.163",
+    "@internationalized/date": "3.12.4",
     "@nuxt/ui": "^4.13.1",
     "@pinia/colada": "^1.4.9",
     "decimal.js": "^10.6.0",

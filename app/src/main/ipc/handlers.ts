@@ -1,6 +1,7 @@
 import type { OperationHandlers } from '.'
 import { parseCalendarFeed } from '../domain/calendar-feed'
 import type { Clock } from '../domain/clock'
+import { formatLocalDateTime } from '../domain/local-date-time'
 import type { CalendarFeedGateway } from '../gateway/calendar-feed'
 import type { Store } from '../store'
 import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
@@ -51,6 +52,9 @@ export function createHandlers(
     'profile:get': getProfile(store.profile),
     'profile:update': updateProfile(store.profile),
     'profile:delete': deleteProfile(store.profile),
+    // The window's one clock read: the answer is the injected clock's minute in Amsterdam, the same
+    // text a stored timestamp carries (#500).
+    'clock:now': () => ({ now: formatLocalDateTime(clock.now()) }),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),

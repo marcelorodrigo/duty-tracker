@@ -1,10 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { OnCallPeriodList } from '../../src/contract/on-call-period'
 import HomePage from '~/pages/HomePage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { installBridge, SEEDED_PROFILE } from './support/bridge'
+import { HISTORY_PAGE, NOW, PAST_PERIOD, SCHEDULED_PERIOD } from './support/data'
+import { failure, installMockBridge, success } from './support/mock-bridge'
 
 async function mountHomePage() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -18,45 +20,84 @@ async function mountHomePage() {
   return wrapper
 }
 
+function answer(page: OnCallPeriodList) {
+  return {
+    'clock:now': () => success(NOW),
+    'onCallPeriods:list': () => success(page)
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('HomePage', () => {
-  it('renders the profile the main process hands back over the bridge', async () => {
-    installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+  it('shows the period in progress with its status and the links into its three screens', async () => {
+    installMockBridge(answer(HISTORY_PAGE))
+
+    const wrapper = await mountHomePage()
+    const current = wrapper.get('[data-testid="current-period"]')
+
+    expect(current.text()).toContain('Active')
+    expect(current.text()).toContain('05 Jan 2026 14:00')
+    expect(current.find('a[href="/oncall/1"]').exists()).toBe(true)
+    expect(current.find('a[href="/oncall/1/earnings"]').exists()).toBe(true)
+    expect(current.find('a[href="/oncall/1/report"]').exists()).toBe(true)
+  })
+
+  it('calls the next handover the current period when nothing is in progress', async () => {
+    installMockBridge(
+      answer({ ...HISTORY_PAGE, content: [SCHEDULED_PERIOD], totalElements: 1 })
+    )
+
+    const current = (await mountHomePage()).get('[data-testid="current-period"]')
+
+    expect(current.text()).toContain('Scheduled')
+    expect(current.text()).toContain('12 Jan 2026 14:00')
+  })
+
+  it('lists the ended periods only, newest first, with a link to the full history', async () => {
+    installMockBridge(answer(HISTORY_PAGE))
+
+    const wrapper = await mountHomePage()
+
+    // The past section carries the ended period and not the one in progress or the one scheduled.
+    expect(wrapper.text()).toContain('Past periods')
+    expect(wrapper.text()).toContain('29 Dec 2025 14:00')
+    expect(wrapper.find('a[href="/past"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(false)
+  })
+
+  it('offers to create the first period when there is none', async () => {
+    installMockBridge(
+      answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    )
+
+    const wrapper = await mountHomePage()
+
+    expect(wrapper.get('[data-testid="no-current-period"]').text()).toContain(
+      'No on-call period yet'
+    )
+  })
+
+  it('shows the envelope message when the list cannot be read', async () => {
+    installMockBridge({
+      'clock:now': () => success(NOW),
+      'onCallPeriods:list': () => failure('INTERNAL', 'The periods could not be read')
+    })
+
+    const wrapper = await mountHomePage()
+
+    expect(wrapper.text()).toContain('The periods could not be read')
+    expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
+  })
+
+  it('counts the current period\'s holidays and names the past ones', async () => {
+    installMockBridge(answer(HISTORY_PAGE))
 
     const text = (await mountHomePage()).text()
 
-    expect(text).toContain('MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY')
-    expect(text).toContain('09:00:00 – 17:00:00')
-    expect(text).toContain('1.00')
-    expect(text).toContain('0.06700')
-    expect(text).toContain('0.08400')
-    expect(text).toContain('None')
-  })
-
-  it('shows the envelope message when the profile cannot be read, instead of an empty page', async () => {
-    installBridge(async () => ({
-      ok: false,
-      error: { code: 'PROFILE_MISSING', message: 'No engineer profile found to delete' }
-    }))
-
-    const wrapper = await mountHomePage()
-
-    expect(wrapper.text()).toContain('No engineer profile found to delete')
-    expect(wrapper.text()).not.toContain('Reading the profile…')
-  })
-
-  it('gives a Nuxt UI component its theme classes in a plain Vite build', async () => {
-    installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
-
-    const wrapper = await mountHomePage()
-
-    // Rejects a build where Nuxt UI's components do not resolve or its theme templates are not
-    // scanned: the button then renders without the `bg-primary` / `text-inverted` pair.
-    expect(wrapper.get('a[href="/oncall/new"]').classes()).toEqual(
-      expect.arrayContaining(['bg-primary', 'text-inverted'])
-    )
+    expect(text).toContain('2 holidays')
+    expect(text).toContain(PAST_PERIOD.holidays[0]!.name)
   })
 })

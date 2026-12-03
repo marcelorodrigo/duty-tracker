@@ -36,6 +36,36 @@ export const PERIOD_PAGE: OnCallPeriodList = {
   totalPages: 1
 }
 
+/** The business wall clock the renderer screens label periods against. */
+export const NOW = { now: '2026-01-07T09:00' }
+
+/** Ended before `NOW`: the period from 29 December to 5 January. */
+export const PAST_PERIOD: OnCallPeriod = {
+  id: 2,
+  startDateTime: '2025-12-29T14:00:00',
+  endDateTime: '2026-01-05T14:00:00',
+  holidays: [{ date: '2026-01-01', name: 'New Year’s Day' }],
+  createdAt: '2025-12-20T10:00:00'
+}
+
+/** Starts after `NOW`: the next handover, on 12 January. */
+export const SCHEDULED_PERIOD: OnCallPeriod = {
+  id: 3,
+  startDateTime: '2026-01-12T14:00:00',
+  endDateTime: '2026-01-19T14:00:00',
+  holidays: [],
+  createdAt: '2026-01-02T10:00:00'
+}
+
+/** Newest first, as the list operation orders it, with one period in each status at `NOW`. */
+export const HISTORY_PAGE: OnCallPeriodList = {
+  content: [SCHEDULED_PERIOD, PERIOD, PAST_PERIOD],
+  page: 0,
+  size: 20,
+  totalElements: 3,
+  totalPages: 1
+}
+
 export const INCIDENT: Incident = {
   id: 7,
   onCallPeriodId: PERIOD.id,
