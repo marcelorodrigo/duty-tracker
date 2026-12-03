@@ -113,12 +113,14 @@ incident yields 50% for 21:00–22:00 and 75% for the two hours after, each roun
 | `profile-get-lists-working-days-in-calendar-order` | The read: calendar order, not the column's alphabetical order, and the stored scale |
 | `profile-get-reports-a-missing-profile` | Reading with no row is a 404 with the Java message, not an empty body |
 | `profile-update-applies-the-new-values` | An update writes every field, answers calendar order, and keeps the request's values |
+| `profile-update-accepts-a-window-that-advances-by-seconds` | The work window is compared at LocalTime precision: advancing by 30 seconds is after |
 | `profile-update-keeps-the-feed-url-when-the-request-omits-it` | An omitted value keeps the stored one; only a blank clears it |
 | `profile-update-refuses-an-empty-working-day-set` | The day-set rule, first in the validator's order |
 | `profile-update-refuses-a-work-window-that-does-not-advance` | `workEndTime` must be after `workStartTime` |
 | `profile-update-refuses-a-rate-not-greater-than-one` | Exactly 1.00 is refused: the boundary the rule is strict about |
 | `profile-update-refuses-a-standby-percentage-below-the-floor` | The 0.001 floor, and that its message names the field |
 | `profile-update-refuses-a-feed-url-outside-the-incident-io-host` | The calendar-feed URL host rule |
+| `profile-update-refuses-a-feed-url-without-the-authority-form` | `https:host/path` has no host to check, so it is not a valid URL |
 | `profile-delete-answers-no-content` | Delete is a 204 with no body |
 
 ## Regenerating

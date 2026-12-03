@@ -17,7 +17,11 @@ async function mountPage(): Promise<{ calls: Call[]; wrapper: Awaited<ReturnType
   installOperationsBridge(async (channel, payload) => {
     calls.push({ channel, payload })
 
-    return { ok: true, data: SEEDED_PROFILE }
+    // `profile:delete` declares no output, so its envelope carries no data; answering a profile
+    // here would let the page render a shape the real boundary refuses.
+    return channel === 'profile:delete'
+      ? { ok: true, data: undefined }
+      : { ok: true, data: SEEDED_PROFILE }
   })
 
   const wrapper = mount(ProfileDebugPage, { global: { plugins: [ui] } })
@@ -53,7 +57,7 @@ describe('ProfileDebugPage', () => {
           hourlyRate: '42.50',
           standbyWeekdaySaturdayPercentage: '0.07500',
           standbyWeekdaySundayHolidayPercentage: '0.09000',
-          calendarFeedUrl: null
+          calendarFeedUrl: ''
         }
       }
     ])
@@ -73,6 +77,11 @@ describe('ProfileDebugPage', () => {
       'profile:update',
       'profile:delete'
     ])
-    expect(wrapper.get('[data-test="answer"]').text()).toContain('standbyWeekdaySaturdayPercentage')
+
+    // Delete answers `{ ok: true, data: undefined }`, which the page renders as the envelope without
+    // a profile: a page that showed the deleted row would be showing what the boundary refuses.
+    const answer = JSON.parse(wrapper.get('[data-test="answer"]').text()) as { ok: boolean }
+
+    expect(answer).toEqual({ ok: true })
   })
 })

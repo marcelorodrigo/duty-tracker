@@ -27,10 +27,16 @@ const CASES: readonly Case[] = [
   { fixture: 'profile-delete-answers-no-content' },
   { fixture: 'profile-get-lists-working-days-in-calendar-order' },
   { fixture: 'profile-get-reports-a-missing-profile', code: 'PROFILE_MISSING' },
+  { fixture: 'profile-update-accepts-a-window-that-advances-by-seconds' },
   { fixture: 'profile-update-applies-the-new-values' },
   { fixture: 'profile-update-keeps-the-feed-url-when-the-request-omits-it' },
   {
     fixture: 'profile-update-refuses-a-feed-url-outside-the-incident-io-host',
+    code: 'INVALID_CALENDAR_FEED_URL',
+    field: 'calendarFeedUrl'
+  },
+  {
+    fixture: 'profile-update-refuses-a-feed-url-without-the-authority-form',
     code: 'INVALID_CALENDAR_FEED_URL',
     field: 'calendarFeedUrl'
   },

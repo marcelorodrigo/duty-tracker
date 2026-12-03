@@ -40,6 +40,13 @@ export function validateCalendarFeedUrl(url: string): void {
     refuse('Calendar feed URL must use HTTPS')
   }
 
+  // `URI.create("https:app.incident.io/feed.ics")` has the scheme and no host — an opaque URI — and
+  // Java refused it as "not a valid URL". The URL parser here repairs the missing slashes instead, so
+  // the authority form is required before it gets the chance.
+  if (!/^https:\/\//i.test(url)) {
+    refuse('Calendar feed URL is not a valid URL')
+  }
+
   let parsed: URL
 
   try {

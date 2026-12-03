@@ -6,7 +6,7 @@ import {
   InvalidProfileError,
   InvalidStandbyPercentageError
 } from './errors'
-import { formatLocalTime, minutesOfDay, parseLocalTime } from './local-time'
+import { compareLocalTimes, formatLocalTime, parseLocalTime } from './local-time'
 import {
   PERCENTAGE_SCALE,
   MONEY_SCALE,
@@ -93,8 +93,9 @@ export function validateProfileInput(input: ProfileInput): ValidatedProfileInput
     start === null ||
     end === undefined ||
     end === null ||
-    // `workEndTime.isAfter(workStartTime)`: a window that does not advance is refused, not swapped.
-    minutesOfDay(parseLocalTime(end)) <= minutesOfDay(parseLocalTime(start))
+    // `workEndTime.isAfter(workStartTime)`, at LocalTime's precision: a window that advances by
+    // seconds is legal, and comparing to the minute would refuse one Java accepted.
+    compareLocalTimes(parseLocalTime(end), parseLocalTime(start)) <= 0
   ) {
     throw new InvalidProfileError('workEndTime must be after workStartTime', 'workEndTime')
   }

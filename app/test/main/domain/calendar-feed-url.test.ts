@@ -17,6 +17,8 @@ const REFUSALS: readonly Refusal[] = [
   { url: 'ftp://app.incident.io/feed.ics', message: 'Calendar feed URL must use HTTPS' },
   { url: 'http://app.incident.io/feed.ics', message: 'Calendar feed URL must use HTTPS' },
   { url: 'https://app.incident.io/feed .ics', message: 'Calendar feed URL is not a valid URL' },
+  { url: 'https:app.incident.io/feed.ics', message: 'Calendar feed URL is not a valid URL' },
+  { url: 'https:/app.incident.io/feed.ics', message: 'Calendar feed URL is not a valid URL' },
   { url: 'https://', message: 'Calendar feed URL is not a valid URL' },
   { url: 'https://localhost/feed.ics', message: 'Calendar feed URL host is not allowed' },
   { url: 'https://127.0.0.1/feed.ics', message: 'Calendar feed URL host is not allowed' },
@@ -65,6 +67,14 @@ describe('the calendar feed URL rule', () => {
   it('accepts the incident.io feed the app is built against, host case and port included', () => {
     expect(() => validateCalendarFeedUrl('https://app.incident.io/feed/abc.ics')).not.toThrow()
     expect(() => validateCalendarFeedUrl('https://APP.Incident.io:8443/feed/abc.ics')).not.toThrow()
+  })
+
+  it('refuses a URL without the // authority form, which Java saw as a URI with no host', () => {
+    // `new URL` repairs `https:app.incident.io/feed.ics` into a host the rule would accept; the
+    // missing authority is what makes Java answer 'not a valid URL'.
+    expect(refusal('https:app.incident.io/feed.ics').message).toBe(
+      'Calendar feed URL is not a valid URL'
+    )
   })
 
   it('refuses a public 172.x host as the wrong host, not as a private address', () => {

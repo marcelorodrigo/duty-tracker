@@ -92,6 +92,13 @@ describe('the engineer profile rules', () => {
       workEndTime: '17:00:00'
     })
 
+    // LocalTime compared seconds, so a window that advances within the minute is legal; comparing
+    // truncated minutes would refuse one Java accepted.
+    expect(resolve({ ...VALID, workStartTime: '09:00:00', workEndTime: '09:00:30' })).toMatchObject({
+      workStartTime: '09:00:00',
+      workEndTime: '09:00:30'
+    })
+
     // 09:00 to 09:00 is not after, and 17:00 to 09:00 is not a night shift: Java refused both.
     expect(refusal({ ...VALID, workEndTime: '09:00:00' }).message).toBe(
       'workEndTime must be after workStartTime'

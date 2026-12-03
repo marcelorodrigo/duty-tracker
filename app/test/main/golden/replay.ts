@@ -167,17 +167,19 @@ interface ProfileRequest {
 /**
  * The fixture's profile in the strings the boundary accepts. Two conversions, both because the
  * fixture is HTTP-level JSON and the app's contract is the store's text: times lose their optional
- * seconds (`'09:00'` → `'09:00:00'`), and the decimals are read as the numbers they are and written
- * at the columns' scale (`10.00` → `'10.00'`, `0.067` → `'0.06700'`), which is what the store keeps.
+ * seconds (`'09:00'` → `'09:00:00'`), and a number becomes the exact decimal it is — never rounded
+ * here, so the operation's validation and the column's scale decide, as they do in production. A
+ * rate of `1.004` passes validation and is stored as `1.00`; rounding it to `1.00` first would make
+ * the replay refuse an input the app accepts.
  */
 function profilePayload(profile: ProfileRequest) {
   return {
     workingDays: profile.workingDays ?? null,
     workStartTime: withSeconds(profile.workStartTime),
     workEndTime: withSeconds(profile.workEndTime),
-    hourlyRate: storedMoney(profile.hourlyRate),
-    standbyWeekdaySaturdayPercentage: storedPercentage(profile.standbyWeekdaySaturdayPercentage),
-    standbyWeekdaySundayHolidayPercentage: storedPercentage(
+    hourlyRate: exactDecimal(profile.hourlyRate),
+    standbyWeekdaySaturdayPercentage: exactDecimal(profile.standbyWeekdaySaturdayPercentage),
+    standbyWeekdaySundayHolidayPercentage: exactDecimal(
       profile.standbyWeekdaySundayHolidayPercentage
     ),
     calendarFeedUrl: profile.calendarFeedUrl ?? null
@@ -238,14 +240,20 @@ function request(fixture: GoldenFixture): [string, unknown] {
   )
 }
 
-/** `DECIMAL(19,2)`: absent stays absent, so a create defaults and an update keeps the stored value. */
-function storedMoney(value: number | null | undefined): string | undefined {
-  return value === null || value === undefined ? undefined : value.toFixed(2)
-}
+/**
+ * A fixture's number as the decimal text the boundary accepts, unrounded. `String(number)` is the
+ * shortest text that parses back to the same double, and the `.0` keeps a whole number a
+ * `decimalString`, which requires a decimal point. An absent value stays absent, so a create defaults
+ * and an update keeps the stored value.
+ */
+function exactDecimal(value: number | null | undefined): string | undefined {
+  if (value === null || value === undefined) {
+    return undefined
+  }
 
-/** `NUMERIC(10,5)`, the same rule for the two standby percentages. */
-function storedPercentage(value: number | null | undefined): string | undefined {
-  return value === null || value === undefined ? undefined : value.toFixed(5)
+  const text = String(value)
+
+  return text.includes('.') ? text : `${text}.0`
 }
 
 function withSeconds(time: string | null | undefined): string | undefined {

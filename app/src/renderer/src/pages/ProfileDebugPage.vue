@@ -30,11 +30,20 @@ function payload(): EngineerProfileInput {
     workingDays: days as DayOfWeek[],
     workStartTime: workStartTime.value,
     workEndTime: workEndTime.value,
-    hourlyRate: hourlyRate.value,
-    standbyWeekdaySaturdayPercentage: standbyWeekdaySaturdayPercentage.value,
-    standbyWeekdaySundayHolidayPercentage: standbyWeekdaySundayHolidayPercentage.value,
-    calendarFeedUrl: calendarFeedUrl.value === '' ? null : calendarFeedUrl.value
+    hourlyRate: optional(hourlyRate.value),
+    standbyWeekdaySaturdayPercentage: optional(standbyWeekdaySaturdayPercentage.value),
+    standbyWeekdaySundayHolidayPercentage: optional(standbyWeekdaySundayHolidayPercentage.value),
+    // Sent raw, blanks included: a blank URL is the one value that clears the stored one, and
+    // sending `null` here would be indistinguishable from leaving the field alone (#489's rule).
+    calendarFeedUrl: calendarFeedUrl.value.trim()
   }
+}
+
+/** An optional decimal: blank omits the key, so create defaults and update keeps the stored value. */
+function optional(value: string): string | undefined {
+  const trimmed = value.trim()
+
+  return trimmed === '' ? undefined : trimmed
 }
 
 async function run(operation: 'create' | 'get' | 'update' | 'delete'): Promise<void> {
@@ -58,8 +67,9 @@ async function run(operation: 'create' | 'get' | 'update' | 'delete'): Promise<v
       Profile debug
     </h1>
     <p class="text-muted text-sm">
-      Temporary route: the four profile operations over the real IPC bridge. Update writes the values
-      below over the stored profile, so leaving a field empty keeps the stored one.
+      Temporary route: the four profile operations over the real IPC bridge. Working days and both
+      work times are required. A blank hourly rate or standby percentage keeps the stored one on
+      update (create gets the Java default), and a blank calendar feed URL clears it.
     </p>
 
     <div class="grid grid-cols-2 gap-3 text-sm">
