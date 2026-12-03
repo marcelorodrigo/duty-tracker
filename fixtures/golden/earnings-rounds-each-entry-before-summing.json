@@ -1,0 +1,72 @@
+{
+  "description": "A 10.01 hourly rate makes every per-entry division inexact, so rounding each overtime entry before summing answers 32.54 and 74.43 while a sum-then-round implementation answers 32.53 and 74.42.",
+  "expected": {
+    "body": {
+      "grandTotal": 74.43,
+      "incidentLines": [
+        {
+          "hoursSummary": "2h overtime + 1h 75% allowance + 1h 50% allowance",
+          "incidentId": 1,
+          "incidentName": "INC-2002 Saturday batch run failed",
+          "subtotal": 32.54
+        }
+      ],
+      "periodEnd": "2025-12-07T12:00:00",
+      "periodId": 1,
+      "periodStart": "2025-12-06T00:00:00",
+      "standbyLines": [
+        {
+          "amount": 25.75,
+          "capped": false,
+          "compensationLabel": "On-call Monday–Saturday",
+          "date": "2025-12-06",
+          "dayLabel": "Saturday",
+          "hours": 24.0000
+        },
+        {
+          "amount": 16.14,
+          "capped": false,
+          "compensationLabel": "On-call Sunday / Holiday",
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 12.0000
+        }
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-07T12:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-06T23:00",
+            "name": "INC-2002 Saturday batch run failed",
+            "startDateTime": "2025-12-06T21:00"
+          }
+        ],
+        "startDateTime": "2025-12-06T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.01,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods/1/earnings"
+  }
+}
