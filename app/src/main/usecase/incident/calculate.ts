@@ -14,8 +14,10 @@ import {
 } from '../../domain/overtime'
 import { parseWorkingDays } from '../../domain/working-days'
 import type { RateRow } from '../compensation-rate/response'
+import type { PeriodHolidayReader } from '../on-call-period/get'
 import type { HolidayRow } from '../on-call-period/response'
 import type { ProfileRow } from '../profile/response'
+import type { IncidentFinder } from './get'
 import type { IncidentId } from './inputs'
 import type { IncidentRow } from './response'
 
@@ -27,7 +29,7 @@ import type { IncidentRow } from './response'
  * The calculation worked without a profile in Java — `buildContext` fell back to a 09:00–17:00
  * Monday–Friday week — while the earnings calculation refused a missing profile. The port keeps both
  * behaviours, because a fixture captured each: `overtime-during-working-hours-is-refused` has a
- * profile, and a first run with none can still price an incident.
+ * profile, and `overtime-without-a-profile` has none and still prices an incident.
  */
 
 /** Java's `DEFAULT_WORK_START`, `DEFAULT_WORK_END` and `DEFAULT_WORKING_DAYS`, verbatim. */
@@ -46,19 +48,9 @@ export interface OvertimeProfileReader {
   find(): ProfileRow | undefined
 }
 
-/** A period's holiday rows; `store.holidays` satisfies it. */
-export interface OvertimeHolidayReader {
-  findByPeriodId(periodId: number): readonly HolidayRow[]
-}
-
 /** The compensation-rate table's category lookup; `store.rates` satisfies it. */
-export interface OvertimeRateReader {
+export interface CalculationRateReader {
   findByCategory(category: RateCategory): readonly RateRow[]
-}
-
-/** One incident by id; `store.incidents` satisfies it. */
-export interface IncidentFinder {
-  findById(id: number): IncidentRow | undefined
 }
 
 /**
@@ -69,21 +61,25 @@ export interface IncidentFinder {
 export function loadOvertimeContext(
   profile: ProfileRow | undefined,
   periodId: number,
-  holidays: OvertimeHolidayReader,
-  rates: OvertimeRateReader
+  holidays: PeriodHolidayReader,
+  rates: CalculationRateReader
 ): OvertimeContext {
-  return overtimeContextFrom(profile, holidays.findByPeriodId(periodId), rates)
+  return buildOvertimeContext(profile, holidays.findByPeriodId(periodId), rates)
 }
 
 /**
- * The same context from holidays the caller already read, which is earnings' case: it reads the
- * period's holidays once for the standby lines and hands the same rows over, rather than asking the
- * store for them twice.
+ * Java's private `buildContext(profileOpt, holidayDates, allowanceRates)`: the same context from
+ * holiday rows the caller already read, which is earnings' case — it reads them once for the standby
+ * lines and hands the same rows over, rather than asking the store for them twice.
+ *
+ * The allowance table is read whole and narrowed to the incident's day type in the domain, unlike
+ * Java's single-incident path which asked for one day type. It is one query either way, and it is the
+ * same query {@link loadOvertimeContext} makes for a batch.
  */
-export function overtimeContextFrom(
+export function buildOvertimeContext(
   profile: ProfileRow | undefined,
   holidayRows: readonly HolidayRow[],
-  rates: OvertimeRateReader
+  rates: CalculationRateReader
 ): OvertimeContext {
   const allowanceRates: AllowanceRateSlot[] = rates
     .findByCategory('OVERTIME_ALLOWANCE')
@@ -157,8 +153,8 @@ export function toOvertimeEntriesResponse(
 export function calculateIncidentOvertime(
   incidents: IncidentFinder,
   profiles: OvertimeProfileReader,
-  holidays: OvertimeHolidayReader,
-  rates: OvertimeRateReader
+  holidays: PeriodHolidayReader,
+  rates: CalculationRateReader
 ) {
   return (input: IncidentId): OvertimeEntries => {
     requirePositiveIncidentId(input.id)

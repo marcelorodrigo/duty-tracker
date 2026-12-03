@@ -75,14 +75,20 @@ function request(
   } = {}
 ) {
   const rates = rateReader(options.rates)
+  const profiles = { find: vi.fn(() => options.profile) }
+  const holidays = { findByPeriodId: vi.fn(() => options.holidays ?? []) }
+  const incidents = { findByPeriodId: vi.fn(() => options.incidents ?? []) }
 
   return {
     rates,
+    profiles,
+    holidays,
+    incidents,
     earnings: calculateEarnings(
       { findById: vi.fn(() => options.period) },
-      { findByPeriodId: vi.fn(() => options.holidays ?? []) },
-      { find: vi.fn(() => options.profile) },
-      { findByPeriodId: vi.fn(() => options.incidents ?? []) },
+      holidays,
+      profiles,
+      incidents,
       rates
     )
   }
@@ -199,6 +205,55 @@ describe('the earnings calculation', () => {
     expect(rates.findByCategory.mock.calls.map(([category]) => category)).toEqual([
       'OVERTIME_BASE'
     ])
+  })
+
+  /**
+   * The four reads are the period's, not the incident's: adding a second and a third incident to the
+   * same period adds no query. This is Java's `loadContext(profile, periodId)` behaviour, and the
+   * reason `usecase/incident/calculate.ts` exposes the two halves of that seam.
+   */
+  it('reads the profile, the holidays and the allowance table once for a period of several incidents', () => {
+    const { earnings, rates, profiles, holidays, incidents } = request({
+      period: { ...PERIOD, startDateTime: '2025-12-06T00:00', endDateTime: '2025-12-07T12:00' },
+      profile: PROFILE,
+      incidents: [
+        {
+          id: 1,
+          onCallPeriodId: 1,
+          name: 'INC-2042 Pager storm',
+          startDateTime: '2025-12-06T21:00',
+          endDateTime: '2025-12-06T22:00',
+          createdAt: '2026-01-05T14:00'
+        },
+        {
+          id: 2,
+          onCallPeriodId: 1,
+          name: 'INC-2043 Pager storm again',
+          startDateTime: '2025-12-06T22:00',
+          endDateTime: '2025-12-06T23:00',
+          createdAt: '2026-01-05T14:00'
+        },
+        {
+          id: 3,
+          onCallPeriodId: 1,
+          name: 'INC-2044 Certificates expired',
+          startDateTime: '2025-12-06T23:00',
+          endDateTime: '2025-12-06T23:30',
+          createdAt: '2026-01-05T14:00'
+        }
+      ]
+    })
+
+    earnings({ id: 1 })
+
+    expect(profiles.find).toHaveBeenCalledTimes(1)
+    expect(holidays.findByPeriodId).toHaveBeenCalledTimes(1)
+    expect(incidents.findByPeriodId).toHaveBeenCalledTimes(1)
+
+    const categories = rates.findByCategory.mock.calls.map(([category]) => category)
+
+    expect(categories.filter((category) => category === 'OVERTIME_BASE')).toHaveLength(1)
+    expect(categories.filter((category) => category === 'OVERTIME_ALLOWANCE')).toHaveLength(1)
   })
 
   it('reports a missing period before it looks at anything else', () => {

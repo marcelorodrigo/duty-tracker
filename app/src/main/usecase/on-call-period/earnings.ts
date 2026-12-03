@@ -1,7 +1,6 @@
 import Decimal from 'decimal.js'
 import type { RateCategory } from '../../../contract/compensation-rate'
 import type { Earnings, IncidentEarningLine, StandbyEarningLine } from '../../../contract/earnings'
-import type { RateRow } from '../compensation-rate/response'
 import type { IncidentRow } from '../incident/response'
 import type { ProfileRow } from '../profile/response'
 import { formatApiTimestamp } from '../../domain/api-timestamp'
@@ -20,7 +19,11 @@ import {
   roundMoney
 } from '../../domain/money'
 import type { OvertimeEntry } from '../../domain/overtime'
-import { overtimeContextFrom, overtimeEntriesFor } from '../incident/calculate'
+import {
+  buildOvertimeContext,
+  overtimeEntriesFor,
+  type CalculationRateReader
+} from '../incident/calculate'
 import { standbyEntriesFor, type CalculationProfileReader } from './day-entries'
 import type { PeriodFinder } from './get'
 import type { PeriodId } from './inputs'
@@ -49,11 +52,6 @@ const COMPENSATION_LABELS = {
 /** The incidents of one period; `store.incidents` satisfies it. */
 export interface CalculationIncidentReader {
   findByPeriodId(periodId: number): readonly IncidentRow[]
-}
-
-/** The rate table's category lookup; `store.rates` satisfies it. */
-export interface CalculationRateReader {
-  findByCategory(category: RateCategory): RateRow[]
 }
 
 /**
@@ -159,7 +157,7 @@ function incidentEarnings(
     return { lines: [], total: new Decimal(0) }
   }
 
-  const context = overtimeContextFrom(profile, holidayRows, rates)
+  const context = buildOvertimeContext(profile, holidayRows, rates)
   const hourlyRate = fromStoredDecimal(profile.hourlyRate)
   const lines: IncidentEarningLine[] = []
   let total = new Decimal(0)

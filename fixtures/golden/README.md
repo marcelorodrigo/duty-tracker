@@ -57,7 +57,9 @@ build produced.
   port answers the column's scale, and `app/test/main/golden/profile-parity.test.ts` says where and
   why it restores it before comparing. The rate fixtures have the same bridge at `NUMERIC(10,4)`, plus
   a spelling one: a slot boundary is the Java API's `'00:00:00'` and the port's `'00:00'`, and
-  `rates-parity.test.ts` records both.
+  `rates-parity.test.ts` records both. `overtime-parity.test.ts` has the same bridge for the hours
+  and the allowance percentage, which the capture wrote as JSON numbers and the port answers at
+  scale 4.
 - An incident update answers `createdAt: null` in the capture. That is a bug of that build, not a
   rule: its mapper dropped the audit field, the merge handed the null back, and the column — not
   updatable — kept the row's value. The port answers the row as stored, and
@@ -111,6 +113,7 @@ next one.
 | `overtime-uses-the-profile-work-window` | Overtime is what falls outside the profile's own working hours, and a 0% row emits no allowance line |
 | `overtime-crosses-midnight` | Split at midnight, and the rate follows the day the incident started — 50%, not the Sunday 100%, after midnight |
 | `overtime-on-a-holiday` | A holiday makes an incident inside the working window a full Sunday/Holiday 100% block, not a 409 |
+| `overtime-without-a-profile` | No profile falls back to the Java 09:00–17:00 Monday–Friday week and still prices the incident |
 | `overtime-during-working-hours-is-refused` | An incident entirely inside working hours is a 409 problem detail |
 | `report-full-week-with-holiday-and-incidents` | Full report: standby lines, holidays, grouped overtime across 35%, 100% and midnight-crossing slots |
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |

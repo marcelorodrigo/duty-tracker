@@ -8,7 +8,7 @@ export interface PeriodFinder {
 }
 
 export interface PeriodHolidayReader {
-  findByPeriodId(periodId: number): HolidayRow[]
+  findByPeriodId(periodId: number): readonly HolidayRow[]
 }
 
 /** `GetOnCallPeriodUseCase` (#491): the period with its holidays, or `ON_CALL_PERIOD_MISSING`. */

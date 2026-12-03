@@ -351,35 +351,19 @@ describe('the incidents operations', () => {
   })
 
   describe('calculate', () => {
-    it('answers one base and one allowance line per rate row of the incident', async () => {
+    it('answers the contract’s overtime entries through the envelope', async () => {
       await invoke('onCallPeriods:create', PERIOD)
-      await log(FAILOVER)
+      await log({
+        name: 'INC-1981 Users cannot order picanha',
+        startDateTime: '2025-12-02T03:00',
+        endDateTime: '2025-12-02T04:00'
+      })
 
       await expect(invoke('incidents:calculate', { id: 1 })).resolves.toEqual({
         ok: true,
         data: {
           incidentId: 1,
           entries: [
-            {
-              incidentId: 1,
-              overtimeHours: '1.0000',
-              allowanceHours: null,
-              allowancePercentage: null,
-              date: '2025-12-02',
-              timeFrom: '02:00:00',
-              timeTo: '03:00:00',
-              isAllowanceEntry: false
-            },
-            {
-              incidentId: 1,
-              overtimeHours: null,
-              allowanceHours: '1.0000',
-              allowancePercentage: '50.0000',
-              date: '2025-12-02',
-              timeFrom: '02:00:00',
-              timeTo: '03:00:00',
-              isAllowanceEntry: true
-            },
             {
               incidentId: 1,
               overtimeHours: '1.0000',

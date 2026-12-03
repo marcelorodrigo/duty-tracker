@@ -53,7 +53,8 @@ describe('the overtime golden fixtures', () => {
       'overtime-rounds-up-to-whole-hours',
       'overtime-saturday-two-allowance-slots',
       'overtime-uses-the-profile-work-window',
-      'overtime-weekday-before-working-hours'
+      'overtime-weekday-before-working-hours',
+      'overtime-without-a-profile'
     ])
   })
 
