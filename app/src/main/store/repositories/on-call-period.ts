@@ -1,23 +1,15 @@
 import type { Database } from '../database'
 import type { OnCallPeriodRecord, OnCallPeriodValues } from '../records'
+import { orderBy, type Sort } from './sorting'
 
 /** The editable columns of a period; `createdAt` is the row's own history. */
 export type OnCallPeriodEdits = Pick<OnCallPeriodValues, 'startDateTime' | 'endDateTime'>
 
-/**
- * One sort order, as the use case resolved it against the whitelist. The field names are the API's
- * (`startDateTime`), and `SORT_COLUMNS` below is the only place that maps them to columns, so a
- * name the whitelist let through cannot end up interpolated into the SQL as itself.
- */
-export interface OnCallPeriodSort {
-  readonly field: string
-  readonly direction: 'ASC' | 'DESC'
-}
-
+/** The field names are the API's (`startDateTime`); `SORT_COLUMNS` maps them to the table's. */
 export interface OnCallPeriodPage {
   readonly limit: number
   readonly offset: number
-  readonly sorts: readonly OnCallPeriodSort[]
+  readonly sorts: readonly Sort[]
 }
 
 export interface OnCallPeriodRepository {
@@ -70,7 +62,8 @@ export function createOnCallPeriodRepository(database: Database): OnCallPeriodRe
 
     findPage: ({ limit, offset, sorts }) =>
       database.all<OnCallPeriodRecord>(
-        `SELECT ${COLUMNS} FROM on_call_period ORDER BY ${orderBy(sorts)} LIMIT ? OFFSET ?`,
+        `SELECT ${COLUMNS} FROM on_call_period
+          ORDER BY ${orderBy(sorts, SORT_COLUMNS, 'on_call_period')} LIMIT ? OFFSET ?`,
         limit,
         offset
       ),
@@ -126,23 +119,4 @@ export function createOnCallPeriodRepository(database: Database): OnCallPeriodRe
   }
 
   return repository
-}
-
-/** `ORDER BY` cannot take a placeholder, so only a column this table declares ever reaches the SQL. */
-function orderBy(sorts: readonly OnCallPeriodSort[]): string {
-  if (sorts.length === 0) {
-    throw new Error('a page needs at least one sort order; the use case adds the id tie-breaker')
-  }
-
-  return sorts
-    .map(({ field, direction }) => {
-      const column = SORT_COLUMNS[field]
-
-      if (column === undefined) {
-        throw new Error(`cannot sort on ${field}: it is not a column of on_call_period`)
-      }
-
-      return `${column} ${direction === 'DESC' ? 'DESC' : 'ASC'}`
-    })
-    .join(', ')
 }

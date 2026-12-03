@@ -1,20 +1,12 @@
 import type { Database } from '../database'
 import type { IncidentRecord, IncidentValues } from '../records'
+import { orderBy, type Sort } from './sorting'
 
-/**
- * One sort order, as the use case resolved it against the whitelist. The field names are the API's
- * (`startDateTime`), and `SORT_COLUMNS` below is the only place that maps them to columns, so a name
- * the whitelist let through cannot end up interpolated into the SQL as itself.
- */
-export interface IncidentSort {
-  readonly field: string
-  readonly direction: 'ASC' | 'DESC'
-}
-
+/** The field names are the API's (`startDateTime`); `SORT_COLUMNS` maps them to the table's. */
 export interface IncidentPage {
   readonly limit: number
   readonly offset: number
-  readonly sorts: readonly IncidentSort[]
+  readonly sorts: readonly Sort[]
   /** One period's incidents, or every incident in the store when null (the Java filter's absence). */
   readonly onCallPeriodId: number | null
 }
@@ -67,6 +59,10 @@ const SORT_COLUMNS: Record<string, string> = {
 
 export function createIncidentRepository(database: Database): IncidentRepository {
   const repository: IncidentRepository = {
+    // Java's `findByOnCallPeriodIdOrderByStartDateTime` had no secondary key. `id` is added here
+    // because two incidents starting in the same minute would otherwise list in whatever order the
+    // store returns them, and the report (#496) groups the rows it reads; insertion order is the
+    // order Postgres returned for the ties this app can produce.
     findByPeriodId: (periodId) =>
       database.all<IncidentRecord>(
         `SELECT ${COLUMNS} FROM incident WHERE on_call_period_id = ? ORDER BY start_date_time, id`,
@@ -80,7 +76,7 @@ export function createIncidentRepository(database: Database): IncidentRepository
       database.all<IncidentRecord>(
         `SELECT ${COLUMNS} FROM incident
           WHERE (? IS NULL OR on_call_period_id = ?)
-          ORDER BY ${orderBy(sorts)} LIMIT ? OFFSET ?`,
+          ORDER BY ${orderBy(sorts, SORT_COLUMNS, 'incident')} LIMIT ? OFFSET ?`,
         onCallPeriodId,
         onCallPeriodId,
         limit,
@@ -150,23 +146,4 @@ export function createIncidentRepository(database: Database): IncidentRepository
   }
 
   return repository
-}
-
-/** `ORDER BY` cannot take a placeholder, so only a column this table declares ever reaches the SQL. */
-function orderBy(sorts: readonly IncidentSort[]): string {
-  if (sorts.length === 0) {
-    throw new Error('a page needs at least one sort order; the use case supplies the default')
-  }
-
-  return sorts
-    .map(({ field, direction }) => {
-      const column = SORT_COLUMNS[field]
-
-      if (column === undefined) {
-        throw new Error(`cannot sort on ${field}: it is not a column of incident`)
-      }
-
-      return `${column} ${direction === 'DESC' ? 'DESC' : 'ASC'}`
-    })
-    .join(', ')
 }
