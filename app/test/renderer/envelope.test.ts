@@ -110,13 +110,23 @@ describe('the envelope-to-toast mapping', () => {
     })
   })
 
-  it('toasts an unexpected failure with its own message, never an empty one', () => {
+  it('toasts an unexpected failure with its own message', () => {
     const toast = { add: vi.fn() }
 
     reportFailure(toast, new Error('Somebody threw'), 'Failed to save')
 
     expect(toast.add).toHaveBeenCalledWith(
       expect.objectContaining({ description: 'Somebody threw' })
+    )
+  })
+
+  it('falls back when a failure carries no message at all', () => {
+    const toast = { add: vi.fn() }
+
+    reportFailure(toast, new Error('   '), 'Failed to save')
+
+    expect(toast.add).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'Please try again.' })
     )
   })
 })

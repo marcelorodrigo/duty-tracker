@@ -41,11 +41,9 @@ export function fieldErrors(value: unknown): Readonly<Record<string, string>> {
 }
 
 export function messageForError(value: unknown, fallback = 'Please try again.'): string {
-  if (isApiError(value)) {
-    return value.message
-  }
+  const message = value instanceof Error ? value.message : ''
 
-  return value instanceof Error ? value.message : fallback
+  return message.trim() === '' ? fallback : message
 }
 
 /**

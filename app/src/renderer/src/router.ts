@@ -20,8 +20,8 @@ import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 /**
  * The routes the Nuxt tree had, one for one: the home screen, the past list, the settings tabs with
  * their index redirect, the five period screens, and the 404 catch-all. The file-based pages became
- * these records; the nested ones keep their parent (`/settings` renders the tabs, `/oncall/:id`
- * names its child screens) without a second `<RouterView>` chain.
+ * these records, and the nested ones keep their parent: `/settings` renders the tab layout, and
+ * `oncall/[id].vue` is both the period screen and the parent of `edit`, `earnings` and `report`.
  *
  * Hash history, not HTML5 history: the renderer is served from `app://`, where a deep path like
  * `/periods` has no file behind it. With a hash, every route is a request for `index.html`.
@@ -41,10 +41,18 @@ export const appRoutes: RouteRecordRaw[] = [
     ]
   },
   { path: '/oncall/new', name: 'oncall-new', component: NewOnCallPeriodPage },
-  { path: '/oncall/:id(\\d+)', name: 'oncall-detail', component: OnCallPeriodPage },
-  { path: '/oncall/:id(\\d+)/edit', name: 'oncall-edit', component: EditOnCallPeriodPage },
-  { path: '/oncall/:id(\\d+)/earnings', name: 'oncall-earnings', component: EarningsPage },
-  { path: '/oncall/:id(\\d+)/report', name: 'oncall-report', component: ReportPage },
+  {
+    // `oncall/[id].vue` in the Nuxt tree: the detail page is also the parent that renders its child
+    // screens, so `edit`, `earnings` and `report` stay inside it rather than beside it.
+    path: '/oncall/:id(\\d+)',
+    name: 'oncall-detail',
+    component: OnCallPeriodPage,
+    children: [
+      { path: 'edit', name: 'oncall-edit', component: EditOnCallPeriodPage },
+      { path: 'earnings', name: 'oncall-earnings', component: EarningsPage },
+      { path: 'report', name: 'oncall-report', component: ReportPage }
+    ]
+  },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundPage }
 ]
 

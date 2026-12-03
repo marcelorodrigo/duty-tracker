@@ -1,6 +1,7 @@
 import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, useMutation } from '@pinia/colada'
-import type { OnCallPeriod, OnCallPeriodList } from '../../../contract/on-call-period'
+import type { OnCallPeriodList } from '../../../contract/on-call-period'
+import type { OperationInput } from '../../../contract/operations'
 import { api, call, reportFailure } from '~/api'
 
 export function fetchOnCallPeriodsPage(page: number, size: number): Promise<OnCallPeriodList> {
@@ -23,26 +24,24 @@ export const useDeleteOnCallPeriod = defineMutation(() => {
   })
 })
 
-export interface CreateOnCallPeriodVars {
-  /** `'YYYY-MM-DDTHH:MM'`, the store's precision. */
-  startDateTime: string
-  endDateTime: string
-}
+/** `'YYYY-MM-DDTHH:MM'` at the store's precision, as the operation's schema requires. */
+export type CreateOnCallPeriodVars = OperationInput<'onCallPeriods:create'>
 
 export const useCreateOnCallPeriod = defineMutation(() => {
+  const toast = useToast()
+
   return useMutation({
     mutation: (vars: CreateOnCallPeriodVars) =>
-      call(() => api().onCallPeriods.create(vars))
+      call(() => api().onCallPeriods.create(vars)),
+    onError: (error: unknown) => reportFailure(toast, error, 'Failed to create period')
   })
 })
 
-export interface UpdateOnCallPeriodVars {
-  id: number
-  startDateTime: string
-  endDateTime: string
-}
+export type UpdateOnCallPeriodVars = OperationInput<'onCallPeriods:update'>
 
 export const useUpdateOnCallPeriod = defineMutation(() => {
+  const toast = useToast()
+
   return useMutation({
     mutation: (vars: UpdateOnCallPeriodVars) =>
       call(() =>
@@ -51,11 +50,7 @@ export const useUpdateOnCallPeriod = defineMutation(() => {
           startDateTime: vars.startDateTime,
           endDateTime: vars.endDateTime
         })
-      )
+      ),
+    onError: (error: unknown) => reportFailure(toast, error, 'Failed to update period')
   })
 })
-
-/** The detail read, used by screens that need one period rather than a page. */
-export function fetchOnCallPeriod(id: number): Promise<OnCallPeriod> {
-  return call(() => api().onCallPeriods.get({ id }))
-}

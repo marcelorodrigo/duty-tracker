@@ -64,8 +64,10 @@ run `pnpm test` alone for a fast pass.
   `call()` in `src/renderer/src/api/index.ts` is the one place the envelope is unwrapped, and an
   `ok: false` becomes an `ApiError`. A `VALIDATION_FAILED` goes to the form via
   `fieldErrors`/`rethrowValidationFailure`; every other failure becomes a toast in the mutation
-  (`reportFailure`). Pinia Colada owns the caches, so invalidate the affected `QUERY_KEYS` branch on
-  every write.
+  (`reportFailure`), and a landed write confirms with `reportSuccess`. Pinia Colada owns the caches,
+  so a write reconciles its `QUERY_KEYS` entry through `reconcileWrite` (invalidate when it settles,
+  reuse the optimistic value while another write is in flight); a paged list that `useInfiniteList`
+  owns resets itself instead.
 - `import fs` still typechecks in a component: Nuxt UI's `Locale` type drags `@nuxt/schema` → Vite →
   Node into the renderer program. The enforceable guard is `eslint.config.mjs`
   (`no-restricted-imports` and `no-restricted-syntax` for `node:*`, builtins and `electron`). Do not

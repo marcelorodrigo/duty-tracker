@@ -1,9 +1,9 @@
 import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { EngineerProfile, EngineerProfileInput } from '../../../contract/profile'
-import { api, call, reportFailure } from '~/api'
+import { api, call, reportFailure, reportSuccess } from '~/api'
 import { QUERY_KEYS } from '~/queries/keys'
-import { nextGeneration, settleGeneration } from '~/utils/mutationGuard'
+import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
 export const profileQuery = defineQueryOptions({
   key: QUERY_KEYS.profile.root(),
@@ -41,34 +41,12 @@ export const useUpdateProfile = defineMutation(() => {
     },
     mutation: (request: EngineerProfileInput) => call(() => api().profile.update(request)),
     onError: (error: unknown, _request: EngineerProfileInput, context) => {
-      if (context.generation !== undefined) {
-        const isFinal = settleGeneration(key, context.generation)
-
-        if (isFinal) {
-          void queryCache.invalidateQueries({ key, exact: true })
-        } else if (context.previous) {
-          queryCache.setQueryData(key, context.previous)
-        }
-      }
-
+      reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
       reportFailure(toast, error, 'Failed to save profile')
     },
     onSuccess: (updated: EngineerProfile, _request: EngineerProfileInput, context) => {
-      if (context.generation !== undefined) {
-        const isFinal = settleGeneration(key, context.generation)
-
-        if (isFinal) {
-          void queryCache.invalidateQueries({ key, exact: true })
-        } else {
-          queryCache.setQueryData(key, updated)
-        }
-      }
-
-      toast.add({
-        title: 'Profile saved',
-        color: 'success',
-        icon: 'i-lucide-check'
-      })
+      reconcileWrite(queryCache, key, context.generation, { confirmed: updated })
+      reportSuccess(toast, 'Profile saved')
     }
   })
 })

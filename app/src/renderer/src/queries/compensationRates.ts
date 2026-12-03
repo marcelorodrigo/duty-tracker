@@ -1,9 +1,9 @@
 import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { CompensationRateList } from '../../../contract/compensation-rate'
-import { api, call, reportFailure } from '~/api'
+import { api, call, reportFailure, reportSuccess } from '~/api'
 import { QUERY_KEYS } from '~/queries/keys'
-import { nextGeneration, settleGeneration } from '~/utils/mutationGuard'
+import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
 export const compensationRatesQuery = defineQueryOptions({
   key: QUERY_KEYS.compensationRates.root(),
@@ -45,32 +45,13 @@ export const useUpdateCompensationRate = defineMutation(() => {
         })
       ),
     onError: (error: unknown, _vars: UpdateCompensationRateVars, context) => {
-      if (context.generation !== undefined) {
-        const isFinal = settleGeneration(key, context.generation)
-
-        if (isFinal) {
-          void queryCache.invalidateQueries({ key, exact: true })
-        } else if (context.previous) {
-          queryCache.setQueryData(key, context.previous)
-        }
-      }
-
+      reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
       reportFailure(toast, error, 'Failed to save allowance rate')
     },
     onSuccess: (_rate: unknown, _vars: UpdateCompensationRateVars, context) => {
-      if (context.generation !== undefined) {
-        const isFinal = settleGeneration(key, context.generation)
-
-        if (isFinal) {
-          void queryCache.invalidateQueries({ key, exact: true })
-        }
-      }
-
-      toast.add({
-        title: 'Saved',
-        color: 'success',
-        icon: 'i-lucide-check'
-      })
+      // The mutation answers one row, not the page the cache holds; the refetch is what confirms it.
+      reconcileWrite(queryCache, key, context.generation)
+      reportSuccess(toast, 'Saved')
     }
   })
 })

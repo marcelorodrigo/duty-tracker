@@ -694,13 +694,14 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   the code, the message and its `details`. `fieldErrors()` keys those details by the dotted field a
   form marked, and `rethrowValidationFailure()` is the rule that a `VALIDATION_FAILED` belongs to
   the form while every other refusal was already toasted.
-- **The query layer.** `queries/` holds one `defineQueryOptions` or `defineMutation` per operation,
-  keyed by `queries/keys.ts`; `composables/` wraps them with `data`/`pending`/`error` so a component
-  never calls `useQuery` or `useMutation`. The transport is the only thing that changed: a query is
+- **The query layer.** `queries/` holds the `defineQueryOptions`/`defineMutation` definitions for
+  the cached reads and every write, plus the paged fetchers a list composable needs, keyed by
+  `queries/keys.ts`; `composables/` wraps them with `data`/`pending`/`error` so a component never
+  calls `useQuery` or `useMutation`. The transport is the only thing that changed: a query is
   `call(() => api().profile.get())` instead of a `$fetch` to the Spring backend. Pinia Colada owns
-  caching and invalidation, the optimistic writes and the generation guard are the frontend's
-  (`utils/mutationGuard.ts`), and `state-management.md` in `frontend/docs/` still describes the
-  convention.
+  caching and invalidation; the optimistic writes and the generation guard are the frontend's, now
+  in `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one),
+  and `state-management.md` in `frontend/docs/` still describes the layering convention.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and

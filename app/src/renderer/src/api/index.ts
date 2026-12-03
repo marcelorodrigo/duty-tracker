@@ -13,7 +13,7 @@ export {
   rethrowValidationFailure
 } from './errors'
 export type { ToastSink } from './toast'
-export { reportFailure } from './toast'
+export { reportFailure, reportSuccess } from './toast'
 
 /**
  * The renderer's only door to the main process: the preload bridge, typed by the shared contract.

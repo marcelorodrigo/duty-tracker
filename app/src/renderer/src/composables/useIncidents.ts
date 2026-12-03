@@ -33,8 +33,6 @@ export function useIncidents(onCallPeriodId: number) {
   const deleteModalOpen = ref(false)
   const deletingIncident = ref<Incident | null>(null)
 
-  const fetchById = (id: number): Promise<Incident> => fetchIncident(id)
-
   function openCreateDialog(): void {
     dialogMode.value = 'create'
     editingIncident.value = null
@@ -113,7 +111,7 @@ export function useIncidents(onCallPeriodId: number) {
     editingIncident,
     deleteModalOpen,
     deletingIncident,
-    fetchById,
+    fetchById: fetchIncident,
     openCreateDialog,
     openEditDialog,
     closeDialog,

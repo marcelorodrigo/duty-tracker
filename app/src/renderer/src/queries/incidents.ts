@@ -6,7 +6,7 @@ import type {
   IncidentList,
   IncidentLogInput
 } from '../../../contract/incident'
-import { api, call, reportFailure } from '~/api'
+import { api, call, reportFailure, reportSuccess } from '~/api'
 import { QUERY_KEYS } from '~/queries/keys'
 
 export function fetchIncidentsPage(
@@ -29,11 +29,7 @@ export const useCreateIncident = defineMutation(() => {
   return useMutation({
     mutation: (request: IncidentLogInput) => call(() => api().incidents.log(request)),
     onSuccess: (_incident: Incident, request: IncidentLogInput) => {
-      toast.add({
-        title: 'Incident logged',
-        color: 'success',
-        icon: 'i-lucide-check'
-      })
+      reportSuccess(toast, 'Incident logged')
 
       void queryCache.invalidateQueries({
         key: QUERY_KEYS.incidents.byPeriod(request.onCallPeriodId),
@@ -56,11 +52,7 @@ export const useUpdateIncident = defineMutation(() => {
   return useMutation({
     mutation: (vars: UpdateIncidentVars) => call(() => api().incidents.update(vars.request)),
     onSuccess: (_incident: Incident, vars: UpdateIncidentVars) => {
-      toast.add({
-        title: 'Incident updated',
-        color: 'success',
-        icon: 'i-lucide-check'
-      })
+      reportSuccess(toast, 'Incident updated')
 
       void queryCache.invalidateQueries({
         key: QUERY_KEYS.incidents.byPeriod(vars.onCallPeriodId),
@@ -83,11 +75,7 @@ export const useDeleteIncident = defineMutation(() => {
   return useMutation({
     mutation: (vars: DeleteIncidentVars) => call(() => api().incidents.delete({ id: vars.id })),
     onSuccess: (_data: void, vars: DeleteIncidentVars) => {
-      toast.add({
-        title: 'Incident deleted',
-        color: 'success',
-        icon: 'i-lucide-check'
-      })
+      reportSuccess(toast, 'Incident deleted')
 
       void queryCache.invalidateQueries({
         key: QUERY_KEYS.incidents.byPeriod(vars.onCallPeriodId),

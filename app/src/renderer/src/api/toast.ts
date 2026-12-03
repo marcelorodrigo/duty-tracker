@@ -5,7 +5,7 @@ export interface ToastSink {
   add(input: {
     title: string
     description?: string
-    color: 'error'
+    color: 'error' | 'success'
     icon: string
   }): unknown
 }
@@ -25,5 +25,14 @@ export function reportFailure(toast: ToastSink, error: unknown, title: string): 
     description: messageForError(error),
     color: 'error',
     icon: 'i-lucide-x'
+  })
+}
+
+/** A write that landed: the confirmation every mutation's `onSuccess` shows. */
+export function reportSuccess(toast: ToastSink, title: string): void {
+  toast.add({
+    title,
+    color: 'success',
+    icon: 'i-lucide-check'
   })
 }
