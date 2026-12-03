@@ -35,17 +35,6 @@ const WALL_CLOCK = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
-  hourCycle: 'h23'
-})
-
-// The same zone at the precision an ICS occurrence carries: `businessWallClockWithSeconds` (#497).
-const WALL_CLOCK_WITH_SECONDS = new Intl.DateTimeFormat('en-GB', {
-  timeZone: BUSINESS_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
   second: '2-digit',
   hourCycle: 'h23'
 })
@@ -84,13 +73,11 @@ export function fixedClock(at: Date | string): Clock {
  * the repeated October hour and the missing March hour on the same footing as `ZonedDateTime`.
  */
 export function businessWallClock(instant: Date): LocalDateTime {
-  const parts = WALL_CLOCK.formatToParts(instant)
-  const read = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((part) => part.type === type)?.value)
+  const parts = wallClockParts(instant)
 
   return localDateTime(
-    localDate(read('year'), read('month'), read('day')),
-    localTime(read('hour'), read('minute'))
+    localDate(parts.year, parts.month, parts.day),
+    localTime(parts.hour, parts.minute)
   )
 }
 
@@ -100,12 +87,33 @@ export function businessWallClock(instant: Date): LocalDateTime {
  * caller that asks for more than `businessWallClock`.
  */
 export function businessWallClockWithSeconds(instant: Date): LocalDateTime {
-  const parts = WALL_CLOCK_WITH_SECONDS.formatToParts(instant)
+  const parts = wallClockParts(instant)
+
+  return localDateTime(
+    localDate(parts.year, parts.month, parts.day),
+    localTime(parts.hour, parts.minute, parts.second)
+  )
+}
+
+/** One read of the zone's answer, so the two precisions cannot disagree about the date or the hour. */
+function wallClockParts(instant: Date): {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+} {
+  const parts = WALL_CLOCK.formatToParts(instant)
   const read = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find((part) => part.type === type)?.value)
 
-  return localDateTime(
-    localDate(read('year'), read('month'), read('day')),
-    localTime(read('hour'), read('minute'), read('second'))
-  )
+  return {
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
+    hour: read('hour'),
+    minute: read('minute'),
+    second: read('second')
+  }
 }

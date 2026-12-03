@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AppError } from '../../../src/contract/result'
 import type { CalendarFeedEvent } from '../../../src/main/domain/calendar-feed'
 import { fixedClock } from '../../../src/main/domain/clock'
+import { parseLocalDateTime } from '../../../src/main/domain/local-date-time'
 import {
   CalendarFeedAuthenticationError,
   CalendarFeedFetchError,
@@ -12,6 +12,7 @@ import {
   MAX_PREVIEW_EVENTS,
   previewCalendarFeed
 } from '../../../src/main/usecase/calendar-feed/preview'
+import { refusal } from '../support/app-error'
 
 /**
  * `PreviewCalendarFeedUseCaseTest`, ported. The clock is Java's test instant, so "now" in Amsterdam
@@ -22,22 +23,14 @@ const FEED_URL = 'https://app.incident.io/feed.ics'
 const CLOCK = fixedClock('2026-01-15T10:00:00Z')
 
 function feedEvent(startDateTime: string, summary = startDateTime): CalendarFeedEvent {
-  return { summary, startDateTime, endDateTime: startDateTime }
+  const value = parseLocalDateTime(startDateTime)
+
+  return { summary, startDateTime: value, endDateTime: value }
 }
 
 const profilesWith = (calendarFeedUrl: string | null | undefined) => ({
   find: () => (calendarFeedUrl === undefined ? undefined : { calendarFeedUrl })
 })
-
-async function refusal(run: () => Promise<unknown>): Promise<AppError> {
-  try {
-    await run()
-  } catch (error) {
-    return error as AppError
-  }
-
-  throw new Error('the preview was answered, but it should have been refused')
-}
 
 describe('the calendar feed preview use case', () => {
   it('refuses a store with no profile before it validates or fetches anything', async () => {
@@ -122,6 +115,25 @@ describe('the calendar feed preview use case', () => {
 
     expect(preview.upcoming.map((event) => event.summary)).toEqual(['Now', 'Upcoming'])
     expect(preview.past.map((event) => event.summary)).toEqual(['Just before', 'Past'])
+  })
+
+  it('keeps the seconds of the clock on the split boundary', async () => {
+    // At 11:00:30 Amsterdam, an event at 11:00:45 is ahead and one at 11:00:15 is behind. A clock
+    // truncated to the minute would call both of them upcoming.
+    const parse = () => [
+      feedEvent('2026-01-15T11:00:45', 'Later this minute'),
+      feedEvent('2026-01-15T11:00:15', 'Earlier this minute')
+    ]
+
+    const preview = await previewCalendarFeed(
+      profilesWith(FEED_URL),
+      fixedClock('2026-01-15T10:00:30Z'),
+      { fetch: async () => 'ICS-DATA' },
+      parse
+    )()
+
+    expect(preview.upcoming.map((event) => event.summary)).toEqual(['Later this minute'])
+    expect(preview.past.map((event) => event.summary)).toEqual(['Earlier this minute'])
   })
 
   it('answers each list in its own order: soonest first, most recent first', async () => {

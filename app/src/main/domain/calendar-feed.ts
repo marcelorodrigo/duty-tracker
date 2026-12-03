@@ -1,9 +1,13 @@
 import ICAL from 'ical.js'
 import { businessWallClockWithSeconds, type Clock } from './clock'
 import { CalendarFeedParseError } from './errors'
-import { daysInMonth, formatLocalDate, localDate, type LocalDate } from './local-date'
-import { parseLocalDateTime } from './local-date-time'
-import { formatLocalTime, localTime, type LocalTime } from './local-time'
+import { daysInMonth, localDate } from './local-date'
+import {
+  compareLocalDateTimes,
+  localDateTime,
+  type LocalDateTime
+} from './local-date-time'
+import { localTime } from './local-time'
 
 /**
  * `Ical4jCalendarFeedParser`, ported: an ICS document becomes the events the preview proposes.
@@ -23,18 +27,16 @@ import { formatLocalTime, localTime, type LocalTime } from './local-time'
  *   and is read as written; a UTC or `TZID` time is an instant, converted through Europe/Amsterdam
  *   the way `ZonedDateTime` was.
  *
- * One deliberate difference, invisible to these tests: the Java window compared instants for a zoned
- * occurrence and wall-clock values for a floating one, because `ical4j` keeps both. This one compares
- * the Amsterdam wall clock for both. The two orderings agree except inside the hour Amsterdam repeats
- * in October, so a boundary inside that hour could fall one occurrence differently.
+ * The window is compared as the Amsterdam wall clock for both kinds of occurrence, where Java
+ * compared instants for a zoned one and wall-clock values for a floating one. The two orderings agree
+ * except inside the hour Amsterdam repeats in October, which `app/README.md` records.
  */
 
-/** One `VEVENT` occurrence, as the preview answers it: wall clock, seconds always written. */
+/** One `VEVENT` occurrence: the summary and the wall-clock range it covers. */
 export interface CalendarFeedEvent {
   readonly summary: string
-  /** `'YYYY-MM-DDTHH:MM:SS'`, Europe/Amsterdam wall clock — the text the Java API emitted. */
-  readonly startDateTime: string
-  readonly endDateTime: string
+  readonly startDateTime: LocalDateTime
+  readonly endDateTime: LocalDateTime
 }
 
 /** `Ical4jCalendarFeedParser.MAX_PARSED_EVENTS`. */
@@ -53,8 +55,8 @@ const HIGH_FREQUENCY_RULES: readonly string[] = ['SECONDLY', 'MINUTELY', 'HOURLY
 const FLOATING_TZID = 'floating'
 
 export function parseCalendarFeed(ics: string, clock: Clock): CalendarFeedEvent[] {
-  const current = clock.now()
-  const now = timestampOf(current.date, current.time)
+  // `LocalDateTime.now(clock)` carried seconds in Java, and the window is a boundary on them.
+  const now = businessWallClockWithSeconds(clock.nowInstant())
   const windowStart = addWallClockYears(now, -RECURRENCE_YEARS_BACK)
   const windowEnd = addWallClockYears(now, RECURRENCE_YEARS_FORWARD)
   const events: CalendarFeedEvent[] = []
@@ -74,20 +76,17 @@ export function parseCalendarFeed(ics: string, clock: Clock): CalendarFeedEvent[
 }
 
 /**
- * `LocalDateTime.plusYears`, on the wall-clock text. The day is clamped to the month's last one, as
- * Java's `LocalDate.plusYears` clamps it, so a window that starts on 29 February stays in February.
- * It is exported because the preview's twelve-month cutoff is the same arithmetic.
+ * `LocalDateTime.plusYears`. The day is clamped to the month's last one, as Java's
+ * `LocalDate.plusYears` clamps it, so a window that starts on 29 February stays in February. It is
+ * exported because the preview's twelve-month cutoff is the same arithmetic.
  */
-export function addWallClockYears(text: string, years: number): string {
-  const value = parseLocalDateTime(text)
+export function addWallClockYears(value: LocalDateTime, years: number): LocalDateTime {
   const year = value.date.year + years
-  const date = localDate(
-    year,
-    value.date.month,
-    Math.min(value.date.day, daysInMonth(year, value.date.month))
-  )
 
-  return `${formatLocalDate(date)}T${formatLocalTime(value.time, { withSeconds: true })}`
+  return localDateTime(
+    localDate(year, value.date.month, Math.min(value.date.day, daysInMonth(year, value.date.month))),
+    value.time
+  )
 }
 
 function readEvents(ics: string): ICAL.Component[] {
@@ -100,8 +99,8 @@ function readEvents(ics: string): ICAL.Component[] {
 
 function occurrencesOf(
   component: ICAL.Component,
-  windowStart: string,
-  windowEnd: string
+  windowStart: LocalDateTime,
+  windowEnd: LocalDateTime
 ): CalendarFeedEvent[] {
   const event = new ICAL.Event(component)
   const dtStart = event.startDate as ICAL.Time | null
@@ -124,11 +123,11 @@ function occurrencesOf(
 
     // The expansion is ordered, so the first occurrence past the window ends it — the bound
     // `ical.js` does not take.
-    if (startDateTime >= windowEnd) {
+    if (compareLocalDateTimes(startDateTime, windowEnd) >= 0) {
       break
     }
 
-    if (startDateTime >= windowStart) {
+    if (compareLocalDateTimes(startDateTime, windowStart) >= 0) {
       const { endDate } = event.getOccurrenceDetails(next)
 
       occurrences.push({ summary, startDateTime, endDateTime: wallClockOf(endDate) })
@@ -152,21 +151,15 @@ function hasHighFrequencyRule(component: ICAL.Component): boolean {
  * one is an instant, and only `toJSDate()` may convert it — reading its fields directly would answer
  * the time in the zone it was written in.
  */
-function wallClockOf(time: ICAL.Time): string {
+function wallClockOf(time: ICAL.Time): LocalDateTime {
   if (time.zone.tzid === FLOATING_TZID) {
-    return timestampOf(
+    return localDateTime(
       localDate(time.year, time.month, time.day),
       localTime(time.hour, time.minute, time.second)
     )
   }
 
-  const value = businessWallClockWithSeconds(time.toJSDate())
-
-  return timestampOf(value.date, value.time)
-}
-
-function timestampOf(date: LocalDate, time: LocalTime): string {
-  return `${formatLocalDate(date)}T${formatLocalTime(time, { withSeconds: true })}`
+  return businessWallClockWithSeconds(time.toJSDate())
 }
 
 function messageOf(error: unknown): string {

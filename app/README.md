@@ -390,18 +390,23 @@ has a failure of its own:
 - **The gateway** (`main/gateway/calendar-feed.ts`) runs `CalendarFeedUrlValidator` again before the
   request, refuses a redirect rather than following one, answers `401`/`403`/`404` as
   `CALENDAR_FEED_AUTHENTICATION` and every other `4xx`/`5xx` as `CALENDAR_FEED_FETCH`, and caps the
-  body at 1 MB both from `Content-Length` and as the bytes arrive. The connection has 5 seconds and
-  the body 10, the two timeouts `JdkClientHttpRequestFactory` set. `fetch` is injected, so the suite
-  proves the status mapping without a socket.
+  body at 1 MB both from `Content-Length` and as the bytes arrive. The numbers are Java's — 5 seconds
+  to connect, 10 to read — though `fetch` turns them into deadlines: the 5 covers connect, TLS and
+  headers where Java timed the TCP connect alone, and the 10 covers the whole body where Java timed
+  each read. `fetch` is injected, so the suite proves the status mapping without a socket.
 - **The parser** (`domain/calendar-feed.ts`) is `Ical4jCalendarFeedParser`: all-day events and
   `SECONDLY`/`MINUTELY`/`HOURLY` recurrences are dropped before expansion, every other recurrence is
   expanded over `now − 1 year … now + 10 years` (the bound `ical.js` does not take), the occurrences
   are capped at a thousand in feed order, and each time is the Europe/Amsterdam wall clock with its
-  seconds — an instant when the ICS named a zone, the written wall clock when it floated.
+  seconds — an instant when the ICS named a zone, the written wall clock when it floated. The window
+  is compared on that wall clock for both kinds, where Java compared instants for a zoned occurrence
+  and wall-clock values for a floating one; the two orderings agree outside the hour Amsterdam
+  repeats in October.
 - **The use case** (`usecase/calendar-feed/preview.ts`) reads the one profile, refuses a missing one
   or a missing URL with `CALENDAR_FEED_NOT_CONFIGURED` before any work, then answers two lists of at
   most a hundred: `upcoming` soonest-first from now on, `past` most-recent-first inside the last
-twelve months. An event starting exactly now is upcoming.
+  twelve months. An event starting exactly now is upcoming, and the comparison is on `LocalDateTime`
+  values, not their text.
 
 The parser's tests are the Java `Ical4jCalendarFeedParserTest` cases, with the calendars stored under
 `test/fixtures/calendar-feed/` instead of inline strings: the feed is the input, and a `.ics` file is

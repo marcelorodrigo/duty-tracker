@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AppError } from '../../../src/contract/result'
 import {
   CalendarFeedAuthenticationError,
   CalendarFeedFetchError
@@ -11,6 +10,7 @@ import {
   createHttpCalendarFeedGateway,
   type FetchImplementation
 } from '../../../src/main/gateway/calendar-feed'
+import { refusal } from '../support/app-error'
 
 /**
  * `HttpCalendarFeedGatewayTest`, ported. `fetch` is the seam, so every case answers a `Response` the
@@ -47,21 +47,6 @@ function gateway(...responses: (Response | Promise<Response>)[]) {
   const fake = fakeFetch(...responses)
 
   return { ...fake, feed: createHttpCalendarFeedGateway(fake.fetch) }
-}
-
-/** The failure of one call, so a test reads the code instead of only the throw. */
-async function refusal(run: () => Promise<string>): Promise<AppError> {
-  try {
-    await run()
-  } catch (error) {
-    if (error instanceof AppError) {
-      return error
-    }
-
-    throw error
-  }
-
-  throw new Error('the fetch was accepted, but it should have been refused')
 }
 
 afterEach(() => {

@@ -17,11 +17,14 @@ import { AppError } from '../../contract/result'
  * - `401`, `403` and `404` are the authentication failure, every other `4xx`/`5xx` is a fetch failure;
  * - the body is capped at 1 MB, checked from `Content-Length` when the response declares it and again
  *   as it is read, so a chunked response cannot grow past the cap either;
- * - the connection has 5 seconds and the body 10, the two timeouts `JdkClientHttpRequestFactory` took.
+ * - the request has 5 seconds to answer and the body 10, the two numbers `JdkClientHttpRequestFactory`
+ *   took.
  *
- * What is not Java's: `fetch` is a web API, so the two timeouts are deadlines around a promise rather
- * than socket timeouts, and the read deadline covers the whole body. Both answer the same fetch
- * failure, because that is what a caller can act on.
+ * What is not Java's: `fetch` is a web API, so those numbers become deadlines around a promise rather
+ * than socket timeouts. The 5 seconds cover connect, TLS and headers — everything before the status
+ * line — where Java timed the TCP connect alone, and the 10 cover the whole body where Java timed
+ * each socket read. A slow but steady body can therefore fail here and pass there. Every one of them
+ * answers the same fetch failure, because that is what a caller can act on.
  */
 
 /** `HttpCalendarFeedGateway.MAX_BODY_SIZE_BYTES`. */
@@ -91,7 +94,7 @@ export function createHttpCalendarFeedGateway(
   }
 }
 
-/** `CalendarFeedAuthenticationException` is not a `CalendarFeedFetchError`, so the catch re-throws it. */
+/** `Ical4jCalendarFeedGateway`'s status mapping, in its order: redirects, then the auth failures. */
 function refuseStatus(response: Response): void {
   if (response.status >= 300 && response.status < 400) {
     throw new CalendarFeedFetchError('Calendar feed redirects are not allowed')
