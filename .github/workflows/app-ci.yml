@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # SonarCloud needs the full history for blame and new-code detection.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -45,3 +48,44 @@ jobs:
       - name: Verify
         working-directory: app
         run: pnpm verify
+
+      - name: Detect app source changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A push to master always analyses. A PR analyses only when it touched `app/`, so a
+          # fixtures-only change still runs the golden suite without analysing unchanged sources.
+          if [ -z "$BASE_REF" ]; then
+            echo "src=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --quiet origin "$BASE_REF"
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- app; then
+            echo "src=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "src=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check for SonarCloud token
+        id: sonar
+        env:
+          TOKEN: ${{ secrets.SONAR_TOKEN_APP }}
+        run: |
+          # `secrets` cannot be read from an `if:`, so gate the scan on this output instead. This lets
+          # the workflow land before the SonarCloud project and token are provisioned, and turns the
+          # scan on by itself once `SONAR_TOKEN_APP` exists.
+          if [ -n "$TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SONAR_TOKEN_APP is not set; skipping the app scan."
+          fi
+
+      - name: SonarQube Scan
+        if: steps.changes.outputs.src == 'true' && steps.sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          projectBaseDir: app
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_APP }}

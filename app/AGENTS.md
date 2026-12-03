@@ -14,13 +14,15 @@ Run from `app/`.
 ```bash
 pnpm install         # also fetches the Electron binary; required before typecheck
 pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
-pnpm verify          # the gate: lint → arch → build → typecheck → test --run → parity
+pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → parity
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 ```
 
 `pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck because the build
 generates `components.d.ts`, and the parity probe last because it needs a JDK. Run it before every
-commit; the individual scripts remain for a single step while iterating.
+commit; the individual scripts remain for a single step while iterating. The test step runs with
+coverage because `pnpm verify` also produces the `coverage/lcov.info` and `coverage/junit.xml` that
+the SonarCloud scan reads (`sonar-project.properties`); run `pnpm test` alone for a fast pass.
 
 ## Rules
 
