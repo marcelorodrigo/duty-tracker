@@ -8,6 +8,7 @@ import {
   CompensationRateNotFoundError,
   DuplicateCompensationRateError,
   HolidayAlreadyRegisteredError,
+  HolidayDateOutOfPeriodError,
   HolidayNotFoundError,
   IncidentDuringWorkingHoursError,
   IncidentNotFoundError,
@@ -34,9 +35,10 @@ interface Case {
 }
 
 /**
- * The Java exception set of the final release, one row per class. A missing row means an exception
- * the port cannot report; a changed message means the golden fixtures and the migration guide quote
- * something the app no longer says.
+ * The Java exception set of the final release, one row per class, plus the one class #492 adds (a
+ * holiday dated outside its period, which Java stored and never read). A missing row means an
+ * exception the port cannot report; a changed message means the golden fixtures and the migration
+ * guide quote something the app no longer says.
  */
 const CASES: readonly Case[] = [
   {
@@ -123,6 +125,14 @@ const CASES: readonly Case[] = [
     error: new HolidayNotFoundError('Holiday not found: 2026-12-05'),
     code: 'HOLIDAY_MISSING',
     message: 'Holiday not found: 2026-12-05'
+  },
+  {
+    // #492's one class with no Java counterpart: see the comment on it in `domain/errors.ts`.
+    error: new HolidayDateOutOfPeriodError(
+      'Holiday date must fall within the on-call period 2025-12-01 to 2025-12-08'
+    ),
+    code: 'HOLIDAY_DATE_OUT_OF_PERIOD',
+    message: 'Holiday date must fall within the on-call period 2025-12-01 to 2025-12-08'
   },
   {
     error: new InvalidCompensationRateError('overtimeDayType is required'),

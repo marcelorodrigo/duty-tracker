@@ -4,7 +4,8 @@ import { AppError, type FieldIssue } from '../../contract/result'
  * The Java exception set, one class per exception, each carrying the `ErrorCode` it becomes on the
  * IPC boundary. The classes are the ones in `domain/exceptions` of the Java tree, minus
  * `InvalidHolidaySuggestionRangeException`: holiday suggestions were removed with their endpoint
- * (#473), so nothing can raise it.
+ * (#473), so nothing can raise it. `HolidayDateOutOfPeriodError` is the one class the Java tree does
+ * not have, and its comment says why (#492).
  *
  * The messages are the Java messages, because the golden fixtures and the migration guide quote
  * them. Where Java had a no-argument constructor the message is fixed here too; where it took one,
@@ -92,8 +93,19 @@ export class IncidentDuringWorkingHoursError extends AppError {
 }
 
 export class HolidayAlreadyRegisteredError extends AppError {
-  constructor() {
-    super('HOLIDAY_ALREADY_REGISTERED', 'Holiday already registered for this date')
+  constructor(details?: readonly FieldIssue[]) {
+    super('HOLIDAY_ALREADY_REGISTERED', 'Holiday already registered for this date', { details })
+  }
+}
+
+/**
+ * The one exception #492 adds to the Java set. The Java API stored a holiday dated outside its
+ * period and nothing ever read it, so the row was inert; the desktop app refuses it where the screen
+ * can point at the row. No Java class, and no Java message, to mirror.
+ */
+export class HolidayDateOutOfPeriodError extends AppError {
+  constructor(message: string, details?: readonly FieldIssue[]) {
+    super('HOLIDAY_DATE_OUT_OF_PERIOD', message, { details })
   }
 }
 
@@ -172,7 +184,8 @@ export class CalendarFeedParseError extends AppError {
  * The one addition the port makes to a Java validation failure: the input a form has to point at.
  * The Java problem detail carried only `detail`, so it could not say which field it meant; the
  * message stays Java's, which is what a golden fixture compares. A failure that is not about one
- * field passes none, and the envelope omits `details`.
+ * field passes none, and the envelope omits `details`; one about several rows (a holiday set) builds
+ * its own list, as `domain/holiday.ts` does.
  */
 function fieldDetails(
   field: string | undefined,

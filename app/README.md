@@ -4,9 +4,10 @@ The Electron application that replaces the Spring Boot + PostgreSQL + Docker sta
 shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
 only through named, validated operations. The domain core — money, clock, temporal value objects and
-the Java error set — arrived with #488, the on-call period's five operations with #491, the
-profile's four with #489 and the compensation-rate table's four with #490; the rest of the use cases
-follow with #492–#498. See the epics
+the Java error set — arrived with #488, the on-call period's five operations and its holiday read
+and replace with #491 and #492, the profile's four with #489 and the compensation-rate table's four
+with #490; the rest of the use cases follow with #493–#498. The error set is Java's, plus the one
+holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
 (#475, #476) and the decision record (#473).
 
 ## Commands
@@ -175,7 +176,8 @@ src/
 │   ├── usecase/            # the business operations; no store, no Electron
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
-│   │   ├── on-call-period/ # the five period operations (#491): create, get, list, update, delete
+│   │   ├── on-call-period/ # the period's operations: create, get, list, update, delete (#491),
+│   │   │                   #   then the holiday read and replace (#492)
 │   │   └── compensation-rate/ # the four rate operations (#490): list, create, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
@@ -188,6 +190,7 @@ src/
 │   │   ├── engineer-profile.ts # the profile's validators, defaults and column scales
 │   │   ├── calendar-feed-url.ts # CalendarFeedUrlValidator: HTTPS, app.incident.io, no local host
 │   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
+│   │   ├── holiday.ts        # a holiday inside the period, and no repeated date in one set
 │   │   ├── compensation-rate.ts # the rate validators, the slot spellings and the column's scale
 │   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
@@ -252,10 +255,11 @@ bites). These pieces arrived with #488 and every use case sits on them.
   a `RangeError` the boundary can only answer as `INTERNAL`. The leap-year rule is restated there: the
   renderer compiles against `contract/` and must not pull `src/main/domain` into its program.
 - **Errors.** `domain/errors.ts` has one class per Java exception, minus the holiday-suggestion one
-  that went with its endpoint (#473), each an `AppError` with its `ErrorCode` and the Java message.
+  that went with its endpoint (#473) and plus the one holiday refusal the Java API did not have
+  (`HolidayDateOutOfPeriodError`, #492), each an `AppError` with its `ErrorCode` and the Java message.
   The IPC registry therefore carries them across the boundary as their own codes instead of
-  `INTERNAL`. A profile validation failure also carries the field it came from (`details`), which the
-  Java problem detail could not say; the message stays Java's.
+  `INTERNAL`. A validation failure also carries the field it came from (`details`), which the Java
+  problem detail could not say; the message stays Java's.
 - **Working days are a set with two orders.** `domain/working-days.ts` reads the column's
   alphabetical CSV (`'FRIDAY,MONDAY,…'`, what Java's `DayOfWeekSetConverter` wrote) and answers
   `DayOfWeek.getValue()` order (`'MONDAY,…'`, what its use cases sorted). A duplicate collapses on
@@ -308,16 +312,19 @@ cases, schemas and envelope, and compares the answer field for field. That direc
 `fixtures/**` because of it.
 
 What the replay proves is the boundary, not the calculation: the list and detail bodies of #491, the
-profile's four operations (#489), the compensation-rate table's read and mutations (#490), the
-timestamps, the holiday order, the decimals at their columns' scale, and the message each refusal
-carries. A fixture whose request this replay does not route fails loudly rather than passing quietly,
-and a test asserts that every `period-*.json`, `profile-*.json` and `rates-*.json` file is in its
-case table — a fixture nobody replays is not an oracle.
+holiday read and replace of #492, the profile's four operations (#489), the compensation-rate table's
+read and mutations (#490), the timestamps, the holiday order, the decimals at their columns' scale,
+and the message each refusal carries. A fixture whose request this replay does not route fails
+loudly rather than passing quietly, and a test asserts that every `period-*.json`, `holiday-*.json`,
+`profile-*.json` and `rates-*.json` file is in its case table — a fixture nobody replays is not an
+oracle.
 
 Every fixture now seeds through the operations the app answers: the profile through `profile:create`
-(the capture truncates the table and does the same), each period through `onCallPeriods:create`. That
-is why "this matches Java" covers the profile a later calculation reads, not only the body in front of
-the assertion — #494's earnings fixtures will enter through it.
+(the capture truncates the table and does the same), each period through `onCallPeriods:create`, and
+each period's holidays through `onCallPeriods:replaceHolidays` (the capture's
+`PUT …/{id}/holidays`). That is why "this matches Java" covers the holidays a later calculation
+reads, not only the body in front of the assertion — #494's earnings fixtures will enter through it,
+and `holiday-list-keeps-the-stored-set` is the December week those fixtures price.
 
 One bridge is explicit. Java serialised each `BigDecimal` at whatever scale it held: the column's on a
 read (`12.50`), the request's own on a create or update (`15.5`, `0.071`), because those use cases
@@ -355,7 +362,8 @@ all.
   fails the moment it and `operations` disagree.
 - **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
   `update`, `delete` — the five on-call period operations (#491): `onCallPeriods:list`, `get`,
-  `create`, `update`, `delete`, and the compensation-rate table's four (#490):
+  `create`, `update`, `delete`, the period's holiday read and replace (#492):
+  `onCallPeriods:getHolidays`, `replaceHolidays`, and the compensation-rate table's four (#490):
   `compensationRates:list`, `create`, `update`, `delete`. The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
@@ -365,6 +373,15 @@ all.
   `delete` answers with no data, the way the Java endpoint answered 204, and the period `update` runs
   its save and the holiday prune in one transaction — what Java's `@Transactional` bought — so a
   failure between them leaves neither.
+- **The holidays.** `onCallPeriods:getHolidays` answers the stored set in date order;
+  `replaceHolidays` replaces it whole, in one transaction (`store.holidays.replaceForPeriod`), so a
+  failed write leaves the previous set intact, and answers the submitted set in the request's own
+  order — what Java's `saveAll` echoed. An empty array is a value: it clears the holidays. Two
+  refusals the Java API did not have carry the offending row's path so a form can mark it: a date
+  outside the period is `HOLIDAY_DATE_OUT_OF_PERIOD` with `holidays.<n>.date`, and a repeated date is
+  `HOLIDAY_ALREADY_REGISTERED` — the Java exception for it, which the unique column used to turn into
+  a 500 — at the row that repeats the date. The period's dates are inclusive at both ends, as the
+  prune on `update` is.
 - **The rate table.** `compensationRates:create` is always an `OVERTIME_ALLOWANCE` slot, as the Java
   use case hardcoded it; the duplicate lookup compares times as values, so `'18:00'` collides with
   the stored `'18:00:00'`, and the table's unique index is the same rule as a backstop rather than an

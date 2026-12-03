@@ -80,9 +80,10 @@ export function readFixture(name: string): GoldenFixture {
  * create operation so its id is 1, 2, 3… — and replays the fixture's one request through the real
  * registry: store, use cases, both schemas and the `Result` envelope.
  *
- * Holidays and incidents are written straight through the repositories, because #492 and #493 are
- * what give them operations of their own — and a period response carries holidays as stored and
- * never an incident.
+ * Holidays go through `onCallPeriods:replaceHolidays`, which is what the capture's `PUT …/holidays`
+ * does; incidents are still written straight through the repository, because #493 is what gives
+ * them operations of their own — and a period response carries holidays as stored and never an
+ * incident.
  *
  * The compensation-rate table is the fifth table the migrations seed and no fixture seeds: a rate
  * fixture starts from the same 75 rows the Java build's Flyway seed left, and the mutations it asks
@@ -112,8 +113,17 @@ export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promi
         throw new Error(`${fixture.name} could not seed period ${periodId}: ${created.error.message}`)
       }
 
-      for (const holiday of period.holidays ?? []) {
-        store.holidays.create({ onCallPeriodId: periodId, ...holiday })
+      if ((period.holidays ?? []).length > 0) {
+        const replaced = await registrar.invoke('onCallPeriods:replaceHolidays', {
+          id: periodId,
+          holidays: period.holidays
+        })
+
+        if (!replaced.ok) {
+          throw new Error(
+            `${fixture.name} could not seed period ${periodId}'s holidays: ${replaced.error.message}`
+          )
+        }
       }
 
       for (const incident of period.incidents ?? []) {
@@ -199,6 +209,7 @@ function request(fixture: GoldenFixture): [string, unknown] {
   const profile = url.pathname === '/api/v1/profile'
   const periods = url.pathname === '/api/v1/oncall-periods'
   const onePeriod = /^\/api\/v1\/oncall-periods\/(\d+)$/.exec(url.pathname)
+  const periodHolidays = /^\/api\/v1\/oncall-periods\/(\d+)\/holidays$/.exec(url.pathname)
   const rates = url.pathname === '/api/v1/compensation-rates'
   const oneRate = /^\/api\/v1\/compensation-rates\/(\d+)$/.exec(url.pathname)
   const query = (name: string): number | undefined => {
@@ -234,6 +245,17 @@ function request(fixture: GoldenFixture): [string, unknown] {
 
   if (fixture.request.method === 'GET' && onePeriod !== null) {
     return ['onCallPeriods:get', { id: Number(onePeriod[1]) }]
+  }
+
+  if (fixture.request.method === 'GET' && periodHolidays !== null) {
+    return ['onCallPeriods:getHolidays', { id: Number(periodHolidays[1]) }]
+  }
+
+  if (fixture.request.method === 'PUT' && periodHolidays !== null) {
+    return [
+      'onCallPeriods:replaceHolidays',
+      { id: Number(periodHolidays[1]), holidays: fixture.request.body }
+    ]
   }
 
   if (fixture.request.method === 'POST' && periods) {

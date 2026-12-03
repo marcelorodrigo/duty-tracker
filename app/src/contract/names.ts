@@ -15,6 +15,8 @@ export const operationNames = [
   'onCallPeriods:create',
   'onCallPeriods:update',
   'onCallPeriods:delete',
+  'onCallPeriods:getHolidays',
+  'onCallPeriods:replaceHolidays',
   'compensationRates:list',
   'compensationRates:create',
   'compensationRates:update',
