@@ -73,6 +73,10 @@ jobs:
         working-directory: frontend
         run: pnpm test:coverage
 
+      - name: Build Sonar test execution report
+        working-directory: frontend
+        run: pnpm sonar:report
+
       - name: Detect frontend source changes
         id: changes
         env:

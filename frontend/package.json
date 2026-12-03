@@ -12,6 +12,7 @@
     "test": "vitest",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
+    "sonar:report": "node scripts/sonar-test-execution.mjs",
     "test:unit": "vitest --project unit",
     "test:nuxt": "vitest --project nuxt",
     "prepare": "sh scripts/install-hooks.sh"

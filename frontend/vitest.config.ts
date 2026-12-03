@@ -4,10 +4,11 @@ import { defineVitestProject } from '@nuxt/test-utils/config'
 
 export default defineConfig({
   test: {
-    // The JUnit XML is what SonarCloud reads to attribute coverage to individual tests
-    // (`sonar.javascript.junit.reportsPaths`); one file collects both projects' results.
-    reporters: ['default', 'junit'],
-    outputFile: { junit: './coverage/junit.xml' },
+    // `json` feeds scripts/sonar-test-execution.mjs, which converts it to the generic test
+    // execution report SonarQube reads via `sonar.testExecutionReportPaths`. SonarJS has no JUnit
+    // support, so a JUnit reporter would be silently ignored.
+    reporters: ['default', 'json'],
+    outputFile: { json: './coverage/test-results.json' },
     projects: [
       {
         resolve: {
