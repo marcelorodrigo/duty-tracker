@@ -35,7 +35,9 @@ run `pnpm test` alone for a fast pass.
   Node core module. `pnpm arch` fails on a violation and `test/main/architecture.test.ts` proves each
   rule bites.
 - Every stored value is `TEXT`: exact decimals at their stored scale, `HH:MM:SS`, `YYYY-MM-DD`,
-  Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`.
+  Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`. A row imported from the
+  legacy export keeps its sub-minute part (`YYYY-MM-DDTHH:MM:SS.ffffff`), because the export writes
+  what the Docker version stored and a re-export has to reproduce it.
 - `src/main/domain/` is the I/O-free core (money, clock, temporal values, errors). Only
   `domain/clock.ts` reads the clock; ESLint fails `new Date()` and `Date.now()` anywhere else in
   `src/`.
@@ -71,6 +73,8 @@ The store tests under `test/main/store/` open a real `.db` file in a temporary d
 
 `test/main/golden/` is the one suite that reads outside `app/`: it replays the committed parity
 fixtures from `../../fixtures/golden/` through the real store, use cases and operations, so the
-port's answer is compared with the one the Java build produced. The read is legitimate because the
-fixtures outlive the Java tree (`CODING_STANDARDS.md`, "What a sub-project may read from outside
-itself"), and `app-ci.yml` is path-filtered on `fixtures/**` so a fixture change runs this suite.
+port's answer is compared with the one the Java build produced, and
+`legacy-export.test.ts` imports `../../fixtures/legacy-export/java-1.0.0.json` and re-exports it for
+a byte comparison. The read is legitimate because the fixtures outlive the Java tree
+(`CODING_STANDARDS.md`, "What a sub-project may read from outside itself"), and `app-ci.yml` is
+path-filtered on `fixtures/**` so a fixture change runs this suite.

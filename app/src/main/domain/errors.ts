@@ -181,6 +181,43 @@ export class CalendarFeedParseError extends AppError {
 }
 
 /**
+ * The legacy export document is refused: not JSON, not this envelope, or its tables do not fit
+ * together. Nothing is written, so the message says what to do — export it again, unedited — and
+ * `details` points at the rows that did not hold.
+ */
+export class InvalidLegacyExportError extends AppError {
+  constructor(message: string, details?: readonly FieldIssue[], cause?: unknown) {
+    super('IMPORT_INVALID_DOCUMENT', message, { details, cause })
+  }
+}
+
+/**
+ * `formatVersion` is not the one this build reads. The envelope is versioned so a file from a newer
+ * app is refused by name rather than half-read: the fix is a newer app, or a fresh export.
+ */
+export class UnknownLegacyExportFormatVersionError extends AppError {
+  constructor(version: unknown) {
+    super(
+      'IMPORT_UNKNOWN_FORMAT_VERSION',
+      `This file was written with export format version ${String(version)}, and this app reads version 1. Update the app; if it is current, export the file again from java-1.0.0.`
+    )
+  }
+}
+
+/**
+ * The store holds more than the migrations' seed. The import preserves ids, so it cannot merge two
+ * histories; replacing what is there would destroy data the user did not offer to remove.
+ */
+export class LegacyImportStoreNotEmptyError extends AppError {
+  constructor() {
+    super(
+      'IMPORT_STORE_NOT_EMPTY',
+      'This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.'
+    )
+  }
+}
+
+/**
  * The one addition the port makes to a Java validation failure: the input a form has to point at.
  * The Java problem detail carried only `detail`, so it could not say which field it meant; the
  * message stays Java's, which is what a golden fixture compares. A failure that is not about one

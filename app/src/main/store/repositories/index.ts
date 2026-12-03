@@ -1,4 +1,5 @@
 import type { Database } from '../database'
+import { createStateRepository, type StateRepository } from '../state'
 import {
   createCompensationRateRepository,
   type CompensationRateRepository
@@ -14,6 +15,8 @@ export interface Repositories {
   readonly periods: OnCallPeriodRepository
   readonly holidays: HolidayRepository
   readonly incidents: IncidentRepository
+  /** The whole state as one value, for the legacy export and its import (#498). */
+  readonly state: StateRepository
 }
 
 export function createRepositories(database: Database): Repositories {
@@ -22,7 +25,8 @@ export function createRepositories(database: Database): Repositories {
     rates: createCompensationRateRepository(database),
     periods: createOnCallPeriodRepository(database),
     holidays: createHolidayRepository(database),
-    incidents: createIncidentRepository(database)
+    incidents: createIncidentRepository(database),
+    state: createStateRepository(database)
   }
 }
 
@@ -31,3 +35,4 @@ export type { EngineerProfileRepository } from './engineer-profile'
 export type { HolidayRepository } from './holiday'
 export type { IncidentRepository } from './incident'
 export type { OnCallPeriodRepository } from './on-call-period'
+export type { StateRepository, StoreState } from '../state'

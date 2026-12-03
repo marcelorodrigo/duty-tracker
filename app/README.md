@@ -7,9 +7,10 @@ only through named, validated operations. The domain core — money, clock, temp
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
 #490, the incident's five with #493, the standby day entries and earnings with #494, the incident
-overtime operation with #495, the MyHR period report with #496 and the calendar-feed preview with
-#497; the import (#498) follows. The error set is Java's, plus the one holiday refusal #492 adds
-(`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics (#475, #476) and the decision record (#473).
+overtime operation with #495, the MyHR period report with #496, the calendar-feed preview with #497
+and the legacy export's import and export with #498. The error set is Java's, plus the one holiday
+refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the
+epics (#475, #476) and the decision record (#473).
 
 ## Commands
 
@@ -178,7 +179,18 @@ answers `CALENDAR_FEED_FETCH` rather than an empty list.
 await evaluate(`location.hash = '#/debug/calendar-feed'`)
 ```
 
-Once all five readers print what is described above, stop the window this recipe launched and delete
+The legacy export has one too, `#/debug/migration` (#498): a file input reads the export's text, the
+import button sends it over the bridge, and the page shows the counts, the holidays for review and
+the document the store writes back. Choose `fixtures/legacy-export/java-1.0.0.json`, then compare
+the exported textarea with the original file. The import only writes into a store that holds nothing
+but the seed, so a launch that has already imported something answers `IMPORT_STORE_NOT_EMPTY` — the
+rule working, not a bug.
+
+```js
+await evaluate(`location.hash = '#/debug/migration'`)
+```
+
+Once every reader prints what is described above, stop the window this recipe launched and delete
 its profile:
 
 ```bash
@@ -205,6 +217,7 @@ src/
 │   ├── earnings.ts         # day entries, standby lines, incident lines and the grand total
 │   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
 │   ├── calendar-feed.ts    # the preview: one event schema and the two lists it answers
+│   ├── legacy-export.ts    # the export document: envelope, five table schemas, the import result
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -220,7 +233,8 @@ src/
 │   │   │                   #   earnings (#494), then the report (#496)
 │   │   ├── compensation-rate/ # the four rate operations (#490): list, create, update, delete
 │   │   ├── incident/       # the five incident operations (#493): log, list, get, update, delete
-│   │   └── calendar-feed/  # the preview (#497): the profile's URL, fetched, parsed and split
+│   │   ├── calendar-feed/  # the preview (#497): the profile's URL, fetched, parsed and split
+│   │   └── legacy-export/  # the document (#498): written from the whole state, read back whole
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
@@ -240,6 +254,7 @@ src/
 │   │   ├── overtime.ts         # the overtime segments, their allowance slots and the midnight split
 │   │   ├── grouped-overtime.ts # the MyHR grouping: one line per date, option and percentage
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
+│   │   ├── legacy-export.ts    # the document's rules: version, ids, references, the review list
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
 │   ├── gateway/            # the adapters that leave the process
 │   │   └── calendar-feed.ts # the ICS fetch: status codes, no redirect, 1 MB cap, 5 s connect / 10 s read
@@ -259,6 +274,7 @@ src/
 │       ├── migrations.ts   # user_version runner + the list of migrations
 │       ├── backup.ts       # copies the .db (after a WAL checkpoint) before migrating
 │       ├── migrations/     # 001-schema.sql, 002-seed.sql
+│       ├── state.ts        # the whole state in id order, the seed comparison, one-transaction replace
 │       └── repositories/   # one per table in records.ts: profile, rates, periods, holidays, incidents
 ├── preload/
 │   ├── index.ts            # contextBridge: exactly the declared operations, nothing else
@@ -267,7 +283,8 @@ src/
     ├── index.html
     └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489),
                                                                   #   debug/rates (#490), debug/incidents (#493),
-                                                                  #   debug/earnings (#494), debug/calendar-feed (#497)
+                                                                  #   debug/earnings (#494), debug/calendar-feed (#497),
+                                                                  #   debug/migration (#498)
 ```
 
 ## The domain core
@@ -414,6 +431,50 @@ The parser's tests are the Java `Ical4jCalendarFeedParserTest` cases, with the c
 `test/fixtures/calendar-feed/` instead of inline strings: the feed is the input, and a `.ics` file is
 what a reader can compare against a real one.
 
+### The legacy export
+
+`migration:export` and `migration:import` (#498) are the two halves of the document the final Java
+release emits (`GET /api/v1/export`, captured in `fixtures/legacy-export/java-1.0.0.json`). The
+format is frozen: money and percentages are strings at their stored scale, times are `HH:mm`, and
+timestamps are Europe/Amsterdam wall clock at the precision the row held — the minute, or ISO with
+seconds and a fraction (`2026-12-01T15:36:37.527185`). Ids travel with the rows, so a holiday and an
+incident still name their period after the trip.
+
+- **The document.** `contract/legacy-export.ts` is the envelope's one description: `formatVersion` is
+  `1`, `exportedAt` is minute precision, the profile may be `null` (an export from an app with no
+  data), and the five tables sit in the order `ExportDataResponse` serialised them. Everything is
+  parsed against it, so a hand-edited value fails with `IMPORT_INVALID_DOCUMENT` and the field path.
+- **Export.** `exportLegacyExport` reads the whole state in one store transaction
+  (`store.state.read()`), sorts each table by id — the order Java's `findAll` emitted and the
+  committed fixture records — and serialises it with `JSON.stringify`, so the bytes are exactly the
+  fixture's: no whitespace, no trailing newline. `exportedAt` is the injected clock's minute, which
+  is why two exports in one minute are identical. Times leave as `HH:mm` and timestamps in the
+  export's two forms, the rules `ExportResponseMapper` applied.
+- **Validation.** The file is parsed and every table is checked before the store is touched: ids are
+  unique per table, every holiday and incident names a period in the same document, one holiday per
+  period and date (the column was unique), one rate per slot compared by value (`'00:00'` and
+  `'00:00:00'` are one slot), and a rate slot is a whole minute (the rate screen cannot show one
+  with seconds). The refusals carry the offending rows in `details`.
+- **The store rule.** An import writes only into a store that holds nothing but the migrations' seed:
+  `store.state.holdsOnlySeed()` compares the five tables with an in-memory database migrated by the
+  same files, so an edited seed row is user data too. Anything else answers `IMPORT_STORE_NOT_EMPTY`,
+  because the import preserves ids and two histories cannot be merged.
+- **The write.** `store.state.replaceAll` empties the five tables and inserts the document's rows in
+  one transaction (`incidents`, `holidays`, `periods`, then `compensation_rate`, `engineer_profile`),
+  ids included. A failure anywhere — the unique holiday date, the unique slot, a foreign key — rolls
+  the whole thing back, which `state.test.ts` proves with a deliberately repeated holiday.
+- **What is not re-validated.** Rows the Docker version stored are history, not input: a holiday
+  outside its period, a short period, an incident whose window leaves its period all arrive as they
+  were. The import is not the holidays endpoint and does not apply its new rules retroactively.
+- **What changed in the text.** An import normalises the export's `HH:mm` to the columns'
+  `HH:MM:SS` and the working-day array back to the alphabetical CSV; timestamps keep their
+  sub-minute part. Exporting the fixture after importing it therefore reproduces it byte for byte,
+  which `test/main/golden/legacy-export.test.ts` asserts against the file itself.
+- **The review list.** The import result carries the counts per table and the stored holidays the
+  removed suggester should not have proposed under this CAO: Good Friday (computed from Easter
+  Sunday) and Liberation Day in a year that is not a multiple of five. The rows are imported anyway;
+  the list is what the first-run screen (#504) shows so the user can decide.
+
 ### The parity probe
 
 `pnpm parity` runs `scripts/parity/RoundingProbe.java` under the local JDK, compares every
@@ -495,7 +556,10 @@ all.
   compensation-rate table's four (#490): `compensationRates:list`, `create`, `update`, `delete`, and
   the incident's five (#493): `incidents:log`, `list`, `get`, `update`, `delete`, plus its overtime
   calculation (#495): `incidents:calculate`, and the calendar feed's preview (#497):
-  `calendarFeed:preview`. The profile's rules are above; its days
+  `calendarFeed:preview`, and the legacy export's two (#498): `migration:export` (the document as text)
+and `migration:import` (the same text, validated whole and written in one transaction), whose three
+refusals are `IMPORT_UNKNOWN_FORMAT_VERSION`, `IMPORT_STORE_NOT_EMPTY` and `IMPORT_INVALID_DOCUMENT`.
+The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
   `-field`, `field,asc|desc` or several joined with `;`. The period list appends `id ASC` as its
@@ -668,6 +732,12 @@ The store tests open a real `.db` file in a temporary directory (`test/main/stor
 because WAL, the pre-migration backup and "does it survive a reopen" do not exist in `:memory:`.
 They cover the pragmas, the cascade, the CHECK constraints, the NULL-folding unique index, the seed,
 the single-transaction runner, the backup copy, the refusal of a newer file, and each repository.
+
+The store tests also cover the whole-state repository: the five tables in id order, the seed
+comparison behind the import's empty-store rule, and the one transaction that a failing write rolls
+back. The legacy export's suite reads `fixtures/legacy-export/` (the one fixture directory outside
+`fixtures/golden/` that outlives the Java tree) and imports the tagged release's document into a real
+store, then exports it again for the byte comparison.
 
 The domain tests (`test/main/domain/`) need no store and no window: they pin the `BigDecimal`
 behaviours (`test/main/domain/money.test.ts`), the `double`-then-decimal standby path and its DST

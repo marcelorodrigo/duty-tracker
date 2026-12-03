@@ -14,6 +14,8 @@ import { getIncident } from '../usecase/incident/get'
 import { listIncidents } from '../usecase/incident/list'
 import { logIncident } from '../usecase/incident/log'
 import { updateIncident } from '../usecase/incident/update'
+import { exportLegacyExport } from '../usecase/legacy-export/export'
+import { importLegacyExport } from '../usecase/legacy-export/import'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { calculateDayEntries } from '../usecase/on-call-period/day-entries'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
@@ -100,6 +102,10 @@ export function createHandlers(
     'compensationRates:delete': deleteCompensationRate(store.rates),
     // The feed is fetched in the main process and parsed by the ported parser; the profile's URL is
     // the only input, as the Java endpoint had no body.
-    'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed)
+    'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed),
+    // The legacy export document: written from the whole state, and read back all-or-nothing. The
+    // export reads the clock for `exportedAt`; the import writes in one transaction inside the store.
+    'migration:export': exportLegacyExport(store.state, clock),
+    'migration:import': importLegacyExport(store.state)
   }
 }

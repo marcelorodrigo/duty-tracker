@@ -4,6 +4,9 @@ Real export documents produced by the final Java/Docker release (`java-1.0.0`, i
 tag). They are the input the desktop app's importer is built and tested against, and
 [`LegacyExportFixtureTest`](../../backend/src/test/java/com/github/marcelorodrigo/dutytracker/usecase/exportdata/LegacyExportFixtureTest.java)
 keeps this application honest about still emitting the shape they describe.
+[`legacy-export.test.ts`](../../app/test/main/golden/legacy-export.test.ts)
+imports `java-1.0.0.json` into a real store and exports it again, asserting the two documents are
+byte-identical — the acceptance side of the milestone-1 definition of done.
 
 | File | Contents |
 |---|---|

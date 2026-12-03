@@ -19,6 +19,11 @@ import {
   onCallPeriodListSchema,
   onCallPeriodSchema
 } from './on-call-period'
+import {
+  legacyExportDocumentSchema,
+  legacyImportInputSchema,
+  legacyImportResultSchema
+} from './legacy-export'
 import { overtimeEntriesSchema } from './overtime'
 import { pageQuerySchema } from './pagination'
 import { onCallPeriodReportSchema } from './report'
@@ -150,6 +155,16 @@ export const operations = {
   'calendarFeed:preview': {
     input: z.void(),
     output: calendarFeedPreviewSchema
+  },
+  // `GET /api/v1/export`: the whole state in the legacy export's wire format, as text.
+  'migration:export': {
+    input: z.void(),
+    output: legacyExportDocumentSchema
+  },
+  // The Java app's missing half: the same document read back, all-or-nothing (#498).
+  'migration:import': {
+    input: legacyImportInputSchema,
+    output: legacyImportResultSchema
   }
 } as const
 
