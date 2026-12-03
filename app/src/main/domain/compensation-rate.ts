@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js'
 import type { OvertimeDayType, RateCategory } from '../../contract/compensation-rate'
 import {
   DuplicateCompensationRateError,
@@ -41,6 +42,9 @@ export interface ValidatedRateInput {
   readonly percentage: string
 }
 
+/** The largest value `NUMERIC(10,4)` holds: ten digits, four of them after the point. */
+const MAX_RATE_PERCENTAGE = new Decimal(1_000_000)
+
 /** `CreateCompensationRateValidator`, first rule first. */
 export function validateRateInput(input: RateInput): ValidatedRateInput {
   if (input.overtimeDayType === undefined || input.overtimeDayType === null) {
@@ -81,12 +85,25 @@ export function validateRatePercentage(text: string): string {
   return ratePercentage(text)
 }
 
-/** `setScale(4, HALF_UP)`, which is what the column did to a percentage written to it. */
+/**
+ * `setScale(4, HALF_UP)`, which is what the column did to a percentage written to it, and the range
+ * `NUMERIC(10,4)` holds: six integer digits, so anything below one million.
+ *
+ * Postgres refused a value wider than the column and the API turned that into a 500. This table is
+ * TEXT, so the column's width has to be a rule here instead; the check runs on the rounded value,
+ * because `999999.99995` is the million it rounds to rather than the value it was sent as.
+ */
 export function ratePercentage(text: string): string {
-  return formatDecimal(
-    roundRatePercentage(fromStoredDecimal(text)),
-    RATE_PERCENTAGE_SCALE
-  )
+  const rounded = roundRatePercentage(fromStoredDecimal(text))
+
+  if (rounded.abs().greaterThanOrEqualTo(MAX_RATE_PERCENTAGE)) {
+    throw new InvalidCompensationRateError(
+      'percentage must be less than 1000000',
+      'percentage'
+    )
+  }
+
+  return formatDecimal(rounded, RATE_PERCENTAGE_SCALE)
 }
 
 /** A slot in the text the column holds: `'22:30'` becomes `'22:30:00'`. */

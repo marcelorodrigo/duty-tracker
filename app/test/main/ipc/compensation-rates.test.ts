@@ -146,6 +146,24 @@ describe('the compensationRates operations', () => {
       ).resolves.toMatchObject({ ok: true, data: { percentage: '62.3457' } })
     })
 
+    it('refuses a percentage the NUMERIC(10,4) column could not hold', async () => {
+      // A million is one digit too wide; the check runs on the rounded value, so 999999.99995 is
+      // refused as the 1000000.0000 it becomes.
+      const overWide = {
+        code: 'INVALID_COMPENSATION_RATE',
+        message: 'percentage must be less than 1000000',
+        details: [{ field: 'percentage', message: 'percentage must be less than 1000000' }]
+      }
+
+      await expect(
+        invoke('compensationRates:create', { ...NEW_RATE, percentage: '999999.99995' })
+      ).resolves.toEqual({ ok: false, error: overWide })
+
+      await expect(
+        invoke('compensationRates:update', { id: 4, label: 'x', percentage: '1000000.0000' })
+      ).resolves.toEqual({ ok: false, error: overWide })
+    })
+
     it('refuses a slot that repeats one already in the table, comparing times not text', async () => {
       // The seed's row is 18:00:00-19:00:00 and the payload says 18:00-19:00: one slot in Java's
       // LocalTime, two strings.

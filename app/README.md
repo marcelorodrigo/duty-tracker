@@ -270,7 +270,8 @@ bites). These pieces arrived with #488 and every use case sits on them.
   carried, the `LocalTime` comparison that makes `'18:00'` and `'18:00:00'` one slot, and the two
   spellings of a slot: `'HH:mm'` over the boundary, `'HH:MM:SS'` in the column. A percentage is
   written at `NUMERIC(10,4)` (`roundRatePercentage` in `money.ts`), one digit shorter than the
-  profile's standby percentages.
+  profile's standby percentages, and refused once rounding would reach a million — the width that
+  column cannot hold, which Postgres answered with a 500 and this table has to make a field rule.
 
 ### The profile's operations
 

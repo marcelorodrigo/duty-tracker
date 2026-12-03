@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../../../src/contract/result'
+import { InvalidCompensationRateError } from '../../../src/main/domain/errors'
 import {
   boundarySlot,
   duplicateRateError,
@@ -63,6 +64,20 @@ describe('the compensation-rate rules', () => {
     expect(ratePercentage('62.5')).toBe('62.5000')
     expect(ratePercentage('62.12345')).toBe('62.1235')
     expect(ratePercentage('0')).toBe('0.0000')
+  })
+
+  it('refuses a percentage the column could not hold, measured after rounding', () => {
+    // NUMERIC(10,4) holds ten digits, so 999999.9999 fits and a million does not. Postgres refused
+    // the wider value with a data exception the API answered as a 500; the rule is a field rule here.
+    expect(ratePercentage('999999.9999')).toBe('999999.9999')
+
+    const error = refusal(() => ratePercentage('999999.99995'))
+
+    expect(error.message).toBe('percentage must be less than 1000000')
+    expect(error.details).toEqual([
+      { field: 'percentage', message: 'percentage must be less than 1000000' }
+    ])
+    expect(() => ratePercentage('1000000')).toThrow(InvalidCompensationRateError)
   })
 
   it('refuses a negative percentage, the update validator’s one field rule', () => {

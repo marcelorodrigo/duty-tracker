@@ -3,9 +3,10 @@ import { onMounted, ref } from 'vue'
 import type {
   CompensationRate,
   CompensationRateInput,
+  CompensationRateList,
   OvertimeDayType
 } from '../../../contract/compensation-rate'
-import { api } from '../api'
+import { api, type Result } from '../api'
 
 /**
  * The temporary debug route #490 is demonstrated through (the epic's rule: a slice is provable until
@@ -39,18 +40,35 @@ function createInput(): CompensationRateInput {
   }
 }
 
-async function read(): Promise<void> {
-  const result = await api().compensationRates.list({
+/** The page the form asks for; both the read and the post-mutation refresh go through it. */
+function listPage(): Promise<Result<CompensationRateList>> {
+  return api().compensationRates.list({
     page: Number(page.value),
     size: Number(size.value),
     sort: sort.value.trim() === '' ? undefined : sort.value
   })
+}
+
+async function read(): Promise<void> {
+  const result = await listPage()
 
   if (result.ok) {
     rates.value = result.data.content
   }
 
   answer.value = JSON.stringify(result, null, 2)
+}
+
+/**
+ * Re-reads the page after a successful mutation, without touching `answer`: the mutation's own
+ * envelope stays on screen, and a refused mutation leaves the rows as they were.
+ */
+async function refresh(): Promise<void> {
+  const result = await listPage()
+
+  if (result.ok) {
+    rates.value = result.data.content
+  }
 }
 
 async function run(operation: 'create' | 'update' | 'delete'): Promise<void> {
@@ -67,6 +85,10 @@ async function run(operation: 'create' | 'update' | 'delete'): Promise<void> {
         : await bridge.compensationRates.delete({ id: Number(id.value) })
 
   answer.value = JSON.stringify(result, null, 2)
+
+  if (result.ok) {
+    await refresh()
+  }
 }
 
 onMounted(() => void read())

@@ -99,7 +99,7 @@ describe('RatesDebugPage', () => {
     await button(wrapper, 'Create')?.trigger('click')
     await flushPromises()
 
-    expect(calls.at(-1)).toEqual({
+    expect(calls.at(-2)).toEqual({
       channel: 'compensationRates:create',
       payload: {
         overtimeDayType: 'WEEKDAY',
@@ -114,7 +114,17 @@ describe('RatesDebugPage', () => {
     await button(wrapper, 'Delete')?.trigger('click')
     await flushPromises()
 
-    expect(calls.slice(-2)).toEqual([
+    expect(calls.filter(({ channel }) => channel !== 'compensationRates:list')).toEqual([
+      {
+        channel: 'compensationRates:create',
+        payload: {
+          overtimeDayType: 'WEEKDAY',
+          label: 'Edited slot',
+          timeFrom: '22:30',
+          timeTo: '22:45',
+          percentage: '62.5000'
+        }
+      },
       {
         channel: 'compensationRates:update',
         payload: { id: 4, label: 'Edited slot', percentage: '62.5000' }
@@ -122,9 +132,44 @@ describe('RatesDebugPage', () => {
       { channel: 'compensationRates:delete', payload: { id: 4 } }
     ])
 
-    // The delete answers `{ ok: true, data: undefined }`, which is the envelope without a rate: a
-    // page that showed the deleted row would be showing what the boundary refuses.
+    // Each successful mutation re-reads the page, and the envelope on screen stays that mutation's:
+    // the refresh does not replace the answer with a list envelope.
+    expect(calls.filter(({ channel }) => channel === 'compensationRates:list')).toHaveLength(4)
     expect(JSON.parse(wrapper.get('[data-test="answer"]').text())).toEqual({ ok: true })
+  })
+
+  it('keeps the table and shows the refusal when a mutation is refused', async () => {
+    const calls: Call[] = []
+
+    installOperationsBridge(async (channel, payload) => {
+      calls.push({ channel, payload })
+
+      return channel === 'compensationRates:list'
+        ? { ok: true, data: PAGE }
+        : {
+            ok: false,
+            error: {
+              code: 'PROTECTED_COMPENSATION_RATE',
+              message: 'Compensation rate 1 is protected and cannot be deleted'
+            }
+          }
+    })
+
+    const wrapper = mount(RatesDebugPage, { global: { plugins: [ui] } })
+
+    await flushPromises()
+    await wrapper.get('#rate-id').setValue('1')
+    await button(wrapper, 'Delete')?.trigger('click')
+    await flushPromises()
+
+    // A refused mutation is not followed by a refresh: the rows the screen shows are still the ones
+    // the last successful read answered.
+    expect(calls.map(({ channel }) => channel)).toEqual([
+      'compensationRates:list',
+      'compensationRates:delete'
+    ])
+    expect(wrapper.find('[data-test="rate-1"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="answer"]').text()).toContain('PROTECTED_COMPENSATION_RATE')
   })
 
   it('shows the envelope a refusal carries instead of an empty answer', async () => {
