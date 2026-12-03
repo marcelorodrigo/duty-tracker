@@ -39,7 +39,11 @@ describe('the earnings golden fixtures', () => {
   const fixtures = fixtureNames('earnings-')
 
   it('has a fixture for every earnings rule the oracle describes', () => {
-    expect(fixtures).toEqual(['earnings-standby-plus-overtime', 'earnings-sunday-only-period'])
+    expect(fixtures).toEqual([
+      'earnings-rounds-each-entry-before-summing',
+      'earnings-standby-plus-overtime',
+      'earnings-sunday-only-period'
+    ])
   })
 
   for (const fixture of fixtures) {

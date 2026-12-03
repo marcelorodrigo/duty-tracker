@@ -91,6 +91,11 @@ recomputed from this directory alone after the Java tree is gone:
 The allowance is one row per hour, and an overtime block is split per row: a 21:00–23:30 Saturday
 incident yields 50% for 21:00–22:00 and 75% for the two hours after, each rounded up on its own.
 
+The two earnings arithmetic steps are worth stating, because the rounding order is what a fixture
+proves: a standby line is `hours × hourlyRate × 160 × percentage ÷ 100` rounded once at scale 2, and
+an incident line is the `100%` base hours plus every allowance row's hours, each of those entries
+divided at scale 2 with `HALF_UP` before they are added into the subtotal.
+
 The rate fixtures read this table through the API and may write it; the harness restores the seed —
 rows and id sequence — after every fixture, so a create, an edit or a delete cannot leak into the
 next one.
@@ -121,6 +126,7 @@ next one.
 | `report-empty-period` | A period with no incidents and no holidays is a report, not an error: no overtime lines, zero incidents, the standby lines of its dates |
 | `earnings-standby-plus-overtime` | Money: standby priced with the 160-hour factor, incident base and allowance, grand total |
 | `earnings-sunday-only-period` | A Sunday-only period: one Sunday/Holiday standby line, no incidents |
+| `earnings-rounds-each-entry-before-summing` | Rounding happens per entry before the sum: a `10.01` rate answers `32.54` and `74.43`, where summing first and rounding once answers `32.53` and `74.42` |
 | `period-list-default-page` | The default list page: `startDateTime DESC`, the id tie-breaker, and only the page's holidays attached |
 | `period-list-second-page-sorted-by-end-date` | An explicit `sort=endDateTime,asc` on page 1, so the page offset and the direction both have to be read |
 | `period-detail-with-holidays` | The detail body: holidays in date order, `createdAt`, and no incidents |
