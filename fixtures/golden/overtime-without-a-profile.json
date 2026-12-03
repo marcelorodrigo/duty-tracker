@@ -1,0 +1,52 @@
+{
+  "description": "With no profile at all, the calculation still prices overtime against Java's default 09:00-17:00 Monday-Friday week: a Monday 04:00-05:00 incident is outside it and earns the weekday 50% slot.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 50.0000,
+          "date": "2025-12-01",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-02T00:00",
+        "holidays": [],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-01T05:00",
+            "name": "INC-1981 Users cannot order picanha",
+            "startDateTime": "2025-12-01T04:00"
+          }
+        ],
+        "startDateTime": "2025-12-01T00:00"
+      }
+    ],
+    "profile": null
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}

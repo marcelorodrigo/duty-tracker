@@ -350,6 +350,75 @@ describe('the incidents operations', () => {
     })
   })
 
+  describe('calculate', () => {
+    it('answers the contract’s overtime entries through the envelope', async () => {
+      await invoke('onCallPeriods:create', PERIOD)
+      await log({
+        name: 'INC-1981 Users cannot order picanha',
+        startDateTime: '2025-12-02T03:00',
+        endDateTime: '2025-12-02T04:00'
+      })
+
+      await expect(invoke('incidents:calculate', { id: 1 })).resolves.toEqual({
+        ok: true,
+        data: {
+          incidentId: 1,
+          entries: [
+            {
+              incidentId: 1,
+              overtimeHours: '1.0000',
+              allowanceHours: null,
+              allowancePercentage: null,
+              date: '2025-12-02',
+              timeFrom: '03:00:00',
+              timeTo: '04:00:00',
+              isAllowanceEntry: false
+            },
+            {
+              incidentId: 1,
+              overtimeHours: null,
+              allowanceHours: '1.0000',
+              allowancePercentage: '50.0000',
+              date: '2025-12-02',
+              timeFrom: '03:00:00',
+              timeTo: '04:00:00',
+              isAllowanceEntry: true
+            }
+          ]
+        }
+      })
+    })
+
+    it('refuses an incident entirely inside working hours', async () => {
+      await invoke('onCallPeriods:create', PERIOD)
+      await log({
+        name: 'INC-1981 Users cannot order picanha',
+        startDateTime: '2025-12-02T10:00',
+        endDateTime: '2025-12-02T11:30'
+      })
+
+      await expect(invoke('incidents:calculate', { id: 1 })).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'INCIDENT_DURING_WORKING_HOURS',
+          message: 'All hours fall within working hours'
+        }
+      })
+    })
+
+    it('reports a missing incident, and refuses a non-positive id at the validator', async () => {
+      await expect(invoke('incidents:calculate', { id: 99 })).resolves.toEqual({
+        ok: false,
+        error: { code: 'INCIDENT_MISSING', message: 'Incident not found: 99' }
+      })
+
+      await expect(invoke('incidents:calculate', { id: 0 })).resolves.toEqual({
+        ok: false,
+        error: { code: 'INVALID_INCIDENT', message: 'Incident id must be a positive number' }
+      })
+    })
+  })
+
   describe('delete', () => {
     it('removes the incident and answers nothing', async () => {
       await invoke('onCallPeriods:create', PERIOD)

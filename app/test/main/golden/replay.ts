@@ -221,6 +221,7 @@ function request(fixture: GoldenFixture): [string, unknown] {
   const oneRate = /^\/api\/v1\/compensation-rates\/(\d+)$/.exec(url.pathname)
   const incidents = url.pathname === '/api/v1/incidents'
   const oneIncident = /^\/api\/v1\/incidents\/(\d+)$/.exec(url.pathname)
+  const incidentCalculation = /^\/api\/v1\/incidents\/(\d+)\/calculate$/.exec(url.pathname)
   const query = (name: string): number | undefined => {
     const value = url.searchParams.get(name)
 
@@ -281,6 +282,10 @@ function request(fixture: GoldenFixture): [string, unknown] {
 
   if (fixture.request.method === 'POST' && periods) {
     return ['onCallPeriods:create', fixture.request.body]
+  }
+
+  if (fixture.request.method === 'POST' && incidentCalculation !== null) {
+    return ['incidents:calculate', { id: Number(incidentCalculation[1]) }]
   }
 
   if (fixture.request.method === 'GET' && rates) {

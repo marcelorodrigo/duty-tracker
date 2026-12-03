@@ -18,6 +18,7 @@ import {
   onCallPeriodListSchema,
   onCallPeriodSchema
 } from './on-call-period'
+import { overtimeEntriesSchema } from './overtime'
 import { pageQuerySchema } from './pagination'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { wallClockTimestamp } from './values'
@@ -106,6 +107,11 @@ export const operations = {
   'incidents:get': {
     input: z.object({ id: z.int() }),
     output: incidentSchema
+  },
+  // `POST …/incidents/{id}/calculate`: the incident's overtime segments and their allowance lines.
+  'incidents:calculate': {
+    input: z.object({ id: z.int() }),
+    output: overtimeEntriesSchema
   },
   'incidents:update': {
     input: incidentEditSchema,

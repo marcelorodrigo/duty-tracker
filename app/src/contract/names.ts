@@ -22,6 +22,7 @@ export const operationNames = [
   'incidents:log',
   'incidents:list',
   'incidents:get',
+  'incidents:calculate',
   'incidents:update',
   'incidents:delete',
   'compensationRates:list',
