@@ -59,13 +59,23 @@ export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
     }
   }
 
-  return Array.from(slots.entries())
-    .sort(([a], [b]) => timeToMinutes(a) - timeToMinutes(b))
-    .map(([timeFrom, entry]) => ({
+  const rows: PivotRow[] = []
+
+  for (const [timeFrom, entry] of slots) {
+    // A slot with a missing day-type cell is not a table row: the settings table has nowhere to put
+    // an empty cell, and the row's three percentages are what the columns edit.
+    if (entry.WEEKDAY === undefined || entry.SATURDAY === undefined || entry.SUNDAY_HOLIDAY === undefined) {
+      continue
+    }
+
+    rows.push({
       slot: `${timeFrom}–${entry.timeTo}`,
       timeFrom,
-      weekday: entry.WEEKDAY!,
-      saturday: entry.SATURDAY!,
-      sundayHoliday: entry.SUNDAY_HOLIDAY!
-    }))
+      weekday: entry.WEEKDAY,
+      saturday: entry.SATURDAY,
+      sundayHoliday: entry.SUNDAY_HOLIDAY
+    })
+  }
+
+  return rows.sort((a, b) => timeToMinutes(a.timeFrom) - timeToMinutes(b.timeFrom))
 }

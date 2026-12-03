@@ -25,6 +25,10 @@ export const useUpdateCompensationRate = defineMutation(() => {
 
   return useMutation({
     onMutate: (vars: UpdateCompensationRateVars) => {
+      // A read already on its way could answer after this edit and overwrite it; stop it first, so
+      // the snapshot below is the value this write is responsible for restoring.
+      queryCache.cancelQueries({ key, exact: true })
+
       const previous = queryCache.getQueryData<CompensationRateList>(key)
 
       if (previous) {

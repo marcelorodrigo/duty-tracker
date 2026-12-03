@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
-import { appRoutes } from '~/router'
+import { appRoutes, createAppRouter, routes } from '~/router'
 import { appPlugins } from './support/app'
 import { installBridge, SEEDED_PROFILE } from './support/bridge'
 
@@ -46,6 +46,13 @@ afterEach(() => {
 })
 
 describe('router', () => {
+  it('builds the same twelve routes for the window and the tests', () => {
+    const router = createAppRouter()
+
+    expect(router.options.routes).toEqual(routes)
+    expect(router.getRoutes().some((route) => route.name === 'oncall-detail')).toBe(true)
+  })
+
   it('defines the twelve routes the Nuxt tree had', () => {
     const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 

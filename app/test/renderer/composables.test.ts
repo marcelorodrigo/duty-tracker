@@ -1,0 +1,414 @@
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Incident, IncidentList } from '../../src/contract/incident'
+import type { EngineerProfileInput } from '../../src/contract/profile'
+import { ApiError } from '~/api'
+import { useCalendarFeed } from '~/composables/useCalendarFeed'
+import { useCompensationRates } from '~/composables/useCompensationRates'
+import { useEarnings } from '~/composables/useEarnings'
+import { useHolidays } from '~/composables/useHolidays'
+import { useIncidents } from '~/composables/useIncidents'
+import { useInfiniteList } from '~/composables/useInfiniteList'
+import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
+import { useProfile } from '~/composables/useProfile'
+import { withComposable } from './support/composable'
+import {
+  CALENDAR_FEED,
+  EARNINGS,
+  HOLIDAYS,
+  INCIDENT,
+  INCIDENT_EDIT,
+  INCIDENT_LOG,
+  INCIDENT_PAGE,
+  PERIOD,
+  PROFILE,
+  RATE_PAGE,
+  RATES,
+  REPORT
+} from './support/data'
+import { failure, installMockBridge, recording, success } from './support/mock-bridge'
+
+enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('useProfile', () => {
+  const request: EngineerProfileInput = {
+    workingDays: ['MONDAY'],
+    workStartTime: '09:00:00',
+    workEndTime: '17:00:00',
+    hourlyRate: '55.00'
+  }
+
+  it('reads the profile and sends a save over the bridge', async () => {
+    const update = recording(success(PROFILE))
+
+    installMockBridge({
+      'profile:get': () => success(PROFILE),
+      'profile:update': update
+    })
+
+    const { result } = await withComposable(() => useProfile())
+
+    expect(result.profile.value).toEqual(PROFILE)
+    expect(result.pending.value).toBe(false)
+    expect(result.error.value).toBeNull()
+
+    await result.save(request)
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith(request)
+  })
+
+  it('surfaces a failed read as the typed error', async () => {
+    installMockBridge({
+      'profile:get': () => failure('PROFILE_MISSING', 'No engineer profile found')
+    })
+
+    const { result } = await withComposable(() => useProfile())
+
+    expect(result.error.value).toBeInstanceOf(ApiError)
+    expect(result.error.value?.message).toBe('No engineer profile found')
+  })
+
+  it('rethrows a validation failure for the form that sent it', async () => {
+    installMockBridge({
+      'profile:get': () => success(PROFILE),
+      'profile:update': () =>
+        failure('VALIDATION_FAILED', 'The request could not be validated', [
+          { field: 'hourlyRate', message: 'Expected an exact decimal, such as 1.00' }
+        ])
+    })
+
+    const { result } = await withComposable(() => useProfile())
+
+    await expect(result.save(request)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('leaves a domain refusal to the toast the mutation raised', async () => {
+    installMockBridge({
+      'profile:get': () => success(PROFILE),
+      'profile:update': () => failure('PROFILE_MISSING', 'No engineer profile found')
+    })
+
+    const { result } = await withComposable(() => useProfile())
+
+    await expect(result.save(request)).resolves.toBeUndefined()
+  })
+})
+
+describe('useCompensationRates', () => {
+  it('pivots the allowance table and updates one cell', async () => {
+    const update = recording(success(RATES[0]!))
+
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:update': update
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    expect(result.data.value?.content).toHaveLength(RATES.length)
+    expect(result.pivotRows.value.map((row) => row.slot)).toEqual(['18:00–20:00', '20:00–22:00'])
+    expect(result.pivotRows.value[0]?.weekday.percentage).toBe('50.0000')
+    expect(result.pivotRows.value[0]?.saturday.label).toBe('Saturday 50%')
+    // The 22:00 slot has one half-filled day type, so it is not a row the settings table can edit.
+    expect(result.pivotRows.value.some((row) => row.slot === '22:00–23:00')).toBe(false)
+
+    await result.updateRate(11, '55.0000')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({
+      id: 11,
+      label: 'Weekday 50%',
+      percentage: '55.0000'
+    })
+  })
+
+  it('ignores a row that is not in the loaded page', async () => {
+    const update = recording(success(RATES[0]!))
+
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:update': update
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    await result.updateRate(999, '99.0000')
+
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('rethrows a validation failure for the cell that sent it', async () => {
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:update': () =>
+        failure('VALIDATION_FAILED', 'The request could not be validated', [
+          { field: 'percentage', message: 'Expected an exact decimal, such as 1.00' }
+        ])
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    await expect(result.updateRate(11, '99.0000')).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('reports a domain refusal without rejecting the cell', async () => {
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:update': () =>
+        failure('PROTECTED_COMPENSATION_RATE', 'This rate cannot be changed')
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    await expect(result.updateRate(11, '99.0000')).resolves.toBeUndefined()
+  })
+})
+
+describe('useCalendarFeed', () => {
+  it('reads the preview and refreshes it', async () => {
+    const preview = recording(success(CALENDAR_FEED))
+
+    installMockBridge({ 'calendarFeed:preview': preview })
+
+    const { result } = await withComposable(() => useCalendarFeed())
+
+    expect(result.preview.value).toEqual(CALENDAR_FEED)
+    expect(result.pending.value).toBe(false)
+
+    await result.fetchPreview()
+    await flushPromises()
+
+    expect(preview).toHaveBeenCalledTimes(2)
+  })
+
+  it('surfaces a failed preview as the typed error', async () => {
+    installMockBridge({
+      'calendarFeed:preview': () => failure('CALENDAR_FEED_FETCH', 'The feed could not be fetched')
+    })
+
+    const { result } = await withComposable(() => useCalendarFeed())
+
+    expect(result.error.value?.message).toBe('The feed could not be fetched')
+  })
+
+  it('does not call the bridge while disabled', async () => {
+    const preview = recording(success(CALENDAR_FEED))
+
+    installMockBridge({ 'calendarFeed:preview': preview })
+
+    const { result } = await withComposable(() => useCalendarFeed(false))
+
+    expect(result.preview.value).toBeUndefined()
+    expect(result.pending.value).toBe(false)
+    expect(preview).not.toHaveBeenCalled()
+  })
+})
+
+describe('useEarnings and useOnCallPeriodReport', () => {
+  it('reads the earnings of a period', async () => {
+    installMockBridge({ 'onCallPeriods:getEarnings': () => success(EARNINGS) })
+
+    const { result } = await withComposable(() => useEarnings(PERIOD.id))
+
+    expect(result.earnings.value).toEqual(EARNINGS)
+    expect(result.error.value).toBeNull()
+  })
+
+  it('reads the MyHR report of a period', async () => {
+    installMockBridge({ 'onCallPeriods:getReport': () => success(REPORT) })
+
+    const { result } = await withComposable(() => useOnCallPeriodReport(PERIOD.id))
+
+    expect(result.report.value).toEqual(REPORT)
+    expect(result.error.value).toBeNull()
+  })
+
+  it('surfaces a failed calculation', async () => {
+    installMockBridge({
+      'onCallPeriods:getEarnings': () => failure('ON_CALL_PERIOD_MISSING', 'Period not found')
+    })
+
+    const { result } = await withComposable(() => useEarnings(PERIOD.id))
+
+    expect(result.error.value?.message).toBe('Period not found')
+  })
+})
+
+describe('useHolidays', () => {
+  it('reads and replaces the period’s holidays', async () => {
+    const save = recording(success(HOLIDAYS))
+
+    installMockBridge({
+      'onCallPeriods:getHolidays': () => success(HOLIDAYS),
+      'onCallPeriods:replaceHolidays': save
+    })
+
+    const { result } = await withComposable(() => useHolidays(PERIOD.id))
+
+    expect(result.holidays.value).toEqual(HOLIDAYS)
+
+    await result.saveHolidays(HOLIDAYS)
+    await flushPromises()
+
+    expect(save).toHaveBeenCalledWith({ id: PERIOD.id, holidays: HOLIDAYS })
+  })
+
+  it('rethrows a validation failure for the holiday rows', async () => {
+    installMockBridge({
+      'onCallPeriods:getHolidays': () => success(HOLIDAYS),
+      'onCallPeriods:replaceHolidays': () =>
+        failure('VALIDATION_FAILED', 'The request could not be validated', [
+          { field: 'holidays.0.date', message: 'Expected YYYY-MM-DD' }
+        ])
+    })
+
+    const { result } = await withComposable(() => useHolidays(PERIOD.id))
+
+    await expect(result.saveHolidays(HOLIDAYS)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('leaves a domain refusal to the toast the mutation raised', async () => {
+    installMockBridge({
+      'onCallPeriods:getHolidays': () => success(HOLIDAYS),
+      'onCallPeriods:replaceHolidays': () =>
+        failure('HOLIDAY_DATE_OUT_OF_PERIOD', 'A holiday falls outside the period')
+    })
+
+    const { result } = await withComposable(() => useHolidays(PERIOD.id))
+
+    await expect(result.saveHolidays(HOLIDAYS)).resolves.toBeUndefined()
+  })
+})
+
+describe('useIncidents', () => {
+  function answerIncidents() {
+    return {
+      'incidents:list': () => success(INCIDENT_PAGE),
+      'incidents:get': () => success(INCIDENT),
+      'incidents:log': recording(success(INCIDENT)),
+      'incidents:update': recording(success(INCIDENT)),
+      'incidents:delete': recording(success(undefined))
+    } as const
+  }
+
+  it('pages the incidents and drives the dialogs', async () => {
+    const answers = answerIncidents()
+    installMockBridge(answers)
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+
+    expect(result.incidents.value).toEqual([INCIDENT])
+    expect(result.pending.value).toBe(false)
+    expect(result.hasMore.value).toBe(false)
+    expect(await result.fetchById(INCIDENT.id)).toEqual(INCIDENT)
+
+    result.openCreateDialog()
+    expect(result.dialogOpen.value).toBe(true)
+    expect(result.dialogMode.value).toBe('create')
+    result.closeDialog()
+    expect(result.dialogOpen.value).toBe(false)
+
+    result.openEditDialog(INCIDENT)
+    expect(result.dialogMode.value).toBe('edit')
+    expect(result.editingIncident.value).toEqual(INCIDENT)
+    result.closeDialog()
+    expect(result.editingIncident.value).toBeNull()
+
+    result.openDeleteModal(INCIDENT)
+    expect(result.deleteModalOpen.value).toBe(true)
+    expect(result.deletingIncident.value).toEqual(INCIDENT)
+    result.closeDeleteModal()
+    expect(result.deleteModalOpen.value).toBe(false)
+  })
+
+  it('logs, updates and deletes through the bridge', async () => {
+    const answers = answerIncidents()
+    installMockBridge(answers)
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+
+    await result.create(INCIDENT_LOG)
+    expect(answers['incidents:log']).toHaveBeenCalledWith(INCIDENT_LOG)
+
+    await result.update(INCIDENT.id, INCIDENT_EDIT)
+    expect(answers['incidents:update']).toHaveBeenCalledWith(INCIDENT_EDIT)
+
+    await result.remove(INCIDENT.id)
+    expect(answers['incidents:delete']).toHaveBeenCalledWith({ id: INCIDENT.id })
+  })
+
+  it('rethrows a validation failure for the incident form', async () => {
+    installMockBridge({
+      'incidents:list': () => success(INCIDENT_PAGE),
+      'incidents:log': () =>
+        failure('VALIDATION_FAILED', 'The request could not be validated', [
+          { field: 'name', message: 'Required' }
+        ])
+    })
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+
+    await expect(result.create(INCIDENT_LOG)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('leaves a domain refusal to the toast the mutation raised', async () => {
+    installMockBridge({
+      'incidents:list': () => success(INCIDENT_PAGE),
+      'incidents:log': () => failure('INCIDENT_DURING_WORKING_HOURS', 'No overtime outside working hours')
+    })
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+
+    await expect(result.create(INCIDENT_LOG)).resolves.toBeUndefined()
+  })
+
+  it('surfaces a failed page as the list error', async () => {
+    installMockBridge({ 'incidents:list': () => failure('INTERNAL', 'The page could not be read') })
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+
+    expect(result.error.value?.message).toBe('The page could not be read')
+  })
+})
+
+describe('useInfiniteList', () => {
+  it('waits for the queued refresh when a stale page is still in flight', async () => {
+    let releaseFirst!: (page: IncidentList) => void
+    const first = new Promise<IncidentList>((resolve) => {
+      releaseFirst = resolve
+    })
+    const second: IncidentList = {
+      ...INCIDENT_PAGE,
+      content: [{ ...INCIDENT, id: 8, name: 'Second page' }]
+    }
+    let calls = 0
+
+    const { result } = await withComposable(() =>
+      useInfiniteList<Incident>({
+        fetchPage: () => (calls++ === 0 ? first : Promise.resolve(second))
+      })
+    )
+
+    expect(result.pending.value).toBe(true)
+
+    result.reset()
+    const queued = result.loadNext()
+    let settled = false
+    void queued.then(() => {
+      settled = true
+    })
+    await flushPromises()
+    expect(settled).toBe(false)
+
+    releaseFirst(INCIDENT_PAGE)
+    await flushPromises()
+
+    expect(settled).toBe(true)
+    expect(result.items.value.map((item) => item.id)).toEqual([8])
+  })
+})

@@ -8,8 +8,9 @@ import PagePlaceholder from '~/components/PagePlaceholder.vue'
  * only when no child is matched. The placeholder keeps that shape until #500/#501 fill it in.
  */
 const route = useRoute()
-const detailPath = computed(() => `/oncall/${String(route.params.id)}`)
-const showsDetail = computed(() => route.path === detailPath.value)
+// The parent record's own name: a child match (`oncall-edit`, `oncall-earnings`, …) is a different
+// name, and a trailing slash does not change the answer.
+const showsDetail = computed(() => route.name === 'oncall-detail')
 </script>
 
 <template>

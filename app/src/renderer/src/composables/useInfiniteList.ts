@@ -44,6 +44,10 @@ export function useInfiniteList<Item>(
   // Set when a newer-generation loadNext is blocked by an in-flight older request, so a single
   // reload is fired once the in-flight request settles.
   let reloadQueued = false
+  // The deferred a caller gets when it asks for that queued reload. `reset(); await loadNext()` waits
+  // for the fresh page, not only for the stale request to be noticed.
+  let queuedReload: Promise<void> | null = null
+  let resolveQueuedReload: (() => void) | null = null
   let observer: IntersectionObserver | null = null
 
   const hasMore = computed(() => !initialized.value || loadedPages.value < totalPages.value)
@@ -55,9 +59,10 @@ export function useInfiniteList<Item>(
 
     if (pending.value) {
       // A request is already in flight. If it belongs to an older generation (e.g. a reset
-      // happened), remember to reload for the current one once it settles.
+      // happened), remember to reload for the current one once it settles, and hand the caller a
+      // promise that resolves only after that reload has run.
       if (requestGeneration !== inFlightGeneration) {
-        reloadQueued = true
+        return queueReload()
       }
 
       return
@@ -111,7 +116,24 @@ export function useInfiniteList<Item>(
     if (reloadQueued) {
       reloadQueued = false
       await loadNext()
+
+      const resolve = resolveQueuedReload
+      queuedReload = null
+      resolveQueuedReload = null
+      resolve?.()
     }
+  }
+
+  function queueReload(): Promise<void> {
+    if (queuedReload === null) {
+      queuedReload = new Promise((resolve) => {
+        resolveQueuedReload = resolve
+      })
+    }
+
+    reloadQueued = true
+
+    return queuedReload
   }
 
   function reset(): void {

@@ -64,9 +64,22 @@ export function reconcileWrite<Data>(
 
   if (isFinal) {
     void queryCache.invalidateQueries({ key, exact: true })
-  } else if (options.confirmed !== undefined) {
+    return
+  }
+
+  // A write that has been superseded must not touch the cache: the newer write owns the optimistic
+  // value, and restoring an older snapshot here would discard it.
+  if (!isNewestGeneration(key, generation)) {
+    return
+  }
+
+  if (options.confirmed !== undefined) {
     queryCache.setQueryData(key, options.confirmed)
   } else if (options.previous !== undefined && options.previous !== null) {
     queryCache.setQueryData(key, options.previous)
   }
+}
+
+function isNewestGeneration(key: readonly unknown[], generation: number): boolean {
+  return (maxGeneration.get(keyOf(key)) ?? 0) === generation
 }

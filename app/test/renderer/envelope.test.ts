@@ -6,6 +6,7 @@ import {
   fieldErrors,
   isApiError,
   isValidationFailure,
+  messageForError,
   rethrowValidationFailure
 } from '~/api'
 import { reportFailure } from '~/api/toast'
@@ -76,6 +77,23 @@ describe('the result envelope', () => {
     const error = new ApiError({ code: 'PROFILE_MISSING', message: 'No profile' })
 
     expect(() => rethrowValidationFailure(error)).not.toThrow()
+  })
+})
+
+describe('the typed error helpers', () => {
+  it('treats a plain Error as neither an ApiError nor a field-error carrier', () => {
+    const error = new Error('Somebody threw')
+
+    expect(isApiError(error)).toBe(false)
+    expect(fieldErrors(error)).toEqual({})
+    expect(messageForError('not even an Error')).toBe('Please try again.')
+  })
+
+  it('keeps an ApiError without details as an empty field map', () => {
+    const error = new ApiError({ code: 'INTERNAL', message: 'Boom' })
+
+    expect(error.details).toEqual([])
+    expect(fieldErrors(error)).toEqual({})
   })
 })
 

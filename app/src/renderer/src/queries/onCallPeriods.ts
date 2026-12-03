@@ -2,7 +2,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, useMutation } from '@pinia/colada'
 import type { OnCallPeriodList } from '../../../contract/on-call-period'
 import type { OperationInput } from '../../../contract/operations'
-import { api, call, reportFailure } from '~/api'
+import { api, call, reportFailure, reportSuccess } from '~/api'
 
 export function fetchOnCallPeriodsPage(page: number, size: number): Promise<OnCallPeriodList> {
   return call(() => api().onCallPeriods.list({ page, size }))
@@ -33,6 +33,7 @@ export const useCreateOnCallPeriod = defineMutation(() => {
   return useMutation({
     mutation: (vars: CreateOnCallPeriodVars) =>
       call(() => api().onCallPeriods.create(vars)),
+    onSuccess: () => reportSuccess(toast, 'On-call period created'),
     onError: (error: unknown) => reportFailure(toast, error, 'Failed to create period')
   })
 })
@@ -51,6 +52,7 @@ export const useUpdateOnCallPeriod = defineMutation(() => {
           endDateTime: vars.endDateTime
         })
       ),
+    onSuccess: () => reportSuccess(toast, 'On-call period updated'),
     onError: (error: unknown) => reportFailure(toast, error, 'Failed to update period')
   })
 })

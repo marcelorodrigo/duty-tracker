@@ -23,6 +23,10 @@ export const useSaveHolidays = defineMutation(() => {
   return useMutation({
     onMutate: (vars: SaveHolidaysVars) => {
       const key = QUERY_KEYS.holidays.byPeriod(vars.periodId)
+
+      // Stop a read that could land after this write and overwrite the optimistic set.
+      queryCache.cancelQueries({ key, exact: true })
+
       const previous = queryCache.getQueryData<Holiday[]>(key)
 
       queryCache.setQueryData(key, vars.holidays)
