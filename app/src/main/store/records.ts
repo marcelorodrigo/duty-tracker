@@ -27,7 +27,10 @@ export interface EngineerProfileRecord {
   readonly standbyWeekdaySaturdayPct: string
   readonly standbySundayHolidayPct: string
   readonly calendarFeedUrl: string | null
-  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock. */
+  /**
+   * `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock, or the export's ISO form with the sub-minute
+   * part an imported row kept (`'2026-12-01T15:36:37.527185'`).
+   */
   readonly createdAt: string
 }
 
@@ -57,7 +60,7 @@ export type CompensationRateEdits = Pick<CompensationRateInsert, 'label' | 'perc
 
 export interface OnCallPeriodRecord {
   readonly id: number
-  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock. */
+  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock (ISO when an import kept a fraction). */
   readonly startDateTime: string
   readonly endDateTime: string
   readonly createdAt: string
@@ -79,7 +82,7 @@ export interface IncidentRecord {
   readonly id: number
   readonly onCallPeriodId: number
   readonly name: string
-  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock. */
+  /** `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock (ISO when an import kept a fraction). */
   readonly startDateTime: string
   readonly endDateTime: string
   readonly createdAt: string

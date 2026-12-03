@@ -30,5 +30,7 @@ export const operationNames = [
   'compensationRates:create',
   'compensationRates:update',
   'compensationRates:delete',
-  'calendarFeed:preview'
+  'calendarFeed:preview',
+  'migration:export',
+  'migration:import'
 ] as const satisfies readonly OperationName[]

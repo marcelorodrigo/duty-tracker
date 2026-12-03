@@ -17,15 +17,18 @@ import {
   InvalidCompensationRateError,
   InvalidHourlyRateError,
   InvalidIncidentError,
+  InvalidLegacyExportError,
   InvalidOnCallPeriodError,
   InvalidPaginationError,
   InvalidProfileError,
   InvalidStandbyPercentageError,
+  LegacyImportStoreNotEmptyError,
   OnCallPeriodNotFoundError,
   OnCallPeriodOverlapError,
   ProfileAlreadyExistsError,
   ProfileNotFoundError,
-  ProtectedCompensationRateError
+  ProtectedCompensationRateError,
+  UnknownLegacyExportFormatVersionError
 } from '../../../src/main/domain/errors'
 
 interface Case {
@@ -180,6 +183,25 @@ const CASES: readonly Case[] = [
     error: new CalendarFeedParseError('Failed to parse calendar feed: bad VEVENT'),
     code: 'CALENDAR_FEED_PARSE',
     message: 'Failed to parse calendar feed: bad VEVENT'
+  },
+  {
+    // #498's three refusals: the envelope version, a store that already holds history, and a file
+    // that is not the export. Each has its own code so the first-run screen can say which happened.
+    error: new UnknownLegacyExportFormatVersionError(2),
+    code: 'IMPORT_UNKNOWN_FORMAT_VERSION',
+    message:
+      'This file was written with export format version 2, and this app reads version 1. Update the app; if it is current, export the file again from java-1.0.0.'
+  },
+  {
+    error: new LegacyImportStoreNotEmptyError(),
+    code: 'IMPORT_STORE_NOT_EMPTY',
+    message:
+      'This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.'
+  },
+  {
+    error: new InvalidLegacyExportError('The file is empty. Choose the export file the Docker version wrote.'),
+    code: 'IMPORT_INVALID_DOCUMENT',
+    message: 'The file is empty. Choose the export file the Docker version wrote.'
   }
 ]
 
