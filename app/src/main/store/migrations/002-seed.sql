@@ -14,7 +14,7 @@ INSERT INTO engineer_profile (working_days, work_start_time, work_end_time, stan
 VALUES ('FRIDAY,MONDAY,THURSDAY,TUESDAY,WEDNESDAY', '09:00:00', '17:00:00', '0.06700', '0.08400', '1970-01-01T00:00');
 
 INSERT INTO compensation_rate (rate_category, label, time_from, time_to, percentage) VALUES
-    ('ONCALL_WEEKDAY_SATURDAY', 'On-call Monday-Saturday',   NULL, NULL, '0.0000'),
+    ('ONCALL_WEEKDAY_SATURDAY', 'On-call Monday–Saturday',   NULL, NULL, '0.0000'),
     ('ONCALL_SUNDAY_HOLIDAY',   'On-call Sunday / Holiday', NULL, NULL, '0.0000'),
     ('OVERTIME_BASE',           'Overtime base rate',       NULL, NULL, '100.0000');
 

@@ -166,6 +166,24 @@ describe('migrations', () => {
     expect(percentageAt('SUNDAY_HOLIDAY', '23:00:00')).toBe('100.0000')
   })
 
+  it('repairs a store that ran the seed before the base label was corrected', () => {
+    const first = openSqliteDatabase(temp.file)
+    migrate(first, MIGRATIONS.slice(0, 2))
+    // What the port's original 002 wrote: a hyphen where the Java seed has an en dash.
+    first.run(
+      `UPDATE compensation_rate SET label = 'On-call Monday-Saturday'
+        WHERE rate_category = 'ONCALL_WEEKDAY_SATURDAY'`
+    )
+    first.close()
+
+    const { rates } = temp.open()
+
+    // 003 runs on the upgrade and puts the label the Java seed had back.
+    expect(rates.findByCategory('ONCALL_WEEKDAY_SATURDAY')[0]?.label).toBe(
+      'On-call Monday–Saturday'
+    )
+  })
+
   it('applies pending migrations in one transaction, so a failure lands nothing', () => {
     const database = openSqliteDatabase(temp.file)
 
@@ -173,7 +191,7 @@ describe('migrations', () => {
       migrate(database, MIGRATIONS)
 
       const broken: Migration = {
-        version: 3,
+        version: MIGRATIONS.length + 1,
         name: 'broken',
         sql: `CREATE TABLE probe (id INTEGER PRIMARY KEY); THIS IS NOT SQL;`
       }
@@ -183,7 +201,7 @@ describe('migrations', () => {
       // first is gone too, and the file still reports the version it really is.
       expect(database.all(`SELECT name FROM sqlite_master WHERE name = 'probe'`)).toEqual([])
       expect(database.get<{ user_version: number }>('PRAGMA user_version')).toEqual({
-        user_version: 2
+        user_version: MIGRATIONS.length
       })
     } finally {
       database.close()

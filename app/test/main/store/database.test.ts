@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { MIGRATIONS } from '../../../src/main/store/migrations'
 import { TempStore } from './temp-store'
 
 describe('the database seam', () => {
@@ -82,7 +83,9 @@ describe('the database seam', () => {
 
     expect(database.all('SELECT id FROM on_call_period')).toEqual([])
     // The connection still works afterwards, so the rollback ended the transaction cleanly.
-    expect(database.get<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(2)
+    expect(database.get<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(
+      MIGRATIONS.length
+    )
   })
 
   it('refuses to nest one transaction inside another', () => {

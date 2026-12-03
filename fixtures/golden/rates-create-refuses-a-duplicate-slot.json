@@ -1,0 +1,28 @@
+{
+  "description": "A create that repeats a slot already in the table is refused with the Java message naming the day type and the window, and the comparison is on the time values: the request writes '18:00' while the stored row holds '18:00:00'. A port that compared the two as text would accept the duplicate and then hit the unique index.",
+  "expected": {
+    "body": {
+      "detail": "An OVERTIME_ALLOWANCE rate already exists for overtimeDayType=WEEKDAY timeFrom=18:00 timeTo=19:00",
+      "instance": "/api/v1/compensation-rates",
+      "status": 409,
+      "title": "Duplicate compensation rate",
+      "type": "http://localhost:8080/errors/duplicate-compensation-rate"
+    },
+    "status": 409
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "label": "Another 18:00 slot",
+      "overtimeDayType": "WEEKDAY",
+      "percentage": 40.0,
+      "timeFrom": "18:00",
+      "timeTo": "19:00"
+    },
+    "method": "POST",
+    "path": "/api/v1/compensation-rates"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "A create without an overtimeDayType is refused by the Java validator before the duplicate lookup, with the message that names the missing field. A port that let the database's NOT NULL refuse it, or that reported a different message, changes this body.",
+  "expected": {
+    "body": {
+      "detail": "overtimeDayType is required",
+      "instance": "/api/v1/compensation-rates",
+      "status": 400,
+      "title": "Invalid compensation rate",
+      "type": "http://localhost:8080/errors/invalid-compensation-rate"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "label": "No day type",
+      "percentage": 50.0,
+      "timeFrom": "10:00",
+      "timeTo": "10:30"
+    },
+    "method": "POST",
+    "path": "/api/v1/compensation-rates"
+  }
+}

@@ -28,6 +28,48 @@ export interface PageRequest {
   readonly sorts: readonly SortOrder[]
 }
 
+/** A table that can answer one page of itself, and count all of itself. */
+export interface Pager<Row> {
+  findPage(query: {
+    readonly limit: number
+    readonly offset: number
+    readonly sorts: readonly SortOrder[]
+  }): Row[]
+
+  count(): number
+}
+
+/** One page of rows, plus the arithmetic Spring Data's `Page` answered around it. */
+export interface PagedRows<Row> {
+  readonly rows: readonly Row[]
+  readonly page: number
+  readonly size: number
+  readonly totalElements: number
+  readonly totalPages: number
+}
+
+/**
+ * The page itself: how many rows there are, and the slice the request asks for. `totalPages` is
+ * `Page.getTotalPages()`, which is 0 for an empty table rather than 1. The two paginated lists differ
+ * in what they do with the rows (one attaches holidays, the other maps responses); the offset
+ * arithmetic and the page envelope are the same, so they live here once.
+ */
+export function readPage<Row>(pager: Pager<Row>, request: PageRequest): PagedRows<Row> {
+  const totalElements = pager.count()
+
+  return {
+    rows: pager.findPage({
+      limit: request.size,
+      offset: request.page * request.size,
+      sorts: request.sorts
+    }),
+    page: request.page,
+    size: request.size,
+    totalElements,
+    totalPages: Math.ceil(totalElements / request.size)
+  }
+}
+
 export interface PaginationRules {
   /** Exactly the fields the Java controller put in its whitelist; nothing else may be sorted on. */
   readonly sortableFields: readonly string[]

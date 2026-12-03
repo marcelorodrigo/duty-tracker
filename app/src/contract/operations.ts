@@ -1,9 +1,15 @@
 import { z } from 'zod'
 import {
+  compensationRateEditSchema,
+  compensationRateInputSchema,
+  compensationRateListSchema,
+  compensationRateSchema
+} from './compensation-rate'
+import {
   onCallPeriodListSchema,
-  onCallPeriodSchema,
-  periodPageQuerySchema
+  onCallPeriodSchema
 } from './on-call-period'
+import { pageQuerySchema } from './pagination'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { wallClockTimestamp } from './values'
 
@@ -34,7 +40,7 @@ export const operations = {
     output: z.void()
   },
   'onCallPeriods:list': {
-    input: periodPageQuerySchema,
+    input: pageQuerySchema,
     output: onCallPeriodListSchema
   },
   'onCallPeriods:get': {
@@ -57,6 +63,23 @@ export const operations = {
     output: onCallPeriodSchema
   },
   'onCallPeriods:delete': {
+    input: z.object({ id: z.int() }),
+    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    output: z.void()
+  },
+  'compensationRates:list': {
+    input: pageQuerySchema,
+    output: compensationRateListSchema
+  },
+  'compensationRates:create': {
+    input: compensationRateInputSchema,
+    output: compensationRateSchema
+  },
+  'compensationRates:update': {
+    input: compensationRateEditSchema,
+    output: compensationRateSchema
+  },
+  'compensationRates:delete': {
     input: z.object({ id: z.int() }),
     // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
     output: z.void()

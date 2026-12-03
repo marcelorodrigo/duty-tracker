@@ -104,8 +104,8 @@ export class HolidayNotFoundError extends AppError {
 }
 
 export class InvalidCompensationRateError extends AppError {
-  constructor(message: string) {
-    super('INVALID_COMPENSATION_RATE', message)
+  constructor(message: string, field?: string) {
+    super('INVALID_COMPENSATION_RATE', message, fieldDetails(field, message))
   }
 }
 

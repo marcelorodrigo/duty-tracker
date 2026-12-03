@@ -1,0 +1,25 @@
+{
+  "description": "An update of a rate that does not exist is a 404 that names the id, after the percentage rule has passed. A port that answered an empty body, a 500 from the store, or the not-found message without the id changes this body.",
+  "expected": {
+    "body": {
+      "detail": "Rate not found: 9999",
+      "instance": "/api/v1/compensation-rates/9999",
+      "status": 404,
+      "title": "Compensation rate not found",
+      "type": "http://localhost:8080/errors/compensation-rate-not-found"
+    },
+    "status": 404
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "label": "Nobody's rate",
+      "percentage": 50.0
+    },
+    "method": "PUT",
+    "path": "/api/v1/compensation-rates/9999"
+  }
+}

@@ -1,8 +1,10 @@
 import type { OnCallPeriodList } from '../../../contract/on-call-period'
 import {
+  readPage,
   toPageRequest,
   withIdTieBreaker,
   type PageQuery,
+  type Pager,
   type SortOrder
 } from '../pagination'
 import {
@@ -21,16 +23,6 @@ export const SORTABLE_FIELDS = ['id', 'startDateTime', 'endDateTime', 'createdAt
 /** `OnCallPeriodController.DEFAULT_SORT`: newest period first. */
 export const DEFAULT_SORT: readonly SortOrder[] = [{ field: 'startDateTime', direction: 'DESC' }]
 
-export interface PeriodPager {
-  findPage(query: {
-    readonly limit: number
-    readonly offset: number
-    readonly sorts: readonly SortOrder[]
-  }): PeriodRow[]
-
-  count(): number
-}
-
 export interface PageHolidayReader {
   findByPeriodIds(periodIds: readonly number[]): PeriodHolidayRow[]
 }
@@ -43,18 +35,12 @@ export interface PageHolidayReader {
  * period: the Java case did the same (`findByOnCallPeriodIds`), and a page of twenty periods should
  * not cost twenty round trips.
  */
-export function listOnCallPeriods(periods: PeriodPager, holidays: PageHolidayReader) {
+export function listOnCallPeriods(periods: Pager<PeriodRow>, holidays: PageHolidayReader) {
   return (input: PageQuery): OnCallPeriodList => {
     const request = withIdTieBreaker(
       toPageRequest(input, { sortableFields: SORTABLE_FIELDS, defaultSort: DEFAULT_SORT })
     )
-
-    const totalElements = periods.count()
-    const page = periods.findPage({
-      limit: request.size,
-      offset: request.page * request.size,
-      sorts: request.sorts
-    })
+    const { rows: page, ...rest } = readPage(periods, request)
 
     const holidaysByPeriod = groupByPeriod(
       page.length === 0 ? [] : holidays.findByPeriodIds(page.map((period) => period.id))
@@ -64,11 +50,7 @@ export function listOnCallPeriods(periods: PeriodPager, holidays: PageHolidayRea
       content: page.map((period) =>
         toPeriodResponse(period, holidaysByPeriod.get(period.id) ?? [])
       ),
-      page: request.page,
-      size: request.size,
-      totalElements,
-      // Spring Data's `Page.getTotalPages()`, which is 0 for an empty table rather than 1.
-      totalPages: Math.ceil(totalElements / request.size)
+      ...rest
     }
   }
 }

@@ -1,0 +1,21 @@
+{
+  "description": "A sort field outside the controller's whitelist is a 400 whose detail names every allowed field, not a default page. A port that silently ignored an unknown field, or that listed the fields in a different order, changes this body.",
+  "expected": {
+    "body": {
+      "detail": "Unknown sort field 'secretField'. Allowed fields: [id, label, overtimeDayType, percentage, rateCategory, timeFrom, timeTo].",
+      "instance": "/api/v1/compensation-rates",
+      "status": 400,
+      "title": "Invalid pagination request",
+      "type": "http://localhost:8080/errors/invalid-pagination-request"
+    },
+    "status": 400
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/compensation-rates?sort=secretField"
+  }
+}

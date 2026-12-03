@@ -4,12 +4,14 @@ import {
   HOURS_SCALE,
   InexactDecimalError,
   MONEY_SCALE,
+  RATE_PERCENTAGE_SCALE,
   exactlyAtScale,
   formatDecimal,
   fromJavaDouble,
   fromStoredDecimal,
   roundHours,
-  roundMoney
+  roundMoney,
+  roundRatePercentage
 } from '../../../src/main/domain/money'
 
 describe('money arithmetic', () => {
@@ -34,6 +36,16 @@ describe('money arithmetic', () => {
     expect(formatDecimal(roundHours(fromStoredDecimal('1.23445')), 4)).toBe('1.2345')
     expect(formatDecimal(roundHours(fromStoredDecimal('1.23444')), 4)).toBe('1.2344')
     expect(formatDecimal(roundHours(fromJavaDouble(24 - 9 - 10 / 60)), 4)).toBe('14.8333')
+  })
+
+  it('rounds a rate percentage HALF_UP at scale 4, its own column’s scale', () => {
+    // `compensation_rate.percentage` is NUMERIC(10,4), one digit shorter than the profile's standby
+    // percentages: a value written to it came back with four decimals, not five.
+    expect(RATE_PERCENTAGE_SCALE).toBe(4)
+    expect(formatDecimal(roundRatePercentage(fromStoredDecimal('62.5')), 4)).toBe('62.5000')
+    expect(formatDecimal(roundRatePercentage(fromStoredDecimal('62.12345')), 4)).toBe('62.1235')
+    expect(formatDecimal(roundRatePercentage(fromStoredDecimal('62.12344')), 4)).toBe('62.1234')
+    expect(formatDecimal(roundRatePercentage(fromStoredDecimal('100')), 4)).toBe('100.0000')
   })
 
   describe('fromJavaDouble reproduces BigDecimal.valueOf(double)', () => {

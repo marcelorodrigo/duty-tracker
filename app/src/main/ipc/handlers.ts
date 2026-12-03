@@ -1,6 +1,10 @@
 import type { OperationHandlers } from '.'
 import type { Clock } from '../domain/clock'
 import type { Store } from '../store'
+import { createCompensationRate } from '../usecase/compensation-rate/create'
+import { deleteCompensationRate } from '../usecase/compensation-rate/delete'
+import { listCompensationRates } from '../usecase/compensation-rate/list'
+import { updateCompensationRate } from '../usecase/compensation-rate/update'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
 import { getOnCallPeriod } from '../usecase/on-call-period/get'
@@ -31,6 +35,10 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     // The update writes a range and prunes the holidays it no longer covers, so the use case gets the
     // store's transaction: the two land together or not at all.
     'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays, store.database),
-    'onCallPeriods:delete': deleteOnCallPeriod(store.periods)
+    'onCallPeriods:delete': deleteOnCallPeriod(store.periods),
+    'compensationRates:list': listCompensationRates(store.rates),
+    'compensationRates:create': createCompensationRate(store.rates),
+    'compensationRates:update': updateCompensationRate(store.rates),
+    'compensationRates:delete': deleteCompensationRate(store.rates)
   }
 }

@@ -1,0 +1,157 @@
+{
+  "description": "Page 3 at size 20 is the last fifteen rows of the 75-row seed, and totalPages/totalElements describe the whole table rather than the page. A port that ignored the offset, asked for page*size+1 rows, or answered the page's own length as totalElements changes this body.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "id": 61,
+          "label": "Sunday/Holiday 09:00-10:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "09:00:00",
+          "timeTo": "10:00:00"
+        },
+        {
+          "id": 62,
+          "label": "Sunday/Holiday 10:00-11:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "10:00:00",
+          "timeTo": "11:00:00"
+        },
+        {
+          "id": 63,
+          "label": "Sunday/Holiday 11:00-12:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "11:00:00",
+          "timeTo": "12:00:00"
+        },
+        {
+          "id": 64,
+          "label": "Sunday/Holiday 12:00-13:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "12:00:00",
+          "timeTo": "13:00:00"
+        },
+        {
+          "id": 65,
+          "label": "Sunday/Holiday 13:00-14:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "13:00:00",
+          "timeTo": "14:00:00"
+        },
+        {
+          "id": 66,
+          "label": "Sunday/Holiday 14:00-15:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "14:00:00",
+          "timeTo": "15:00:00"
+        },
+        {
+          "id": 67,
+          "label": "Sunday/Holiday 15:00-16:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "15:00:00",
+          "timeTo": "16:00:00"
+        },
+        {
+          "id": 68,
+          "label": "Sunday/Holiday 16:00-17:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "16:00:00",
+          "timeTo": "17:00:00"
+        },
+        {
+          "id": 69,
+          "label": "Sunday/Holiday 17:00-18:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "17:00:00",
+          "timeTo": "18:00:00"
+        },
+        {
+          "id": 70,
+          "label": "Sunday/Holiday 18:00-19:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "18:00:00",
+          "timeTo": "19:00:00"
+        },
+        {
+          "id": 71,
+          "label": "Sunday/Holiday 19:00-20:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "19:00:00",
+          "timeTo": "20:00:00"
+        },
+        {
+          "id": 72,
+          "label": "Sunday/Holiday 20:00-21:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "20:00:00",
+          "timeTo": "21:00:00"
+        },
+        {
+          "id": 73,
+          "label": "Sunday/Holiday 21:00-22:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "21:00:00",
+          "timeTo": "22:00:00"
+        },
+        {
+          "id": 74,
+          "label": "Sunday/Holiday 22:00-23:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "22:00:00",
+          "timeTo": "23:00:00"
+        },
+        {
+          "id": 75,
+          "label": "Sunday/Holiday 23:00-00:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "23:00:00",
+          "timeTo": "00:00:00"
+        }
+      ],
+      "page": 3,
+      "size": 20,
+      "totalElements": 75,
+      "totalPages": 4
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/compensation-rates?page=3&size=20"
+  }
+}

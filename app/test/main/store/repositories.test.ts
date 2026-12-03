@@ -8,6 +8,9 @@ const PERIOD = {
   createdAt: '2026-04-20T10:00'
 }
 
+/** The table's own order, which is the default `sort` the list operation starts from. */
+const ID_ORDER = [{ field: 'id', direction: 'ASC' }] as const
+
 describe('repositories', () => {
   let temp: TempStore
   let store: Store
@@ -110,6 +113,15 @@ describe('repositories', () => {
   })
 
   describe('compensation rates', () => {
+    const NEW_RATE = {
+      rateCategory: 'OVERTIME_ALLOWANCE',
+      overtimeDayType: 'WEEKDAY',
+      label: 'Weekday 22:30-22:45',
+      timeFrom: '22:30:00',
+      timeTo: '22:45:00',
+      percentage: '62.5000'
+    } as const
+
     it('reads the seeded table in clock order per day type', () => {
       const allowance = store.rates.findByCategory('OVERTIME_ALLOWANCE')
 
@@ -126,15 +138,113 @@ describe('repositories', () => {
       })
     })
 
-    it('changes one percentage and keeps the scale the caller wrote', () => {
-      const [rate] = store.rates.findByCategory('OVERTIME_ALLOWANCE')
+    it('reads one rate by id and one day type’s slots', () => {
+      expect(store.rates.findById(1)).toMatchObject({
+        rateCategory: 'ONCALL_WEEKDAY_SATURDAY',
+        overtimeDayType: null,
+        timeFrom: null,
+        percentage: '0.0000'
+      })
+      expect(store.rates.findById(999)).toBeUndefined()
 
-      expect(store.rates.updatePercentage(rate.id, '62.5000')).toBe(true)
-      expect(store.rates.findAll().find((row) => row.id === rate.id)?.percentage).toBe('62.5000')
+      const saturday = store.rates.findByCategoryAndOvertimeDayType(
+        'OVERTIME_ALLOWANCE',
+        'SATURDAY'
+      )
+
+      expect(saturday).toHaveLength(24)
+      expect(saturday[0]).toMatchObject({ timeFrom: '00:00:00', percentage: '50.0000' })
+      expect(saturday.at(-1)).toMatchObject({ timeFrom: '23:00:00', percentage: '75.0000' })
     })
 
-    it('reports false when there is no rate with that id', () => {
-      expect(store.rates.updatePercentage(999, '50.0000')).toBe(false)
+    it('creates an allowance slot and answers it as stored', () => {
+      const created = store.rates.create(NEW_RATE)
+
+      expect(created).toEqual({ id: 76, ...NEW_RATE })
+      expect(store.rates.count()).toBe(76)
+      expect(store.rates.findById(76)).toEqual(created)
+    })
+
+    it('lets the unique index refuse a second copy of a slot', () => {
+      // The pre-check belongs to the create use case (#490); this is the table's own last word, which
+      // is what a race would hit.
+      expect(() => store.rates.create(NEW_RATE)).not.toThrow()
+      expect(() => store.rates.create(NEW_RATE)).toThrow(/UNIQUE constraint failed: index 'uq_compensation_rate'/)
+    })
+
+    it('rewrites the label and the percentage, and nothing else', () => {
+      const before = store.rates.findById(4)
+
+      expect(store.rates.update(4, { label: 'Edited', percentage: '62.5000' })).toBe(true)
+      expect(store.rates.findById(4)).toEqual({
+        ...before,
+        label: 'Edited',
+        percentage: '62.5000'
+      })
+      expect(store.rates.update(999, { label: 'Nobody', percentage: '50.0000' })).toBe(false)
+    })
+
+    it('deletes a rate and reports whether anything was deleted', () => {
+      expect(store.rates.deleteById(4)).toBe(true)
+      expect(store.rates.findById(4)).toBeUndefined()
+      expect(store.rates.count()).toBe(74)
+      expect(store.rates.deleteById(4)).toBe(false)
+    })
+
+    it('pages the table and counts it', () => {
+      const first = store.rates.findPage({ limit: 3, offset: 0, sorts: ID_ORDER })
+      const last = store.rates.findPage({ limit: 3, offset: 72, sorts: ID_ORDER })
+
+      expect(first.map((row) => row.id)).toEqual([1, 2, 3])
+      expect(last.map((row) => row.id)).toEqual([73, 74, 75])
+      expect(store.rates.count()).toBe(75)
+    })
+
+    it('orders percentage as a number, not as the text the column keeps', () => {
+      const rows = store.rates.findPage({
+        limit: 5,
+        offset: 0,
+        sorts: [
+          { field: 'percentage', direction: 'DESC' },
+          { field: 'id', direction: 'ASC' }
+        ]
+      })
+
+      // '75.0000' sorts above '100.0000' as text: a bare ORDER BY would start with the 75% rows.
+      expect(rows.map((row) => row.id)).toEqual([3, 52, 53, 54, 55])
+      expect(rows.every((row) => row.percentage === '100.0000')).toBe(true)
+    })
+
+    it('orders NULLs where Postgres did: last ascending, first descending', () => {
+      const ascending = store.rates.findPage({
+        limit: 5,
+        offset: 0,
+        sorts: [
+          { field: 'timeFrom', direction: 'ASC' },
+          { field: 'id', direction: 'ASC' }
+        ]
+      })
+      const descending = store.rates.findPage({
+        limit: 3,
+        offset: 0,
+        sorts: [
+          { field: 'timeFrom', direction: 'DESC' },
+          { field: 'id', direction: 'ASC' }
+        ]
+      })
+
+      expect(ascending.map((row) => row.id)).toEqual([4, 28, 52, 5, 29])
+      expect(descending.map((row) => row.id)).toEqual([1, 2, 3])
+    })
+
+    it('refuses a sort on a field the table does not have', () => {
+      expect(() =>
+        store.rates.findPage({
+          limit: 1,
+          offset: 0,
+          sorts: [{ field: 'label; DROP TABLE compensation_rate', direction: 'ASC' }]
+        })
+      ).toThrow(/not a column of compensation_rate/)
     })
   })
 

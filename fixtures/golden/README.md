@@ -46,13 +46,18 @@ build produced.
   tables and restarts their identities before every fixture. `"profile": null` says the fixture starts
   with no profile at all (a create, or the read's refusal); every other fixture states the profile it
   starts from, so none inherits the one before it.
+- The compensation-rate table is reference data, not part of `given`: a rate fixture starts from the
+  75 rows the migrations seed, and the harness restores them — rows and id sequence — after every
+  fixture, because a rate fixture creates, edits and deletes rows in that table.
 - `expected` is written by the capture, never by hand. Numbers keep the scale the build emitted
   (`15.0000`, `0.06700`), so a port that calculates with floats fails on `15.0` even though the
   values are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the
   same bytes. For the profile's create and update, the scale the build emitted is the *request's* own
   (`15.5`, `0.071`), because those use cases answered the value before the column rounded it; the
   port answers the column's scale, and `app/test/main/golden/profile-parity.test.ts` says where and
-  why it restores it before comparing.
+  why it restores it before comparing. The rate fixtures have the same bridge at `NUMERIC(10,4)`, plus
+  a spelling one: a slot boundary is the Java API's `'00:00:00'` and the port's `'00:00'`, and
+  `rates-parity.test.ts` records both.
 - Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
   depends on when the suite runs. The pinned instant is a whole minute, because the port keeps
   timestamps to the minute (`app/src/main/domain/clock.ts`) while the Java API wrote seconds: a
@@ -77,6 +82,10 @@ recomputed from this directory alone after the Java tree is gone:
 
 The allowance is one row per hour, and an overtime block is split per row: a 21:00–23:30 Saturday
 incident yields 50% for 21:00–22:00 and 75% for the two hours after, each rounded up on its own.
+
+The rate fixtures read this table through the API and may write it; the harness restores the seed —
+rows and id sequence — after every fixture, so a create, an edit or a delete cannot leak into the
+next one.
 
 ## What is covered
 
@@ -123,6 +132,18 @@ incident yields 50% for 21:00–22:00 and 75% for the two hours after, each roun
 | `profile-update-refuses-a-feed-url-outside-the-incident-io-host` | The calendar-feed URL host rule |
 | `profile-update-refuses-a-feed-url-without-the-authority-form` | `https:host/path` has no host to check, so it is not a valid URL |
 | `profile-delete-answers-no-content` | Delete is a 204 with no body |
+| `rates-list-default-page` | The rate table's default page: id order, the three base rates first, `totalElements` 75 and `totalPages` 4, percentages at `NUMERIC(10,4)` |
+| `rates-list-last-page` | The offset: page 3 holds the last fifteen rows, and the totals still describe the table |
+| `rates-list-sorted-by-percentage-desc` | `percentage` ordered as a number (`'75.0000'` must not outrank `'100.0000'`), with the query's own `id` order among equals |
+| `rates-list-sorted-by-time-from` | Postgres' NULL placement: the three base rates come last in an ascending `time_from` sort |
+| `rates-list-unknown-sort-field-is-refused` | A sort field outside the whitelist is a 400 naming the allowed fields |
+| `rates-create-a-new-allowance-slot` | A create is always `OVERTIME_ALLOWANCE`, id 76 after the seed, and the request's own scale is echoed |
+| `rates-create-refuses-a-duplicate-slot` | The duplicate lookup compares `LocalTime` values: `'18:00'` collides with the stored `'18:00:00'` |
+| `rates-create-refuses-a-missing-day-type` | The validator's first rule and its message, before any lookup |
+| `rates-update-writes-the-percentage-and-label` | An update writes only those two values; the slot, its day type and its category stay |
+| `rates-update-refuses-a-missing-rate` | An update of an id that is not there is a 404 naming it |
+| `rates-delete-answers-no-content` | Delete is a 204 with no body |
+| `rates-delete-refuses-a-protected-rate` | Only `OVERTIME_ALLOWANCE` rows may be deleted; a base rate is a 409 naming it |
 
 ## Regenerating
 
