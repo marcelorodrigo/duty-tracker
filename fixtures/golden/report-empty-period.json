@@ -1,0 +1,52 @@
+{
+  "description": "An empty period — a profile and a period with no incidents and no holidays — answers a report with no incidents and no overtime lines, and the standby lines of its dates.",
+  "expected": {
+    "body": {
+      "holidays": [],
+      "incidentCount": 0,
+      "incidentIds": [],
+      "overtimeLines": [],
+      "periodEnd": "2025-12-07T23:00:00",
+      "periodId": 1,
+      "periodStart": "2025-12-07T14:00:00",
+      "standbyLines": [
+        {
+          "capped": false,
+          "date": "2025-12-07",
+          "dayLabel": "Sunday",
+          "hours": 9.0000,
+          "rateType": "SUNDAY_HOLIDAY"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-07T23:00",
+        "holidays": [],
+        "incidents": [],
+        "startDateTime": "2025-12-07T14:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/oncall-periods/1/report"
+  }
+}

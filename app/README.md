@@ -6,8 +6,10 @@ local SQLite database that carries the ported Java schema and its seed, reachabl
 only through named, validated operations. The domain core — money, clock, temporal value objects and
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
-#490, the incident's five with #493, and the standby day entries and earnings with #494; the rest of
-the calculation use cases follow with #495–#498. The error set
+#490, the incident's five with #493, the standby day entries and earnings with #494, the incident
+
+overtime operation with #495 and the MyHR period report with #496; the calendar-feed preview (#497)
+and the import (#498) follow. The error set
 is Java's, plus the one holiday refusal #492 adds (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics
 (#475, #476) and the decision record (#473).
 
@@ -193,6 +195,7 @@ src/
 │   ├── compensation-rate.ts # the rate table's schemas, its enums and the HH:mm slot boundary
 │   ├── incident.ts         # the incident, one page of them, and the log/update/edit payloads
 │   ├── earnings.ts         # day entries, standby lines, incident lines and the grand total
+│   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -204,8 +207,8 @@ src/
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
 │   │   ├── on-call-period/ # the period's operations: create, get, list, update, delete (#491),
-│   │   │                   #   the holiday read and replace (#492), then the day entries and the
-│   │   │                   #   earnings (#494)
+│   │   │                   #   the holiday read and replace (#492), the day entries and the
+│   │   │                   #   earnings (#494), then the report (#496)
 │   │   ├── compensation-rate/ # the four rate operations (#490): list, create, update, delete
 │   │   └── incident/       # the five incident operations (#493): log, list, get, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
@@ -224,6 +227,7 @@ src/
 │   │   ├── compensation-rate.ts # the rate validators, the slot spellings and the column's scale
 │   │   ├── standby-hours.ts    # raw hours per day, the day entries, and the double-then-decimal path
 │   │   ├── overtime.ts         # the overtime segments, their allowance slots and the midnight split
+│   │   ├── grouped-overtime.ts # the MyHR grouping: one line per date, option and percentage
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
 │   ├── platform/           # the only place Electron is imported
@@ -329,9 +333,10 @@ The four operations #489 adds are `profile:create`, `get`, `update`, `delete`, p
 
 ### The calculations
 
-`onCallPeriods:calculate` is `CalculateOnCallDayEntriesUseCase` and `onCallPeriods:getEarnings` is
-`CalculateEarningsUseCase` (#494). The rules themselves are in `domain/`; the use cases read the
-period, its holidays, the one profile, its incidents and the rate table, and write nothing.
+`onCallPeriods:calculate` is `CalculateOnCallDayEntriesUseCase`, `onCallPeriods:getEarnings` is
+`CalculateEarningsUseCase` (#494) and `onCallPeriods:getReport` is
+`GenerateOnCallPeriodReportUseCase` (#496). The rules themselves are in `domain/`; the use cases read
+the period, its holidays, the one profile, its incidents and the rate table, and write nothing.
 
 - **Day entries.** One per date from the start date to the end date, inclusive. A boundary day is the
   part of the day outside the work window when it is a working day and the rest of the day when it is
@@ -350,7 +355,14 @@ period, its holidays, the one profile, its incidents and the rate table, and wri
   segments outside the work window, the allowance slots inside each, the midnight split, and one
   claimable hour floor per sub-segment. The rate type follows the day the incident started. The
   `incidents:calculate` operation that exposes it on its own, and the query-count proof that
-  `loadContext` reads the period only once, remain #495's.
+  `loadContext` reads the period only once, arrived with #495.
+- **Report.** `onCallPeriods:getReport` is the day entries, the period's holidays and the grouped
+  overtime lines in one body: the standby half is `standbyEntriesFor` unchanged, the overtime half is
+  every incident's segments tagged with its id. `domain/grouped-overtime.ts` is
+  `GroupOvertimeLinesUseCase`: segments group by date, option and allowance percentage, the hours are
+  summed as claimed (never re-rounded), each incident is named once per line, and the lines keep the
+  order their keys first appeared in. An incident wholly inside working hours is absent, as it is
+  from earnings; an empty period is a valid report with zero incidents and no overtime lines.
 
 ### The parity probe
 
@@ -372,13 +384,13 @@ cases, schemas and envelope, and compares the answer field for field. That direc
 What the replay proves is the boundary and, where a fixture reaches one, the calculation itself: the
 list and detail bodies of #491, the holiday read and replace of #492, the profile's four operations
 (#489), the compensation-rate table's read and mutations (#490), the day entries and earnings of
-#494, the timestamps, the holiday order, the decimals at their columns' scale, and the message each
-refusal carries. The calculations are replayed rather than mirrored: the fixtures price the same
-hours the Java build priced, through the same slots, and the answer is compared line for line. A
-fixture whose request this replay does not route fails loudly rather than passing quietly, and a test
-asserts that every `period-*.json`, `holiday-*.json`, `profile-*.json`, `rates-*.json`,
-`standby-*.json` and `earnings-*.json` file is in its case table — a fixture nobody replays is not an
-oracle.
+#494, the overtime operation of #495 and the report of #496, the timestamps, the holiday order, the
+decimals at their columns' scale, and the message each refusal carries. The calculations are replayed
+rather than mirrored: the fixtures price the same hours the Java build priced, through the same
+slots, and the answer is compared line for line. A fixture whose request this replay does not route
+fails loudly rather than passing quietly, and a test asserts that every `period-*.json`,
+`holiday-*.json`, `profile-*.json`, `rates-*.json`, `standby-*.json`, `earnings-*.json` and
+`report-*.json` file is in its case table — a fixture nobody replays is not an oracle.
 
 Every fixture now seeds through the operations the app answers: the profile through `profile:create`
 (the capture truncates the table and does the same), each period through `onCallPeriods:create`, and
@@ -394,9 +406,11 @@ answered the value before it was written back. The port answers every decimal at
 The value is what the fixture proves; the spelling is the port's documented difference. The rate
 fixtures have the same bridge at `NUMERIC(10,4)`, plus one more: a slot boundary leaves the Java API
 as `'00:00:00'` and the port as `'00:00'`, because the table is edited in minutes
-(`rates-parity.test.ts`). The standby and earnings fixtures have it too: their hours are captured as
-numbers (`15.0000` parses as 15) and come back at scale 4, their money at scale 2, so
-`standby-parity.test.ts` and `earnings-parity.test.ts` restore the scale before comparing.
+(`rates-parity.test.ts`). The standby, earnings and report fixtures have it too: their hours are
+captured as numbers (`15.0000` parses as 15) and come back at scale 4, their money at scale 2, so
+`standby-parity.test.ts`, `earnings-parity.test.ts` and `report-parity.test.ts` restore the scale
+before comparing — and a report line's allowance percentage is restored at the rate column's scale,
+`'35.0000'`.
 
 ## The IPC spine
 

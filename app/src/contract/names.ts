@@ -19,6 +19,7 @@ export const operationNames = [
   'onCallPeriods:replaceHolidays',
   'onCallPeriods:calculate',
   'onCallPeriods:getEarnings',
+  'onCallPeriods:getReport',
   'incidents:log',
   'incidents:list',
   'incidents:get',

@@ -20,6 +20,7 @@ import {
 } from './on-call-period'
 import { overtimeEntriesSchema } from './overtime'
 import { pageQuerySchema } from './pagination'
+import { onCallPeriodReportSchema } from './report'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { wallClockTimestamp } from './values'
 
@@ -95,6 +96,11 @@ export const operations = {
   'onCallPeriods:getEarnings': {
     input: z.object({ id: z.int() }),
     output: earningsSchema
+  },
+  // `GET …/{id}/report`: the MyHR report — standby lines, holidays and grouped overtime lines.
+  'onCallPeriods:getReport': {
+    input: z.object({ id: z.int() }),
+    output: onCallPeriodReportSchema
   },
   'incidents:log': {
     input: incidentLogSchema,
