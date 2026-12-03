@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { systemClock } from '../domain/clock'
+import { createHttpCalendarFeedGateway } from '../gateway/calendar-feed'
 import { registerOperations } from '../ipc'
 import { createHandlers } from '../ipc/handlers'
 import { openStore, type Store } from '../store'
@@ -46,7 +47,10 @@ export function start(): void {
 
     // Handlers before the window: a page that loads first would call a channel nobody listens on.
     app.once('will-quit', () => store.close())
-    registerOperations(electronRegistrar(), createHandlers(store, systemClock()))
+    registerOperations(
+      electronRegistrar(),
+      createHandlers(store, systemClock(), createHttpCalendarFeedGateway())
+    )
     createMainWindow()
   })
 }

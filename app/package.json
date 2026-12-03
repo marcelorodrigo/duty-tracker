@@ -32,6 +32,7 @@
     "@iconify-json/lucide": "^1.2.163",
     "@nuxt/ui": "^4.13.1",
     "decimal.js": "^10.6.0",
+    "ical.js": "^2.2.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.46",
     "vue-router": "^5.6.0",

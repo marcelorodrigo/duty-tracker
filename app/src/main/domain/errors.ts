@@ -169,8 +169,8 @@ export class CalendarFeedAuthenticationError extends AppError {
 }
 
 export class CalendarFeedFetchError extends AppError {
-  constructor(message: string) {
-    super('CALENDAR_FEED_FETCH', message)
+  constructor(message: string, cause?: unknown) {
+    super('CALENDAR_FEED_FETCH', message, { cause })
   }
 }
 

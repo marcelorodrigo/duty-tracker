@@ -1,5 +1,5 @@
 import { formatLocalDate } from './local-date'
-import { parseLocalDateTime } from './local-date-time'
+import { parseLocalDateTime, type LocalDateTime } from './local-date-time'
 import { formatLocalTime } from './local-time'
 
 /**
@@ -11,7 +11,14 @@ import { formatLocalTime } from './local-time'
  * know that the wire carries seconds the database does not.
  */
 export function formatApiTimestamp(stored: string): string {
-  const value = parseLocalDateTime(stored)
+  return formatApiTimestampOf(parseLocalDateTime(stored))
+}
+
+/**
+ * The same text for a value that was never stored. The calendar preview is the one caller (#497):
+ * its events come from an ICS document at second precision, and nothing keeps them to a minute.
+ */
+export function formatApiTimestampOf(value: LocalDateTime): string {
   const time = formatLocalTime(value.time, { withSeconds: true })
 
   return `${formatLocalDate(value.date)}T${time}`

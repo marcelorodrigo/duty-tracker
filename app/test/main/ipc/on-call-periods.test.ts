@@ -6,6 +6,7 @@ import type { Store } from '../../../src/main/store'
 import { createBridge } from '../../../src/preload/bridge'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
+import { unavailableCalendarFeed } from '../support/calendar-feed'
 
 /** 13:00Z is 14:00 in Amsterdam, which is the minute every created row is stamped with. */
 const STAMP = '2026-01-05T14:00'
@@ -49,7 +50,7 @@ describe('the onCallPeriods operations', () => {
     store = temp.open()
     registrar = new FakeRegistrar()
 
-    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z')))
+    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed))
   })
 
   afterEach(() => {

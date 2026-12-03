@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatApiTimestamp } from '../../../src/main/domain/api-timestamp'
+import {
+  formatApiTimestamp,
+  formatApiTimestampOf
+} from '../../../src/main/domain/api-timestamp'
+import { parseLocalDateTime } from '../../../src/main/domain/local-date-time'
 
 describe('formatApiTimestamp', () => {
   it('writes the seconds the Java API wrote, from a stored value that has none', () => {
@@ -12,5 +16,14 @@ describe('formatApiTimestamp', () => {
     // A row imported from the Java export keeps its sub-minute part; nothing here rounds it away.
     expect(formatApiTimestamp('2026-12-01T15:36:37')).toBe('2026-12-01T15:36:37')
     expect(formatApiTimestamp('2026-12-01T15:36:37.527185')).toBe('2026-12-01T15:36:37.527185')
+  })
+
+  it('formats a value that was never stored, which is the calendar preview', () => {
+    expect(formatApiTimestampOf(parseLocalDateTime('2026-01-10T09:00'))).toBe(
+      '2026-01-10T09:00:00'
+    )
+    expect(formatApiTimestampOf(parseLocalDateTime('2026-01-10T09:00:45'))).toBe(
+      '2026-01-10T09:00:45'
+    )
   })
 })

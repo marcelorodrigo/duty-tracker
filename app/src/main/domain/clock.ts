@@ -35,6 +35,7 @@ const WALL_CLOCK = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
+  second: '2-digit',
   hourCycle: 'h23'
 })
 
@@ -72,12 +73,47 @@ export function fixedClock(at: Date | string): Clock {
  * the repeated October hour and the missing March hour on the same footing as `ZonedDateTime`.
  */
 export function businessWallClock(instant: Date): LocalDateTime {
+  const parts = wallClockParts(instant)
+
+  return localDateTime(
+    localDate(parts.year, parts.month, parts.day),
+    localTime(parts.hour, parts.minute)
+  )
+}
+
+/**
+ * The same wall clock at the precision a calendar occurrence carries (#497): the seconds survive, and
+ * the sub-second part does not exist to begin with. The store keeps minutes, so this is the one
+ * caller that asks for more than `businessWallClock`.
+ */
+export function businessWallClockWithSeconds(instant: Date): LocalDateTime {
+  const parts = wallClockParts(instant)
+
+  return localDateTime(
+    localDate(parts.year, parts.month, parts.day),
+    localTime(parts.hour, parts.minute, parts.second)
+  )
+}
+
+/** One read of the zone's answer, so the two precisions cannot disagree about the date or the hour. */
+function wallClockParts(instant: Date): {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+} {
   const parts = WALL_CLOCK.formatToParts(instant)
   const read = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find((part) => part.type === type)?.value)
 
-  return localDateTime(
-    localDate(read('year'), read('month'), read('day')),
-    localTime(read('hour'), read('minute'))
-  )
+  return {
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
+    hour: read('hour'),
+    minute: read('minute'),
+    second: read('second')
+  }
 }

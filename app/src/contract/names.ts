@@ -29,5 +29,6 @@ export const operationNames = [
   'compensationRates:list',
   'compensationRates:create',
   'compensationRates:update',
-  'compensationRates:delete'
+  'compensationRates:delete',
+  'calendarFeed:preview'
 ] as const satisfies readonly OperationName[]

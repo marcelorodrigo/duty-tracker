@@ -7,8 +7,8 @@ only through named, validated operations. The domain core — money, clock, temp
 the Java error set — arrived with #488, the on-call period's five operations and its holiday read
 and replace with #491 and #492, the profile's four with #489, the compensation-rate table's four with
 #490, the incident's five with #493, the standby day entries and earnings with #494, the incident
-overtime operation with #495 and the MyHR period report with #496; the calendar-feed preview (#497)
-and the import (#498) follow. The error set is Java's, plus the one holiday refusal #492 adds
+overtime operation with #495, the MyHR period report with #496 and the calendar-feed preview with
+#497; the import (#498) follows. The error set is Java's, plus the one holiday refusal #492 adds
 (`HOLIDAY_DATE_OUT_OF_PERIOD`). See the epics (#475, #476) and the decision record (#473).
 
 ## Commands
@@ -168,7 +168,17 @@ from the earnings lines rather than priced at zero.
 await evaluate(`location.hash = '#/debug/earnings'`)
 ```
 
-Once all four readers print what is described above, stop the window this recipe launched and delete
+The calendar feed has one too, `#/debug/calendar-feed` (#497): it reads the profile's feed URL and
+calls the preview over the bridge, so the fetch, the parser and the two lists are provable by hand.
+Set the URL on `#/debug/profile` first — a blank one clears it, which is the "not configured"
+answer — and remember that the preview is the one operation that needs a network: an offline launch
+answers `CALENDAR_FEED_FETCH` rather than an empty list.
+
+```js
+await evaluate(`location.hash = '#/debug/calendar-feed'`)
+```
+
+Once all five readers print what is described above, stop the window this recipe launched and delete
 its profile:
 
 ```bash
@@ -194,6 +204,7 @@ src/
 │   ├── incident.ts         # the incident, one page of them, and the log/update/edit payloads
 │   ├── earnings.ts         # day entries, standby lines, incident lines and the grand total
 │   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
+│   ├── calendar-feed.ts    # the preview: one event schema and the two lists it answers
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -208,7 +219,8 @@ src/
 │   │   │                   #   the holiday read and replace (#492), the day entries and the
 │   │   │                   #   earnings (#494), then the report (#496)
 │   │   ├── compensation-rate/ # the four rate operations (#490): list, create, update, delete
-│   │   └── incident/       # the five incident operations (#493): log, list, get, update, delete
+│   │   ├── incident/       # the five incident operations (#493): log, list, get, update, delete
+│   │   └── calendar-feed/  # the preview (#497): the profile's URL, fetched, parsed and split
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
@@ -219,6 +231,7 @@ src/
 │   │   ├── working-days.ts    # the day set: alphabetical in the column, calendar order in a response
 │   │   ├── engineer-profile.ts # the profile's validators, defaults and column scales
 │   │   ├── calendar-feed-url.ts # CalendarFeedUrlValidator: HTTPS, app.incident.io, no local host
+│   │   ├── calendar-feed.ts    # the ICS parser: the window, the drops, the 1000-event cap (#497)
 │   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
 │   │   ├── holiday.ts        # a holiday inside the period, and no repeated date in one set
 │   │   ├── incident.ts       # the incident's field rules, then its window inside the period
@@ -228,6 +241,8 @@ src/
 │   │   ├── grouped-overtime.ts # the MyHR grouping: one line per date, option and percentage
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
+│   ├── gateway/            # the adapters that leave the process
+│   │   └── calendar-feed.ts # the ICS fetch: status codes, no redirect, 1 MB cap, 5 s connect / 10 s read
 │   ├── platform/           # the only place Electron is imported
 │   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC wiring
 │   │   ├── ipc.ts          # ipcMain.handle behind the registrar interface
@@ -252,7 +267,7 @@ src/
     ├── index.html
     └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489),
                                                                   #   debug/rates (#490), debug/incidents (#493),
-                                                                  #   debug/earnings (#494)
+                                                                  #   debug/earnings (#494), debug/calendar-feed (#497)
 ```
 
 ## The domain core
@@ -365,6 +380,40 @@ the period, its holidays, the one profile, its incidents and the rate table, and
   lines: the standby half equals `onCallPeriods:calculate` and the grouped hours equal the
   `incidents:calculate` claims, which `calculations.test.ts` asserts.
 
+### The calendar feed
+
+`calendarFeed:preview` is `PreviewCalendarFeedUseCase` (#497), and it is the one operation that leaves
+the machine: Java's backend fetched the ICS and parsed it, and a desktop app does the same in the main
+process, where there is no CORS rule to work around. The three layers are separate because each one
+has a failure of its own:
+
+- **The gateway** (`main/gateway/calendar-feed.ts`) runs `CalendarFeedUrlValidator` again before the
+  request, refuses a redirect rather than following one, answers `401`/`403`/`404` as
+  `CALENDAR_FEED_AUTHENTICATION` and every other `4xx`/`5xx` as `CALENDAR_FEED_FETCH`, and caps the
+  body at 1 MB both from `Content-Length` and as the bytes arrive. The numbers are Java's — 5 seconds
+  to connect, 10 to read — though `fetch` turns them into deadlines: the 5 covers connect, TLS and
+  headers where Java timed the TCP connect alone, and the 10 covers the whole body where Java timed
+  each read. `fetch` is injected, so the suite proves the status mapping without a socket.
+- **The parser** (`domain/calendar-feed.ts`) is `Ical4jCalendarFeedParser`: all-day events and
+  `SECONDLY`/`MINUTELY`/`HOURLY` recurrences are dropped before expansion, every other recurrence is
+  expanded over `now − 1 year … now + 10 years` (the bound `ical.js` does not take), the occurrences
+  are capped at a thousand in feed order, and each time is the Europe/Amsterdam wall clock with its
+  seconds — an instant when the ICS named a zone, the written wall clock when it floated. The window
+  is compared on that wall clock for both kinds, where Java compared instants for a zoned occurrence
+  and wall-clock values for a floating one; the two orderings agree outside the hour Amsterdam
+  repeats in October. A `RECURRENCE-ID` override that shares the master's UID replaces its
+  occurrence's start, end and summary, and one from another series is ignored — Java's `ical4j`
+  applied no override at all, and `ical.js` relates siblings by recurrence id alone.
+- **The use case** (`usecase/calendar-feed/preview.ts`) reads the one profile, refuses a missing one
+  or a missing URL with `CALENDAR_FEED_NOT_CONFIGURED` before any work, then answers two lists of at
+  most a hundred: `upcoming` soonest-first from now on, `past` most-recent-first inside the last
+  twelve months. An event starting exactly now is upcoming, and the comparison is on `LocalDateTime`
+  values, not their text.
+
+The parser's tests are the Java `Ical4jCalendarFeedParserTest` cases, with the calendars stored under
+`test/fixtures/calendar-feed/` instead of inline strings: the feed is the input, and a `.ics` file is
+what a reader can compare against a real one.
+
 ### The parity probe
 
 `pnpm parity` runs `scripts/parity/RoundingProbe.java` under the local JDK, compares every
@@ -445,7 +494,8 @@ all.
   earnings (#494) and the report (#496): `onCallPeriods:calculate`, `getEarnings`, `getReport`, the
   compensation-rate table's four (#490): `compensationRates:list`, `create`, `update`, `delete`, and
   the incident's five (#493): `incidents:log`, `list`, `get`, `update`, `delete`, plus its overtime
-  calculation (#495): `incidents:calculate`. The profile's rules are above; its days
+  calculation (#495): `incidents:calculate`, and the calendar feed's preview (#497):
+  `calendarFeed:preview`. The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
   `-field`, `field,asc|desc` or several joined with `;`. The period list appends `id ASC` as its
@@ -623,7 +673,8 @@ The domain tests (`test/main/domain/`) need no store and no window: they pin the
 behaviours (`test/main/domain/money.test.ts`), the `double`-then-decimal standby path and its DST
 spring-forward and autumn-back days, the day entries' cap, labels and rate types
 (`standby-hours.test.ts`), the overtime segmentation and midnight split (`overtime.test.ts`), the
-clock's answer on both sides of each DST change, the temporal parsers' rejections, and the error-code
+calendar feed parser's stored `.ics` cases (`calendar-feed.test.ts`, `test/fixtures/calendar-feed/`),
+the clock's answer on both sides of each DST change, the temporal parsers' rejections, and the error-code
 table one row per Java exception.
 
 The IPC tests register the real operations against a fake registrar
@@ -631,5 +682,6 @@ The IPC tests register the real operations against a fake registrar
 schema rejects, an error that must not cross, a result that does not match its schema, a channel
 nobody registered — without a running Electron. `profile-get.test.ts` adds a real SQLite file and the
 real preload bridge, so the seeded profile travels the whole way from the store to a
-`bridge.profile.get()` call; `platform/ipc.test.ts` mocks Electron to prove `ipcMain.handle`
+`bridge.profile.get()` call, and `calendar-feed.test.ts` does the same for the feed with a fake
+gateway and a stored `.ics` document; `platform/ipc.test.ts` mocks Electron to prove `ipcMain.handle`
 receives each channel and the event is dropped. What is left for #509 is the window itself.

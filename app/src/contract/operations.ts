@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { calendarFeedPreviewSchema } from './calendar-feed'
 import {
   compensationRateEditSchema,
   compensationRateInputSchema,
@@ -144,6 +145,11 @@ export const operations = {
     input: z.object({ id: z.int() }),
     // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
     output: z.void()
+  },
+  // `GET /api/v1/calendar-feed/preview`: the feed the profile names, fetched and parsed here.
+  'calendarFeed:preview': {
+    input: z.void(),
+    output: calendarFeedPreviewSchema
   }
 } as const
 
