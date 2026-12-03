@@ -106,6 +106,53 @@ describe('EarningsDebugPage', () => {
     ])
   })
 
+  it('clears the previous period’s numbers when a read is refused', async () => {
+    let refuse = false
+    const calls: Call[] = []
+
+    installOperationsBridge(async (channel, payload) => {
+      calls.push({ channel, payload })
+
+      if (refuse) {
+        return {
+          ok: false,
+          error: { code: 'ON_CALL_PERIOD_MISSING', message: 'On-call period not found: 7' }
+        }
+      }
+
+      return channel === 'onCallPeriods:calculate'
+        ? { ok: true, data: DAY_ENTRIES }
+        : { ok: true, data: EARNINGS }
+    })
+
+    const wrapper = mount(EarningsDebugPage, { global: { plugins: [ui] } })
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="day-entries"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="standby-lines"]').exists()).toBe(true)
+
+    await wrapper.get('#on-call-period-id').setValue('7')
+    refuse = true
+
+    await button(wrapper, 'Earnings')?.trigger('click')
+    await flushPromises()
+
+    // Only the earnings half is cleared; the day entries still belong to the id that answered them.
+    expect(wrapper.find('[data-test="standby-lines"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="day-entries"]').exists()).toBe(true)
+
+    await button(wrapper, 'Calculate day entries')?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="day-entries"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="answer"]').text()).toContain('ON_CALL_PERIOD_MISSING')
+    expect(calls.slice(-2)).toEqual([
+      { channel: 'onCallPeriods:getEarnings', payload: { id: 7 } },
+      { channel: 'onCallPeriods:calculate', payload: { id: 7 } }
+    ])
+  })
+
   it('shows a refused read’s envelope instead of a table', async () => {
     installOperationsBridge(async () => ({
       ok: false,

@@ -141,6 +141,37 @@ describe('the earnings calculation', () => {
     expect(result.grandTotal).toBe('74.36')
   })
 
+  // Each division is rounded at scale 2 before the additions. An implementation that summed first
+  // and rounded only the incident subtotal would answer 32.53 (and a 74.42 total) for this input.
+  it('rounds every overtime entry before summing, not only the incident subtotal', () => {
+    const { earnings } = request({
+      period: { ...PERIOD, startDateTime: '2025-12-06T00:00', endDateTime: '2025-12-07T12:00' },
+      profile: { ...PROFILE, hourlyRate: '10.01' },
+      incidents: [
+        {
+          id: 1,
+          onCallPeriodId: 1,
+          name: 'INC-2042 Pager storm',
+          startDateTime: '2025-12-06T21:00',
+          endDateTime: '2025-12-06T23:00',
+          createdAt: '2026-01-05T14:00'
+        }
+      ]
+    })
+
+    const result = earnings({ id: 1 })
+
+    expect(result.incidentLines).toEqual([
+      {
+        incidentId: 1,
+        incidentName: 'INC-2042 Pager storm',
+        hoursSummary: '2h overtime + 1h 75% allowance + 1h 50% allowance',
+        subtotal: '32.54'
+      }
+    ])
+    expect(result.grandTotal).toBe('74.43')
+  })
+
   it('omits an incident that falls entirely inside working hours', () => {
     const { earnings } = request({
       period: { ...PERIOD, startDateTime: '2025-12-01T00:00', endDateTime: '2025-12-02T00:00' },

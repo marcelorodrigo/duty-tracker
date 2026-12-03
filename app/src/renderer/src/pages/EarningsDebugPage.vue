@@ -20,9 +20,9 @@ const answer = ref('')
 async function calculate(): Promise<void> {
   const result = await api().onCallPeriods.calculate({ id: Number(onCallPeriodId.value) })
 
-  if (result.ok) {
-    entries.value = result.data.entries
-  }
+  // A refused read clears the previous period's rows: leaving them on screen beside the error would
+  // show numbers that do not belong to the id in the form.
+  entries.value = result.ok ? result.data.entries : []
 
   answer.value = JSON.stringify(result, null, 2)
 }
@@ -30,9 +30,7 @@ async function calculate(): Promise<void> {
 async function readEarnings(): Promise<void> {
   const result = await api().onCallPeriods.getEarnings({ id: Number(onCallPeriodId.value) })
 
-  if (result.ok) {
-    earnings.value = result.data
-  }
+  earnings.value = result.ok ? result.data : null
 
   answer.value = JSON.stringify(result, null, 2)
 }
