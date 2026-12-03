@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { Earnings, OnCallDayEntries } from '../../src/contract/earnings'
 import type { OperationName } from '../../src/contract/operations'
-import EarningsDebugPage from '@/pages/EarningsDebugPage.vue'
+import EarningsDebugPage from '~/pages/EarningsDebugPage.vue'
 import { installOperationsBridge } from './support/bridge'
 
 const DAY_ENTRIES: OnCallDayEntries = {

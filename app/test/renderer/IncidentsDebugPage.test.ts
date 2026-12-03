@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Incident } from '../../src/contract/incident'
 import type { OperationName } from '../../src/contract/operations'
-import IncidentsDebugPage from '@/pages/IncidentsDebugPage.vue'
+import IncidentsDebugPage from '~/pages/IncidentsDebugPage.vue'
 import { installOperationsBridge } from './support/bridge'
 
 const FAILOVER: Incident = {

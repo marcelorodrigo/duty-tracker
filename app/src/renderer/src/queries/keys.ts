@@ -1,0 +1,38 @@
+/**
+ * Every query key in one tree-shaped object, so invalidation can target a whole branch (a
+ * resource's `root()`) or one query (its leaf). The shape is the Nuxt frontend's, kept because the
+ * keys identify cached data rather than the transport that produced it.
+ */
+export const QUERY_KEYS = {
+  calendarFeed: {
+    root: () => ['calendarFeed'] as const,
+    preview: () => [...QUERY_KEYS.calendarFeed.root(), 'preview'] as const
+  },
+  earnings: {
+    root: () => ['earnings'] as const,
+    byPeriod: (periodId: number) => [...QUERY_KEYS.earnings.root(), periodId] as const
+  },
+  onCallPeriodReport: {
+    root: () => ['onCallPeriodReport'] as const,
+    byPeriod: (periodId: number) => [...QUERY_KEYS.onCallPeriodReport.root(), periodId] as const
+  },
+  onCallPeriods: {
+    root: () => ['onCallPeriods'] as const,
+    list: () => [...QUERY_KEYS.onCallPeriods.root(), 'list'] as const
+  },
+  profile: {
+    root: () => ['profile'] as const
+  },
+  compensationRates: {
+    root: () => ['compensationRates'] as const
+  },
+  holidays: {
+    root: () => ['holidays'] as const,
+    byPeriod: (periodId: number) => [...QUERY_KEYS.holidays.root(), periodId] as const
+  },
+  incidents: {
+    root: () => ['incidents'] as const,
+    byPeriod: (onCallPeriodId: number) =>
+      [...QUERY_KEYS.incidents.root(), 'byPeriod', onCallPeriodId] as const
+  }
+} as const

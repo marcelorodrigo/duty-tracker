@@ -6,6 +6,21 @@ import { defineConfig } from 'vitest/config'
 const appRoot = fileURLToPath(new URL('.', import.meta.url))
 const rendererSrc = fileURLToPath(new URL('./src/renderer/src', import.meta.url))
 
+// The same Nuxt UI wiring the build uses (`electron.vite.config.mts`): the theme colours must match,
+// or a test would pass against a stylesheet the app never produces, and the icons are bundled for
+// the same reason the build bundles them — an icon resolved from the network is a test that needs
+// one.
+const nuxtUi = ui({
+  root: appRoot,
+  autoImport: false,
+  // Mirrors the build: the app's own components are imported explicitly, Nuxt UI's are resolved.
+  components: { dirs: [] },
+  theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error'] },
+  ui: { colors: { primary: 'amber', neutral: 'stone' } },
+  // Scanning keeps every `i-lucide-*` the components mention local.
+  icon: { clientBundle: { scan: { globInclude: ['src/renderer/**/*.{vue,ts}'] } } }
+})
+
 export default defineConfig({
   test: {
     // `json` feeds scripts/sonar-test-execution.mjs, which converts it to the generic test
@@ -22,10 +37,10 @@ export default defineConfig({
         }
       },
       {
-        plugins: [vue(), ui({ root: appRoot })],
+        plugins: [vue(), nuxtUi],
         resolve: {
           alias: {
-            '@': rendererSrc
+            '~': rendererSrc
           }
         },
         test: {
@@ -39,7 +54,9 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['lcov', 'text'],
       include: ['src/**/*.{ts,vue}'],
-      exclude: ['src/renderer/src/main.ts'],
+      // The entry point is wiring; declaration files (and the generated components.d.ts) carry no
+      // runnable code, so scoring them as uncovered only dilutes the number.
+      exclude: ['src/renderer/src/main.ts', '**/*.d.ts', 'src/renderer/components.d.ts'],
       reportsDirectory: './coverage'
     }
   }

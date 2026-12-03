@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OperationName } from '../../src/contract/operations'
 import type { Result } from '../../src/contract/result'
-import CalendarFeedDebugPage from '@/pages/CalendarFeedDebugPage.vue'
+import CalendarFeedDebugPage from '~/pages/CalendarFeedDebugPage.vue'
 import { installOperationsBridge, SEEDED_PROFILE } from './support/bridge'
 
 interface Call {

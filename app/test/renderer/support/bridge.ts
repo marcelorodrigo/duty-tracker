@@ -19,7 +19,7 @@ export function installBridge(answer: () => Promise<Result<EngineerProfile>>): v
       : Promise.reject(new Error(`the renderer stub does not answer ${channel}`))
   )
 
-  vi.stubGlobal('dutyTracker', bridge)
+  vi.stubGlobal('api', bridge)
 }
 
 /**
@@ -31,7 +31,7 @@ export function installOperationsBridge(
   answer: (channel: OperationName, payload: unknown) => Promise<Result<unknown>>
 ): void {
   vi.stubGlobal(
-    'dutyTracker',
+    'api',
     createBridge((channel, payload) => answer(channel, payload))
   )
 }

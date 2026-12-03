@@ -1,0 +1,76 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import App from '~/App.vue'
+import { appRoutes, createAppRouter, routes } from '~/router'
+import { appPlugins } from './support/app'
+import { installBridge, SEEDED_PROFILE } from './support/bridge'
+
+/**
+ * The screen list the Nuxt tree had, as paths and the heading each one renders today. The heading
+ * changes as #500–#505 fill the screens in; the route does not.
+ */
+const SCREENS: readonly { path: string, heading: string }[] = [
+  { path: '/', heading: 'Duty Tracker' },
+  { path: '/past', heading: 'Past on-call periods' },
+  // `/settings` is the index redirect, not a screen of its own.
+  { path: '/settings', heading: 'Profile' },
+  { path: '/settings/profile', heading: 'Profile' },
+  { path: '/settings/allowance', heading: 'Allowance' },
+  { path: '/oncall/new', heading: 'New on-call period' },
+  { path: '/oncall/1', heading: 'On-call period' },
+  { path: '/oncall/1/edit', heading: 'Edit on-call period' },
+  { path: '/oncall/1/earnings', heading: 'My Earnings' },
+  { path: '/oncall/1/report', heading: 'On-call Period Report' },
+  { path: '/does-not-exist', heading: 'Page not found' }
+]
+
+async function mountAt(path: string) {
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+
+  await router.push(path)
+  await router.isReady()
+
+  const wrapper = mount(App, { global: { plugins: appPlugins([router]) } })
+  await flushPromises()
+
+  return { wrapper, router }
+}
+
+beforeEach(() => {
+  installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('router', () => {
+  it('builds the same twelve routes for the window and the tests', () => {
+    const router = createAppRouter()
+
+    expect(router.options.routes).toEqual(routes)
+    expect(router.getRoutes().some((route) => route.name === 'oncall-detail')).toBe(true)
+  })
+
+  it('defines the twelve routes the Nuxt tree had', () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+
+    // Two of the twelve are the settings parent and its index redirect; the screen list below
+    // covers the navigable ones.
+    expect(router.getRoutes()).toHaveLength(12)
+  })
+
+  it('redirects /settings to the profile tab', async () => {
+    const { router } = await mountAt('/settings')
+
+    expect(router.currentRoute.value.path).toBe('/settings/profile')
+  })
+
+  it.each(SCREENS)('navigates to $path and renders "$heading"', async ({ path, heading }) => {
+    const { wrapper } = await mountAt(path)
+
+    // `/settings` renders the tab layout's heading and the tab's own; the screen is the last.
+    expect(wrapper.findAll('h1').at(-1)?.text()).toBe(heading)
+  })
+})

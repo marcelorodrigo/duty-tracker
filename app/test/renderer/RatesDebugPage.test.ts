@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CompensationRate } from '../../src/contract/compensation-rate'
 import type { OperationName } from '../../src/contract/operations'
-import RatesDebugPage from '@/pages/RatesDebugPage.vue'
+import RatesDebugPage from '~/pages/RatesDebugPage.vue'
 import { installOperationsBridge } from './support/bridge'
 
 const BASE: CompensationRate = {
