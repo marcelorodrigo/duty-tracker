@@ -110,6 +110,7 @@ next one.
 | `overtime-rounds-each-rate-row-up` | Rounding happens per rate row: 10 minutes either side of the hour is 2 hours, not 1 |
 | `overtime-uses-the-profile-work-window` | Overtime is what falls outside the profile's own working hours, and a 0% row emits no allowance line |
 | `overtime-crosses-midnight` | Split at midnight, and the rate follows the day the incident started — 50%, not the Sunday 100%, after midnight |
+| `overtime-on-a-holiday` | A holiday makes an incident inside the working window a full Sunday/Holiday 100% block, not a 409 |
 | `overtime-during-working-hours-is-refused` | An incident entirely inside working hours is a 409 problem detail |
 | `report-full-week-with-holiday-and-incidents` | Full report: standby lines, holidays, grouped overtime across 35%, 100% and midnight-crossing slots |
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |

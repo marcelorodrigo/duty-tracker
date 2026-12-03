@@ -5,6 +5,7 @@ import { createCompensationRate } from '../usecase/compensation-rate/create'
 import { deleteCompensationRate } from '../usecase/compensation-rate/delete'
 import { listCompensationRates } from '../usecase/compensation-rate/list'
 import { updateCompensationRate } from '../usecase/compensation-rate/update'
+import { calculateIncidentOvertime } from '../usecase/incident/calculate'
 import { deleteIncident } from '../usecase/incident/delete'
 import { getIncident } from '../usecase/incident/get'
 import { listIncidents } from '../usecase/incident/list'
@@ -64,6 +65,14 @@ export function createHandlers(store: Store, clock: Clock): OperationHandlers {
     'incidents:log': logIncident(store.periods, store.incidents, clock),
     'incidents:list': listIncidents(store.incidents),
     'incidents:get': getIncident(store.incidents),
+    // Java's `loadContext`: the profile, the period's holidays and the allowance table are read once
+    // here for the one incident, and the batch seam (`loadOvertimeContext`) reads them once per period.
+    'incidents:calculate': calculateIncidentOvertime(
+      store.incidents,
+      store.profile,
+      store.holidays,
+      store.rates
+    ),
     'incidents:update': updateIncident(store.incidents, store.periods, clock),
     'incidents:delete': deleteIncident(store.incidents),
     'compensationRates:list': listCompensationRates(store.rates),

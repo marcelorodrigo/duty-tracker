@@ -1,0 +1,181 @@
+import type { RateCategory } from '../../../contract/compensation-rate'
+import type { OvertimeEntries } from '../../../contract/overtime'
+import { IncidentNotFoundError } from '../../domain/errors'
+import { requirePositiveIncidentId } from '../../domain/incident'
+import { formatLocalDate } from '../../domain/local-date'
+import { parseLocalDateTime } from '../../domain/local-date-time'
+import { formatLocalTime, localTime, parseLocalTime } from '../../domain/local-time'
+import { HOURS_SCALE, RATE_PERCENTAGE_SCALE, formatDecimal } from '../../domain/money'
+import {
+  calculateOvertimeEntries,
+  type AllowanceRateSlot,
+  type OvertimeContext,
+  type OvertimeEntry
+} from '../../domain/overtime'
+import { parseWorkingDays } from '../../domain/working-days'
+import type { RateRow } from '../compensation-rate/response'
+import type { HolidayRow } from '../on-call-period/response'
+import type { ProfileRow } from '../profile/response'
+import type { IncidentId } from './inputs'
+import type { IncidentRow } from './response'
+
+/**
+ * `CalculateOvertimeEntriesUseCase` and its validator (#495): an incident's overtime segments, priced
+ * by the allowance table. The rules live in `domain/overtime.ts`; this module is the reads, the two
+ * refusals and the response mapping.
+ *
+ * The calculation worked without a profile in Java — `buildContext` fell back to a 09:00–17:00
+ * Monday–Friday week — while the earnings calculation refused a missing profile. The port keeps both
+ * behaviours, because a fixture captured each: `overtime-during-working-hours-is-refused` has a
+ * profile, and a first run with none can still price an incident.
+ */
+
+/** Java's `DEFAULT_WORK_START`, `DEFAULT_WORK_END` and `DEFAULT_WORKING_DAYS`, verbatim. */
+const DEFAULT_WORK_START = localTime(9, 0)
+const DEFAULT_WORK_END = localTime(17, 0)
+const DEFAULT_WORKING_DAYS = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY'
+] as const
+
+/** The one profile row the calculation reads; `store.profile` satisfies it. */
+export interface OvertimeProfileReader {
+  find(): ProfileRow | undefined
+}
+
+/** A period's holiday rows; `store.holidays` satisfies it. */
+export interface OvertimeHolidayReader {
+  findByPeriodId(periodId: number): readonly HolidayRow[]
+}
+
+/** The compensation-rate table's category lookup; `store.rates` satisfies it. */
+export interface OvertimeRateReader {
+  findByCategory(category: RateCategory): readonly RateRow[]
+}
+
+/** One incident by id; `store.incidents` satisfies it. */
+export interface IncidentFinder {
+  findById(id: number): IncidentRow | undefined
+}
+
+/**
+ * Java's `loadContext(profile, periodId)`: the period-constant inputs — the profile's window and
+ * working days, the period's holiday dates and the allowance table — read once so a batch caller can
+ * calculate every incident of the period without repeating a query per incident.
+ */
+export function loadOvertimeContext(
+  profile: ProfileRow | undefined,
+  periodId: number,
+  holidays: OvertimeHolidayReader,
+  rates: OvertimeRateReader
+): OvertimeContext {
+  return overtimeContextFrom(profile, holidays.findByPeriodId(periodId), rates)
+}
+
+/**
+ * The same context from holidays the caller already read, which is earnings' case: it reads the
+ * period's holidays once for the standby lines and hands the same rows over, rather than asking the
+ * store for them twice.
+ */
+export function overtimeContextFrom(
+  profile: ProfileRow | undefined,
+  holidayRows: readonly HolidayRow[],
+  rates: OvertimeRateReader
+): OvertimeContext {
+  const allowanceRates: AllowanceRateSlot[] = rates
+    .findByCategory('OVERTIME_ALLOWANCE')
+    .map((rate) => ({
+      overtimeDayType: rate.overtimeDayType,
+      timeFrom: rate.timeFrom,
+      timeTo: rate.timeTo,
+      percentage: rate.percentage
+    }))
+
+  return {
+    workStart: profile === undefined ? DEFAULT_WORK_START : parseLocalTime(profile.workStartTime),
+    workEnd: profile === undefined ? DEFAULT_WORK_END : parseLocalTime(profile.workEndTime),
+    workingDays:
+      profile === undefined ? DEFAULT_WORKING_DAYS : parseWorkingDays(profile.workingDays),
+    holidayDates: new Set(holidayRows.map((holiday) => holiday.date)),
+    allowanceRates
+  }
+}
+
+/**
+ * Java's `calculate(incident, context)`: one incident against a context already loaded for its
+ * period. The domain refuses an incident wholly inside working hours, and that refusal is the
+ * caller's to handle — earnings skips it, the standalone operation answers with it.
+ */
+export function overtimeEntriesFor(
+  incident: IncidentRow,
+  context: OvertimeContext
+): OvertimeEntry[] {
+  return calculateOvertimeEntries(
+    {
+      start: parseLocalDateTime(incident.startDateTime),
+      end: parseLocalDateTime(incident.endDateTime)
+    },
+    context
+  )
+}
+
+/**
+ * `OvertimeEntriesResponse`, field for field. Hours leave at scale 4 and the allowance percentage at
+ * the rate column's scale, which is what the fixtures compare: `'2.0000'`, `'50.0000'`.
+ */
+export function toOvertimeEntriesResponse(
+  incidentId: number,
+  entries: readonly OvertimeEntry[]
+): OvertimeEntries {
+  return {
+    incidentId,
+    entries: entries.map((entry) => ({
+      incidentId,
+      overtimeHours: entry.overtimeHours === null ? null : formatDecimal(entry.overtimeHours, HOURS_SCALE),
+      allowanceHours:
+        entry.allowanceHours === null ? null : formatDecimal(entry.allowanceHours, HOURS_SCALE),
+      allowancePercentage:
+        entry.allowancePercentage === null
+          ? null
+          : formatDecimal(entry.allowancePercentage, RATE_PERCENTAGE_SCALE),
+      date: formatLocalDate(entry.date),
+      timeFrom: formatLocalTime(entry.timeFrom, { withSeconds: true }),
+      timeTo: formatLocalTime(entry.timeTo, { withSeconds: true }),
+      isAllowanceEntry: entry.isAllowanceEntry
+    }))
+  }
+}
+
+/**
+ * `CalculateOvertimeEntriesUseCase.execute` and `CalculateOvertimeEntriesValidator`: the id has to be
+ * positive before the row is looked for, a missing row is `INCIDENT_MISSING`, and then the
+ * period-constant inputs are read for the incident's own period.
+ */
+export function calculateIncidentOvertime(
+  incidents: IncidentFinder,
+  profiles: OvertimeProfileReader,
+  holidays: OvertimeHolidayReader,
+  rates: OvertimeRateReader
+) {
+  return (input: IncidentId): OvertimeEntries => {
+    requirePositiveIncidentId(input.id)
+
+    const incident = incidents.findById(input.id)
+
+    if (incident === undefined) {
+      throw new IncidentNotFoundError(input.id)
+    }
+
+    const context = loadOvertimeContext(
+      profiles.find(),
+      incident.onCallPeriodId,
+      holidays,
+      rates
+    )
+
+    return toOvertimeEntriesResponse(incident.id, overtimeEntriesFor(incident, context))
+  }
+}

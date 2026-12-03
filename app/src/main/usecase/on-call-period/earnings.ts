@@ -12,8 +12,6 @@ import {
   ProfileNotFoundError
 } from '../../domain/errors'
 import { formatLocalDate } from '../../domain/local-date'
-import { parseLocalDateTime } from '../../domain/local-date-time'
-import { parseLocalTime } from '../../domain/local-time'
 import {
   HOURS_SCALE,
   MONEY_SCALE,
@@ -21,13 +19,8 @@ import {
   fromStoredDecimal,
   roundMoney
 } from '../../domain/money'
-import {
-  calculateOvertimeEntries,
-  type AllowanceRateSlot,
-  type OvertimeContext,
-  type OvertimeEntry
-} from '../../domain/overtime'
-import { parseWorkingDays } from '../../domain/working-days'
+import type { OvertimeEntry } from '../../domain/overtime'
+import { overtimeContextFrom, overtimeEntriesFor } from '../incident/calculate'
 import { standbyEntriesFor, type CalculationProfileReader } from './day-entries'
 import type { PeriodFinder } from './get'
 import type { PeriodId } from './inputs'
@@ -166,20 +159,14 @@ function incidentEarnings(
     return { lines: [], total: new Decimal(0) }
   }
 
-  const context = overtimeContext(profile, holidayRows, rates)
+  const context = overtimeContextFrom(profile, holidayRows, rates)
   const hourlyRate = fromStoredDecimal(profile.hourlyRate)
   const lines: IncidentEarningLine[] = []
   let total = new Decimal(0)
 
   for (const incident of incidentRows) {
     try {
-      const entries = calculateOvertimeEntries(
-        {
-          start: parseLocalDateTime(incident.startDateTime),
-          end: parseLocalDateTime(incident.endDateTime)
-        },
-        context
-      )
+      const entries = overtimeEntriesFor(incident, context)
       const subtotal = incidentSubtotal(entries, hourlyRate, overtimeBasePercentage)
 
       lines.push({
@@ -199,30 +186,6 @@ function incidentEarnings(
   }
 
   return { lines, total }
-}
-
-/** The period-constant inputs Java's `loadContext` loaded: the profile's window, the holidays, the slots. */
-function overtimeContext(
-  profile: ProfileRow,
-  holidays: readonly HolidayRow[],
-  rates: CalculationRateReader
-): OvertimeContext {
-  const allowanceRates: AllowanceRateSlot[] = rates
-    .findByCategory('OVERTIME_ALLOWANCE')
-    .map((rate) => ({
-      overtimeDayType: rate.overtimeDayType,
-      timeFrom: rate.timeFrom,
-      timeTo: rate.timeTo,
-      percentage: rate.percentage
-    }))
-
-  return {
-    workStart: parseLocalTime(profile.workStartTime),
-    workEnd: parseLocalTime(profile.workEndTime),
-    workingDays: parseWorkingDays(profile.workingDays),
-    holidayDates: new Set(holidays.map((holiday) => holiday.date)),
-    allowanceRates
-  }
 }
 
 /**

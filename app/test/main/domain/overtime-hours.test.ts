@@ -1,6 +1,11 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
-import { formatDecimal, HOURS_SCALE } from '../../../src/main/domain/money'
+import {
+  InexactDecimalError,
+  exactlyAtScale,
+  formatDecimal,
+  HOURS_SCALE
+} from '../../../src/main/domain/money'
 import { claimableOvertimeHours } from '../../../src/main/domain/overtime-hours'
 
 describe('claimable overtime hours', () => {
@@ -23,5 +28,11 @@ describe('claimable overtime hours', () => {
     const hours = claimableOvertimeHours(75)
 
     expect(hours.equals(new Decimal(2))).toBe(true)
+  })
+
+  // The claimable-hours line is where Java called `setScale(4, RoundingMode.UNNECESSARY)`. A value
+  // with a significant digit past the scale throws instead of quietly rounding into the column.
+  it('throws at the stored scale rather than rounding a non-representable value', () => {
+    expect(() => exactlyAtScale(new Decimal('1.00001'), HOURS_SCALE)).toThrow(InexactDecimalError)
   })
 })

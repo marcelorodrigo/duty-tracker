@@ -1,0 +1,90 @@
+{
+  "description": "A holiday makes the whole incident overtime: 10:00-11:30 inside the profile's 09:00-17:00 window is paid at the Sunday/Holiday 100% slot instead of being refused as working hours.",
+  "expected": {
+    "body": {
+      "entries": [
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-04",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "10:00:00",
+          "timeTo": "11:00:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 100.0000,
+          "date": "2025-12-04",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "10:00:00",
+          "timeTo": "11:00:00"
+        },
+        {
+          "allowanceHours": null,
+          "allowancePercentage": null,
+          "date": "2025-12-04",
+          "incidentId": 1,
+          "isAllowanceEntry": false,
+          "overtimeHours": 1.0000,
+          "timeFrom": "11:00:00",
+          "timeTo": "11:30:00"
+        },
+        {
+          "allowanceHours": 1.0000,
+          "allowancePercentage": 100.0000,
+          "date": "2025-12-04",
+          "incidentId": 1,
+          "isAllowanceEntry": true,
+          "overtimeHours": null,
+          "timeFrom": "11:00:00",
+          "timeTo": "11:30:00"
+        }
+      ],
+      "incidentId": 1
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [
+      {
+        "endDateTime": "2025-12-05T00:00",
+        "holidays": [
+          {
+            "date": "2025-12-04",
+            "name": "Company day"
+          }
+        ],
+        "incidents": [
+          {
+            "endDateTime": "2025-12-04T11:30",
+            "name": "INC-2077 Disk full",
+            "startDateTime": "2025-12-04T10:00"
+          }
+        ],
+        "startDateTime": "2025-12-04T00:00"
+      }
+    ],
+    "profile": {
+      "hourlyRate": 10.00,
+      "standbyWeekdaySaturdayPercentage": 0.06700,
+      "standbyWeekdaySundayHolidayPercentage": 0.08400,
+      "workEndTime": "17:00",
+      "workStartTime": "09:00",
+      "workingDays": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/incidents/1/calculate"
+  }
+}
