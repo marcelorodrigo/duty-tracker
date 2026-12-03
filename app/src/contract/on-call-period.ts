@@ -43,17 +43,3 @@ export const onCallPeriodListSchema = z.object({
 })
 
 export type OnCallPeriodList = z.infer<typeof onCallPeriodListSchema>
-
-/**
- * The list query, as the Java endpoint takes it: `page` and `size` with the binding's bounds
- * (`page >= 0`, `1 <= size <= 100`), and `sort` as the free text `PaginationSupport` parses.
- *
- * The defaults live in the use case, not here, so the whitelist and `size: 20` stay in one place.
- */
-export const periodPageQuerySchema = z
-  .object({
-    page: z.int().min(0).optional(),
-    size: z.int().min(1).max(100).optional(),
-    sort: z.string().optional()
-  })
-  .default({})

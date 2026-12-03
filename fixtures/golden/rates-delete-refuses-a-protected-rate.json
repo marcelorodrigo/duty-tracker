@@ -1,0 +1,21 @@
+{
+  "description": "The three base rates cannot be deleted: only OVERTIME_ALLOWANCE rows may go. A port that deleted the row anyway, or reported the refusal without the id, changes this body.",
+  "expected": {
+    "body": {
+      "detail": "Compensation rate 1 is protected and cannot be deleted; only OVERTIME_ALLOWANCE rates may be deleted",
+      "instance": "/api/v1/compensation-rates/1",
+      "status": 409,
+      "title": "Protected compensation rate",
+      "type": "http://localhost:8080/errors/protected-compensation-rate"
+    },
+    "status": 409
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/compensation-rates/1"
+  }
+}

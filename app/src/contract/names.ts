@@ -14,5 +14,9 @@ export const operationNames = [
   'onCallPeriods:get',
   'onCallPeriods:create',
   'onCallPeriods:update',
-  'onCallPeriods:delete'
+  'onCallPeriods:delete',
+  'compensationRates:list',
+  'compensationRates:create',
+  'compensationRates:update',
+  'compensationRates:delete'
 ] as const satisfies readonly OperationName[]

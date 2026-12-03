@@ -1,0 +1,67 @@
+{
+  "description": "Sorting by time_from ascending puts the hourly slots first and the three base rates last: Postgres orders NULL after every value in an ascending sort, while a plain ascending sort in SQLite would put them first. The explicit id order decides among the equal slots, because this controller appends no tie-breaker.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "id": 4,
+          "label": "Weekday 00:00-01:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "00:00:00",
+          "timeTo": "01:00:00"
+        },
+        {
+          "id": 28,
+          "label": "Saturday 00:00-01:00",
+          "overtimeDayType": "SATURDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "00:00:00",
+          "timeTo": "01:00:00"
+        },
+        {
+          "id": 52,
+          "label": "Sunday/Holiday 00:00-01:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "00:00:00",
+          "timeTo": "01:00:00"
+        },
+        {
+          "id": 5,
+          "label": "Weekday 01:00-02:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "01:00:00",
+          "timeTo": "02:00:00"
+        },
+        {
+          "id": 29,
+          "label": "Saturday 01:00-02:00",
+          "overtimeDayType": "SATURDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "01:00:00",
+          "timeTo": "02:00:00"
+        }
+      ],
+      "page": 0,
+      "size": 5,
+      "totalElements": 75,
+      "totalPages": 15
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/compensation-rates?sort=timeFrom,asc;id,asc&size=5"
+  }
+}

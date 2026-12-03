@@ -25,6 +25,13 @@ export const HOURS_SCALE = 4
 /** The scale the percentage columns keep — Java's `NUMERIC(10,5)`: `0.06700`, `100.00000`. */
 export const PERCENTAGE_SCALE = 5
 
+/**
+ * The scale `compensation_rate.percentage` keeps — Java's `NUMERIC(10,4)`: `50.0000`. The allowance
+ * table's own column is one digit shorter than the profile's standby percentages, so it has its own
+ * scale rather than borrowing either neighbour's name.
+ */
+export const RATE_PERCENTAGE_SCALE = 4
+
 /** What Java threw from `setScale(scale, RoundingMode.UNNECESSARY)`: an `ArithmeticException`. */
 export class InexactDecimalError extends Error {
   readonly value: string
@@ -73,6 +80,11 @@ export function roundHours(value: Decimal): Decimal {
  */
 export function roundPercentage(value: Decimal): Decimal {
   return value.toDecimalPlaces(PERCENTAGE_SCALE, Decimal.ROUND_HALF_UP)
+}
+
+/** `setScale(4, RoundingMode.HALF_UP)`, which is what Postgres did to a rate written to `NUMERIC(10,4)`. */
+export function roundRatePercentage(value: Decimal): Decimal {
+  return value.toDecimalPlaces(RATE_PERCENTAGE_SCALE, Decimal.ROUND_HALF_UP)
 }
 
 /**

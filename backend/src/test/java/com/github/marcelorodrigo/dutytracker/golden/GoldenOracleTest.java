@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
@@ -73,7 +74,7 @@ class GoldenOracleTest {
     private static final String REGENERATE_COMMAND = "./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true";
 
     /** Tracks the committed count: losing a fixture has to fail, not quietly shrink the oracle. */
-    private static final int MINIMUM_FIXTURES = 41;
+    private static final int MINIMUM_FIXTURES = 53;
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
 
@@ -95,6 +96,12 @@ class GoldenOracleTest {
             HttpClient.newBuilder().connectTimeout(CALL_TIMEOUT).build();
 
     private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * The reference rows as the migrations seeded them, captured before a fixture can change one.
+     * The rate endpoints write this table, so it needs resetting the way the user tables are.
+     */
+    private List<Map<String, Object>> seededRates;
 
     @LocalServerPort
     private int port;
@@ -142,8 +149,8 @@ class GoldenOracleTest {
     }
 
     @Test
-    @DisplayName("keeps at least forty-one fixtures, each documenting what it protects")
-    void keepsAtLeastFortyOneDocumentedFixtures() {
+    @DisplayName("keeps at least fifty-three fixtures, each documenting what it protects")
+    void keepsAtLeastFiftyThreeDocumentedFixtures() {
         var files = fixtureFiles();
         assertThat(files).hasSizeGreaterThanOrEqualTo(MINIMUM_FIXTURES);
         assertThat(files)
@@ -184,6 +191,49 @@ class GoldenOracleTest {
     private void resetDatabase() {
         jdbcTemplate.execute(
                 "TRUNCATE TABLE incident, holiday, on_call_period, engineer_profile RESTART IDENTITY CASCADE");
+        restoreSeededRates();
+    }
+
+    /**
+     * Puts the reference table back the way the migrations left it, because the rate fixtures create,
+     * edit and delete rows in it and the truncate above deliberately spares it. The id sequence is
+     * rewound too, so a create fixture always gets the id after the seed instead of one that depends
+     * on how many fixtures ran before it. Times and percentages go back as text and are cast on the
+     * way in, so the scale the seed wrote ({@code 50.0000}) is the scale it comes back with.
+     */
+    private void restoreSeededRates() {
+        if (seededRates == null) {
+            seededRates = jdbcTemplate.queryForList("""
+                    SELECT id, rate_category, overtime_day_type, label,
+                           to_char(time_from, 'HH24:MI:SS') AS time_from,
+                           to_char(time_to, 'HH24:MI:SS') AS time_to,
+                           percentage::text AS percentage
+                      FROM compensation_rate
+                     ORDER BY id""");
+        }
+
+        jdbcTemplate.execute("DELETE FROM compensation_rate");
+        for (var row : seededRates) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO compensation_rate
+                        (id, rate_category, overtime_day_type, label, time_from, time_to, percentage)
+                    VALUES (?, ?, ?, ?, CAST(? AS time), CAST(? AS time), CAST(? AS numeric))""",
+                    row.get("id"),
+                    row.get("rate_category"),
+                    row.get("overtime_day_type"),
+                    row.get("label"),
+                    row.get("time_from"),
+                    row.get("time_to"),
+                    row.get("percentage"));
+        }
+
+        var highestId = seededRates.stream()
+                .mapToLong(row -> ((Number) row.get("id")).longValue())
+                .max()
+                .orElse(0L);
+        jdbcTemplate.execute(
+                "SELECT setval(pg_get_serial_sequence('compensation_rate', 'id'), " + highestId + ", true)");
     }
 
     /**

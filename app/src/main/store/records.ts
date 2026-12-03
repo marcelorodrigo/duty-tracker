@@ -1,3 +1,5 @@
+import type { OvertimeDayType, RateCategory } from '../../contract/compensation-rate'
+
 /**
  * The shapes the five tables hand back and take in. Dates, times, timestamps and money stay the
  * strings the database stores: turning '0.06700' into money for a calculation is the domain's job
@@ -6,15 +8,12 @@
  * to interpret the same column.
  */
 
-/** `compensation_rate.rate_category`, mirroring the Java enum and the column's CHECK constraint. */
-export type RateCategory =
-  | 'ONCALL_WEEKDAY_SATURDAY'
-  | 'ONCALL_SUNDAY_HOLIDAY'
-  | 'OVERTIME_BASE'
-  | 'OVERTIME_ALLOWANCE'
-
-/** `compensation_rate.overtime_day_type`. NULL on the three base rates, set on every allowance row. */
-export type OvertimeDayType = 'WEEKDAY' | 'SATURDAY' | 'SUNDAY_HOLIDAY'
+/**
+ * `compensation_rate.rate_category` and `.overtime_day_type`: the Java enums, which the column's
+ * CHECK constraints and `contract/compensation-rate.ts` declare too. The contract is the source, so
+ * the table, the schemas and the use cases cannot drift apart.
+ */
+export type { OvertimeDayType, RateCategory } from '../../contract/compensation-rate'
 
 export interface EngineerProfileRecord {
   readonly id: number
@@ -49,6 +48,12 @@ export interface CompensationRateRecord {
   /** Exact decimal at its stored scale: `'0.0000'` … `'100.0000'`. */
   readonly percentage: string
 }
+
+/** Everything a create writes; the id is the database's. */
+export type CompensationRateInsert = Omit<CompensationRateRecord, 'id'>
+
+/** The only values an update writes: what the row is stays put. */
+export type CompensationRateEdits = Pick<CompensationRateInsert, 'label' | 'percentage'>
 
 export interface OnCallPeriodRecord {
   readonly id: number

@@ -4,8 +4,9 @@ The Electron application that replaces the Spring Boot + PostgreSQL + Docker sta
 shell, the store and the IPC spine: a hardened window that renders Vue over `app://`, on top of a
 local SQLite database that carries the ported Java schema and its seed, reachable from the renderer
 only through named, validated operations. The domain core — money, clock, temporal value objects and
-the Java error set — arrived with #488, the on-call period's five operations with #491 and the
-profile's four with #489; the rest of the use cases follow with #490 and #492–#498. See the epics
+the Java error set — arrived with #488, the on-call period's five operations with #491, the
+profile's four with #489 and the compensation-rate table's four with #490; the rest of the use cases
+follow with #492–#498. See the epics
 (#475, #476) and the decision record (#473).
 
 ## Commands
@@ -133,6 +134,14 @@ it with the settings screens. Set the hash over the debug port to reach it:
 await evaluate(`location.hash = '#/debug/profile'`)
 ```
 
+The rate table has the same kind of route, `#/debug/rates` (#490): it reads a page of the table into a
+list and sends create, update and delete over the bridge, so the four operations are provable by hand
+without a screen of their own.
+
+```js
+await evaluate(`location.hash = '#/debug/rates'`)
+```
+
 Once all three readers print what is described above, stop the window this recipe launched and delete
 its profile:
 
@@ -152,8 +161,10 @@ src/
 │   ├── operations.ts       # one entry per operation: channel name + Zod input + Zod output
 │   ├── names.ts            # the channel list the preload builds its bridge from
 │   ├── values.ts           # the stored text formats every schema shares (decimal, time, date)
+│   ├── pagination.ts       # the page/size/sort query every paginated operation takes
 │   ├── profile.ts          # the engineer-profile schema and the day-of-week names
 │   ├── on-call-period.ts   # the period, its holidays, one page of them, and the list query
+│   ├── compensation-rate.ts # the rate table's schemas, its enums and the HH:mm slot boundary
 │   ├── bridge.ts           # the `window.dutyTracker` type, derived from the operations
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
@@ -164,7 +175,8 @@ src/
 │   ├── usecase/            # the business operations; no store, no Electron
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
-│   │   └── on-call-period/ # the five period operations (#491): create, get, list, update, delete
+│   │   ├── on-call-period/ # the five period operations (#491): create, get, list, update, delete
+│   │   └── compensation-rate/ # the four rate operations (#490): list, create, update, delete
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
 │   │   ├── clock.ts        # the Clock port fixed to Europe/Amsterdam, system and fixed clocks
@@ -176,6 +188,7 @@ src/
 │   │   ├── engineer-profile.ts # the profile's validators, defaults and column scales
 │   │   ├── calendar-feed-url.ts # CalendarFeedUrlValidator: HTTPS, app.incident.io, no local host
 │   │   ├── on-call-period.ts  # the period's two rules: end after start, at least one hour
+│   │   ├── compensation-rate.ts # the rate validators, the slot spellings and the column's scale
 │   │   ├── standby-hours.ts    # raw standby hours per day, and the double-then-decimal path
 │   │   ├── overtime-hours.ts   # claimable hours per overtime segment (the UNNECESSARY call site)
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
@@ -201,7 +214,7 @@ src/
 │   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
 └── renderer/
     ├── index.html
-    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489)
+    └── src/{main.ts,router.ts,App.vue,api.ts,pages,assets/css}   # pages: home, debug/profile (#489), debug/rates (#490)
 ```
 
 ## The domain core
@@ -252,6 +265,12 @@ bites). These pieces arrived with #488 and every use case sits on them.
   least 0.001, an incident.io feed URL — then the use-case defaults (`1.00`, `0.06700`, `0.08400`)
   and the columns' scales. `domain/calendar-feed-url.ts` is `CalendarFeedUrlValidator`'s host and
   private-address rules, message for message.
+- **The rate table's rules.** `domain/compensation-rate.ts` is `CreateCompensationRateValidator`'s
+  order — a day type, then both slot boundaries — plus the duplicate message the Java exception
+  carried, the `LocalTime` comparison that makes `'18:00'` and `'18:00:00'` one slot, and the two
+  spellings of a slot: `'HH:mm'` over the boundary, `'HH:MM:SS'` in the column. A percentage is
+  written at `NUMERIC(10,4)` (`roundRatePercentage` in `money.ts`), one digit shorter than the
+  profile's standby percentages.
 
 ### The profile's operations
 
@@ -288,10 +307,11 @@ cases, schemas and envelope, and compares the answer field for field. That direc
 `fixtures/**` because of it.
 
 What the replay proves is the boundary, not the calculation: the list and detail bodies of #491, the
-profile's four operations (#489), the timestamps, the holiday order, the decimals at their columns'
-scale, and the message each refusal carries. A fixture whose request this replay does not route fails
-loudly rather than passing quietly, and a test asserts that every `period-*.json` and `profile-*.json`
-file is in its case table — a fixture nobody replays is not an oracle.
+profile's four operations (#489), the compensation-rate table's read and mutations (#490), the
+timestamps, the holiday order, the decimals at their columns' scale, and the message each refusal
+carries. A fixture whose request this replay does not route fails loudly rather than passing quietly,
+and a test asserts that every `period-*.json`, `profile-*.json` and `rates-*.json` file is in its
+case table — a fixture nobody replays is not an oracle.
 
 Every fixture now seeds through the operations the app answers: the profile through `profile:create`
 (the capture truncates the table and does the same), each period through `onCallPeriods:create`. That
@@ -302,7 +322,10 @@ One bridge is explicit. Java serialised each `BigDecimal` at whatever scale it h
 read (`12.50`), the request's own on a create or update (`15.5`, `0.071`), because those use cases
 answered the value before it was written back. The port answers every decimal at its column's scale
 (#488), so `profile-parity.test.ts` restores the fixture's numbers to scale 2 and 5 before comparing.
-The value is what the fixture proves; the spelling is the port's documented difference.
+The value is what the fixture proves; the spelling is the port's documented difference. The rate
+fixtures have the same bridge at `NUMERIC(10,4)`, plus one more: a slot boundary leaves the Java API
+as `'00:00:00'` and the port as `'00:00'`, because the table is edited in minutes
+(`rates-parity.test.ts`).
 
 ## The IPC spine
 
@@ -330,15 +353,25 @@ all.
   freezes the object. The list is written out separately so the preload does not ship Zod, and a test
   fails the moment it and `operations` disagree.
 - **What this build answers.** The four profile operations (#489) — `profile:create`, `get`,
-  `update`, `delete` — and the five on-call period operations (#491): `onCallPeriods:list`, `get`,
-  `create`, `update`, `delete`. The profile's rules are above; its days answer in calendar order
-  whichever order the request used. Pagination is the Java `PaginationSupport` ported — `page`/`size`
-  with the same defaults and bounds, `sort` as `field`, `-field`, `field,asc|desc` or several joined
-  with `;`, and `id ASC` appended as the tie-breaker unless the query sorts by id. A sort field
-  outside the whitelist answers `INVALID_PAGINATION` with the Java message; it is never ignored.
+  `update`, `delete` — the five on-call period operations (#491): `onCallPeriods:list`, `get`,
+  `create`, `update`, `delete`, and the compensation-rate table's four (#490):
+  `compensationRates:list`, `create`, `update`, `delete`. The profile's rules are above; its days
+  answer in calendar order whichever order the request used. Pagination is the Java
+  `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
+  `-field`, `field,asc|desc` or several joined with `;`. The period list appends `id ASC` as its
+  tie-breaker, as its controller did; the rate list does not, because that controller did not. A sort
+  field outside a whitelist answers `INVALID_PAGINATION` with the Java message; it is never ignored.
   `delete` answers with no data, the way the Java endpoint answered 204, and the period `update` runs
   its save and the holiday prune in one transaction — what Java's `@Transactional` bought — so a
   failure between them leaves neither.
+- **The rate table.** `compensationRates:create` is always an `OVERTIME_ALLOWANCE` slot, as the Java
+  use case hardcoded it; the duplicate lookup compares times as values, so `'18:00'` collides with
+  the stored `'18:00:00'`, and the table's unique index is the same rule as a backstop rather than an
+  `INTERNAL`. `update` writes the label and the percentage only, and `delete` refuses the three base
+  rates with `PROTECTED_COMPENSATION_RATE`. A delete of an id that is not there answers
+  `COMPENSATION_RATE_MISSING`: Java's `deleteById` threw out of Spring Data into a 500, which is not a
+  status worth preserving. A slot travels as `'HH:mm'` over the boundary and sits in the column as
+  `'HH:MM:SS'`; the percentage leaves at `NUMERIC(10,4)`.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
@@ -362,7 +395,9 @@ instead is #504.
   There is no `REAL` column and no `created_at DEFAULT`: SQLite's `now()` is UTC, so the caller
   writes the business clock's value instead. The seed writes the epoch, because a seeded row is not
   a user action and a UTC "now" would be a wrong instant rather than an honest placeholder.
-- **Migrations.** `001-schema.sql` is the Java V1 schema plus V3's column; `002-seed.sql` is V2. The
+- **Migrations.** `001-schema.sql` is the Java V1 schema plus V3's column; `002-seed.sql` is V2;
+  `003-rate-label.sql` corrects the one label the seed's port wrote differently from the Java seed
+  (an en dash), for a store that was migrated before the fixtures compared it. The
   runner applies everything above the file's `PRAGMA user_version` in a single transaction and bumps
   the version inside it, so an upgrade lands whole or not at all. The file is copied to
   `<file>.v<version>.bak` first, after a `wal_checkpoint(TRUNCATE)`: without the checkpoint the copy

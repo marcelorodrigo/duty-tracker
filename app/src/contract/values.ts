@@ -3,7 +3,9 @@ import { z } from 'zod'
 /**
  * The text formats the store keeps and the contract promises, in one place because every schema
  * shares them: money and percentages at their stored scale, times as `'HH:MM:SS'`, timestamps as
- * Europe/Amsterdam wall clock, dates as `'YYYY-MM-DD'`.
+ * Europe/Amsterdam wall clock, dates as `'YYYY-MM-DD'`. The rate table's slot boundaries are the one
+ * shorter form (`'HH:mm'`, declared in `compensation-rate.ts`), because that table is edited in
+ * minutes; everything else keeps the seconds its column keeps.
  *
  * None of these parse anything. Turning `'1.00'` into money is the domain's job (`domain/money.ts`),
  * and these schemas only say what the boundary will carry. They check the shape *and* the value:

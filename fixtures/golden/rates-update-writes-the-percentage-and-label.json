@@ -1,0 +1,27 @@
+{
+  "description": "An update writes the percentage and the label and leaves the slot, its day type and its category alone, because the Java request carried only those two values. A port that rewrote the window, changed the category, or re-read the row as an OVERTIME_ALLOWANCE with a different day type changes this body.",
+  "expected": {
+    "body": {
+      "id": 4,
+      "label": "Weekday 00:00-01:00 (edited)",
+      "overtimeDayType": "WEEKDAY",
+      "percentage": 62.5,
+      "rateCategory": "OVERTIME_ALLOWANCE",
+      "timeFrom": "00:00:00",
+      "timeTo": "01:00:00"
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "label": "Weekday 00:00-01:00 (edited)",
+      "percentage": 62.5
+    },
+    "method": "PUT",
+    "path": "/api/v1/compensation-rates/4"
+  }
+}

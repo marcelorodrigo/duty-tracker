@@ -1,5 +1,6 @@
 import schemaSql from './migrations/001-schema.sql?raw'
 import seedSql from './migrations/002-seed.sql?raw'
+import rateLabelSql from './migrations/003-rate-label.sql?raw'
 import type { Database } from './database'
 
 export interface Migration {
@@ -12,7 +13,8 @@ export interface Migration {
 /** Every migration the app knows, in the order they are applied. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'schema', sql: schemaSql },
-  { version: 2, name: 'seed', sql: seedSql }
+  { version: 2, name: 'seed', sql: seedSql },
+  { version: 3, name: 'rate-label', sql: rateLabelSql }
 ]
 
 export interface MigrateOptions {

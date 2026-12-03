@@ -1,0 +1,67 @@
+{
+  "description": "Sorting by percentage descending puts the 100.0000 rows first, and the explicit id order decides among the twenty-five equals. This controller appends no tie-breaker — unlike the period list — so the query has to name the second key. A port that compared the percentage column as text ('75.0000' sorts before '100.0000') changes this body.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "id": 3,
+          "label": "Overtime base rate",
+          "overtimeDayType": null,
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_BASE",
+          "timeFrom": null,
+          "timeTo": null
+        },
+        {
+          "id": 52,
+          "label": "Sunday/Holiday 00:00-01:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "00:00:00",
+          "timeTo": "01:00:00"
+        },
+        {
+          "id": 53,
+          "label": "Sunday/Holiday 01:00-02:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "01:00:00",
+          "timeTo": "02:00:00"
+        },
+        {
+          "id": 54,
+          "label": "Sunday/Holiday 02:00-03:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "02:00:00",
+          "timeTo": "03:00:00"
+        },
+        {
+          "id": 55,
+          "label": "Sunday/Holiday 03:00-04:00",
+          "overtimeDayType": "SUNDAY_HOLIDAY",
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "03:00:00",
+          "timeTo": "04:00:00"
+        }
+      ],
+      "page": 0,
+      "size": 5,
+      "totalElements": 75,
+      "totalPages": 15
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/compensation-rates?sort=percentage,desc;id,asc&size=5"
+  }
+}

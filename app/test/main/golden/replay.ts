@@ -83,6 +83,10 @@ export function readFixture(name: string): GoldenFixture {
  * Holidays and incidents are written straight through the repositories, because #492 and #493 are
  * what give them operations of their own — and a period response carries holidays as stored and
  * never an incident.
+ *
+ * The compensation-rate table is the fifth table the migrations seed and no fixture seeds: a rate
+ * fixture starts from the same 75 rows the Java build's Flyway seed left, and the mutations it asks
+ * for land on this store only. The capture restores that table between fixtures for the same reason.
  */
 export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promise<Result<unknown>> {
   const temp = new TempStore()
@@ -195,11 +199,19 @@ function request(fixture: GoldenFixture): [string, unknown] {
   const profile = url.pathname === '/api/v1/profile'
   const periods = url.pathname === '/api/v1/oncall-periods'
   const onePeriod = /^\/api\/v1\/oncall-periods\/(\d+)$/.exec(url.pathname)
+  const rates = url.pathname === '/api/v1/compensation-rates'
+  const oneRate = /^\/api\/v1\/compensation-rates\/(\d+)$/.exec(url.pathname)
   const query = (name: string): number | undefined => {
     const value = url.searchParams.get(name)
 
     return value === null ? undefined : Number(value)
   }
+  /** The list query both paginated tables take: `page`, `size` and the free-text `sort`. */
+  const pageQuery = () => ({
+    page: query('page'),
+    size: query('size'),
+    sort: url.searchParams.get('sort') ?? undefined
+  })
 
   if (profile) {
     const body = fixture.request.body as ProfileRequest | undefined
@@ -217,14 +229,7 @@ function request(fixture: GoldenFixture): [string, unknown] {
   }
 
   if (fixture.request.method === 'GET' && periods) {
-    return [
-      'onCallPeriods:list',
-      {
-        page: query('page'),
-        size: query('size'),
-        sort: url.searchParams.get('sort') ?? undefined
-      }
-    ]
+    return ['onCallPeriods:list', pageQuery()]
   }
 
   if (fixture.request.method === 'GET' && onePeriod !== null) {
@@ -235,9 +240,69 @@ function request(fixture: GoldenFixture): [string, unknown] {
     return ['onCallPeriods:create', fixture.request.body]
   }
 
+  if (fixture.request.method === 'GET' && rates) {
+    return ['compensationRates:list', pageQuery()]
+  }
+
+  if (fixture.request.method === 'POST' && rates) {
+    return ['compensationRates:create', ratePayload(fixture.request.body)]
+  }
+
+  if (fixture.request.method === 'PUT' && oneRate !== null) {
+    return [
+      'compensationRates:update',
+      { id: Number(oneRate[1]), ...rateEditPayload(fixture.request.body) }
+    ]
+  }
+
+  if (fixture.request.method === 'DELETE' && oneRate !== null) {
+    return ['compensationRates:delete', { id: Number(oneRate[1]) }]
+  }
+
   throw new Error(
     `${fixture.name} asks for ${fixture.request.method} ${url.pathname}, which this replay does not route`
   )
+}
+
+interface RateRequest {
+  readonly overtimeDayType: string
+  readonly label: string
+  readonly timeFrom: string
+  readonly timeTo: string
+  readonly percentage: number
+}
+
+interface RateEditRequest {
+  readonly label: string
+  readonly percentage: number
+}
+
+/**
+ * The fixture's create body in the strings the boundary takes: its slot boundaries as the port's
+ * `HH:mm` (the Java API wrote `22:30:00` and also accepted `22:30`), and its percentage as the exact
+ * decimal the number is.
+ */
+function ratePayload(body: unknown) {
+  const rate = body as RateRequest
+
+  return {
+    overtimeDayType: rate.overtimeDayType,
+    label: rate.label,
+    timeFrom: minutes(rate.timeFrom),
+    timeTo: minutes(rate.timeTo),
+    percentage: exactDecimal(rate.percentage)
+  }
+}
+
+/** The update body: the two values the Java request could carry. */
+function rateEditPayload(body: unknown) {
+  const edit = body as RateEditRequest
+
+  return { label: edit.label, percentage: exactDecimal(edit.percentage) }
+}
+
+function minutes(time: string): string {
+  return time.slice(0, 5)
 }
 
 /**

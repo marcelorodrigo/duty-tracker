@@ -1,0 +1,30 @@
+{
+  "description": "A create is always an OVERTIME_ALLOWANCE row, whatever the request carries, and it answers the slot it wrote with the id after the seed (76). The request's 62.5 comes back at the request's own scale, because the Java use case answered the value it saved rather than re-reading the column; the port answers the column's 62.5000 and its parity test bridges that spelling.",
+  "expected": {
+    "body": {
+      "id": 76,
+      "label": "Weekday 22:30-22:45",
+      "overtimeDayType": "WEEKDAY",
+      "percentage": 62.5,
+      "rateCategory": "OVERTIME_ALLOWANCE",
+      "timeFrom": "22:30:00",
+      "timeTo": "22:45:00"
+    },
+    "status": 201
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "body": {
+      "label": "Weekday 22:30-22:45",
+      "overtimeDayType": "WEEKDAY",
+      "percentage": 62.5,
+      "timeFrom": "22:30",
+      "timeTo": "22:45"
+    },
+    "method": "POST",
+    "path": "/api/v1/compensation-rates"
+  }
+}

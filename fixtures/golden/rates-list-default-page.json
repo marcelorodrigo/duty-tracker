@@ -1,0 +1,202 @@
+{
+  "description": "The table's default page is the first twenty rows in id order, which is the order the seed wrote: the three base rates first, then the weekday slots from midnight. A port that ordered by label or by rate_category, answered the percentages as numbers instead of the columns' scale, or counted the table instead of the page changes this body.",
+  "expected": {
+    "body": {
+      "content": [
+        {
+          "id": 1,
+          "label": "On-call Monday–Saturday",
+          "overtimeDayType": null,
+          "percentage": 0.0000,
+          "rateCategory": "ONCALL_WEEKDAY_SATURDAY",
+          "timeFrom": null,
+          "timeTo": null
+        },
+        {
+          "id": 2,
+          "label": "On-call Sunday / Holiday",
+          "overtimeDayType": null,
+          "percentage": 0.0000,
+          "rateCategory": "ONCALL_SUNDAY_HOLIDAY",
+          "timeFrom": null,
+          "timeTo": null
+        },
+        {
+          "id": 3,
+          "label": "Overtime base rate",
+          "overtimeDayType": null,
+          "percentage": 100.0000,
+          "rateCategory": "OVERTIME_BASE",
+          "timeFrom": null,
+          "timeTo": null
+        },
+        {
+          "id": 4,
+          "label": "Weekday 00:00-01:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "00:00:00",
+          "timeTo": "01:00:00"
+        },
+        {
+          "id": 5,
+          "label": "Weekday 01:00-02:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "01:00:00",
+          "timeTo": "02:00:00"
+        },
+        {
+          "id": 6,
+          "label": "Weekday 02:00-03:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "02:00:00",
+          "timeTo": "03:00:00"
+        },
+        {
+          "id": 7,
+          "label": "Weekday 03:00-04:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "03:00:00",
+          "timeTo": "04:00:00"
+        },
+        {
+          "id": 8,
+          "label": "Weekday 04:00-05:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "04:00:00",
+          "timeTo": "05:00:00"
+        },
+        {
+          "id": 9,
+          "label": "Weekday 05:00-06:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 50.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "05:00:00",
+          "timeTo": "06:00:00"
+        },
+        {
+          "id": 10,
+          "label": "Weekday 06:00-07:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "06:00:00",
+          "timeTo": "07:00:00"
+        },
+        {
+          "id": 11,
+          "label": "Weekday 07:00-08:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "07:00:00",
+          "timeTo": "08:00:00"
+        },
+        {
+          "id": 12,
+          "label": "Weekday 08:00-09:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "08:00:00",
+          "timeTo": "09:00:00"
+        },
+        {
+          "id": 13,
+          "label": "Weekday 09:00-10:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "09:00:00",
+          "timeTo": "10:00:00"
+        },
+        {
+          "id": 14,
+          "label": "Weekday 10:00-11:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "10:00:00",
+          "timeTo": "11:00:00"
+        },
+        {
+          "id": 15,
+          "label": "Weekday 11:00-12:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "11:00:00",
+          "timeTo": "12:00:00"
+        },
+        {
+          "id": 16,
+          "label": "Weekday 12:00-13:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "12:00:00",
+          "timeTo": "13:00:00"
+        },
+        {
+          "id": 17,
+          "label": "Weekday 13:00-14:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "13:00:00",
+          "timeTo": "14:00:00"
+        },
+        {
+          "id": 18,
+          "label": "Weekday 14:00-15:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "14:00:00",
+          "timeTo": "15:00:00"
+        },
+        {
+          "id": 19,
+          "label": "Weekday 15:00-16:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "15:00:00",
+          "timeTo": "16:00:00"
+        },
+        {
+          "id": 20,
+          "label": "Weekday 16:00-17:00",
+          "overtimeDayType": "WEEKDAY",
+          "percentage": 0.0000,
+          "rateCategory": "OVERTIME_ALLOWANCE",
+          "timeFrom": "16:00:00",
+          "timeTo": "17:00:00"
+        }
+      ],
+      "page": 0,
+      "size": 20,
+      "totalElements": 75,
+      "totalPages": 4
+    },
+    "status": 200
+  },
+  "given": {
+    "onCallPeriods": [],
+    "profile": null
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/compensation-rates"
+  }
+}
