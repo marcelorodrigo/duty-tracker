@@ -141,24 +141,26 @@ describe('the period’s incidents', () => {
     )
   })
 
-  it('says so when a period has no incidents, and offers no log button before it starts', async () => {
+  it('says a period has no incidents rather than showing an empty list', async () => {
     installMockBridge(answers())
 
-    const started = await mountPeriodPage()
+    const wrapper = await mountPeriodPage()
 
-    expect(started.get('[data-test="no-incidents"]').text()).toContain(
+    expect(wrapper.get('[data-test="no-incidents"]').text()).toContain(
       'No incidents logged for this period.'
     )
-    expect(started.find('[data-test="log-incident"]').exists()).toBe(true)
+    expect(wrapper.find(`[data-test="incident-row-${INCIDENT.id}"]`).exists()).toBe(false)
+  })
 
-    started.unmount()
-
+  it('offers no log button on a period that has not started', async () => {
+    // Every window inside a scheduled period is in the future, which the domain refuses, so the
+    // button would only produce that refusal.
     installMockBridge(answers(SCHEDULED_PERIOD))
 
-    const scheduled = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
+    const wrapper = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
 
-    expect(scheduled.find('[data-test="log-incident"]').exists()).toBe(false)
-    expect(scheduled.get('[data-test="incidents-scheduled"]').text()).toContain(
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="incidents-scheduled"]').text()).toContain(
       'Incidents can be logged once the on-call period has started.'
     )
   })
@@ -202,6 +204,44 @@ describe('the period’s incidents', () => {
 
     expect(document.body.textContent).toContain('Edit incident')
     expect(name?.value).toBe(INCIDENT.name)
+  })
+
+  it('saves an edit through the update operation, with the row it opened', async () => {
+    const update = recording(success({ ...INCIDENT, name: 'Disk almost full' }))
+
+    installMockBridge(
+      answers(PERIOD, {
+        'incidents:list': () => success(INCIDENT_PAGE),
+        'incidents:calculate': calculate,
+        'incidents:update': update
+      })
+    )
+
+    const wrapper = await mountPeriodPage()
+
+    await wrapper.get(`[aria-label="Edit ${INCIDENT.name}"]`).trigger('click')
+    await flushPromises()
+
+    const name = inModal('[data-test="incident-name"]') as HTMLInputElement | null
+
+    if (name === null) {
+      throw new Error('the edit dialog did not render its name input')
+    }
+
+    name.value = 'Disk almost full'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    inModal('[data-test="incident-save"]')?.click()
+    await flushPromises()
+
+    // The dialog's window is the stored minute, and the update carries the id of the row it opened.
+    expect(update).toHaveBeenCalledWith({
+      id: INCIDENT.id,
+      name: 'Disk almost full',
+      startDateTime: '2026-01-07T02:00',
+      endDateTime: '2026-01-07T04:00'
+    })
   })
 
   it('deletes only after the confirmation, then re-reads the page', async () => {

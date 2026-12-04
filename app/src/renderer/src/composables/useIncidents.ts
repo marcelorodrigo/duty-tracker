@@ -86,6 +86,19 @@ export function useIncidents(onCallPeriodId: number) {
     }
   }
 
+  /**
+   * The dialog's write, in the mode it was opened in: a log against the period this list belongs to,
+   * or an update of the row being edited. Keeping it here is what makes the mode and the row it
+   * carries one decision, rather than one the screen has to re-derive from both.
+   */
+  async function save(values: IncidentChange): Promise<void> {
+    const incident = editingIncident.value
+
+    return dialogMode.value === 'edit' && incident !== null
+      ? update(incident.id, values)
+      : create({ onCallPeriodId, ...values })
+  }
+
   async function remove(id: number): Promise<void> {
     try {
       await deleteMutation({ id })
@@ -118,6 +131,7 @@ export function useIncidents(onCallPeriodId: number) {
     closeDeleteModal,
     create,
     update,
+    save,
     remove
   }
 }

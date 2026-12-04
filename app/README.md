@@ -725,7 +725,7 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
 - **The incident screens (#501).** `IncidentSection.vue` is the period detail's incident list: it
   pages through `useInfiniteList` like the past list, keeps the log/edit dialog and the delete
   confirmation, and prints each row's overtime from `incidents:calculate` (`useIncidentOvertime`),
-  summarised in the report's own wording by `utils/overtime.ts`. `useIncidentForm` is the dialog's
+  summarised in the earnings summary's wording by `utils/overtime.ts`. `useIncidentForm` is the dialog's
   state and rules — a name, both ends, the end after the start, a window in the past and inside the
   period — mirroring the domain's validator in the order it applied them, so a mistake is marked on
   the input rather than toasted after the dialog accepted it. A scheduled period offers no log

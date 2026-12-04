@@ -57,7 +57,7 @@ export const appRoutes: RouteRecordRaw[] = [
 
 /**
  * The temporary routes the milestone-3 slices are demonstrated through. Each screen ticket deletes
- * its own (#501 deleted the incidents route; #502, #503 and #505 the rest); they are kept out of
+ * its own (#501 deleted the incidents route; #502, #503 and #505 delete the rest); they are kept out of
  * `appRoutes` so "the app's routes" stays the set the Nuxt app had.
  */
 export const debugRoutes: RouteRecordRaw[] = [

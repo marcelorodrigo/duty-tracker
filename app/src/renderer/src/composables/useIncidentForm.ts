@@ -9,7 +9,6 @@ import { dateTimeOf, minutePart, wallClockOf } from '~/utils/dates'
 export type IncidentFormMode = 'create' | 'edit'
 
 export interface UseIncidentFormOptions {
-  mode: IncidentFormMode
   /** The incident an edit starts from; a create has none. */
   incident?: Incident | null
   /** The period whose window the incident has to stay inside. */
@@ -20,7 +19,8 @@ export interface UseIncidentFormOptions {
    * machine's clock, which the renderer may not read.
    */
   now: MaybeRefOrGetter<string | null>
-  /** The write itself, in the mode the dialog opened in. Rejects when the operation refuses. */
+  /** The write itself: a log or an update, as the screen that opened the dialog decided. Rejects
+   * when the operation refuses. */
   save: (values: IncidentChange) => Promise<void>
 }
 
@@ -35,7 +35,8 @@ export interface UseIncidentFormResult {
 
 /**
  * The log and edit dialog's state and rules (#501). One composable for both modes, as the period
- * form is (#500), because the two differ only in where the initial values come from.
+ * form is (#500), because the two differ only in where the initial values come from and in what the
+ * caller's `save` does with them.
  *
  * The rules here mirror the domain's `LogIncidentValidator` in the order it applied them — a name,
  * a window in the past, the end after the start, the window inside the period — with the form's own

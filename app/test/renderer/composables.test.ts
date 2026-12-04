@@ -342,6 +342,32 @@ describe('useIncidents', () => {
     expect(answers['incidents:delete']).toHaveBeenCalledWith({ id: INCIDENT.id })
   })
 
+  it('saves a log against the period it lists and an edit against the row it opened', async () => {
+    const answers = answerIncidents()
+    installMockBridge(answers)
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+    const values = {
+      name: INCIDENT_EDIT.name,
+      startDateTime: INCIDENT_EDIT.startDateTime,
+      endDateTime: INCIDENT_EDIT.endDateTime
+    }
+
+    // No dialog is open in edit mode, so the write is the log this list's period takes.
+    await result.save(values)
+    expect(answers['incidents:log']).toHaveBeenCalledWith({
+      onCallPeriodId: PERIOD.id,
+      ...values
+    })
+
+    result.openEditDialog(INCIDENT)
+    await result.save(values)
+    expect(answers['incidents:update']).toHaveBeenCalledWith({
+      id: INCIDENT.id,
+      ...values
+    })
+  })
+
   it('rethrows a validation failure for the incident form', async () => {
     installMockBridge({
       'incidents:list': () => success(INCIDENT_PAGE),

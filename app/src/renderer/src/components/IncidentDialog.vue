@@ -39,7 +39,6 @@ const isOpen = computed({
 })
 
 const { name, startDateTime, endDateTime, fieldErrors, saving, submit } = useIncidentForm({
-  mode: props.mode,
   incident: props.incident ?? null,
   period: props.period,
   now: () => props.now,

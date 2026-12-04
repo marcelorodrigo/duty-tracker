@@ -27,6 +27,8 @@ export function overtimeSummary(entries: readonly OvertimeEntry[]): string {
   const allowanceByPercentage = new Map<string, { percentage: Decimal; hours: Decimal }>()
 
   for (const entry of entries) {
+    // The contract sets one hours field per line kind (`OvertimeEntryResponse`), so the `?? 0` cannot
+    // fire on an answer this app produced; it keeps a malformed line from throwing inside a computed.
     if (!entry.isAllowanceEntry) {
       overtimeHours = overtimeHours.plus(entry.overtimeHours ?? 0)
 
@@ -34,7 +36,7 @@ export function overtimeSummary(entries: readonly OvertimeEntry[]): string {
     }
 
     const percentage = new Decimal(entry.allowancePercentage ?? 0)
-    const key = percentage.toFixed()
+    const key = percentage.toString()
     const group = allowanceByPercentage.get(key)
 
     if (group === undefined) {

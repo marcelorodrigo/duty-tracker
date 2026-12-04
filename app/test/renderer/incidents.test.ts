@@ -1,7 +1,7 @@
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/api'
-import { useIncidentForm, type IncidentFormMode } from '~/composables/useIncidentForm'
+import { useIncidentForm } from '~/composables/useIncidentForm'
 import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
 import { dateTimeOf } from '~/utils/dates'
 import { withComposable } from './support/composable'
@@ -20,7 +20,6 @@ afterEach(() => {
  */
 async function mountForm(
   options: {
-    mode?: IncidentFormMode
     incident?: typeof INCIDENT | null
     now?: string | null
     save?: (values: unknown) => Promise<void>
@@ -30,7 +29,6 @@ async function mountForm(
 
   const host = await withComposable(() =>
     useIncidentForm({
-      mode: options.mode ?? 'create',
       incident: options.incident ?? null,
       period: PERIOD,
       now: options.now === undefined ? NOW.now : options.now,
@@ -190,7 +188,7 @@ describe('useIncidentForm', () => {
   })
 
   it('starts an edit from the stored incident, at the minute the inputs bind', async () => {
-    const { result } = await mountForm({ mode: 'edit', incident: INCIDENT })
+    const { result } = await mountForm({ incident: INCIDENT })
 
     expect(result.name.value).toBe(INCIDENT.name)
     expect(result.startDateTime.value).toEqual(dateTimeOf(INCIDENT.startDateTime))

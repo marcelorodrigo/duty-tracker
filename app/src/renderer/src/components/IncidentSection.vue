@@ -5,7 +5,6 @@ import IncidentDeleteModal from '~/components/IncidentDeleteModal.vue'
 import IncidentDialog from '~/components/IncidentDialog.vue'
 import IncidentOvertimeSummary from '~/components/IncidentOvertimeSummary.vue'
 import { useIncidents } from '~/composables/useIncidents'
-import type { IncidentChange } from '~/queries/incidents'
 import { formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
@@ -40,8 +39,7 @@ const {
   closeDialog,
   openDeleteModal,
   closeDeleteModal,
-  create,
-  update,
+  save,
   remove
 } = useIncidents(props.period.id)
 
@@ -53,15 +51,6 @@ const status = computed(() =>
 
 /** A scheduled period cannot hold an incident yet; an unread clock does not hide the button. */
 const canLog = computed(() => status.value !== 'scheduled')
-
-/** The dialog's save: a log against this period, or an update of the row being edited. */
-function saveIncident(values: IncidentChange): Promise<void> {
-  const incident = editingIncident.value
-
-  return dialogMode.value === 'edit' && incident !== null
-    ? update(incident.id, values)
-    : create({ onCallPeriodId: props.period.id, ...values })
-}
 
 /** The row the confirmation is about; the id is read from it rather than from the template. */
 function confirmDelete(): Promise<void> {
@@ -198,7 +187,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       :incident="editingIncident"
       :period="period"
       :now="now"
-      :save="saveIncident"
+      :save="save"
       @close="closeDialog"
     />
 
