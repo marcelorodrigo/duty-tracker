@@ -7,6 +7,7 @@ import { useCalendarFeed } from '~/composables/useCalendarFeed'
 import { useCompensationRates } from '~/composables/useCompensationRates'
 import { useEarnings } from '~/composables/useEarnings'
 import { useHolidays } from '~/composables/useHolidays'
+import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
 import { useIncidents } from '~/composables/useIncidents'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
@@ -19,6 +20,7 @@ import {
   INCIDENT,
   INCIDENT_EDIT,
   INCIDENT_LOG,
+  INCIDENT_OVERTIME,
   INCIDENT_PAGE,
   PERIOD,
   PROFILE,
@@ -85,6 +87,50 @@ describe('useProfile', () => {
     const { result } = await withComposable(() => useProfile())
 
     await expect(result.save(request)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('makes the calculations stale when the profile is saved', async () => {
+    let overtime = 0
+    let earnings = 0
+    let report = 0
+
+    installMockBridge({
+      'profile:get': () => success(PROFILE),
+      'profile:update': () => success(PROFILE),
+      'incidents:calculate': () => {
+        overtime++
+
+        return success(INCIDENT_OVERTIME)
+      },
+      'onCallPeriods:getEarnings': () => {
+        earnings++
+
+        return success(EARNINGS)
+      },
+      'onCallPeriods:getReport': () => {
+        report++
+
+        return success(REPORT)
+      }
+    })
+
+    // A window showing all three calculations while the profile is edited elsewhere.
+    const { result } = await withComposable(() => ({
+      profile: useProfile(),
+      overtime: useIncidentOvertime(INCIDENT.id),
+      earnings: useEarnings(PERIOD.id),
+      report: useOnCallPeriodReport(PERIOD.id)
+    }))
+
+    await flushPromises()
+
+    expect([overtime, earnings, report]).toEqual([1, 1, 1])
+
+    // The work window and the working days are the profile's, so the three are priced again.
+    await result.profile.save(request)
+    await flushPromises()
+
+    expect([overtime, earnings, report]).toEqual([2, 2, 2])
   })
 
   it('leaves a domain refusal to the toast the mutation raised', async () => {
@@ -340,6 +386,32 @@ describe('useIncidents', () => {
 
     await result.remove(INCIDENT.id)
     expect(answers['incidents:delete']).toHaveBeenCalledWith({ id: INCIDENT.id })
+  })
+
+  it('saves a log against the period it lists and an edit against the row it opened', async () => {
+    const answers = answerIncidents()
+    installMockBridge(answers)
+
+    const { result } = await withComposable(() => useIncidents(PERIOD.id))
+    const values = {
+      name: INCIDENT_EDIT.name,
+      startDateTime: INCIDENT_EDIT.startDateTime,
+      endDateTime: INCIDENT_EDIT.endDateTime
+    }
+
+    // No dialog is open in edit mode, so the write is the log this list's period takes.
+    await result.save(values)
+    expect(answers['incidents:log']).toHaveBeenCalledWith({
+      onCallPeriodId: PERIOD.id,
+      ...values
+    })
+
+    result.openEditDialog(INCIDENT)
+    await result.save(values)
+    expect(answers['incidents:update']).toHaveBeenCalledWith({
+      id: INCIDENT.id,
+      ...values
+    })
   })
 
   it('rethrows a validation failure for the incident form', async () => {

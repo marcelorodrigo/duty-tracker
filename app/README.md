@@ -12,7 +12,8 @@ and the legacy export's import and export with #498. The renderer's foundation �
 the shell, the typed client over the preload bridge and the Pinia Colada query layer — arrived with
 #499, and the primary workflow screens with #500: the current period on the home screen, the paged
 and ordered past list, the period detail, and the create/edit/delete forms with their holiday
-editor. The error set is Java's, plus the one holiday refusal #492 adds
+editor. The incident screens arrived with #501: logging, editing and deleting an incident from the
+period that owns it, and each row's calculated overtime. The error set is Java's, plus the one holiday refusal #492 adds
 (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the epics (#475, #476)
 and the decision record (#473).
 
@@ -155,15 +156,6 @@ without a screen of their own.
 await evaluate(`location.hash = '#/debug/rates'`)
 ```
 
-Incidents have one too, `#/debug/incidents` (#493): it reads a period's page into a list and sends log,
-get, update and delete over the bridge. A period has to exist first — log against id 1 on a fresh
-profile — and an incident wholly inside 09:00–17:00 is accepted here, because the row is valid and the
-overtime calculation is what refuses it.
-
-```js
-await evaluate(`location.hash = '#/debug/incidents'`)
-```
-
 The calculations have one too, `#/debug/earnings` (#494): it reads a period's day entries and its
 earnings over the bridge, so the standby hours, the incident subtotals and the grand total are
 provable by hand. A period has to exist first, and an incident wholly inside 09:00–17:00 is absent
@@ -293,10 +285,11 @@ src/
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
         ├── components/         # AppLogo, PagePlaceholder, the period card, badge,
-        │                       #   delete modal and form (#500)
+        │                       #   delete modal and form (#500), and the incident section,
+        │                       #   dialog, delete modal and overtime summary (#501)
         ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
         │                       #   settings/{profile,allowance}, the 404, and the debug routes
-        ├── utils/              # mutationGuard, the allowance table's pivot rows, dates/status
+        ├── utils/              # mutationGuard, the allowance pivot rows, dates/status, overtime
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
 ```
@@ -729,6 +722,15 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   `granularity="minute"`, rendered `dd/mm/yyyy` by the `en_gb`
   locale `UApp` installs, and `utils/dates.ts` formats the wall-clock text without building a
   `Date`.
+- **The incident screens (#501).** `IncidentSection.vue` is the period detail's incident list: it
+  pages through `useInfiniteList` like the past list, keeps the log/edit dialog and the delete
+  confirmation, and prints each row's overtime from `incidents:calculate` (`useIncidentOvertime`),
+  summarised in the earnings summary's wording by `utils/overtime.ts`. `useIncidentForm` is the dialog's
+  state and rules — a name, both ends, the end after the start, a window in the past and inside the
+  period — mirroring the domain's validator in the order it applied them, so a mistake is marked on
+  the input rather than toasted after the dialog accepted it. A scheduled period offers no log
+  button, because every window inside it is in the future; an incident wholly inside working hours
+  is a valid row the calculation refuses, and its row says why instead of showing a figure.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and

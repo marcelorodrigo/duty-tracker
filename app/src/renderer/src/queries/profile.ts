@@ -47,6 +47,17 @@ export const useUpdateProfile = defineMutation(() => {
     onSuccess: (updated: EngineerProfile, _request: EngineerProfileInput, context) => {
       reconcileWrite(queryCache, key, context.generation, { confirmed: updated })
       reportSuccess(toast, 'Profile saved')
+
+      // Every calculation prices work with the profile's window and working days, so the cached ones
+      // are stale: a period's day entries and earnings, its report, and each incident's overtime.
+      // The queries on screen refetch; the rest are marked stale for their next reader.
+      for (const calculation of [
+        QUERY_KEYS.earnings.root(),
+        QUERY_KEYS.onCallPeriodReport.root(),
+        QUERY_KEYS.incidents.root()
+      ]) {
+        void queryCache.invalidateQueries({ key: calculation })
+      }
     }
   })
 })

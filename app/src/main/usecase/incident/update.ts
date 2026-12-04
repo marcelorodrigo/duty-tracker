@@ -75,8 +75,15 @@ export function updateIncident(
 
     incidents.update(existing.id, {
       name: input.name,
-      startDateTime: formatLocalDateTime(start),
-      endDateTime: formatLocalDateTime(end)
+      // An imported row can keep a sub-minute part (`2025-12-02T02:00:37.527185`). A window the
+      // caller did not move must not be rewritten, or the value erases and a re-export no longer
+      // reproduces the document it was imported from (as the period form guards, #500).
+      startDateTime: keepsStoredText(existing.startDateTime, input.startDateTime)
+        ? existing.startDateTime
+        : formatLocalDateTime(start),
+      endDateTime: keepsStoredText(existing.endDateTime, input.endDateTime)
+        ? existing.endDateTime
+        : formatLocalDateTime(end)
     })
 
     const saved = incidents.findById(existing.id)
@@ -87,4 +94,13 @@ export function updateIncident(
 
     return toIncidentResponse(saved)
   }
+}
+
+/**
+ * Whether the requested minute is the minute the stored text falls on, so the stored text can stand.
+ * The window states whole minutes (`wallClockTimestamp`), so the first sixteen characters are the
+ * minute the caller saw; the seconds and fraction a row was imported with are not part of it.
+ */
+function keepsStoredText(stored: string, requested: string): boolean {
+  return stored.slice(0, 16) === requested.slice(0, 16)
 }

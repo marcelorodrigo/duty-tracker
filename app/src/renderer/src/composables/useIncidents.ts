@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { Incident, IncidentEdit, IncidentLogInput } from '../../../contract/incident'
+import type { Incident, IncidentLogInput } from '../../../contract/incident'
 import { rethrowFieldFailure } from '~/api'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import {
@@ -7,11 +7,9 @@ import {
   fetchIncidentsPage,
   useCreateIncident,
   useDeleteIncident,
-  useUpdateIncident
+  useUpdateIncident,
+  type IncidentChange
 } from '~/queries/incidents'
-
-/** Everything but the id: what an edit form sends, with the id it already knows. */
-export type IncidentChange = Omit<IncidentEdit, 'id'>
 
 export function useIncidents(onCallPeriodId: number) {
   const {
@@ -62,7 +60,7 @@ export function useIncidents(onCallPeriodId: number) {
 
   const { mutateAsync: createMutation } = useCreateIncident()
   const { mutateAsync: updateMutation } = useUpdateIncident()
-  const { mutateAsync: deleteMutation } = useDeleteIncident()
+  const { mutateAsync: deleteMutation, isLoading: deletePending } = useDeleteIncident()
 
   async function create(request: IncidentLogInput): Promise<void> {
     try {
@@ -78,7 +76,7 @@ export function useIncidents(onCallPeriodId: number) {
 
   async function update(id: number, request: IncidentChange): Promise<void> {
     try {
-      await updateMutation({ request: { id, ...request }, onCallPeriodId })
+      await updateMutation({ request: { id, ...request } })
       reset()
       await loadNext()
       closeDialog()
@@ -88,9 +86,22 @@ export function useIncidents(onCallPeriodId: number) {
     }
   }
 
+  /**
+   * The dialog's write, in the mode it was opened in: a log against the period this list belongs to,
+   * or an update of the row being edited. Keeping it here is what makes the mode and the row it
+   * carries one decision, rather than one the screen has to re-derive from both.
+   */
+  async function save(values: IncidentChange): Promise<void> {
+    const incident = editingIncident.value
+
+    return dialogMode.value === 'edit' && incident !== null
+      ? update(incident.id, values)
+      : create({ onCallPeriodId, ...values })
+  }
+
   async function remove(id: number): Promise<void> {
     try {
-      await deleteMutation({ id, onCallPeriodId })
+      await deleteMutation({ id })
       reset()
       await loadNext()
       closeDeleteModal()
@@ -111,6 +122,7 @@ export function useIncidents(onCallPeriodId: number) {
     editingIncident,
     deleteModalOpen,
     deletingIncident,
+    deletePending,
     fetchById: fetchIncident,
     openCreateDialog,
     openEditDialog,
@@ -119,6 +131,7 @@ export function useIncidents(onCallPeriodId: number) {
     closeDeleteModal,
     create,
     update,
+    save,
     remove
   }
 }

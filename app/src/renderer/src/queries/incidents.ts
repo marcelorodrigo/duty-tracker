@@ -1,5 +1,11 @@
 import { useToast } from '@nuxt/ui/composables'
-import { defineMutation, useMutation, useQueryCache } from '@pinia/colada'
+import {
+  defineMutation,
+  defineQueryOptions,
+  useMutation,
+  useQueryCache,
+  type QueryCache
+} from '@pinia/colada'
 import type {
   Incident,
   IncidentEdit,
@@ -22,19 +28,32 @@ export function fetchIncident(id: number): Promise<Incident> {
   return call(() => api().incidents.get({ id }))
 }
 
+/**
+ * One incident's calculated overtime (`POST …/incidents/{id}/calculate`). The period detail asks per
+ * row, so the segments a row shows are the operation's own answer and every screen that reads the
+ * same incident shares one cached entry.
+ */
+export const incidentOvertimeQuery = (incidentId: number) =>
+  defineQueryOptions({
+    key: QUERY_KEYS.incidents.overtime(incidentId),
+    query: () => call(() => api().incidents.calculate({ id: incidentId }))
+  })
+
+/**
+ * What `incidents:update` accepts without the id: the payload an incident form sends, and the one
+ * `useIncidents` completes with the row it edits.
+ */
+export type IncidentChange = Omit<IncidentEdit, 'id'>
+
 export const useCreateIncident = defineMutation(() => {
   const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
     mutation: (request: IncidentLogInput) => call(() => api().incidents.log(request)),
-    onSuccess: (_incident: Incident, request: IncidentLogInput) => {
+    onSuccess: () => {
       reportSuccess(toast, 'Incident logged')
-
-      void queryCache.invalidateQueries({
-        key: QUERY_KEYS.incidents.byPeriod(request.onCallPeriodId),
-        exact: true
-      })
+      markIncidentsStale(queryCache)
     },
     onError: (error: unknown) => reportFailure(toast, error, 'Failed to log incident')
   })
@@ -42,7 +61,6 @@ export const useCreateIncident = defineMutation(() => {
 
 export interface UpdateIncidentVars {
   request: IncidentEdit
-  onCallPeriodId: number
 }
 
 export const useUpdateIncident = defineMutation(() => {
@@ -51,13 +69,9 @@ export const useUpdateIncident = defineMutation(() => {
 
   return useMutation({
     mutation: (vars: UpdateIncidentVars) => call(() => api().incidents.update(vars.request)),
-    onSuccess: (_incident: Incident, vars: UpdateIncidentVars) => {
+    onSuccess: () => {
       reportSuccess(toast, 'Incident updated')
-
-      void queryCache.invalidateQueries({
-        key: QUERY_KEYS.incidents.byPeriod(vars.onCallPeriodId),
-        exact: true
-      })
+      markIncidentsStale(queryCache)
     },
     onError: (error: unknown) => reportFailure(toast, error, 'Failed to update incident')
   })
@@ -65,7 +79,6 @@ export const useUpdateIncident = defineMutation(() => {
 
 export interface DeleteIncidentVars {
   id: number
-  onCallPeriodId: number
 }
 
 export const useDeleteIncident = defineMutation(() => {
@@ -74,14 +87,19 @@ export const useDeleteIncident = defineMutation(() => {
 
   return useMutation({
     mutation: (vars: DeleteIncidentVars) => call(() => api().incidents.delete({ id: vars.id })),
-    onSuccess: (_data: void, vars: DeleteIncidentVars) => {
+    onSuccess: () => {
       reportSuccess(toast, 'Incident deleted')
-
-      void queryCache.invalidateQueries({
-        key: QUERY_KEYS.incidents.byPeriod(vars.onCallPeriodId),
-        exact: true
-      })
+      markIncidentsStale(queryCache)
     },
     onError: (error: unknown) => reportFailure(toast, error, 'Failed to delete incident')
   })
 })
+
+/**
+ * Marks every cached incident answer stale after a write. The list is `useInfiniteList`'s own state
+ * and resets itself; the per-incident overtime the period detail shows is a descendant of this key,
+ * so an edited or deleted incident's summary is refetched because its screen still asks for it.
+ */
+function markIncidentsStale(queryCache: QueryCache): void {
+  void queryCache.invalidateQueries({ key: QUERY_KEYS.incidents.root() })
+}

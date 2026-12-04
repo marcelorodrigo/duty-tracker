@@ -8,6 +8,7 @@ import type {
   IncidentLogInput
 } from '../../../src/contract/incident'
 import type { Holiday, OnCallPeriod, OnCallPeriodList } from '../../../src/contract/on-call-period'
+import type { OvertimeEntries } from '../../../src/contract/overtime'
 import type { OnCallPeriodReport } from '../../../src/contract/report'
 import { SEEDED_PROFILE } from '../../fixtures/profile'
 
@@ -95,6 +96,36 @@ export const INCIDENT_EDIT: IncidentEdit = {
   name: 'Disk almost full',
   startDateTime: '2026-01-07T02:00',
   endDateTime: '2026-01-07T04:00'
+}
+
+/**
+ * The overtime the calculation claims for {@link INCIDENT}: one base line and one allowance line,
+ * both at the scale the operation writes (`'2.0000'`).
+ */
+export const INCIDENT_OVERTIME: OvertimeEntries = {
+  incidentId: INCIDENT.id,
+  entries: [
+    {
+      incidentId: INCIDENT.id,
+      overtimeHours: '2.0000',
+      allowanceHours: null,
+      allowancePercentage: null,
+      date: '2026-01-07',
+      timeFrom: '02:00:00',
+      timeTo: '04:00:00',
+      isAllowanceEntry: false
+    },
+    {
+      incidentId: INCIDENT.id,
+      overtimeHours: null,
+      allowanceHours: '2.0000',
+      allowancePercentage: '50.0000',
+      date: '2026-01-07',
+      timeFrom: '02:00:00',
+      timeTo: '04:00:00',
+      isAllowanceEntry: true
+    }
+  ]
 }
 
 export const RATES: CompensationRate[] = [

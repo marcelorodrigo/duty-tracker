@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Incident } from '../../../contract/incident'
+import type { OnCallPeriod } from '../../../contract/on-call-period'
+import {
+  useIncidentForm,
+  type IncidentFormMode
+} from '~/composables/useIncidentForm'
+import type { IncidentChange } from '~/queries/incidents'
+
+/**
+ * The log and edit dialog (#501): a name and a window, both validated on the input before a payload
+ * leaves. The state and rules are `useIncidentForm`'s; this component is the modal around them, and
+ * the section that owns the list decides whether the save is a log or an update.
+ *
+ * The dialog is mounted when it opens, not kept mounted and reset: its values are the incident it
+ * was opened for, which is what `v-if` in the section guarantees.
+ */
+const props = defineProps<{
+  mode: IncidentFormMode
+  /** The incident an edit starts from; a create has none. */
+  incident?: Incident | null
+  /** The period the incident belongs to, whose window bounds the dialog's inputs. */
+  period: OnCallPeriod
+  /** The business clock; `null` until it has answered, which leaves the future rule out. */
+  now: string | null
+  save: (values: IncidentChange) => Promise<void>
+}>()
+
+const emit = defineEmits<{ close: [] }>()
+
+const isOpen = computed({
+  get: () => true,
+  set: (open: boolean) => {
+    if (!open) {
+      emit('close')
+    }
+  }
+})
+
+const { name, startDateTime, endDateTime, fieldErrors, saving, submit } = useIncidentForm({
+  incident: props.incident ?? null,
+  period: props.period,
+  now: () => props.now,
+  save: props.save
+})
+
+const title = computed(() => (props.mode === 'create' ? 'Log incident' : 'Edit incident'))
+const confirmLabel = computed(() =>
+  props.mode === 'create' ? 'Log incident' : 'Save changes'
+)
+</script>
+
+<template>
+  <UModal
+    v-model:open="isOpen"
+    :title="title"
+    :dismissible="!saving"
+    :close="!saving"
+  >
+    <template #body>
+      <form
+        class="space-y-4"
+        @submit.prevent="submit"
+      >
+        <UFormField
+          label="Name"
+          required
+          :error="fieldErrors.name"
+        >
+          <UInput
+            v-model="name"
+            placeholder="e.g. Database failover"
+            :disabled="saving"
+            data-test="incident-name"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField
+          label="Start"
+          required
+          :error="fieldErrors.startDateTime"
+        >
+          <UInputDate
+            v-model="startDateTime"
+            granularity="minute"
+            :disabled="saving"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField
+          label="End"
+          required
+          :error="fieldErrors.endDateTime"
+        >
+          <UInputDate
+            v-model="endDateTime"
+            granularity="minute"
+            :disabled="saving"
+            class="w-full"
+          />
+        </UFormField>
+      </form>
+    </template>
+
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          variant="ghost"
+          color="neutral"
+          :disabled="saving"
+          @click="emit('close')"
+        >
+          Cancel
+        </UButton>
+        <UButton
+          :loading="saving"
+          data-test="incident-save"
+          @click="submit"
+        >
+          {{ confirmLabel }}
+        </UButton>
+      </div>
+    </template>
+  </UModal>
+</template>

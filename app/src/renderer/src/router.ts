@@ -4,7 +4,6 @@ import EarningsDebugPage from '~/pages/EarningsDebugPage.vue'
 import EditOnCallPeriodPage from '~/pages/EditOnCallPeriodPage.vue'
 import EarningsPage from '~/pages/EarningsPage.vue'
 import HomePage from '~/pages/HomePage.vue'
-import IncidentsDebugPage from '~/pages/IncidentsDebugPage.vue'
 import MigrationDebugPage from '~/pages/MigrationDebugPage.vue'
 import NewOnCallPeriodPage from '~/pages/NewOnCallPeriodPage.vue'
 import NotFoundPage from '~/pages/NotFoundPage.vue'
@@ -58,13 +57,12 @@ export const appRoutes: RouteRecordRaw[] = [
 
 /**
  * The temporary routes the milestone-3 slices are demonstrated through. Each screen ticket deletes
- * its own (#501–#503, #505); they are kept out of `appRoutes` so "the app's routes" stays the set
- * the Nuxt app had.
+ * its own (#501 deleted the incidents route; #502, #503 and #505 delete the rest); they are kept out of
+ * `appRoutes` so "the app's routes" stays the set the Nuxt app had.
  */
 export const debugRoutes: RouteRecordRaw[] = [
   { path: '/debug/profile', name: 'debug-profile', component: ProfileDebugPage },
   { path: '/debug/rates', name: 'debug-rates', component: RatesDebugPage },
-  { path: '/debug/incidents', name: 'debug-incidents', component: IncidentsDebugPage },
   { path: '/debug/earnings', name: 'debug-earnings', component: EarningsDebugPage },
   {
     path: '/debug/calendar-feed',
