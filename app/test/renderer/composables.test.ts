@@ -235,7 +235,7 @@ describe('useCompensationRates', () => {
     await expect(result.updateRate(11, '99.0000')).rejects.toBeInstanceOf(ApiError)
   })
 
-  it('reports a domain refusal without rejecting the cell', async () => {
+  it('rethrows a domain refusal so the cell keeps what was typed', async () => {
     installMockBridge({
       'compensationRates:list': () => success(RATE_PAGE),
       'compensationRates:update': () =>
@@ -244,7 +244,9 @@ describe('useCompensationRates', () => {
 
     const { result } = await withComposable(() => useCompensationRates())
 
-    await expect(result.updateRate(11, '99.0000')).resolves.toBeUndefined()
+    // The refusal names no field, so no input can carry it — but a resolved save would close the
+    // cell's input and drop the value it was showing, so the cell has to hear it as well.
+    await expect(result.updateRate(11, '99.0000')).rejects.toThrow('This rate cannot be changed')
   })
 
   it('makes the calculations stale when a percentage is saved', async () => {

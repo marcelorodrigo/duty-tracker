@@ -119,6 +119,29 @@ describe('the profile settings screen', () => {
     )
   })
 
+  it('keeps the seconds a save stored, not the ones the form started with', async () => {
+    const profile: EngineerProfile = { ...PROFILE, workStartTime: '09:00:05' }
+    const update = recording(success(profile))
+    const wrapper = await mountProfileScreen({
+      'profile:get': () => success(profile),
+      'profile:update': update
+    })
+
+    await field(wrapper, 'work-start-time').setValue('10:00')
+    await submit(wrapper)
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workStartTime: '10:00:00' })
+    )
+
+    // Back to a window whose minute the form has now stored itself: the seconds are the ones the
+    // save above wrote, not the ones the form was mounted with.
+    await field(wrapper, 'work-start-time').setValue('09:00')
+    await submit(wrapper)
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workStartTime: '09:00:00' })
+    )
+  })
+
   it('refuses a blank time and a value that is not a number without sending anything', async () => {
     const update = recording(success(PROFILE))
     const wrapper = await mountProfileScreen({ 'profile:update': update })

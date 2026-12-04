@@ -40,7 +40,7 @@ defineProps<{
     <tbody>
       <tr
         v-for="row in rows"
-        :key="row.timeFrom"
+        :key="row.slot"
         class="border-t border-default"
         :data-test="`slot-${row.timeFrom}`"
       >

@@ -11,7 +11,9 @@ import { useProfile } from '~/composables/useProfile'
  * every calculation stale (`queries/profile.ts`); the confirmation is the mutation's toast.
  *
  * The spinner is the *first* read's, not every read's: a save refetches the profile, and a page that
- * swapped the form for a spinner would throw away the field complaints the refusal just raised.
+ * swapped the form for a spinner would throw away the field complaints the refusal just raised. A
+ * failed read is shown above the form for the same reason: when the profile is already loaded it is
+ * still the row to edit, and replacing the form would discard the drafts and the complaints.
  */
 const { profile, pending, error, save } = useProfile()
 </script>
@@ -29,25 +31,26 @@ const { profile, pending, error, save } = useProfile()
     </div>
 
     <UAlert
-      v-else-if="error"
+      v-else-if="error !== null"
+      class="mb-4"
       color="error"
       icon="i-lucide-alert-circle"
       title="The profile could not be read"
       :description="error.message"
     />
 
+    <ProfileForm
+      v-if="profile"
+      :profile="profile"
+      :save="save"
+    />
+
     <p
-      v-else-if="!profile"
+      v-else-if="error === null && !pending"
       class="text-muted py-12 text-center text-sm"
       data-test="no-profile"
     >
       No profile found.
     </p>
-
-    <ProfileForm
-      v-else
-      :profile="profile"
-      :save="save"
-    />
   </div>
 </template>

@@ -103,21 +103,15 @@ function timeToMinutes(time: string): number {
 }
 
 /**
- * Turns the flat rate table into the settings screen's slots: one row per `timeFrom`, one cell per
- * overtime day type. A row whose day type or boundaries are missing is not an allowance slot and is
- * skipped, because there is no column it could belong to; a slot that has only some of its three day
- * types stays a row with the others empty.
+ * Turns the flat rate table into the settings screen's slots: one row per `timeFrom`/`timeTo`
+ * window, one cell per overtime day type. Rows are grouped by the whole slot and not by its start:
+ * two windows can begin together and end apart, and collapsing them would file one window's cells
+ * under the other's label. A row whose day type or boundaries are missing is not an allowance slot
+ * and is skipped, because there is no column it could belong to; a slot that has only some of its
+ * three day types stays a row with the others empty. Rows are ordered by start, then end.
  */
 export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
-  const slots = new Map<
-    string,
-    {
-      timeTo: string
-      weekday: DayTypeCell | null
-      saturday: DayTypeCell | null
-      sundayHoliday: DayTypeCell | null
-    }
-  >()
+  const slots = new Map<string, PivotRow>()
 
   for (const rate of rates) {
     if (rate.rateCategory !== 'OVERTIME_ALLOWANCE') {
@@ -128,13 +122,18 @@ export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
       continue
     }
 
-    const entry = slots.get(rate.timeFrom) ?? {
+    // The slot's label is its identity: both boundaries, so two windows that share a start stay two
+    // rows.
+    const key = `${rate.timeFrom}–${rate.timeTo}`
+    const row: PivotRow = slots.get(key) ?? {
+      slot: key,
+      timeFrom: rate.timeFrom,
       timeTo: rate.timeTo,
       weekday: null,
       saturday: null,
       sundayHoliday: null
     }
-    slots.set(rate.timeFrom, entry)
+    slots.set(key, row)
 
     const cell: DayTypeCell = {
       id: rate.id,
@@ -143,26 +142,17 @@ export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
     }
 
     if (rate.overtimeDayType === 'WEEKDAY') {
-      entry.weekday = cell
+      row.weekday = cell
     } else if (rate.overtimeDayType === 'SATURDAY') {
-      entry.saturday = cell
+      row.saturday = cell
     } else {
-      entry.sundayHoliday = cell
+      row.sundayHoliday = cell
     }
   }
 
-  const rows: PivotRow[] = []
-
-  for (const [timeFrom, entry] of slots) {
-    rows.push({
-      slot: `${timeFrom}–${entry.timeTo}`,
-      timeFrom,
-      timeTo: entry.timeTo,
-      weekday: entry.weekday,
-      saturday: entry.saturday,
-      sundayHoliday: entry.sundayHoliday
-    })
-  }
-
-  return rows.sort((a, b) => timeToMinutes(a.timeFrom) - timeToMinutes(b.timeFrom))
+  return [...slots.values()].sort(
+    (a, b) =>
+      timeToMinutes(a.timeFrom) - timeToMinutes(b.timeFrom) ||
+      timeToMinutes(a.timeTo) - timeToMinutes(b.timeTo)
+  )
 }

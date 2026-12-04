@@ -53,8 +53,8 @@ onMounted(readProfile)
     </h1>
     <p class="text-muted text-sm">
       Temporary route: the preview operation over the real IPC bridge. It fetches the profile's
-      incident.io feed in the main process and parses it here. Set the feed URL on the profile debug
-      route; all-day events and sub-daily recurrences are dropped, and the window is the year behind
+      incident.io feed in the main process and parses it here. Set the feed URL on Settings →
+      Profile; all-day events and sub-daily recurrences are dropped, and the window is the year behind
       and the ten years ahead.
     </p>
 

@@ -85,6 +85,13 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   const confirming = ref(false)
   /** The request the confirmation is about, so confirming saves what was asked and not a rebuild. */
   const pendingRequest = ref<EngineerProfileInput | null>(null)
+  /**
+   * The window the operation last confirmed, which is the text `build` compares a time against. The
+   * input edits minutes, so a save stores the text it sent; comparing against the profile the form
+   * was mounted with would keep re-sending the first window's seconds after a later save moved it.
+   */
+  const confirmedWorkStartTime = ref(options.profile.workStartTime)
+  const confirmedWorkEndTime = ref(options.profile.workEndTime)
 
   function toggleDay(day: DayOfWeek): void {
     workingDays.value = workingDays.value.includes(day)
@@ -130,8 +137,8 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
 
     return {
       workingDays: DAYS_OF_WEEK.filter((day) => workingDays.value.includes(day)),
-      workStartTime: timeText(workStartTime.value, options.profile.workStartTime),
-      workEndTime: timeText(workEndTime.value, options.profile.workEndTime),
+      workStartTime: timeText(workStartTime.value, confirmedWorkStartTime.value),
+      workEndTime: timeText(workEndTime.value, confirmedWorkEndTime.value),
       hourlyRate: exactDecimal(hourlyRate.value),
       standbyWeekdaySaturdayPercentage: exactDecimal(
         standbyWeekdaySaturdayPercentage.value
@@ -152,6 +159,11 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
 
     try {
       await options.save(request)
+
+      // The window is stored as this request spelled it, so a second save of an untouched input
+      // keeps the seconds this one wrote rather than the ones the form started from.
+      confirmedWorkStartTime.value = request.workStartTime ?? confirmedWorkStartTime.value
+      confirmedWorkEndTime.value = request.workEndTime ?? confirmedWorkEndTime.value
     } catch (error) {
       // The operation named a field: it belongs on that input. Everything else was toasted when
       // the mutation settled, so the form keeps the values it has.

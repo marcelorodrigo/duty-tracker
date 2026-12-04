@@ -58,6 +58,26 @@ describe('buildPivotRows', () => {
     expect(rows[1]?.saturday?.percentage).toBe('75.0000')
   })
 
+  it('keeps windows that start together and end apart as separate rows', () => {
+    // Grouping by the start alone would file one window's cells under the other's label, and the
+    // row it lost would take a day type with it.
+    const rows = buildPivotRows([
+      slot(30, 'SATURDAY', '09:00', '17:00', '75.0000'),
+      slot(31, 'WEEKDAY', '09:00', '12:00', '50.0000'),
+      slot(32, 'WEEKDAY', '08:00', '09:00', '0.0000')
+    ])
+
+    expect(rows.map((row) => row.slot)).toEqual([
+      '08:00–09:00',
+      '09:00–12:00',
+      '09:00–17:00'
+    ])
+    expect(rows[1]?.weekday?.id).toBe(31)
+    expect(rows[1]?.saturday).toBeNull()
+    expect(rows[2]?.weekday).toBeNull()
+    expect(rows[2]?.saturday?.id).toBe(30)
+  })
+
   it('keeps a slot that has only some of its day types, with the rest empty', () => {
     // A table imported from the Java export can be missing rows; hiding a half-filled slot would
     // hide exactly the cell the screen's add form exists to fill.

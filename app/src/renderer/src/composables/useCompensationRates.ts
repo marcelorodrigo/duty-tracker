@@ -1,7 +1,6 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import type { CompensationRateInput } from '../../../contract/compensation-rate'
-import { rethrowFieldFailure } from '~/api'
 import {
   compensationRatesQuery,
   useCreateCompensationRate,
@@ -39,14 +38,11 @@ export function useCompensationRates() {
       throw new Error('The allowance table no longer holds that slot.')
     }
 
-    try {
-      await mutateAsync({ id, percentage, label: target.label })
-    } catch (error) {
-      // The percentage is the form's input: a failure that names the field is rethrown with its
-      // details.
-      // Every other refusal was toasted when the mutation settled.
-      rethrowFieldFailure(error)
-    }
+    // Every refusal has to reach the cell, not only one that names the percentage: a resolved save
+    // closes the cell's input and drops what was typed. A failure that names the field carries its
+    // `details`; the rest were toasted when the mutation settled, and the cell prints the message
+    // too.
+    await mutateAsync({ id, percentage, label: target.label })
   }
 
   /**

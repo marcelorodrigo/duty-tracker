@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { messageForError } from '~/api'
+import { fieldErrors, messageForError } from '~/api'
 import {
   displayPercentage,
   parseRatePercentage,
@@ -81,7 +81,9 @@ async function commit(): Promise<void> {
     await props.save(props.cell.id, percentage)
     state.value = 'idle'
   } catch (error) {
-    complaint.value = messageForError(error)
+    // A refusal that names the percentage is that input's complaint; anything else says what the
+    // failure said. Either way the input stays open on the refused value.
+    complaint.value = fieldErrors(error).percentage ?? messageForError(error)
     state.value = 'editing'
   }
 }

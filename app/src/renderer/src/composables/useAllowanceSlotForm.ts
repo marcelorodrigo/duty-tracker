@@ -58,6 +58,12 @@ export function useAllowanceSlotForm(
   const saving = ref(false)
 
   function fill(draft: SlotDraft): void {
+    // A create in flight has already built its request: filling the form now would change the slot
+    // under it, so a refusal would print the duplicate for a slot the person did not ask for.
+    if (saving.value) {
+      return
+    }
+
     overtimeDayType.value = draft.overtimeDayType
     timeFrom.value = draft.timeFrom
     timeTo.value = draft.timeTo
