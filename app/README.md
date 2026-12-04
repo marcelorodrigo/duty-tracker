@@ -13,7 +13,9 @@ the shell, the typed client over the preload bridge and the Pinia Colada query l
 #499, and the primary workflow screens with #500: the current period on the home screen, the paged
 and ordered past list, the period detail, and the create/edit/delete forms with their holiday
 editor. The incident screens arrived with #501: logging, editing and deleting an incident from the
-period that owns it, and each row's calculated overtime. The error set is Java's, plus the one holiday refusal #492 adds
+period that owns it, and each row's calculated overtime. The money screens arrived with #502: the
+earnings breakdown of a period, the MyHR report grouped the way the contribution form asks for it,
+and the copy that puts the report on the clipboard. The error set is Java's, plus the one holiday refusal #492 adds
 (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the epics (#475, #476)
 and the decision record (#473).
 
@@ -156,14 +158,12 @@ without a screen of their own.
 await evaluate(`location.hash = '#/debug/rates'`)
 ```
 
-The calculations have one too, `#/debug/earnings` (#494): it reads a period's day entries and its
-earnings over the bridge, so the standby hours, the incident subtotals and the grand total are
-provable by hand. A period has to exist first, and an incident wholly inside 09:00–17:00 is absent
-from the earnings lines rather than priced at zero.
-
-```js
-await evaluate(`location.hash = '#/debug/earnings'`)
-```
+The calculations have no debug route any more: #502 replaced it with the period's own screens, which
+are the way to see those figures by hand. Open a period, then **My Earnings** (`#/oncall/<id>/earnings`)
+for the standby hours, the incident subtotals and the grand total, or **Generate Report**
+(`#/oncall/<id>/report`) for the day entries, the grouped overtime lines, the holidays the
+calculation priced and the copied MyHR sheet. A period has to exist first, and an incident wholly
+inside 09:00–17:00 is absent from the earnings lines rather than priced at zero.
 
 The calendar feed has one too, `#/debug/calendar-feed` (#497): it reads the profile's feed URL and
 calls the preview over the bridge, so the fetch, the parser and the two lists are provable by hand.
@@ -285,11 +285,13 @@ src/
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
         ├── components/         # AppLogo, PagePlaceholder, the period card, badge,
-        │                       #   delete modal and form (#500), and the incident section,
-        │                       #   dialog, delete modal and overtime summary (#501)
+        │                       #   delete modal and form (#500), the incident section,
+        │                       #   dialog, delete modal and overtime summary (#501), and the
+        │                       #   capped-day badge both money screens use (#502)
         ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
         │                       #   settings/{profile,allowance}, the 404, and the debug routes
-        ├── utils/              # mutationGuard, the allowance pivot rows, dates/status, overtime
+        ├── utils/              # mutationGuard, the allowance pivot rows, dates/status, overtime,
+        │                       #   and the MyHR sheet the report screen copies (#502)
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
 ```
@@ -563,9 +565,10 @@ all.
   compensation-rate table's four (#490): `compensationRates:list`, `create`, `update`, `delete`, and
   the incident's five (#493): `incidents:log`, `list`, `get`, `update`, `delete`, plus its overtime
   calculation (#495): `incidents:calculate`, and the calendar feed's preview (#497):
-  `calendarFeed:preview`, and the legacy export's two (#498): `migration:export` (the document as text)
+  `calendarFeed:preview`, the legacy export's two (#498): `migration:export` (the document as text)
 and `migration:import` (the same text, validated whole and written in one transaction), whose three
-refusals are `IMPORT_UNKNOWN_FORMAT_VERSION`, `IMPORT_STORE_NOT_EMPTY` and `IMPORT_INVALID_DOCUMENT`.
+refusals are `IMPORT_UNKNOWN_FORMAT_VERSION`, `IMPORT_STORE_NOT_EMPTY` and `IMPORT_INVALID_DOCUMENT`,
+  and the window's one clipboard write (#502): `clipboard:write`.
 The profile's rules are above; its days
   answer in calendar order whichever order the request used. Pagination is the Java
   `PaginationSupport` ported — `page`/`size` with the same defaults and bounds, `sort` as `field`,
@@ -615,6 +618,15 @@ The profile's rules are above; its days
   once a minute while a screen is open (`CLOCK_REFRESH_INTERVAL_MS`), so a screen left open across a
   handover relabels its periods, and it exposes the read's error and a retry, because a screen that
   cannot read the clock can label nothing.
+- **The clipboard.** `clipboard:write` (#502) puts one string on the OS clipboard, and that is all it
+  does: the report screen sends the MyHR sheet's text, unchanged. It is an operation rather than a
+  `navigator.clipboard` call because the renderer holds no permission (`permissions.ts` denies every
+  request and check) and cannot import Electron, so the clipboard is a main-process capability like
+  the clock. `main/gateway/clipboard.ts` declares the writer, `platform/clipboard.ts` is the only
+  implementation, and `createHandlers` takes it as a parameter for the reason it takes the clock — so
+  a suite proves the channel without a window. The port is asynchronous because Electron's is
+  (`clipboard.writeText` answers a promise): a write that does not land answers `INTERNAL` and the
+  window toasts it, where a dropped promise would have the screen report a copy that never happened.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
@@ -731,6 +743,22 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   the input rather than toasted after the dialog accepted it. A scheduled period offers no log
   button, because every window inside it is in the future; an incident wholly inside working hours
   is a valid row the calculation refuses, and its row says why instead of showing a figure.
+- **The money screens (#502).** `EarningsPage.vue` prints `onCallPeriods:getEarnings` as it answers
+  it — each standby line's hours at scale 4 and amount at scale 2, each incident's overtime summary
+  and subtotal, and the grand total — and adds no figure of its own: the standby and incident
+  subtotals the Nuxt screen summed in floats are not part of the answer, so a ported screen showing
+  them could show a number the calculation never rounded. `ReportPage.vue` prints
+  `onCallPeriods:getReport`: the day entries under one heading per **rate type** (the option MyHR
+  prices the day with, `WEEKDAY_SATURDAY` → *Monday-Saturday*, `SUNDAY_HOLIDAY` → *Sunday/Holiday*),
+  the grouped overtime lines with the incidents each summed, and the holidays the calculation used.
+  A day the 15-hour cap shortened carries `CappedDayMark` — *Capped at 15h* in the warning colour —
+  because its hours would otherwise read as a short day rather than a clipped one. **Copy for MyHR**
+  hands `utils/myhr.ts`'s sheet to `clipboard:write` through `useReportCopy`, and the mutation
+  confirms or toasts the way every write does. The sheet is one tab-separated `Plan, Option, Date,
+  Hours` line per entry — the four fields the contribution form asks for, with the standby options in
+  the form's own spelling (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader
+  matches against a dropdown. An allowance line keeps the screen's `50% allowance`, because MyHR
+  offers two option names for a bracket and the report does not know which one a reader's form shows.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
@@ -750,6 +778,7 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
 | Window-open denied; `http`/`https`/`mailto` handed to `shell.openExternal`, every other scheme dropped | `security.ts`, `navigation-policy.ts` |
 | `will-navigate` limited to the `app://bundle` origin | `security.ts` |
 | Every permission request and check denied | `permissions.ts` |
+| The clipboard written by the main process only, through `clipboard:write` | `platform/clipboard.ts`, `ipc/handlers.ts` |
 | CSP header on every `app://` response | `protocol-rules.ts` |
 | Single-instance lock that focuses the existing window | `platform/app.ts` |
 | A frozen `window.api` with one method per declared operation, and no generic `invoke` | `src/preload/bridge.ts` |
@@ -806,6 +835,11 @@ a broken component, query or theme wiring fails them; the profile the home scree
 stub bridge built by the real `createBridge`, and the theme classes are asserted against the built
 component. `Router.test.ts` covers the twelve screens and the settings redirect, and
 `envelope.test.ts` pins the envelope-to-error and envelope-to-toast mapping, field details included.
+The money screens' suites are the ticket's evidence that their figures are the calculation's:
+`earnings.test.ts` and `report.test.ts` mount the two screens with a stub bridge and assert the
+figures at the scale the operations answer them, `myhr-sheet.test.ts` holds the copied sheet's fields
+and standby option names against `doc/hr-submission-guide.md`, and `test/main/ipc/clipboard.test.ts`
+proves the copy's text reaches the writer unchanged with no window.
 `test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
 profile that the main and renderer suites compare against.
 

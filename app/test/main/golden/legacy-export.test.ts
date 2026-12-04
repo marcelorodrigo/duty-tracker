@@ -8,6 +8,7 @@ import type { Store } from '../../../src/main/store'
 import { FakeRegistrar } from '../ipc/fake-registrar'
 import { TempStore } from '../store/temp-store'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
+import { noopClipboard } from '../support/clipboard'
 
 /**
  * The import built against the file it is built for: a real `GET /api/v1/export` body from the tagged
@@ -42,7 +43,7 @@ function open(): { registrar: FakeRegistrar; store: Store; temp: TempStore } {
   const store = temp.open()
   const registrar = new FakeRegistrar()
 
-  registerOperations(registrar, createHandlers(store, EXPORTED_AT, unavailableCalendarFeed))
+  registerOperations(registrar, createHandlers(store, EXPORTED_AT, unavailableCalendarFeed, noopClipboard))
 
   return { registrar, store, temp }
 }

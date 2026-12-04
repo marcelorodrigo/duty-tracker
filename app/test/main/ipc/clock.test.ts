@@ -5,6 +5,7 @@ import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
 import { TempStore } from '../store/temp-store'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
+import { noopClipboard } from '../support/clipboard'
 import { FakeRegistrar } from './fake-registrar'
 
 /**
@@ -25,7 +26,7 @@ describe('the clock operation', () => {
     // 23:30Z on 4 January is 00:30 on 5 January in Amsterdam.
     registerOperations(
       registrar,
-      createHandlers(store, fixedClock('2026-01-04T23:30:00Z'), unavailableCalendarFeed)
+      createHandlers(store, fixedClock('2026-01-04T23:30:00Z'), unavailableCalendarFeed, noopClipboard)
     )
   })
 

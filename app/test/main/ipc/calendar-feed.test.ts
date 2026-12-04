@@ -12,6 +12,7 @@ import { createHandlers } from '../../../src/main/ipc/handlers'
 import type { Store } from '../../../src/main/store'
 import { createBridge } from '../../../src/preload/bridge'
 import { TempStore } from '../store/temp-store'
+import { noopClipboard } from '../support/clipboard'
 import { FakeRegistrar } from './fake-registrar'
 
 /**
@@ -34,7 +35,7 @@ describe('the calendarFeed:preview operation', () => {
   let feed: CalendarFeedGateway
 
   function register(clock = fixedClock('2025-12-01T10:00:00Z')): void {
-    registerOperations(registrar, createHandlers(store, clock, feed))
+    registerOperations(registrar, createHandlers(store, clock, feed, noopClipboard))
   }
 
   beforeEach(() => {

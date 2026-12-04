@@ -3,6 +3,7 @@ import { parseCalendarFeed } from '../domain/calendar-feed'
 import type { Clock } from '../domain/clock'
 import { formatLocalDateTime } from '../domain/local-date-time'
 import type { CalendarFeedGateway } from '../gateway/calendar-feed'
+import type { ClipboardWriter } from '../gateway/clipboard'
 import type { Store } from '../store'
 import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
 import { createCompensationRate } from '../usecase/compensation-rate/create'
@@ -40,12 +41,14 @@ import { updateProfile } from '../usecase/profile/update'
  * The clock is a parameter rather than a `systemClock()` default, so the only un-frozen clock in the
  * app is the one `platform/app.ts` hands over and every test can say what "now" is. The calendar
  * feed gateway is a parameter for the same reason: no suite should reach the network to prove a
- * channel, and the composition root is where the real one is chosen.
+ * channel, and the composition root is where the real one is chosen. The clipboard writer is the
+ * third: the real one is Electron's, so it cannot be imported here at all.
  */
 export function createHandlers(
   store: Store,
   clock: Clock,
-  calendarFeed: CalendarFeedGateway
+  calendarFeed: CalendarFeedGateway,
+  clipboard: ClipboardWriter
 ): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),
@@ -55,6 +58,11 @@ export function createHandlers(
     // The window's one clock read: the answer is the injected clock's minute in Amsterdam, the same
     // text a stored timestamp carries (#500).
     'clock:now': () => ({ now: formatLocalDateTime(clock.now()) }),
+    // The one way the window can put text on the OS clipboard (#502): the renderer holds no
+    // clipboard, so the MyHR sheet travels here and the platform's writer puts it down.
+    'clipboard:write': async ({ text }) => {
+      await clipboard(text)
+    },
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),
