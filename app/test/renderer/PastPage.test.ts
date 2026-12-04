@@ -71,4 +71,30 @@ describe('PastPage', () => {
 
     expect((await mountPastPage()).text()).toContain('The page could not be read')
   })
+
+  it('says the clock could not be read, and reads it again on request', async () => {
+    let clock = 0
+
+    installMockBridge({
+      'clock:now': () => {
+        clock++
+
+        return failure('INTERNAL', 'The clock is unavailable')
+      },
+      'onCallPeriods:list': () => success(HISTORY_PAGE)
+    })
+
+    const wrapper = await mountPastPage()
+
+    // Nothing can be classified as past without the clock, so the empty state is not claimed.
+    expect(wrapper.get('[data-testid="clock-error"]').text()).toContain(
+      'The clock could not be read'
+    )
+    expect(wrapper.find('[data-testid="no-past-periods"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="clock-error"] button').trigger('click')
+    await flushPromises()
+
+    expect(clock).toBe(2)
+  })
 })

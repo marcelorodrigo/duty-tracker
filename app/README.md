@@ -618,7 +618,10 @@ The profile's rules are above; its days
 - **The clock.** `clock:now` (#500) answers the business wall clock to the minute, `'YYYY-MM-DDTHH:MM'`
   — the stored form — through the injected `Clock`. It is a channel of its own because the renderer
   may not read the clock (see *The domain core*): the home, past and detail screens ask what "now" is
-  to label a period scheduled, active or past, and the answer compares as text.
+  to label a period scheduled, active or past, and the answer compares as text. `useNow` re-reads it
+  once a minute while a screen is open (`CLOCK_REFRESH_INTERVAL_MS`), so a screen left open across a
+  handover relabels its periods, and it exposes the read's error and a retry, because a screen that
+  cannot read the clock can label nothing.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
@@ -714,12 +717,16 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
 - **The period screens (#500).** `useOnCallPeriods` pages the list through `useInfiniteList` and
   splits it with `clock:now` into the period in progress (or the next handover), the scheduled ones
   and the ended ones; the past screen re-asks from page 0 when its order changes and keeps loading
-  while no ended period has turned up. `useOnCallPeriodForm` owns the create and edit form's range,
+  while no ended period has turned up, but only once the clock has answered, because nothing can be
+  classified as ended before it does. `useOnCallPeriodForm` owns the create and edit form's range,
   holiday rows and inline complaints: a failure that names a field (`startDateTime`, or a holiday's
   `holidays.<n>.date`) is shown on that input or row, and `reportFailure` stays quiet for it; every
   other refusal is a toast. The holidays are replaced whole, as the operation is, and a created
-  period's id is remembered so a rejected holiday set is retried with an update rather than a second
-  create. Dates are `UInputDate` with `granularity="minute"`, rendered `dd/mm/yyyy` by the `en_gb`
+  period's id is remembered so a rejected holiday set is retried against that period rather than
+  creating a second one. A save that does not move the displayed minute range sends no range update
+  at all, so the sub-minute part an imported row carries survives an edit that only changed its
+  holidays and a re-export still reproduces the imported document. Dates are `UInputDate` with
+  `granularity="minute"`, rendered `dd/mm/yyyy` by the `en_gb`
   locale `UApp` installs, and `utils/dates.ts` formats the wall-clock text without building a
   `Date`.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are

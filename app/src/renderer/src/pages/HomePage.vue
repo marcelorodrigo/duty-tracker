@@ -19,8 +19,9 @@ const {
   pastPeriods,
   pending,
   error,
-  hasMore,
   now,
+  nowError,
+  retryNow,
   statusOf,
   deletion: {
     open: deleteOpen,
@@ -75,6 +76,28 @@ function edit(period: OnCallPeriod): void {
         title="The periods could not be read"
         :description="error.message"
       />
+
+      <!-- Without the clock nothing can be labelled scheduled, active or past, so the screen says
+           so and offers the read again rather than showing an empty list. -->
+      <UAlert
+        v-else-if="nowError"
+        color="error"
+        icon="i-lucide-clock-exclamation-point"
+        title="The clock could not be read"
+        :description="nowError.message"
+        data-testid="clock-error"
+      >
+        <template #actions>
+          <UButton
+            icon="i-lucide-refresh-cw"
+            variant="outline"
+            color="neutral"
+            @click="retryNow"
+          >
+            Try again
+          </UButton>
+        </template>
+      </UAlert>
 
       <section
         v-else-if="currentPeriod"
@@ -191,12 +214,6 @@ function edit(period: OnCallPeriod): void {
             <UIcon name="i-lucide-arrow-right" />
             <span>View all past periods</span>
           </RouterLink>
-
-          <UIcon
-            v-if="hasMore"
-            name="i-lucide-loader-circle"
-            class="text-muted animate-spin"
-          />
         </div>
       </section>
     </div>

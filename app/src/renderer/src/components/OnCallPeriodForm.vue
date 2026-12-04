@@ -82,6 +82,7 @@ const {
             <UInputDate
               v-model="startDateTime"
               granularity="minute"
+              :disabled="saving"
               class="w-full"
             />
           </UFormField>
@@ -95,6 +96,7 @@ const {
             <UInputDate
               v-model="endDateTime"
               granularity="minute"
+              :disabled="saving"
               class="w-full"
             />
           </UFormField>
@@ -128,6 +130,7 @@ const {
                   v-model="holiday.name"
                   placeholder="Holiday name (optional)"
                   size="sm"
+                  :disabled="saving"
                   class="w-full"
                 />
               </UFormField>
@@ -138,6 +141,7 @@ const {
                 variant="ghost"
                 color="error"
                 size="sm"
+                :disabled="saving"
                 @click="removeHoliday(holiday.date)"
               />
             </div>
@@ -172,6 +176,7 @@ const {
               <UInputDate
                 v-model="newHolidayDate"
                 granularity="day"
+                :disabled="saving"
                 class="w-full"
               />
             </UFormField>
@@ -183,6 +188,7 @@ const {
               <UInput
                 v-model="newHolidayName"
                 placeholder="e.g. Company day off"
+                :disabled="saving"
                 class="w-full"
               />
             </UFormField>
@@ -190,6 +196,7 @@ const {
             <UButton
               icon="i-lucide-plus"
               class="sm:mt-6"
+              :disabled="saving"
               @click="addHoliday"
             >
               Add

@@ -43,7 +43,7 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     fetchPage: (page, size) => fetchOnCallPeriodsPage(page, size, sortParameter.value)
   })
 
-  const { now } = useNow()
+  const { now, error: nowError, retry: retryNow } = useNow()
 
   function statusOf(period: OnCallPeriod): PeriodStatus | null {
     return now.value === null
@@ -82,10 +82,12 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
 
   // The operation is not filtered by status, so page 0 can hold only the current period while the
   // past section is still empty. Keep asking for pages until a past period turns up or the list ends.
+  // The clock gates it: with no wall time nothing can be classified, so every page would look like it
+  // held no past period and the loop would walk the whole list before the clock had answered.
   watch(
-    () => [pending.value, error.value, hasMore.value, pastPeriods.value.length] as const,
-    async ([isPending, failure, more, pastCount]) => {
-      if (!isPending && failure === null && more && pastCount === 0) {
+    () => [pending.value, error.value, hasMore.value, pastPeriods.value.length, now.value] as const,
+    async ([isPending, failure, more, pastCount, clock]) => {
+      if (!isPending && failure === null && clock !== null && more && pastCount === 0) {
         await loadNext()
       }
     }
@@ -117,6 +119,8 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     reset,
     sentinelRef,
     now,
+    nowError,
+    retryNow,
     statusOf,
     deletion
   }

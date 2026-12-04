@@ -2,16 +2,18 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import type { OnCallPeriod } from '../../src/contract/on-call-period'
+import type { Holiday, OnCallPeriod } from '../../src/contract/on-call-period'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
 import { useOnCallPeriodForm } from '~/composables/useOnCallPeriodForm'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
+import { useNow } from '~/composables/useNow'
+import { CLOCK_REFRESH_INTERVAL_MS } from '~/queries/clock'
 import { appRoutes } from '~/router'
 import { dateOf, dateTimeOf } from '~/utils/dates'
 import { withComposable } from './support/composable'
 import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
-import { failure, installMockBridge, recording, success } from './support/mock-bridge'
+import { failure, installMockBridge, recording, success, type BridgeHandler } from './support/mock-bridge'
 
 enableAutoUnmount(afterEach)
 
@@ -82,6 +84,59 @@ describe('useOnCallPeriods', () => {
     expect(result.activePeriods.value).toEqual([])
     expect(result.pastPeriods.value).toEqual([])
     expect(result.currentPeriod.value).toBeNull()
+  })
+})
+
+describe('useNow', () => {
+  it('re-reads the clock while the screen using it stays open', async () => {
+    // Only the interval is faked: `flushPromises` still needs a real `setTimeout`.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+
+    try {
+      let clock = 0
+
+      installMockBridge({
+        'clock:now': () => {
+          clock++
+
+          return success(NOW)
+        }
+      })
+
+      const { result } = await withComposable(() => useNow())
+
+      expect(result.now.value).toBe(NOW.now)
+      expect(clock).toBe(1)
+
+      vi.advanceTimersByTime(CLOCK_REFRESH_INTERVAL_MS)
+      await flushPromises()
+
+      // A screen left open across a handover has to see the minute it is in now.
+      expect(clock).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('exposes a clock that could not be read, and reads it again on request', async () => {
+    let clock = 0
+
+    installMockBridge({
+      'clock:now': () => {
+        clock++
+
+        return failure('INTERNAL', 'The clock is unavailable')
+      }
+    })
+
+    const { result } = await withComposable(() => useNow())
+
+    expect(result.now.value).toBeNull()
+    expect(result.error.value?.message).toBe('The clock is unavailable')
+
+    await result.retry()
+
+    expect(clock).toBe(2)
   })
 })
 
@@ -241,14 +296,24 @@ describe('useOnCallPeriodForm', () => {
     })
   })
 
-  it('shows a refused holiday on its row, and a retry updates the period it already created', async () => {
+  it('shows a refused holiday on its row, and a retry replaces the set of the period it already created', async () => {
     const create = recording(success(PERIOD))
     const update = recording(success(PERIOD))
-    const replace = recording(
-      failure('HOLIDAY_DATE_OUT_OF_PERIOD', 'Holiday date must fall within the on-call period', [
-        { field: 'holidays.0.date', message: 'Holiday date must fall within the on-call period' }
-      ])
-    )
+    // The set lands with the created period; the same holiday is refused once the shortened range no
+    // longer covers it, and accepted again when that row is gone — which is what the operation does.
+    let replacements = 0
+    const replace = vi.fn<BridgeHandler>((payload) => {
+      const { holidays } = payload as { holidays: Holiday[] }
+      const stranded = holidays.some((holiday) => holiday.date === '2026-02-04')
+
+      replacements++
+
+      return stranded && replacements > 1
+        ? failure('HOLIDAY_DATE_OUT_OF_PERIOD', 'Holiday date must fall within the on-call period', [
+          { field: 'holidays.0.date', message: 'Holiday date must fall within the on-call period' }
+        ])
+        : success(holidays)
+    })
 
     installMockBridge({
       'onCallPeriods:create': create,
@@ -256,32 +321,46 @@ describe('useOnCallPeriodForm', () => {
       'onCallPeriods:replaceHolidays': replace
     })
 
-    const { result } = await mountForm('create')
+    const { result, router } = await mountForm('create')
 
     result.startDateTime.value = dateTimeOf('2026-02-02T14:00:00')
     result.endDateTime.value = dateTimeOf('2026-02-09T14:00:00')
-    result.newHolidayDate.value = dateOf('2026-02-20')
-    result.newHolidayName.value = 'Way out'
+    result.newHolidayDate.value = dateOf('2026-02-04')
+    result.newHolidayName.value = 'Company day'
     result.addHoliday()
 
+    // The first save lands: the period exists, holding a holiday the next range will exclude.
     await result.save()
+    await flushPromises()
 
-    expect(result.fieldErrors.value).toEqual({
-      'holidays.0.date': 'Holiday date must fall within the on-call period'
-    })
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(result.fieldErrors.value).toEqual({})
 
-    // The period exists now: fixing the rows must not create a second one.
-    result.removeHoliday('2026-02-20')
+    // Shortening the period strands that holiday, and the operation refuses the set.
+    result.endDateTime.value = dateTimeOf('2026-02-03T14:00:00')
 
     await result.save()
     await flushPromises()
 
-    expect(create).toHaveBeenCalledTimes(1)
     expect(update).toHaveBeenCalledWith({
       id: PERIOD.id,
       startDateTime: '2026-02-02T14:00',
-      endDateTime: '2026-02-09T14:00'
+      endDateTime: '2026-02-03T14:00'
     })
+    expect(result.fieldErrors.value).toEqual({
+      'holidays.0.date': 'Holiday date must fall within the on-call period'
+    })
+
+    result.removeHoliday('2026-02-04')
+
+    await result.save()
+    await flushPromises()
+
+    // The period exists now: fixing the rows must not create a second one, and the retry sends the
+    // corrected set and opens the period it belongs to.
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(replace).toHaveBeenLastCalledWith({ id: PERIOD.id, holidays: [] })
+    expect(router.currentRoute.value.path).toBe(`/oncall/${PERIOD.id}`)
   })
 
   it('refuses a holiday date that is outside the range or already listed', async () => {
@@ -311,20 +390,52 @@ describe('useOnCallPeriodForm', () => {
     expect(result.holidays.value).toHaveLength(1)
   })
 
-  it('starts an edit from the stored range and holidays and sends both operations', async () => {
+  it('starts an edit from the stored range and holidays, and leaves the range alone when only the holidays change', async () => {
     const update = recording(success(PERIOD))
-    const replace = recording(success(PERIOD.holidays))
+    const replace = recording(success([]))
 
     installMockBridge({
       'onCallPeriods:update': update,
       'onCallPeriods:replaceHolidays': replace
     })
 
+    // A row the legacy export imported keeps a sub-minute part the minute-precision inputs cannot
+    // show, and a re-export has to reproduce it.
+    const imported: OnCallPeriod = {
+      ...PERIOD,
+      startDateTime: '2026-01-05T14:00:37.527185',
+      endDateTime: '2026-01-12T14:00:37.527185'
+    }
+
+    const { result } = await mountForm('edit', imported)
+
+    expect(result.holidays.value).toEqual(imported.holidays)
+
+    result.removeHoliday(imported.holidays[0]!.date)
+
+    await result.save()
+    await flushPromises()
+
+    // The displayed range did not move, so the stored text is not rewritten: one update fewer, and
+    // the fraction the inputs cannot show survives.
+    expect(update).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledWith({
+      id: imported.id,
+      holidays: [imported.holidays[1]]
+    })
+  })
+
+  it('sends the update when the range itself moves', async () => {
+    const update = recording(success(PERIOD))
+
+    installMockBridge({
+      'onCallPeriods:update': update,
+      'onCallPeriods:replaceHolidays': () => success(PERIOD.holidays)
+    })
+
     const { result } = await mountForm('edit', PERIOD)
 
-    expect(result.holidays.value).toEqual(PERIOD.holidays)
-
-    result.removeHoliday(PERIOD.holidays[0]!.date)
+    result.endDateTime.value = dateTimeOf('2026-01-13T14:00:00')
 
     await result.save()
     await flushPromises()
@@ -332,11 +443,35 @@ describe('useOnCallPeriodForm', () => {
     expect(update).toHaveBeenCalledWith({
       id: PERIOD.id,
       startDateTime: '2026-01-05T14:00',
-      endDateTime: '2026-01-12T14:00'
+      endDateTime: '2026-01-13T14:00'
     })
-    expect(replace).toHaveBeenCalledWith({
-      id: PERIOD.id,
-      holidays: [PERIOD.holidays[1]]
+  })
+
+  it('clears the refused rows when a holiday is added, so no complaint names a shifted row', async () => {
+    const replace = vi.fn<BridgeHandler>((payload) => {
+      const { holidays } = payload as { holidays: Holiday[] }
+
+      return holidays.some((holiday) => holiday.date === '2026-01-06')
+        ? failure('HOLIDAY_DATE_OUT_OF_PERIOD', 'Holiday date must fall within the on-call period', [
+          { field: 'holidays.0.date', message: 'Holiday date must fall within the on-call period' }
+        ])
+        : success([])
     })
+
+    installMockBridge({ 'onCallPeriods:replaceHolidays': replace })
+
+    const { result } = await mountForm('edit', PERIOD)
+
+    await result.save()
+    await flushPromises()
+
+    expect(result.fieldErrors.value).toEqual({
+      'holidays.0.date': 'Holiday date must fall within the on-call period'
+    })
+
+    result.newHolidayDate.value = dateOf('2026-01-08')
+    result.addHoliday()
+
+    expect(result.fieldErrors.value).toEqual({})
   })
 })

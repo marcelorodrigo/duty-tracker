@@ -92,16 +92,46 @@ describe('HomePage', () => {
     expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
   })
 
-  it('does not follow the card\'s link when its delete button is clicked', async () => {
+  it('does not navigate anywhere when a card\'s delete button is clicked', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
     const { wrapper, router } = await mountHomePage()
+    const remove = wrapper.get('[aria-label="Delete the period from 29/12/2025"]')
 
-    await wrapper.get('[aria-label="Delete the period from 29/12/2025"]').trigger('click')
+    // The action is the card's sibling, never a button inside its link.
+    expect(remove.element.closest('a')).toBeNull()
+
+    await remove.trigger('click')
     await flushPromises()
 
-    // The confirmation opened and the card's link was not followed.
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('says the clock could not be read, and reads it again on request', async () => {
+    let clock = 0
+
+    installMockBridge({
+      'clock:now': () => {
+        clock++
+
+        return failure('INTERNAL', 'The clock is unavailable')
+      },
+      'onCallPeriods:list': () => success(HISTORY_PAGE)
+    })
+
+    const { wrapper } = await mountHomePage()
+
+    // Nothing can be labelled without the clock, so the screen says why rather than showing an empty
+    // page, and offers the read again.
+    expect(wrapper.get('[data-testid="clock-error"]').text()).toContain(
+      'The clock could not be read'
+    )
+    expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="clock-error"] button').trigger('click')
+    await flushPromises()
+
+    expect(clock).toBe(2)
   })
 
   it('counts the current period\'s holidays and names the past ones', async () => {

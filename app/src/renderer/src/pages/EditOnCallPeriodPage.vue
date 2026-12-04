@@ -36,6 +36,7 @@ const { period, pending, error } = useOnCallPeriod(periodId)
 
     <OnCallPeriodForm
       v-else-if="period"
+      :key="period.id"
       mode="edit"
       :period="period"
     />

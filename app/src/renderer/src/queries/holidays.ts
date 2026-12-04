@@ -57,11 +57,12 @@ export const useSaveHolidays = defineMutation(() => {
         confirmed: saved
       })
       // The period's own answer carries its holidays, so the detail screen's cached period is stale
-      // the moment the set changes; without this it could show the previous set for `staleTime`.
-      void queryCache.invalidateQueries(
-        { key: QUERY_KEYS.onCallPeriods.byId(periodId), exact: true },
-        false
-      )
+      // the moment the set changes. The invalidate refetches an active entry: without it the detail
+      // screen would show the previous set until `staleTime` elapsed.
+      void queryCache.invalidateQueries({
+        key: QUERY_KEYS.onCallPeriods.byId(periodId),
+        exact: true
+      })
       reportSuccess(toast, 'Holidays saved')
     }
   })

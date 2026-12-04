@@ -5,7 +5,7 @@ import type { Holiday, OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
 import { useCreateOnCallPeriod, useUpdateOnCallPeriod } from '~/queries/onCallPeriods'
 import { useSaveHolidays } from '~/queries/holidays'
-import { dateTimeOf, dayOf, dayPart, wallClockOf } from '~/utils/dates'
+import { dateTimeOf, dayOf, dayPart, minutePart, wallClockOf } from '~/utils/dates'
 
 export type PeriodFormMode = 'create' | 'edit'
 
@@ -38,7 +38,7 @@ export interface UseOnCallPeriodFormResult {
  * input or row that has to change; every other refusal was toasted when the mutation settled. A
  * created period's id is remembered, so a retry after a refused holiday set updates that period
  * instead of creating a second one. And the holiday set is replaced wholesale on every save, which
- * is what the operation is.
+ * is what the operation is — but only the range is written when the range actually moved.
  */
 export function useOnCallPeriodForm(
   options: UseOnCallPeriodFormOptions
@@ -63,6 +63,21 @@ export function useOnCallPeriodForm(
 
   /** Set once a create has landed, so a retry saves the holidays of the period it already made. */
   const createdId = ref<number | null>(null)
+
+  /**
+   * The range the store holds, at the minute the inputs bind. A save that does not move it leaves the
+   * stored text alone: an imported row can carry a sub-minute part (`2026-12-01T15:36:37.527185`)
+   * that the minute-precision inputs cannot show, and rewriting it would erase it — the legacy export
+   * then no longer reproduces the document it was imported from. The domain and the store keep what
+   * they are given, so not writing is what preserves it.
+   */
+  let storedRange: { start: string; end: string } | null =
+    options.period === undefined || options.period === null
+      ? null
+      : {
+        start: minutePart(options.period.startDateTime),
+        end: minutePart(options.period.endDateTime)
+      }
 
   const { mutateAsync: createPeriod } = useCreateOnCallPeriod()
   const { mutateAsync: updatePeriod } = useUpdateOnCallPeriod()
@@ -106,6 +121,9 @@ export function useOnCallPeriodForm(
     holidays.value = [...holidays.value, { date: day, name: newHolidayName.value.trim() }].sort(
       (left, right) => left.date.localeCompare(right.date)
     )
+
+    // The rows moved, so a complaint that named `holidays.<index>.date` now names another holiday.
+    clearHolidayErrors()
 
     newHolidayDate.value = null
     newHolidayName.value = ''
@@ -179,6 +197,7 @@ export function useOnCallPeriodForm(
       const created = await createPeriod({ startDateTime: range.start, endDateTime: range.end })
 
       createdId.value = created.id
+      storedRange = range
 
       return created.id
     }
@@ -189,7 +208,14 @@ export function useOnCallPeriodForm(
       throw new Error('the form has no period to update')
     }
 
+    // Nothing moved: the holidays are the whole write, so the stored range — sub-minute part and
+    // all — stays exactly as it was imported.
+    if (storedRange !== null && storedRange.start === range.start && storedRange.end === range.end) {
+      return id
+    }
+
     await updatePeriod({ id, startDateTime: range.start, endDateTime: range.end })
+    storedRange = range
 
     return id
   }

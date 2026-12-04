@@ -7,8 +7,12 @@ import { formatDateShort, formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
  * One period in a list (#500): its status, its handover range, the holidays it holds, and the two
- * actions its screens offer. The whole card is the link, and the action buttons sit on top of it
- * without navigating: `@click.prevent` on their wrapper runs before the anchor's own handler.
+ * actions its screens offer.
+ *
+ * The card itself is not interactive: the period's own link and the two action buttons are
+ * siblings, so a button is never nested inside an anchor. Nesting them — or overlaying the buttons
+ * on the link — leaves a `<button>` inside an `<a>`, which the HTML parser and a screen reader both
+ * read wrongly.
  */
 const props = defineProps<{
   period: OnCallPeriod
@@ -28,12 +32,14 @@ const holidayCount = computed(() => props.period.holidays.length)
 </script>
 
 <template>
-  <RouterLink
-    :to="`/oncall/${period.id}`"
-    class="block rounded-lg border border-default p-4 transition-colors hover:border-accented hover:bg-elevated"
+  <div
+    class="rounded-lg border border-default p-4 transition-colors hover:border-accented hover:bg-elevated"
   >
     <div class="flex items-start justify-between gap-4">
-      <div class="min-w-0 flex-1">
+      <RouterLink
+        :to="`/oncall/${period.id}`"
+        class="min-w-0 flex-1"
+      >
         <OnCallPeriodStatusBadge
           v-if="status"
           :status="status"
@@ -62,17 +68,16 @@ const holidayCount = computed(() => props.period.holidays.length)
             {{ holiday.name || 'Holiday' }} • {{ formatDateShort(holiday.date) }}
           </li>
         </ul>
-      </div>
+      </RouterLink>
 
       <div class="flex shrink-0 gap-1">
-        <!-- `prevent` keeps each button from following the card's link. -->
         <UButton
           :aria-label="`Edit the period from ${formatDateShort(period.startDateTime)}`"
           icon="i-lucide-pencil"
           variant="ghost"
           size="sm"
           color="neutral"
-          @click.prevent="$emit('edit', period)"
+          @click="$emit('edit', period)"
         />
         <UButton
           :aria-label="`Delete the period from ${formatDateShort(period.startDateTime)}`"
@@ -80,9 +85,9 @@ const holidayCount = computed(() => props.period.holidays.length)
           variant="ghost"
           size="sm"
           color="error"
-          @click.prevent="$emit('delete', period)"
+          @click="$emit('delete', period)"
         />
       </div>
     </div>
-  </RouterLink>
+  </div>
 </template>

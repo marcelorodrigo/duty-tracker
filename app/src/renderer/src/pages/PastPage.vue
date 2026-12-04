@@ -26,6 +26,8 @@ const {
   hasMore,
   sentinelRef,
   now,
+  nowError,
+  retryNow,
   deletion: {
     open: deleteOpen,
     period: deletingPeriod,
@@ -91,6 +93,28 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         title="The periods could not be read"
         :description="error.message"
       />
+
+      <!-- Without the clock nothing can be classified as past, so the screen says so and offers the
+           read again instead of claiming there are no past periods. -->
+      <UAlert
+        v-else-if="nowError"
+        color="error"
+        icon="i-lucide-clock-exclamation-point"
+        title="The clock could not be read"
+        :description="nowError.message"
+        data-testid="clock-error"
+      >
+        <template #actions>
+          <UButton
+            icon="i-lucide-refresh-cw"
+            variant="outline"
+            color="neutral"
+            @click="retryNow"
+          >
+            Try again
+          </UButton>
+        </template>
+      </UAlert>
 
       <div
         v-else-if="pastPeriods.length === 0 && !hasMore"
