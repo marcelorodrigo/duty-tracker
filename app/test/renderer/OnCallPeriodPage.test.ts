@@ -271,6 +271,6 @@ describe('the period’s incidents', () => {
 
     expect(remove).toHaveBeenCalledWith({ id: INCIDENT.id })
     // The row is gone, so the page it was on is asked for again.
-    expect(list.mock.calls.length).toBe(readsBefore + 1)
+    expect(list.mock.calls).toHaveLength(readsBefore + 1)
   })
 })
