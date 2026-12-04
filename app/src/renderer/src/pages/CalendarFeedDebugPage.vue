@@ -9,8 +9,8 @@ import { api } from '../api'
  * over the real bridge, so a launch proves the whole chain — preload, registry, use case, gateway,
  * parser — and not only the parser's tests. #505 replaces it with the preview screen.
  *
- * The URL itself is set on `#/debug/profile`; a blank one there clears it, which is what this page
- * reports as "configure a feed first".
+ * The URL itself is set on the profile settings screen (`#/settings/profile`); a blank one there
+ * clears it, which is what this page reports as "configure a feed first".
  */
 
 const feedUrl = ref<string | null>(null)
@@ -53,8 +53,8 @@ onMounted(readProfile)
     </h1>
     <p class="text-muted text-sm">
       Temporary route: the preview operation over the real IPC bridge. It fetches the profile's
-      incident.io feed in the main process and parses it here. Set the feed URL on the profile debug
-      route; all-day events and sub-daily recurrences are dropped, and the window is the year behind
+      incident.io feed in the main process and parses it here. Set the feed URL on Settings →
+      Profile; all-day events and sub-daily recurrences are dropped, and the window is the year behind
       and the ten years ahead.
     </p>
 

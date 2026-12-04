@@ -2,6 +2,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { EngineerProfile, EngineerProfileInput } from '../../../contract/profile'
 import { api, call, reportFailure, reportSuccess } from '~/api'
+import { invalidateCalculations } from '~/queries/calculations'
 import { QUERY_KEYS } from '~/queries/keys'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
@@ -49,15 +50,9 @@ export const useUpdateProfile = defineMutation(() => {
       reportSuccess(toast, 'Profile saved')
 
       // Every calculation prices work with the profile's window and working days, so the cached ones
-      // are stale: a period's day entries and earnings, its report, and each incident's overtime.
-      // The queries on screen refetch; the rest are marked stale for their next reader.
-      for (const calculation of [
-        QUERY_KEYS.earnings.root(),
-        QUERY_KEYS.onCallPeriodReport.root(),
-        QUERY_KEYS.incidents.root()
-      ]) {
-        void queryCache.invalidateQueries({ key: calculation })
-      }
+      // are stale; and the calendar-feed preview reads the profile's URL, so it is stale too.
+      invalidateCalculations(queryCache)
+      void queryCache.invalidateQueries({ key: QUERY_KEYS.calendarFeed.root() })
     }
   })
 })

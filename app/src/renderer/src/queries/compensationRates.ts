@@ -1,7 +1,9 @@
 import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { CompensationRateList } from '../../../contract/compensation-rate'
-import { api, call, reportFailure, reportSuccess } from '~/api'
+import type { OperationInput } from '../../../contract/operations'
+import { api, call, isApiError, reportFailure, reportSuccess } from '~/api'
+import { invalidateCalculations } from '~/queries/calculations'
 import { QUERY_KEYS } from '~/queries/keys'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
@@ -56,6 +58,46 @@ export const useUpdateCompensationRate = defineMutation(() => {
       // The mutation answers one row, not the page the cache holds; the refetch is what confirms it.
       reconcileWrite(queryCache, key, context.generation)
       reportSuccess(toast, 'Saved')
+      invalidateCalculations(queryCache)
+    }
+  })
+})
+
+export type CreateCompensationRateVars = OperationInput<'compensationRates:create'>
+
+/**
+ * A create answers one row, so the cached page is marked stale rather than patched: the new slot's
+ * place among the 72 is the list operation's ordering, not this mutation's guess. That is also what
+ * the period's create does — a creating write holds no optimistic value, so there is no earlier
+ * value for `reconcileWrite` to restore and no generation to settle.
+ *
+ * A refusal that names a field (`VALIDATION_FAILED`) belongs to the add form that sent it and is
+ * rethrown there. The duplicate the table's unique index answers names no field, so the toast here
+ * carries Java's message — the day type and the slot — and the form prints the same sentence beside
+ * the inputs it is about, which is where a person looks after pressing Add.
+ */
+export const useCreateCompensationRate = defineMutation(() => {
+  const toast = useToast()
+  const queryCache = useQueryCache()
+
+  const key = QUERY_KEYS.compensationRates.root()
+
+  return useMutation({
+    mutation: (vars: CreateCompensationRateVars) =>
+      call(() => api().compensationRates.create(vars)),
+    onSuccess: () => {
+      void queryCache.invalidateQueries({ key, exact: true })
+      reportSuccess(toast, 'Allowance slot added')
+      invalidateCalculations(queryCache)
+    },
+    onError: (error: unknown) => {
+      // The duplicate names the slot the add form is filling in, and the form prints that in its own
+      // words; toasting the operation's spelling of it as well would say one thing twice.
+      if (isApiError(error) && error.code === 'DUPLICATE_COMPENSATION_RATE') {
+        return
+      }
+
+      reportFailure(toast, error, 'Failed to add allowance slot')
     }
   })
 })

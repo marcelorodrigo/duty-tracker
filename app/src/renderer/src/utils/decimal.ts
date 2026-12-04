@@ -11,3 +11,12 @@ import type Decimal from 'decimal.js'
 export function plainDecimal(value: Decimal): string {
   return value.toFixed()
 }
+
+/**
+ * `42`, `42.5`, `0.06700`: a decimal as a person types it, before a schema sees it. No sign and no
+ * exponent — every stored value is a non-negative exact decimal, and a form's complaint about a
+ * negative rate belongs to the operation that names the field.
+ */
+export function isDecimalText(text: string): boolean {
+  return /^\d+(?:\.\d+)?$/.test(text)
+}

@@ -141,21 +141,17 @@ The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SAT
 correct seed from 75 rows of the wrong percentages, so the second line reads the three base rates —
 `0.0000`, `0.0000`, `100.0000` — the values `002-seed.sql` ships.
 
-The profile also has a temporary debug route, `app://bundle/index.html#/debug/profile` (`#/debug/profile`
-from the page). It drives create, read, update and delete over the real bridge and renders the
-envelope each one answers, which is how #489's four operations are demonstrated by hand; #503 replaces
-it with the settings screens. Set the hash over the debug port to reach it:
+The profile and the allowance table have no debug route any more: #503 replaced them with the two
+settings screens, which are the way to see those operations by hand. **Settings** (`#/settings`, which
+redirects to `#/settings/profile`) edits the one profile — the working days, the work window, the
+hourly rate, both standby percentages and the calendar-feed URL — and **Allowance** lists the 72 slots
+the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and the
+screen confirms with a toast and prices every cached calculation again; add a slot the table is
+missing from the form under the table, where a slot that already exists is refused by name.
 
 ```js
-await evaluate(`location.hash = '#/debug/profile'`)
-```
-
-The rate table has the same kind of route, `#/debug/rates` (#490): it reads a page of the table into a
-list and sends create, update and delete over the bridge, so the four operations are provable by hand
-without a screen of their own.
-
-```js
-await evaluate(`location.hash = '#/debug/rates'`)
+await evaluate(`location.hash = '#/settings/profile'`)
+await evaluate(`location.hash = '#/settings/allowance'`)
 ```
 
 The calculations have no debug route any more: #502 replaced it with the period's own screens, which
@@ -167,7 +163,7 @@ inside 09:00–17:00 is absent from the earnings lines rather than priced at zer
 
 The calendar feed has one too, `#/debug/calendar-feed` (#497): it reads the profile's feed URL and
 calls the preview over the bridge, so the fetch, the parser and the two lists are provable by hand.
-Set the URL on `#/debug/profile` first — a blank one clears it, which is the "not configured"
+Set the URL on the profile screen first — a blank one clears it, which is the "not configured"
 answer — and remember that the preview is the one operation that needs a network: an offline launch
 answers `CALENDAR_FEED_FETCH` rather than an empty list.
 
@@ -284,14 +280,16 @@ src/
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
-        ├── components/         # AppLogo, PagePlaceholder, the period card, badge,
-        │                       #   delete modal and form (#500), the incident section,
-        │                       #   dialog, delete modal and overtime summary (#501), and the
-        │                       #   capped-day badge both money screens use (#502)
+        ├── components/         # AppLogo, the period card, badge, delete modal and form
+        │                       #   (#500), the incident section, dialog, delete modal and
+        │                       #   overtime summary (#501), the capped-day badge both money
+        │                       #   screens use (#502), and the profile form with the
+        │                       #   allowance table and its cells (#503)
         ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
         │                       #   settings/{profile,allowance}, the 404, and the debug routes
-        ├── utils/              # mutationGuard, the allowance pivot rows, dates/status, overtime,
-        │                       #   and the MyHR sheet the report screen copies (#502)
+        ├── utils/              # mutationGuard, the allowance pivot rows and slot text (#503),
+        │                       #   dates/status, overtime, and the MyHR sheet the report
+        │                       #   copies (#502)
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
 ```
@@ -697,8 +695,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
 - **Twelve routes, hash history.** `router.ts` lists the screens the Nuxt tree had — home, the past
   list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
   tabs with their index redirect, and the 404 catch-all — and keeps the milestone-3 debug routes in
-  a separate `debugRoutes` list. A screen ticket deletes its own debug route; when the last one has
-  landed, that list goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
+  a separate `debugRoutes` list, down to the calendar feed's and the migration's now that #503 has
+  deleted the profile's and the rate table's. A screen ticket deletes its own debug route; when the
+  last one has landed, that list goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
   `/settings/profile` and lands the unknown path on the catch-all.
 - **The shell.** `App.vue` is `UApp` → `UHeader` (the logo, the settings link, `UColorModeButton`) →
   `UMain` → `<RouterView>`, which is the header and the container the Nuxt `app.vue` rendered. The
@@ -759,6 +758,22 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   the form's own spelling (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader
   matches against a dropdown. An allowance line keeps the screen's `50% allowance`, because MyHR
   offers two option names for a bracket and the report does not know which one a reader's form shows.
+- **The settings screens (#503).** `ProfileForm` edits the one profile and `useProfileForm` holds its
+  state: the days as toggles, the window as two `type="time"` inputs, the three decimals as text so
+  they stay exact, and the feed URL as typed. The rules that need a value — the window advancing, the
+  rate above one, the standby floor, the `https://app.incident.io/` host — are the operation's, and
+  its `details` land on the input they name; the form adds only what cannot leave the window (a
+  missing time, a value that is not a number, no working day) and the confirmation a rate above 200
+  asks for. A window whose minute the form did not move is sent as the stored text, so an imported
+  `09:00:05` survives opening and saving the screen. `AllowanceTable` pivots the 72 rows into 24 slots
+  by three day types — a slot with only some of its day types stays a row, and its empty cell offers
+  the add form — and `AllowanceCell` is an explicit `idle`/`editing`/`saving` machine, because the
+  Nuxt cell's four flags could cancel or double-trigger a save when blur and a key arrived together
+  (#189). The add form is the create: the screen's one path to the table's unique index, whose
+  duplicate names the day type and the slot rather than a field, so it is printed under the form.
+  Either write reconciles its `QUERY_KEYS` entry and invalidates `earnings`, `onCallPeriodReport` and
+  `incidents` — a percentage prices the hours those screens show — and a profile save invalidates the
+  calendar feed's preview too, because the preview reads the profile's URL.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
@@ -840,6 +855,11 @@ The money screens' suites are the ticket's evidence that their figures are the c
 figures at the scale the operations answer them, `myhr-sheet.test.ts` holds the copied sheet's fields
 and standby option names against `doc/hr-submission-guide.md`, and `test/main/ipc/clipboard.test.ts`
 proves the copy's text reaches the writer unchanged with no window.
+The settings screens' suites are #503's evidence: `settings-profile.test.ts` and
+`settings-allowance.test.ts` mount the two screens in the shell — the toaster a save confirms through
+included — and assert what they send, from the whole profile and one cell's percentage at the column's
+scale to the add form's derived label, with the duplicate the unique index refuses printed under the
+form rather than on an input.
 `test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
 profile that the main and renderer suites compare against.
 

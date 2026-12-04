@@ -4,20 +4,21 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
 import { appRoutes, createAppRouter, routes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW, PERIOD, PROFILE, RATE_PAGE } from './support/data'
 import { installMockBridge, success } from './support/mock-bridge'
 
 /**
  * The screen list the Nuxt tree had, as paths and the heading each one renders today. The heading
- * changes as #500–#505 fill the screens in; the route does not.
+ * changes as #500–#505 fill the screens in; the route does not. The settings tabs share the layout's
+ * heading, so they name a line of their own screen instead.
  */
-const SCREENS: readonly { path: string, heading: string }[] = [
+const SCREENS: readonly { path: string, heading: string, text?: string }[] = [
   { path: '/', heading: 'Duty Tracker' },
   { path: '/past', heading: 'Past on-call periods' },
   // `/settings` is the index redirect, not a screen of its own.
-  { path: '/settings', heading: 'Profile' },
-  { path: '/settings/profile', heading: 'Profile' },
-  { path: '/settings/allowance', heading: 'Allowance' },
+  { path: '/settings', heading: 'Settings', text: 'Working days' },
+  { path: '/settings/profile', heading: 'Settings', text: 'Working days' },
+  { path: '/settings/allowance', heading: 'Settings', text: 'Time slot' },
   { path: '/oncall/new', heading: 'New on-call period' },
   { path: '/oncall/1', heading: 'On-call period' },
   { path: '/oncall/1/edit', heading: 'Edit on-call period' },
@@ -42,7 +43,9 @@ beforeEach(() => {
   installMockBridge({
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
-    'onCallPeriods:get': () => success(PERIOD)
+    'onCallPeriods:get': () => success(PERIOD),
+    'profile:get': () => success(PROFILE),
+    'compensationRates:list': () => success(RATE_PAGE)
   })
 })
 
@@ -72,10 +75,14 @@ describe('router', () => {
     expect(router.currentRoute.value.path).toBe('/settings/profile')
   })
 
-  it.each(SCREENS)('navigates to $path and renders "$heading"', async ({ path, heading }) => {
+  it.each(SCREENS)('navigates to $path and renders "$heading"', async ({ path, heading, text }) => {
     const { wrapper } = await mountAt(path)
 
     // `/settings` renders the tab layout's heading and the tab's own; the screen is the last.
     expect(wrapper.findAll('h1').at(-1)?.text()).toBe(heading)
+
+    if (text !== undefined) {
+      expect(wrapper.text()).toContain(text)
+    }
   })
 })

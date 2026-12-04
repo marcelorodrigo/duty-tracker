@@ -1,7 +1,11 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
-import { rethrowFieldFailure } from '~/api'
-import { compensationRatesQuery, useUpdateCompensationRate } from '~/queries/compensationRates'
+import type { CompensationRateInput } from '../../../contract/compensation-rate'
+import {
+  compensationRatesQuery,
+  useCreateCompensationRate,
+  useUpdateCompensationRate
+} from '~/queries/compensationRates'
 import { buildPivotRows, type PivotRow } from '~/utils/compensation'
 
 export function useCompensationRates() {
@@ -23,29 +27,32 @@ export function useCompensationRates() {
   const error = computed(() => (ratesState.value.error as Error | null) ?? null)
 
   const { mutateAsync } = useUpdateCompensationRate()
+  const { mutateAsync: createRate } = useCreateCompensationRate()
 
   async function updateRate(id: number, percentage: string): Promise<void> {
-    const rates = data.value?.content
+    const target = data.value?.content.find((rate) => rate.id === id)
 
-    if (!rates) {
-      return
+    if (target === undefined) {
+      // The row the cell was rendered from is no longer in the table, so nothing was written. The
+      // cell has to hear that: a resolved save closes its input and drops what was typed.
+      throw new Error('The allowance table no longer holds that slot.')
     }
 
-    const target = rates.find((rate) => rate.id === id)
-
-    if (!target) {
-      return
-    }
-
-    try {
-      await mutateAsync({ id, percentage, label: target.label })
-    } catch (error) {
-      // The percentage is the form's input: a failure that names the field is rethrown with its
-      // details.
-      // Every other refusal was toasted when the mutation settled.
-      rethrowFieldFailure(error)
-    }
+    // Every refusal has to reach the cell, not only one that names the percentage: a resolved save
+    // closes the cell's input and drops what was typed. A failure that names the field carries its
+    // `details`; the rest were toasted when the mutation settled, and the cell prints the message
+    // too.
+    await mutateAsync({ id, percentage, label: target.label })
   }
 
-  return { data, pivotRows, pending, error, updateRate }
+  /**
+   * Adds a slot. Unlike an edit, a create's refusals all belong to the add form: the duplicate the
+   * table's unique index answers names the slot the form is filling in, and no input can carry it,
+   * so the failure is rethrown for the form to print rather than swallowed here.
+   */
+  async function addRate(input: CompensationRateInput): Promise<void> {
+    await createRate(input)
+  }
+
+  return { data, pivotRows, pending, error, updateRate, addRate }
 }
