@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import IncidentSection from '~/components/IncidentSection.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { useNow } from '~/composables/useNow'
@@ -9,9 +10,10 @@ import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
 import { formatDateShort, formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
- * `oncall/[id].vue` (#500): the period's own screen is also the parent of `edit`, `earnings` and
- * `report`, so it renders its body only when no child is matched. The incidents list arrives with
- * #501; the holidays, the status and the links to the two calculations are here.
+ * `oncall/[id].vue` (#500, #501): the period's own screen is also the parent of `edit`, `earnings`
+ * and `report`, so it renders its body only when no child is matched. The range, the status, the
+ * incidents and their overtime, and the holidays are here; the incidents have a component of their
+ * own (`IncidentSection.vue`) so the dialog's state is only built while the detail body is shown.
  */
 const route = useRoute()
 const router = useRouter()
@@ -129,6 +131,12 @@ function edit(): void {
             {{ formatDateTime(period.endDateTime) }}
           </p>
         </section>
+
+        <IncidentSection
+          :period="period"
+          :now="now"
+          class="mb-8"
+        />
 
         <section>
           <h2 class="mb-3 text-lg font-semibold text-highlighted">

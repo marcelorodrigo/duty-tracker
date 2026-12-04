@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { Incident, IncidentEdit, IncidentLogInput } from '../../../contract/incident'
+import type { Incident, IncidentLogInput } from '../../../contract/incident'
 import { rethrowFieldFailure } from '~/api'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import {
@@ -7,11 +7,9 @@ import {
   fetchIncidentsPage,
   useCreateIncident,
   useDeleteIncident,
-  useUpdateIncident
+  useUpdateIncident,
+  type IncidentChange
 } from '~/queries/incidents'
-
-/** Everything but the id: what an edit form sends, with the id it already knows. */
-export type IncidentChange = Omit<IncidentEdit, 'id'>
 
 export function useIncidents(onCallPeriodId: number) {
   const {
@@ -62,7 +60,7 @@ export function useIncidents(onCallPeriodId: number) {
 
   const { mutateAsync: createMutation } = useCreateIncident()
   const { mutateAsync: updateMutation } = useUpdateIncident()
-  const { mutateAsync: deleteMutation } = useDeleteIncident()
+  const { mutateAsync: deleteMutation, isLoading: deletePending } = useDeleteIncident()
 
   async function create(request: IncidentLogInput): Promise<void> {
     try {
@@ -78,7 +76,7 @@ export function useIncidents(onCallPeriodId: number) {
 
   async function update(id: number, request: IncidentChange): Promise<void> {
     try {
-      await updateMutation({ request: { id, ...request }, onCallPeriodId })
+      await updateMutation({ request: { id, ...request } })
       reset()
       await loadNext()
       closeDialog()
@@ -90,7 +88,7 @@ export function useIncidents(onCallPeriodId: number) {
 
   async function remove(id: number): Promise<void> {
     try {
-      await deleteMutation({ id, onCallPeriodId })
+      await deleteMutation({ id })
       reset()
       await loadNext()
       closeDeleteModal()
@@ -111,6 +109,7 @@ export function useIncidents(onCallPeriodId: number) {
     editingIncident,
     deleteModalOpen,
     deletingIncident,
+    deletePending,
     fetchById: fetchIncident,
     openCreateDialog,
     openEditDialog,

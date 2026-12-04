@@ -1,11 +1,41 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { OnCallPeriod } from '../../src/contract/on-call-period'
+import type { OperationName } from '../../src/contract/operations'
 import OnCallPeriodPage from '~/pages/OnCallPeriodPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
-import { failure, installMockBridge, success } from './support/mock-bridge'
+import { INCIDENT, INCIDENT_OVERTIME, INCIDENT_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import {
+  failure,
+  installMockBridge,
+  recording,
+  success,
+  type BridgeHandler
+} from './support/mock-bridge'
+
+/** A period with no incidents: what the screens that are not about incidents answer. */
+const NO_INCIDENTS = {
+  content: [],
+  page: 0,
+  size: 20,
+  totalElements: 0,
+  totalPages: 0
+} as const
+
+/** The bridge every screen of the detail page needs, with one answer per test overridden. */
+function answers(
+  period: OnCallPeriod = PERIOD,
+  extra: Partial<Record<OperationName, BridgeHandler>> = {}
+) {
+  return {
+    'clock:now': () => success(NOW),
+    'onCallPeriods:get': () => success(period),
+    'incidents:list': () => success(NO_INCIDENTS),
+    ...extra
+  }
+}
 
 async function mountPeriodPage(path = `/oncall/${PERIOD.id}`) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -13,23 +43,29 @@ async function mountPeriodPage(path = `/oncall/${PERIOD.id}`) {
   await router.push(path)
   await router.isReady()
 
-  const wrapper = mount(OnCallPeriodPage, { global: { plugins: appPlugins([router]) } })
+  const wrapper = mount(OnCallPeriodPage, {
+    global: { plugins: appPlugins([router]) },
+    attachTo: document.body
+  })
 
   await flushPromises()
 
   return wrapper
 }
 
+/** A modal's body is teleported out of the page, so it is read from the document. */
+function inModal(selector: string): HTMLElement | null {
+  return document.body.querySelector(selector)
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  document.body.innerHTML = ''
 })
 
 describe('OnCallPeriodPage', () => {
   it('shows the period, its status, its holidays and the links to its screens', async () => {
-    installMockBridge({
-      'clock:now': () => success(NOW),
-      'onCallPeriods:get': () => success(PERIOD)
-    })
+    installMockBridge(answers())
 
     const wrapper = await mountPeriodPage()
 
@@ -44,10 +80,7 @@ describe('OnCallPeriodPage', () => {
   })
 
   it('calls a period that has not started scheduled', async () => {
-    installMockBridge({
-      'clock:now': () => success(NOW),
-      'onCallPeriods:get': () => success(SCHEDULED_PERIOD)
-    })
+    installMockBridge(answers(SCHEDULED_PERIOD))
 
     const wrapper = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
 
@@ -56,11 +89,148 @@ describe('OnCallPeriodPage', () => {
   })
 
   it('shows the envelope message when the period cannot be read', async () => {
-    installMockBridge({
-      'clock:now': () => success(NOW),
-      'onCallPeriods:get': () => failure('ON_CALL_PERIOD_MISSING', 'On-call period not found')
-    })
+    installMockBridge(
+      answers(PERIOD, {
+        'onCallPeriods:get': () => failure('ON_CALL_PERIOD_MISSING', 'On-call period not found')
+      })
+    )
 
     expect((await mountPeriodPage()).text()).toContain('On-call period not found')
+  })
+})
+
+describe('the period’s incidents', () => {
+  const calculate = recording(success(INCIDENT_OVERTIME))
+
+  it('lists them with their computed overtime summary', async () => {
+    installMockBridge(
+      answers(PERIOD, {
+        'incidents:list': () => success(INCIDENT_PAGE),
+        'incidents:calculate': calculate
+      })
+    )
+
+    const wrapper = await mountPeriodPage()
+    const row = wrapper.get(`[data-test="incident-row-${INCIDENT.id}"]`)
+
+    expect(row.text()).toContain(INCIDENT.name)
+    expect(row.text()).toContain('07 Jan 2026 02:00–07 Jan 2026 04:00')
+    expect(row.get('[data-test="incident-overtime"]').text()).toBe(
+      '2h overtime + 2h 50% allowance'
+    )
+
+    // The summary is the operation's answer for this incident, not a figure the window derived.
+    expect(calculate).toHaveBeenCalledWith({ id: INCIDENT.id })
+  })
+
+  it('explains an incident inside working hours instead of showing a figure', async () => {
+    installMockBridge(
+      answers(PERIOD, {
+        'incidents:list': () => success(INCIDENT_PAGE),
+        'incidents:calculate': () =>
+          failure('INCIDENT_DURING_WORKING_HOURS', 'All hours fall within working hours')
+      })
+    )
+
+    const row = (await mountPeriodPage()).get(`[data-test="incident-row-${INCIDENT.id}"]`)
+
+    // The row is still there: the incident is logged, the calculation is what refuses to price it.
+    expect(row.text()).toContain(INCIDENT.name)
+    expect(row.get('[data-test="incident-overtime"]').text()).toBe(
+      'No overtime: every hour of this incident falls inside working hours.'
+    )
+  })
+
+  it('says so when a period has no incidents, and offers no log button before it starts', async () => {
+    installMockBridge(answers())
+
+    const started = await mountPeriodPage()
+
+    expect(started.get('[data-test="no-incidents"]').text()).toContain(
+      'No incidents logged for this period.'
+    )
+    expect(started.find('[data-test="log-incident"]').exists()).toBe(true)
+
+    started.unmount()
+
+    installMockBridge(answers(SCHEDULED_PERIOD))
+
+    const scheduled = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
+
+    expect(scheduled.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(scheduled.get('[data-test="incidents-scheduled"]').text()).toContain(
+      'Incidents can be logged once the on-call period has started.'
+    )
+  })
+
+  it('validates the log dialog on its inputs before a payload leaves', async () => {
+    const log = recording(success(INCIDENT))
+
+    installMockBridge(answers(PERIOD, { 'incidents:log': log }))
+
+    const wrapper = await mountPeriodPage()
+
+    await wrapper.get('[data-test="log-incident"]').trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Log incident')
+    inModal('[data-test="incident-save"]')?.click()
+    await flushPromises()
+
+    const text = document.body.textContent
+
+    expect(text).toContain('Enter the incident’s name.')
+    expect(text).toContain('Choose the start date and time.')
+    expect(text).toContain('Choose the end date and time.')
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('opens the edit dialog from the stored incident', async () => {
+    installMockBridge(
+      answers(PERIOD, {
+        'incidents:list': () => success(INCIDENT_PAGE),
+        'incidents:calculate': calculate
+      })
+    )
+
+    const wrapper = await mountPeriodPage()
+
+    await wrapper.get(`[aria-label="Edit ${INCIDENT.name}"]`).trigger('click')
+    await flushPromises()
+
+    const name = inModal('[data-test="incident-name"]') as HTMLInputElement | null
+
+    expect(document.body.textContent).toContain('Edit incident')
+    expect(name?.value).toBe(INCIDENT.name)
+  })
+
+  it('deletes only after the confirmation, then re-reads the page', async () => {
+    const remove = recording(success(undefined))
+    const list = recording(success(INCIDENT_PAGE))
+
+    installMockBridge(
+      answers(PERIOD, {
+        'incidents:list': list,
+        'incidents:calculate': calculate,
+        'incidents:delete': remove
+      })
+    )
+
+    const wrapper = await mountPeriodPage()
+
+    await wrapper.get(`[aria-label="Delete ${INCIDENT.name}"]`).trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Delete incident')
+    expect(remove).not.toHaveBeenCalled()
+
+    const readsBefore = list.mock.calls.length
+
+    inModal('[data-test="incident-delete-confirm"]')?.click()
+    await flushPromises()
+
+    expect(remove).toHaveBeenCalledWith({ id: INCIDENT.id })
+    // The row is gone, so the page it was on is asked for again.
+    expect(list.mock.calls.length).toBe(readsBefore + 1)
   })
 })

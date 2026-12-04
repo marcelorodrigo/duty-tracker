@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, type ComponentPublicInstance } from 'vue'
+import type { OnCallPeriod } from '../../../contract/on-call-period'
+import IncidentDeleteModal from '~/components/IncidentDeleteModal.vue'
+import IncidentDialog from '~/components/IncidentDialog.vue'
+import IncidentOvertimeSummary from '~/components/IncidentOvertimeSummary.vue'
+import { useIncidents } from '~/composables/useIncidents'
+import type { IncidentChange } from '~/queries/incidents'
+import { formatDateTime, periodStatus } from '~/utils/dates'
+
+/**
+ * The period's incidents (#501): the paged list, the dialog that logs and edits one, and the
+ * confirmation that deletes it. The list, the dialog's state and the three writes are
+ * `useIncidents`'; this component is the screen around them.
+ *
+ * A scheduled period offers no log button: every window inside it is in the future, which the domain
+ * refuses, so the button would only produce a refusal. Each row shows the overtime the calculation
+ * claims for it — the input an earnings and a report figure is built from.
+ */
+const props = defineProps<{
+  period: OnCallPeriod
+  /** The business clock; `null` until it has answered, so a status is never guessed. */
+  now: string | null
+}>()
+
+const {
+  incidents,
+  pending,
+  error,
+  hasMore,
+  sentinelRef,
+  dialogOpen,
+  dialogMode,
+  editingIncident,
+  deleteModalOpen,
+  deletingIncident,
+  deletePending,
+  openCreateDialog,
+  openEditDialog,
+  closeDialog,
+  openDeleteModal,
+  closeDeleteModal,
+  create,
+  update,
+  remove
+} = useIncidents(props.period.id)
+
+const status = computed(() =>
+  props.now === null
+    ? null
+    : periodStatus(props.period.startDateTime, props.period.endDateTime, props.now)
+)
+
+/** A scheduled period cannot hold an incident yet; an unread clock does not hide the button. */
+const canLog = computed(() => status.value !== 'scheduled')
+
+/** The dialog's save: a log against this period, or an update of the row being edited. */
+function saveIncident(values: IncidentChange): Promise<void> {
+  const incident = editingIncident.value
+
+  return dialogMode.value === 'edit' && incident !== null
+    ? update(incident.id, values)
+    : create({ onCallPeriodId: props.period.id, ...values })
+}
+
+/** The row the confirmation is about; the id is read from it rather than from the template. */
+function confirmDelete(): Promise<void> {
+  const incident = deletingIncident.value
+
+  return incident === null ? Promise.resolve() : remove(incident.id)
+}
+
+/**
+ * The infinite list watches its sentinel ref; a function ref is how the template hands the element
+ * over without the compiler mistaking the setup binding for an unused variable.
+ */
+function setSentinel(element: Element | ComponentPublicInstance | null): void {
+  sentinelRef.value = element instanceof HTMLElement ? element : null
+}
+</script>
+
+<template>
+  <section data-test="incidents">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 class="text-lg font-semibold text-highlighted">
+        Incidents
+      </h2>
+      <UButton
+        v-if="canLog"
+        icon="i-lucide-plus"
+        size="sm"
+        data-test="log-incident"
+        @click="openCreateDialog"
+      >
+        Log incident
+      </UButton>
+    </div>
+
+    <p
+      v-if="!canLog"
+      class="text-muted mb-3 text-sm"
+      data-test="incidents-scheduled"
+    >
+      Incidents can be logged once the on-call period has started.
+    </p>
+
+    <div
+      v-if="pending && incidents.length === 0"
+      class="flex justify-center py-8"
+    >
+      <UIcon
+        name="i-lucide-loader-circle"
+        class="text-muted animate-spin text-xl"
+      />
+    </div>
+
+    <UAlert
+      v-else-if="error"
+      color="error"
+      icon="i-lucide-alert-circle"
+      title="The incidents could not be read"
+      :description="error.message"
+    />
+
+    <div
+      v-else-if="incidents.length === 0"
+      class="py-8 text-center"
+      data-test="no-incidents"
+    >
+      <UIcon
+        name="i-lucide-shield-check"
+        class="text-muted mx-auto mb-2 text-3xl"
+      />
+      <p class="text-muted text-sm">
+        No incidents logged for this period.
+      </p>
+    </div>
+
+    <div
+      v-else
+      class="space-y-3"
+    >
+      <article
+        v-for="incident in incidents"
+        :key="incident.id"
+        :data-test="`incident-row-${incident.id}`"
+        class="flex items-start justify-between gap-3 rounded-lg border border-default p-4"
+      >
+        <div class="flex-1">
+          <p class="text-sm font-medium text-highlighted">
+            {{ incident.name }}
+          </p>
+          <p class="text-muted mt-1 text-xs">
+            {{ formatDateTime(incident.startDateTime) }}–{{ formatDateTime(incident.endDateTime) }}
+          </p>
+          <IncidentOvertimeSummary :incident-id="incident.id" />
+        </div>
+
+        <div class="flex gap-1">
+          <UButton
+            :aria-label="`Edit ${incident.name}`"
+            icon="i-lucide-pencil"
+            variant="ghost"
+            size="sm"
+            color="neutral"
+            @click="openEditDialog(incident)"
+          />
+          <UButton
+            :aria-label="`Delete ${incident.name}`"
+            icon="i-lucide-trash-2"
+            variant="ghost"
+            size="sm"
+            color="error"
+            @click="openDeleteModal(incident)"
+          />
+        </div>
+      </article>
+
+      <div
+        v-if="hasMore"
+        class="flex justify-center py-4"
+      >
+        <UIcon
+          name="i-lucide-loader-circle"
+          class="text-muted animate-spin text-xl"
+        />
+      </div>
+
+      <div
+        :ref="setSentinel"
+        class="h-px"
+      />
+    </div>
+
+    <IncidentDialog
+      v-if="dialogOpen"
+      :mode="dialogMode"
+      :incident="editingIncident"
+      :period="period"
+      :now="now"
+      :save="saveIncident"
+      @close="closeDialog"
+    />
+
+    <IncidentDeleteModal
+      :open="deleteModalOpen"
+      :incident="deletingIncident"
+      :pending="deletePending"
+      @close="closeDeleteModal"
+      @confirm="confirmDelete"
+    />
+  </section>
+</template>

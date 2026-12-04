@@ -1,0 +1,228 @@
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '~/api'
+import { useIncidentForm, type IncidentFormMode } from '~/composables/useIncidentForm'
+import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
+import { dateTimeOf } from '~/utils/dates'
+import { withComposable } from './support/composable'
+import { INCIDENT, INCIDENT_OVERTIME, NOW, PERIOD } from './support/data'
+import { failure, installMockBridge, success } from './support/mock-bridge'
+
+enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+/**
+ * The dialog's state and rules, without the modal: what the form decides before a payload leaves,
+ * and what it does with the failure the operation answers with.
+ */
+async function mountForm(
+  options: {
+    mode?: IncidentFormMode
+    incident?: typeof INCIDENT | null
+    now?: string | null
+    save?: (values: unknown) => Promise<void>
+  } = {}
+) {
+  const save = vi.fn(async () => {})
+
+  const host = await withComposable(() =>
+    useIncidentForm({
+      mode: options.mode ?? 'create',
+      incident: options.incident ?? null,
+      period: PERIOD,
+      now: options.now === undefined ? NOW.now : options.now,
+      save: options.save ?? save
+    })
+  )
+
+  return { ...host, save }
+}
+
+/** A window well inside the period and before the clock, so only the rule under test refuses it. */
+function fillWindow(result: Awaited<ReturnType<typeof mountForm>>['result']): void {
+  result.name.value = 'INC-1981 Database failover'
+  result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+  result.endDateTime.value = dateTimeOf('2026-01-07T04:00:00')
+}
+
+describe('useIncidentForm', () => {
+  it('refuses a blank name without sending the payload', async () => {
+    const { result, save } = await mountForm()
+
+    fillWindow(result)
+    result.name.value = '   '
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({ name: 'Enter the incident’s name.' })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('marks both ends when the window is missing one', async () => {
+    const { result, save } = await mountForm()
+
+    result.name.value = 'INC-1981 Database failover'
+    result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({
+      endDateTime: 'Choose the end date and time.'
+    })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses an end that does not come after the start', async () => {
+    const { result, save } = await mountForm()
+
+    result.name.value = 'INC-1981 Database failover'
+    result.startDateTime.value = dateTimeOf('2026-01-07T04:00:00')
+    result.endDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({ endDateTime: 'The end must be after the start.' })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses a window that leaves the on-call period on either side', async () => {
+    // Without the clock, so only the period's bounds can refuse these two values: a window past the
+    // period's end would otherwise also be a window in the future.
+    const { result, save } = await mountForm({ now: null })
+
+    fillWindow(result)
+    result.startDateTime.value = dateTimeOf('2026-01-05T13:59:00')
+    result.endDateTime.value = dateTimeOf('2026-01-12T14:01:00')
+
+    await result.submit()
+
+    // The period's bounds are inclusive, so it is a minute past each end that is refused.
+    expect(result.fieldErrors.value).toEqual({
+      startDateTime: 'The start must stay inside the on-call period.',
+      endDateTime: 'The end must stay inside the on-call period.'
+    })
+    expect(save).not.toHaveBeenCalled()
+
+    // A window that touches both bounds is inside them, as the domain compares it.
+    result.startDateTime.value = dateTimeOf('2026-01-05T14:00:00')
+    result.endDateTime.value = dateTimeOf('2026-01-12T14:00:00')
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({})
+    expect(save).toHaveBeenCalled()
+  })
+
+  it('refuses a window in the future, and checks nothing it cannot know', async () => {
+    const { result, save } = await mountForm()
+
+    result.name.value = 'INC-1981 Database failover'
+    result.startDateTime.value = dateTimeOf('2026-01-07T09:30:00')
+    result.endDateTime.value = dateTimeOf('2026-01-07T11:00:00')
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({
+      startDateTime: 'The start cannot be in the future.',
+      endDateTime: 'The end cannot be in the future.'
+    })
+    expect(save).not.toHaveBeenCalled()
+
+    // A clock that has not answered leaves the future rule out, and the rest of the window still
+    // stands: nothing is guessed from a machine clock the renderer may not read.
+    const withoutClock = await mountForm({ now: null })
+
+    fillWindow(withoutClock.result)
+    await withoutClock.result.submit()
+
+    expect(withoutClock.result.fieldErrors.value).toEqual({})
+    expect(withoutClock.save).toHaveBeenCalled()
+  })
+
+  it('sends the store’s wall-clock text with the name trimmed', async () => {
+    const { result, save } = await mountForm()
+
+    result.name.value = '  INC-1981 Database failover  '
+    result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+    result.endDateTime.value = dateTimeOf('2026-01-07T04:00:00')
+
+    await result.submit()
+
+    expect(save).toHaveBeenCalledWith({
+      name: 'INC-1981 Database failover',
+      startDateTime: '2026-01-07T02:00',
+      endDateTime: '2026-01-07T04:00'
+    })
+    expect(result.fieldErrors.value).toEqual({})
+    expect(result.saving.value).toBe(false)
+  })
+
+  it('marks the field a refusal names, and leaves the rest to the toast', async () => {
+    const refusal = new ApiError({
+      code: 'VALIDATION_FAILED',
+      message: 'The request did not pass validation.',
+      details: [{ field: 'name', message: 'Expected a name' }]
+    })
+
+    const withDetails = await mountForm({ save: () => Promise.reject(refusal) })
+
+    fillWindow(withDetails.result)
+    await withDetails.result.submit()
+
+    expect(withDetails.result.fieldErrors.value).toEqual({ name: 'Expected a name' })
+
+    const withoutDetails = await mountForm({
+      save: () =>
+        Promise.reject(
+          new ApiError({ code: 'INVALID_INCIDENT', message: 'name is required' })
+        )
+    })
+
+    fillWindow(withoutDetails.result)
+    await withoutDetails.result.submit()
+
+    // The refusal was toasted when the mutation settled, so the form only has to stay as it was.
+    expect(withoutDetails.result.fieldErrors.value).toEqual({})
+    expect(withoutDetails.result.saving.value).toBe(false)
+  })
+
+  it('starts an edit from the stored incident, at the minute the inputs bind', async () => {
+    const { result } = await mountForm({ mode: 'edit', incident: INCIDENT })
+
+    expect(result.name.value).toBe(INCIDENT.name)
+    expect(result.startDateTime.value).toEqual(dateTimeOf(INCIDENT.startDateTime))
+    expect(result.endDateTime.value).toEqual(dateTimeOf(INCIDENT.endDateTime))
+  })
+})
+
+describe('useIncidentOvertime', () => {
+  it('reads the calculated overtime lines of one incident', async () => {
+    installMockBridge({ 'incidents:calculate': () => success(INCIDENT_OVERTIME) })
+
+    const { result } = await withComposable(() => useIncidentOvertime(INCIDENT.id))
+
+    await flushPromises()
+
+    expect(result.overtime.value).toEqual(INCIDENT_OVERTIME)
+    expect(result.pending.value).toBe(false)
+    expect(result.error.value).toBeNull()
+  })
+
+  it('surfaces the working-hours refusal as the typed failure, not as an empty answer', async () => {
+    installMockBridge({
+      'incidents:calculate': () =>
+        failure('INCIDENT_DURING_WORKING_HOURS', 'All hours fall within working hours')
+    })
+
+    const { result } = await withComposable(() => useIncidentOvertime(INCIDENT.id))
+
+    await flushPromises()
+
+    expect(result.overtime.value).toBeUndefined()
+    expect(result.error.value).toBeInstanceOf(ApiError)
+    expect(result.error.value?.message).toBe('All hours fall within working hours')
+  })
+})

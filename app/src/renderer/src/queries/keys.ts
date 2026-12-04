@@ -37,6 +37,9 @@ export const QUERY_KEYS = {
   incidents: {
     root: () => ['incidents'] as const,
     byPeriod: (onCallPeriodId: number) =>
-      [...QUERY_KEYS.incidents.root(), 'byPeriod', onCallPeriodId] as const
+      [...QUERY_KEYS.incidents.root(), 'byPeriod', onCallPeriodId] as const,
+    /** One incident's calculated overtime, the summary the period detail prints under its row. */
+    overtime: (incidentId: number) =>
+      [...QUERY_KEYS.incidents.root(), 'overtime', incidentId] as const
   }
 } as const
