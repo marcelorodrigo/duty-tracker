@@ -37,7 +37,10 @@ export interface UseFreshSetupResult {
   fieldErrors: Ref<Record<string, string>>
   saving: Ref<boolean>
   toggleDay: (day: DayOfWeek) => void
-  /** True when the profile was written, which is the wizard's cue to record the setup. */
+  /**
+   * True only when the profile was written, which is the wizard's cue to record the setup. A refusal
+   * resolves false: `save` rethrows what it caught, so a refusal can never read as a saved profile.
+   */
   submit: () => Promise<boolean>
 }
 

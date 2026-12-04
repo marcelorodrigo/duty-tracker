@@ -126,6 +126,32 @@ describe('the data screen', () => {
     expect(wrapper.find('[data-test="counts"]').exists()).toBe(false)
   })
 
+  it('says so when the chosen file cannot be read, and sends nothing', async () => {
+    const importer = recording(success(IMPORTED))
+
+    const wrapper = await mountDataScreen({ 'migration:import': importer })
+
+    const unreadable = new File(['{}'], 'gone.json')
+    Object.defineProperty(unreadable, 'text', {
+      value: () => Promise.reject(new Error('The file could not be read')),
+      configurable: true
+    })
+
+    const input = wrapper.get('[data-test="file"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [unreadable],
+      configurable: true
+    })
+
+    await input.trigger('change')
+    await wrapper.get('[data-test="import"]').trigger('click')
+    await flushPromises()
+
+    // The read happens at import time, so a file that vanished is reported where a refusal is.
+    expect(importer).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="refusal"]').text()).toContain('The file could not be read')
+  })
+
   it('keeps the confirmation open, and the app whole, when the reset is refused', async () => {
     const wrapper = await mountDataScreen({
       'setup:reset': () => failure('INTERNAL', 'the store could not be reset')

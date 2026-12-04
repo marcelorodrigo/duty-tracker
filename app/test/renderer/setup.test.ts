@@ -213,6 +213,33 @@ describe('the first run', () => {
     expect(wrapper.find('header').exists()).toBe(false)
   })
 
+  it('does not finish the setup when the profile write is refused', async () => {
+    // The write is the whole point of the step: a refusal that was toasted and swallowed must not read
+    // as a saved profile, or the wizard would record a setup that never happened.
+    const store = storeAnswers()
+    const complete = vi.fn<BridgeHandler>(store.complete)
+
+    installMockBridge({
+      'setup:status': store.status,
+      'setup:complete': complete,
+      'profile:get': () => success(PROFILE),
+      'profile:update': () => failure('INTERNAL', 'the profile could not be written'),
+      ...APP_READS
+    })
+
+    const wrapper = await mountApp()
+
+    await wrapper.get('[data-test="choose-fresh"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="hourly-rate"]').setValue('42.50')
+    await submit(wrapper)
+    await flushPromises()
+
+    expect(complete).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="hourly-rate"]').exists()).toBe(true)
+    expect(wrapper.find('header').exists()).toBe(false)
+  })
+
   it('asks for the rate before it writes anything', async () => {
     const store = storeAnswers()
     const update = recording(success(PROFILE))

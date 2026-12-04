@@ -54,6 +54,10 @@ async function finish(): Promise<void> {
 /**
  * The import landed, so the store already counts as set up even though the summary is still being read:
  * write the record now, and leave closing the wizard to the Continue button below.
+ *
+ * The record's answer is deliberately not consulted. It is the same minute a skip writes — metadata
+ * about when setup finished — and the import that just wrote five tables is the stronger answer: a
+ * record that could not be written must not hold a summary of a filled app hostage.
  */
 async function recordImport(result: LegacyImportResult): Promise<void> {
   imported.value = result

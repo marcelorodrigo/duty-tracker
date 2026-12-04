@@ -15,7 +15,7 @@ import { REVIEW_REASON_LABELS } from '~/utils/legacy'
  */
 const emit = defineEmits<{ imported: [result: LegacyImportResult] }>()
 
-const { fileName, busy, imported, failure, chooseFile, submit } = useLegacyImport()
+const { fileName, ready, busy, imported, failure, chooseFile, submit } = useLegacyImport()
 
 const picker = ref<HTMLInputElement | null>(null)
 
@@ -25,10 +25,10 @@ function openPicker(): void {
   }
 }
 
-async function onFile(event: Event): Promise<void> {
+function onFile(event: Event): void {
   const input = event.target as HTMLInputElement
 
-  await chooseFile(input.files?.[0])
+  chooseFile(input.files?.[0])
 
   // Choosing the same file twice must fire `change` again, which a kept value would swallow.
   input.value = ''
@@ -75,7 +75,7 @@ async function importDocument(): Promise<void> {
       <UButton
         data-test="import"
         label="Import"
-        :disabled="busy || fileName === ''"
+        :disabled="!ready"
         :loading="busy"
         @click="importDocument"
       />
@@ -90,7 +90,7 @@ async function importDocument(): Promise<void> {
       data-test="refusal"
       color="error"
       icon="i-lucide-alert-circle"
-      title="The import was refused"
+      title="Nothing was imported"
       :description="failure"
     />
 

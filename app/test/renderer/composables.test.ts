@@ -163,7 +163,7 @@ describe('useProfile', () => {
     expect(previews).toBe(2)
   })
 
-  it('leaves a domain refusal to the toast the mutation raised', async () => {
+  it('rethrows a domain refusal, which the mutation has already toasted', async () => {
     installMockBridge({
       'profile:get': () => success(PROFILE),
       'profile:update': () => failure('PROFILE_MISSING', 'No engineer profile found')
@@ -171,7 +171,9 @@ describe('useProfile', () => {
 
     const { result } = await withComposable(() => useProfile())
 
-    await expect(result.save(request)).resolves.toBeUndefined()
+    // The toast is how a person hears about it; the rejection is how the caller knows the profile was
+    // not written. A resolved save would let the first-run wizard record a setup over a failed write.
+    await expect(result.save(request)).rejects.toBeInstanceOf(ApiError)
   })
 })
 
