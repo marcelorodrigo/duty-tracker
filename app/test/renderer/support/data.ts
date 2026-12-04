@@ -220,6 +220,11 @@ export const RATE_PAGE: CompensationRateList = {
   totalPages: 1
 }
 
+/**
+ * The money view of {@link PERIOD}: three standby days in both rate types — the third capped at the
+ * 15-hour ceiling — and one incident. The amounts are the scale-2 text the operation answers, and
+ * they add up: 15.68 + 24.00 + 33.60 + 20.00 is the grand total.
+ */
 export const EARNINGS: Earnings = {
   periodId: PERIOD.id,
   periodStart: PERIOD.startDateTime,
@@ -232,19 +237,40 @@ export const EARNINGS: Earnings = {
       hours: '7.0000',
       amount: '15.68',
       capped: false
+    },
+    {
+      date: '2026-01-06',
+      dayLabel: 'Holiday',
+      compensationLabel: 'On-call Sunday / Holiday',
+      hours: '24.0000',
+      amount: '24.00',
+      capped: false
+    },
+    {
+      date: '2026-01-07',
+      dayLabel: 'Wednesday',
+      compensationLabel: 'On-call Monday–Saturday',
+      hours: '15.0000',
+      amount: '33.60',
+      capped: true
     }
   ],
   incidentLines: [
     {
       incidentId: INCIDENT.id,
       incidentName: INCIDENT.name,
-      hoursSummary: '2h overtime',
+      hoursSummary: '2h overtime + 2h 50% allowance',
       subtotal: '20.00'
     }
   ],
-  grandTotal: '35.68'
+  grandTotal: '93.28'
 }
 
+/**
+ * The MyHR report of {@link PERIOD}: the same three standby days as {@link EARNINGS} in both rate
+ * types — the third capped — the holidays the calculation priced, and the incident's overtime as one
+ * base line and the allowance line that prices it.
+ */
 export const REPORT: OnCallPeriodReport = {
   periodId: PERIOD.id,
   periodStart: PERIOD.startDateTime,
@@ -259,6 +285,20 @@ export const REPORT: OnCallPeriodReport = {
       hours: '7.0000',
       rateType: 'WEEKDAY_SATURDAY',
       capped: false
+    },
+    {
+      date: '2026-01-06',
+      dayLabel: 'Holiday',
+      hours: '24.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: false
+    },
+    {
+      date: '2026-01-07',
+      dayLabel: 'Wednesday',
+      hours: '15.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: true
     }
   ],
   overtimeLines: [
@@ -266,6 +306,13 @@ export const REPORT: OnCallPeriodReport = {
       date: '2026-01-07',
       isAllowanceEntry: false,
       allowancePercentage: null,
+      hours: '2.0000',
+      incidentIds: [INCIDENT.id]
+    },
+    {
+      date: '2026-01-07',
+      isAllowanceEntry: true,
+      allowancePercentage: '50.0000',
       hours: '2.0000',
       incidentIds: [INCIDENT.id]
     }

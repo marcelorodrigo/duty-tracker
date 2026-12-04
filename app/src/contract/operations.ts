@@ -63,6 +63,14 @@ export const operations = {
     input: z.void(),
     output: z.object({ now: wallClockTimestamp })
   },
+  // The window's one clipboard write (#502): the MyHR sheet's text, put on the OS clipboard by the
+  // main process, because a renderer permission is denied and Electron is not importable there. The
+  // text is the payload rather than a period id: the sheet is a rendering of the report, and the
+  // report screen is where its order and wording live.
+  'clipboard:write': {
+    input: z.object({ text: z.string().min(1) }),
+    output: z.void()
+  },
   'onCallPeriods:list': {
     input: pageQuerySchema,
     output: onCallPeriodListSchema

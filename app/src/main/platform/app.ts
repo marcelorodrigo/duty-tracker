@@ -6,6 +6,7 @@ import { createHttpCalendarFeedGateway } from '../gateway/calendar-feed'
 import { registerOperations } from '../ipc'
 import { createHandlers } from '../ipc/handlers'
 import { openStore, type Store } from '../store'
+import { writeClipboard } from './clipboard'
 import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
@@ -49,7 +50,7 @@ export function start(): void {
     app.once('will-quit', () => store.close())
     registerOperations(
       electronRegistrar(),
-      createHandlers(store, systemClock(), createHttpCalendarFeedGateway())
+      createHandlers(store, systemClock(), createHttpCalendarFeedGateway(), writeClipboard)
     )
     createMainWindow()
   })

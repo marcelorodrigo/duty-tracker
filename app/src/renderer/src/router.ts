@@ -1,6 +1,5 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import CalendarFeedDebugPage from '~/pages/CalendarFeedDebugPage.vue'
-import EarningsDebugPage from '~/pages/EarningsDebugPage.vue'
 import EditOnCallPeriodPage from '~/pages/EditOnCallPeriodPage.vue'
 import EarningsPage from '~/pages/EarningsPage.vue'
 import HomePage from '~/pages/HomePage.vue'
@@ -57,13 +56,12 @@ export const appRoutes: RouteRecordRaw[] = [
 
 /**
  * The temporary routes the milestone-3 slices are demonstrated through. Each screen ticket deletes
- * its own (#501 deleted the incidents route; #502, #503 and #505 delete the rest); they are kept out of
+ * its own (#502 deleted the earnings route; #503 and #505 delete the rest); they are kept out of
  * `appRoutes` so "the app's routes" stays the set the Nuxt app had.
  */
 export const debugRoutes: RouteRecordRaw[] = [
   { path: '/debug/profile', name: 'debug-profile', component: ProfileDebugPage },
   { path: '/debug/rates', name: 'debug-rates', component: RatesDebugPage },
-  { path: '/debug/earnings', name: 'debug-earnings', component: EarningsDebugPage },
   {
     path: '/debug/calendar-feed',
     name: 'debug-calendar-feed',

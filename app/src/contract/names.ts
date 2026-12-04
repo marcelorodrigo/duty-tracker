@@ -11,6 +11,7 @@ export const operationNames = [
   'profile:update',
   'profile:delete',
   'clock:now',
+  'clipboard:write',
   'onCallPeriods:list',
   'onCallPeriods:get',
   'onCallPeriods:create',

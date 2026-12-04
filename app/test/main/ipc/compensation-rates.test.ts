@@ -7,6 +7,7 @@ import type { Store } from '../../../src/main/store'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
+import { noopClipboard } from '../support/clipboard'
 
 const NEW_RATE = {
   overtimeDayType: 'WEEKDAY',
@@ -39,7 +40,7 @@ describe('the compensationRates operations', () => {
     store = temp.open()
     registrar = new FakeRegistrar()
 
-    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed))
+    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed, noopClipboard))
   })
 
   afterEach(() => {
