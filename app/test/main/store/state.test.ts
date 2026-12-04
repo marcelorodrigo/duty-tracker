@@ -142,4 +142,24 @@ describe('the whole-state repository', () => {
     expect(store.state.read()).toEqual(before)
     expect(store.state.holdsOnlySeed()).toBe(true)
   })
+
+  it('puts back exactly what the migrations left, which is the first-run state', () => {
+    store.state.replaceAll(STATE)
+
+    store.state.resetToSeed()
+
+    const state = store.state.read()
+
+    // The reference rows the seed writes, not the state that was there a moment ago.
+    expect(state.profile?.id).toBe(1)
+    expect(state.profile?.workingDays).toBe('FRIDAY,MONDAY,THURSDAY,TUESDAY,WEDNESDAY')
+    expect(state.profile?.hourlyRate).toBe('1.00')
+    expect(state.profile?.createdAt).toBe('1970-01-01T00:00')
+    expect(state.compensationRates).toHaveLength(75)
+    expect(state.compensationRates[3]?.percentage).toBe('50.0000')
+    expect(state.onCallPeriods).toEqual([])
+    expect(state.holidays).toEqual([])
+    expect(state.incidents).toEqual([])
+    expect(store.state.holdsOnlySeed()).toBe(true)
+  })
 })

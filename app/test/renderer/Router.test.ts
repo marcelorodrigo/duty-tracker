@@ -5,7 +5,7 @@ import App from '~/App.vue'
 import { appRoutes, createAppRouter, routes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PERIOD, PROFILE, RATE_PAGE } from './support/data'
-import { installMockBridge, success } from './support/mock-bridge'
+import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
  * The screen list the Nuxt tree had, as paths and the heading each one renders today. The heading
@@ -19,6 +19,7 @@ const SCREENS: readonly { path: string, heading: string, text?: string }[] = [
   { path: '/settings', heading: 'Settings', text: 'Working days' },
   { path: '/settings/profile', heading: 'Settings', text: 'Working days' },
   { path: '/settings/allowance', heading: 'Settings', text: 'Time slot' },
+  { path: '/settings/data', heading: 'Settings', text: 'Import from the Docker version' },
   { path: '/oncall/new', heading: 'New on-call period' },
   { path: '/oncall/1', heading: 'On-call period' },
   { path: '/oncall/1/edit', heading: 'Edit on-call period' },
@@ -41,6 +42,7 @@ async function mountAt(path: string) {
 
 beforeEach(() => {
   installMockBridge({
+    'setup:status': () => SET_UP,
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
     'onCallPeriods:get': () => success(PERIOD),
@@ -54,19 +56,19 @@ afterEach(() => {
 })
 
 describe('router', () => {
-  it('builds the same twelve routes for the window and the tests', () => {
+  it('builds the same routes for the window and the tests', () => {
     const router = createAppRouter()
 
     expect(router.options.routes).toEqual(routes)
     expect(router.getRoutes().some((route) => route.name === 'oncall-detail')).toBe(true)
   })
 
-  it('defines the twelve routes the Nuxt tree had', () => {
+  it('defines the routes the Nuxt tree had, plus the data screen #504 adds', () => {
     const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
-    // Two of the twelve are the settings parent and its index redirect; the screen list below
-    // covers the navigable ones.
-    expect(router.getRoutes()).toHaveLength(12)
+    // Two of them are the settings parent and its index redirect, and one is the catch-all; the
+    // screen list below covers the navigable ones.
+    expect(router.getRoutes()).toHaveLength(13)
   })
 
   it('redirects /settings to the profile tab', async () => {

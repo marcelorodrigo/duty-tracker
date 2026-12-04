@@ -5,7 +5,7 @@ import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW } from './support/data'
-import { installMockBridge, success } from './support/mock-bridge'
+import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 async function mountApp(path = '/') {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -22,6 +22,7 @@ async function mountApp(path = '/') {
 
 beforeEach(() => {
   installMockBridge({
+    'setup:status': () => SET_UP,
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE)
   })

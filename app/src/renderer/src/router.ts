@@ -3,13 +3,13 @@ import CalendarFeedDebugPage from '~/pages/CalendarFeedDebugPage.vue'
 import EditOnCallPeriodPage from '~/pages/EditOnCallPeriodPage.vue'
 import EarningsPage from '~/pages/EarningsPage.vue'
 import HomePage from '~/pages/HomePage.vue'
-import MigrationDebugPage from '~/pages/MigrationDebugPage.vue'
 import NewOnCallPeriodPage from '~/pages/NewOnCallPeriodPage.vue'
 import NotFoundPage from '~/pages/NotFoundPage.vue'
 import OnCallPeriodPage from '~/pages/OnCallPeriodPage.vue'
 import PastPage from '~/pages/PastPage.vue'
 import ReportPage from '~/pages/ReportPage.vue'
 import SettingsAllowancePage from '~/pages/SettingsAllowancePage.vue'
+import SettingsDataPage from '~/pages/SettingsDataPage.vue'
 import SettingsLayout from '~/pages/SettingsLayout.vue'
 import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 
@@ -33,7 +33,8 @@ export const appRoutes: RouteRecordRaw[] = [
       // `/settings/index.vue` in the Nuxt tree: the index redirect, not a screen of its own.
       { path: '', name: 'settings-index', redirect: { name: 'settings-profile' } },
       { path: 'profile', name: 'settings-profile', component: SettingsProfilePage },
-      { path: 'allowance', name: 'settings-allowance', component: SettingsAllowancePage }
+      { path: 'allowance', name: 'settings-allowance', component: SettingsAllowancePage },
+      { path: 'data', name: 'settings-data', component: SettingsDataPage }
     ]
   },
   { path: '/oncall/new', name: 'oncall-new', component: NewOnCallPeriodPage },
@@ -54,16 +55,16 @@ export const appRoutes: RouteRecordRaw[] = [
 
 /**
  * The temporary routes the milestone-3 slices are demonstrated through. Each screen ticket deletes
- * its own (#502 deleted the earnings route, #503 the profile and rate tables; #505 deletes the rest);
- * they are kept out of `appRoutes` so "the app's routes" stays the set the Nuxt app had.
+ * its own (#502 deleted the earnings route, #503 the profile and rate tables, #504 the migration one;
+ * #505 deletes the last); they are kept out of `appRoutes` so "the app's routes" stays the set the Nuxt
+ * app had, plus the data screen #504 adds.
  */
 export const debugRoutes: RouteRecordRaw[] = [
   {
     path: '/debug/calendar-feed',
     name: 'debug-calendar-feed',
     component: CalendarFeedDebugPage
-  },
-  { path: '/debug/migration', name: 'debug-migration', component: MigrationDebugPage }
+  }
 ]
 
 export const routes: RouteRecordRaw[] = [...appRoutes, ...debugRoutes]

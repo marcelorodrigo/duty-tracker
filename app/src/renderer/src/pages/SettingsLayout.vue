@@ -5,7 +5,8 @@ const route = useRoute()
 
 const tabs = [
   { label: 'Profile', to: '/settings/profile' },
-  { label: 'Allowance', to: '/settings/allowance' }
+  { label: 'Allowance', to: '/settings/allowance' },
+  { label: 'Data', to: '/settings/data' }
 ]
 
 function isActive(to: string): boolean {

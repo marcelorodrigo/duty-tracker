@@ -1,6 +1,7 @@
 import { vi, type Mock } from 'vitest'
 import type { OperationName } from '../../../src/contract/operations'
 import type { ErrorCode, FieldIssue, Result } from '../../../src/contract/result'
+import type { SetupStatus } from '../../../src/contract/setup'
 import { installOperationsBridge } from './bridge'
 
 export type BridgeHandler = (payload: unknown) => Result<unknown>
@@ -23,6 +24,16 @@ export function installMockBridge(answers: Partial<Record<OperationName, BridgeH
 export function success<Data>(data: Data): Result<Data> {
   return { ok: true, data }
 }
+
+/**
+ * A store that has already been through the first run (#504). Every screen but the wizard's own suite
+ * mounts through `App`, whose gate asks `setup:status` before it renders anything, so the answer is
+ * shared here instead of restated in five suites.
+ */
+export const SET_UP = success<SetupStatus>({
+  completed: true,
+  completedAt: '2026-01-05T14:00'
+})
 
 export function failure(
   code: ErrorCode,

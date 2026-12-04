@@ -6,7 +6,7 @@ import type { EngineerProfile } from '../../src/contract/profile'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { PROFILE } from './support/data'
-import { failure, installMockBridge, recording, success } from './support/mock-bridge'
+import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 /**
  * The profile settings screen (#503), mounted through `App` so it renders in the shell a person sees
@@ -15,7 +15,7 @@ import { failure, installMockBridge, recording, success } from './support/mock-b
 async function mountProfileScreen(
   answers: Parameters<typeof installMockBridge>[0] = {}
 ): Promise<Awaited<ReturnType<typeof mount>>> {
-  installMockBridge({ 'profile:get': () => success(PROFILE), ...answers })
+  installMockBridge({ 'setup:status': () => SET_UP, 'profile:get': () => success(PROFILE), ...answers })
 
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 

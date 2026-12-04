@@ -58,8 +58,9 @@ export function start(): void {
 
 /**
  * Opens the store, or tells the user why it could not and quits. Letting the rejection escape would
- * leave the app running with no window and no message; #504 is where a first-run flow repairs a
- * store instead of closing.
+ * leave the app running with no window and no message, and a store that cannot be opened is not
+ * something the first-run flow (#504) can reach: it opens an empty or seed-only store, and this is the
+ * one that will not open at all.
  */
 function openStoreOrReport(): Store | undefined {
   const file = join(app.getPath('userData'), 'duty-tracker.db')
