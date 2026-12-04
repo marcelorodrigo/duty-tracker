@@ -50,13 +50,15 @@ export const useUpdateProfile = defineMutation(() => {
 
       // Every calculation prices work with the profile's window and working days, so the cached ones
       // are stale: a period's day entries and earnings, its report, and each incident's overtime.
-      // The queries on screen refetch; the rest are marked stale for their next reader.
-      for (const calculation of [
+      // The calendar-feed preview reads the profile's URL, so it is stale too. The queries on screen
+      // refetch; the rest are marked stale for their next reader.
+      for (const stale of [
         QUERY_KEYS.earnings.root(),
         QUERY_KEYS.onCallPeriodReport.root(),
-        QUERY_KEYS.incidents.root()
+        QUERY_KEYS.incidents.root(),
+        QUERY_KEYS.calendarFeed.root()
       ]) {
-        void queryCache.invalidateQueries({ key: calculation })
+        void queryCache.invalidateQueries({ key: stale })
       }
     }
   })

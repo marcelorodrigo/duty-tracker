@@ -1,7 +1,12 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
+import type { CompensationRateInput } from '../../../contract/compensation-rate'
 import { rethrowFieldFailure } from '~/api'
-import { compensationRatesQuery, useUpdateCompensationRate } from '~/queries/compensationRates'
+import {
+  compensationRatesQuery,
+  useCreateCompensationRate,
+  useUpdateCompensationRate
+} from '~/queries/compensationRates'
 import { buildPivotRows, type PivotRow } from '~/utils/compensation'
 
 export function useCompensationRates() {
@@ -23,6 +28,7 @@ export function useCompensationRates() {
   const error = computed(() => (ratesState.value.error as Error | null) ?? null)
 
   const { mutateAsync } = useUpdateCompensationRate()
+  const { mutateAsync: createRate } = useCreateCompensationRate()
 
   async function updateRate(id: number, percentage: string): Promise<void> {
     const rates = data.value?.content
@@ -47,5 +53,14 @@ export function useCompensationRates() {
     }
   }
 
-  return { data, pivotRows, pending, error, updateRate }
+  /**
+   * Adds a slot. Unlike an edit, a create's refusals all belong to the add form: the duplicate the
+   * table's unique index answers names the slot the form is filling in, and no input can carry it,
+   * so the failure is rethrown for the form to print rather than swallowed here.
+   */
+  async function addRate(input: CompensationRateInput): Promise<void> {
+    await createRate(input)
+  }
+
+  return { data, pivotRows, pending, error, updateRate, addRate }
 }

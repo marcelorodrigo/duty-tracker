@@ -1,4 +1,5 @@
-import type { CompensationRate } from '../../../contract/compensation-rate'
+import Decimal from 'decimal.js'
+import type { CompensationRate, OvertimeDayType } from '../../../contract/compensation-rate'
 
 /** One day type's cell in the allowance table: the row that is edited and what it says. */
 export interface DayTypeCell {
@@ -13,9 +14,51 @@ export interface PivotRow {
   /** `'09:00–17:00'`, the slot as the settings table shows it. */
   slot: string
   timeFrom: string
-  weekday: DayTypeCell
-  saturday: DayTypeCell
-  sundayHoliday: DayTypeCell
+  timeTo: string
+  /**
+   * `null` when the table has no row for that day type in this slot. A partial slot stays a row:
+   * hiding it would hide exactly the cells the screen's add form exists to fill.
+   */
+  weekday: DayTypeCell | null
+  saturday: DayTypeCell | null
+  sundayHoliday: DayTypeCell | null
+}
+
+/** A slot's boundaries, as the add form takes them from a missing cell. */
+export interface SlotDraft {
+  overtimeDayType: OvertimeDayType
+  /** `'HH:mm'`. */
+  timeFrom: string
+  timeTo: string
+}
+
+/** The day types' names in a slot's label, spelled as the seed spells them. */
+export const DAY_TYPE_LABELS: Record<OvertimeDayType, string> = {
+  WEEKDAY: 'Weekday',
+  SATURDAY: 'Saturday',
+  SUNDAY_HOLIDAY: 'Sunday/Holiday'
+}
+
+/** `'Weekday 22:00-23:00'`: the seed's label for a slot, which is what a create writes. */
+export function rateLabel(
+  overtimeDayType: OvertimeDayType,
+  timeFrom: string,
+  timeTo: string
+): string {
+  return `${DAY_TYPE_LABELS[overtimeDayType]} ${timeFrom}-${timeTo}`
+}
+
+/**
+ * `'50.0000'` reads `'50'`: the table prints the percentage, not the column's padding. The caller
+ * hands a value the contract already accepted, so this never parses something a person typed.
+ */
+export function percentageLabel(text: string): string {
+  return new Decimal(text).toFixed()
+}
+
+/** The exact decimal the rate column keeps: `'55'` and `'55.5'` both travel at scale 4. */
+export function ratePercentage(text: string): string {
+  return new Decimal(text).toFixed(4)
 }
 
 function timeToMinutes(time: string): number {
@@ -27,16 +70,17 @@ function timeToMinutes(time: string): number {
 /**
  * Turns the flat rate table into the settings screen's slots: one row per `timeFrom`, one cell per
  * overtime day type. A row whose day type or boundaries are missing is not an allowance slot and is
- * skipped, rather than producing a row with an empty cell.
+ * skipped, because there is no column it could belong to; a slot that has only some of its three day
+ * types stays a row with the others empty.
  */
 export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
   const slots = new Map<
     string,
     {
       timeTo: string
-      WEEKDAY?: DayTypeCell
-      SATURDAY?: DayTypeCell
-      SUNDAY_HOLIDAY?: DayTypeCell
+      weekday: DayTypeCell | null
+      saturday: DayTypeCell | null
+      sundayHoliday: DayTypeCell | null
     }
   >()
 
@@ -49,31 +93,39 @@ export function buildPivotRows(rates: readonly CompensationRate[]): PivotRow[] {
       continue
     }
 
-    const entry = slots.get(rate.timeFrom) ?? { timeTo: rate.timeTo }
+    const entry = slots.get(rate.timeFrom) ?? {
+      timeTo: rate.timeTo,
+      weekday: null,
+      saturday: null,
+      sundayHoliday: null
+    }
     slots.set(rate.timeFrom, entry)
 
-    entry[rate.overtimeDayType] = {
+    const cell: DayTypeCell = {
       id: rate.id,
       percentage: rate.percentage,
       label: rate.label
+    }
+
+    if (rate.overtimeDayType === 'WEEKDAY') {
+      entry.weekday = cell
+    } else if (rate.overtimeDayType === 'SATURDAY') {
+      entry.saturday = cell
+    } else {
+      entry.sundayHoliday = cell
     }
   }
 
   const rows: PivotRow[] = []
 
   for (const [timeFrom, entry] of slots) {
-    // A slot with a missing day-type cell is not a table row: the settings table has nowhere to put
-    // an empty cell, and the row's three percentages are what the columns edit.
-    if (entry.WEEKDAY === undefined || entry.SATURDAY === undefined || entry.SUNDAY_HOLIDAY === undefined) {
-      continue
-    }
-
     rows.push({
       slot: `${timeFrom}–${entry.timeTo}`,
       timeFrom,
-      weekday: entry.WEEKDAY,
-      saturday: entry.SATURDAY,
-      sundayHoliday: entry.SUNDAY_HOLIDAY
+      timeTo: entry.timeTo,
+      weekday: entry.weekday,
+      saturday: entry.saturday,
+      sundayHoliday: entry.sundayHoliday
     })
   }
 

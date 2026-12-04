@@ -134,6 +134,35 @@ describe('useProfile', () => {
     expect([overtime, earnings, report]).toEqual([2, 2, 2])
   })
 
+  it('makes the calendar-feed preview stale when the profile is saved', async () => {
+    let previews = 0
+
+    installMockBridge({
+      'profile:get': () => success(PROFILE),
+      'profile:update': () => success(PROFILE),
+      'calendarFeed:preview': () => {
+        previews++
+
+        return success(CALENDAR_FEED)
+      }
+    })
+
+    // The preview reads the profile's URL, so a new URL is a new preview.
+    const { result } = await withComposable(() => ({
+      profile: useProfile(),
+      feed: useCalendarFeed()
+    }))
+
+    await flushPromises()
+
+    expect(previews).toBe(1)
+
+    await result.profile.save(request)
+    await flushPromises()
+
+    expect(previews).toBe(2)
+  })
+
   it('leaves a domain refusal to the toast the mutation raised', async () => {
     installMockBridge({
       'profile:get': () => success(PROFILE),
@@ -159,9 +188,10 @@ describe('useCompensationRates', () => {
 
     expect(result.data.value?.content).toHaveLength(RATES.length)
     expect(result.pivotRows.value.map((row) => row.slot)).toEqual(['18:00–20:00', '20:00–22:00'])
-    expect(result.pivotRows.value[0]?.weekday.percentage).toBe('50.0000')
-    expect(result.pivotRows.value[0]?.saturday.label).toBe('Saturday 50%')
-    // The 22:00 slot has one half-filled day type, so it is not a row the settings table can edit.
+    expect(result.pivotRows.value[0]?.weekday?.percentage).toBe('50.0000')
+    expect(result.pivotRows.value[0]?.saturday?.label).toBe('Saturday 50%')
+    // The 22:00 row is an allowance slot with no day type at all, so it is not a cell the table can
+    // put anywhere; a slot with only some day types stays a row (the screen's add form fills it).
     expect(result.pivotRows.value.some((row) => row.slot === '22:00–23:00')).toBe(false)
 
     await result.updateRate(11, '55.0000')
@@ -213,6 +243,109 @@ describe('useCompensationRates', () => {
     const { result } = await withComposable(() => useCompensationRates())
 
     await expect(result.updateRate(11, '99.0000')).resolves.toBeUndefined()
+  })
+
+  it('makes the calculations stale when a percentage is saved', async () => {
+    let overtime = 0
+    let earnings = 0
+    let report = 0
+
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:update': () => success(RATES[0]!),
+      'incidents:calculate': () => {
+        overtime++
+
+        return success(INCIDENT_OVERTIME)
+      },
+      'onCallPeriods:getEarnings': () => {
+        earnings++
+
+        return success(EARNINGS)
+      },
+      'onCallPeriods:getReport': () => {
+        report++
+
+        return success(REPORT)
+      }
+    })
+
+    // A window showing all three calculations while an allowance percentage is edited elsewhere.
+    const { result } = await withComposable(() => ({
+      rates: useCompensationRates(),
+      overtime: useIncidentOvertime(INCIDENT.id),
+      earnings: useEarnings(PERIOD.id),
+      report: useOnCallPeriodReport(PERIOD.id)
+    }))
+
+    await flushPromises()
+
+    expect([overtime, earnings, report]).toEqual([1, 1, 1])
+
+    // The allowance percentages price the overtime hours, so the three are priced again.
+    await result.rates.updateRate(11, '55.0000')
+    await flushPromises()
+
+    expect([overtime, earnings, report]).toEqual([2, 2, 2])
+  })
+
+  it('adds a slot through the create and re-reads the table', async () => {
+    const create = recording(success(RATES[0]!))
+    let reads = 0
+
+    installMockBridge({
+      'compensationRates:list': () => {
+        reads++
+
+        return success(RATE_PAGE)
+      },
+      'compensationRates:create': create
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    await result.addRate({
+      overtimeDayType: 'SATURDAY',
+      label: 'Saturday 12:30-13:30',
+      timeFrom: '12:30',
+      timeTo: '13:30',
+      percentage: '42.0000'
+    })
+    await flushPromises()
+
+    expect(create).toHaveBeenCalledWith({
+      overtimeDayType: 'SATURDAY',
+      label: 'Saturday 12:30-13:30',
+      timeFrom: '12:30',
+      timeTo: '13:30',
+      percentage: '42.0000'
+    })
+    // The create answers one row, not the page: the table is read again rather than patched.
+    expect(reads).toBe(2)
+  })
+
+  it('rethrows the duplicate the unique index refuses for the add form', async () => {
+    installMockBridge({
+      'compensationRates:list': () => success(RATE_PAGE),
+      'compensationRates:create': () =>
+        failure(
+          'DUPLICATE_COMPENSATION_RATE',
+          'An OVERTIME_ALLOWANCE rate already exists for overtimeDayType=WEEKDAY timeFrom=18:00 timeTo=20:00'
+        )
+    })
+
+    const { result } = await withComposable(() => useCompensationRates())
+
+    // No field can carry it — the message names the slot — so the form prints it.
+    await expect(
+      result.addRate({
+        overtimeDayType: 'WEEKDAY',
+        label: 'Weekday 18:00-20:00',
+        timeFrom: '18:00',
+        timeTo: '20:00',
+        percentage: '50.0000'
+      })
+    ).rejects.toBeInstanceOf(ApiError)
   })
 })
 
