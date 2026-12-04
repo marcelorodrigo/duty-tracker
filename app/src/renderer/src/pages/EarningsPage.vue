@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import CappedBadge from '~/components/CappedBadge.vue'
+import CappedDayMark from '~/components/CappedDayMark.vue'
 import { useEarnings } from '~/composables/useEarnings'
 import { formatDate, formatDateTime } from '~/utils/dates'
 
@@ -120,7 +120,7 @@ const { earnings, pending, error } = useEarnings(periodId)
                 {{ line.hours }}
               </td>
               <td class="py-2">
-                <CappedBadge :capped="line.capped" />
+                <CappedDayMark :capped="line.capped" />
               </td>
               <td class="py-2 text-right tabular-nums">
                 €{{ line.amount }}

@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js'
 import type { OvertimeEntry } from '../../../contract/overtime'
 import { isApiError } from '~/api'
+import { plainDecimal } from '~/utils/decimal'
 
 /**
  * The incident's overtime, as one line the period detail can print.
@@ -16,11 +17,6 @@ import { isApiError } from '~/api'
  * of `0.1` and `0.2` prints `0.30000000000000004`. Percentages group by value, not by spelling, as
  * Java's `TreeMap` compared them.
  */
-
-/** `bigdecimal.stripTrailingZeros().toPlainString()`: `2.0000` is `'2'`, `2.5000` is `'2.5'`. */
-function plain(value: Decimal): string {
-  return value.toFixed()
-}
 
 export function overtimeSummary(entries: readonly OvertimeEntry[]): string {
   let overtimeHours = new Decimal(0)
@@ -52,7 +48,7 @@ export function overtimeSummary(entries: readonly OvertimeEntry[]): string {
   const parts: string[] = []
 
   if (overtimeHours.greaterThan(0)) {
-    parts.push(`${plain(overtimeHours)}h overtime`)
+    parts.push(`${plainDecimal(overtimeHours)}h overtime`)
   }
 
   const highestFirst = [...allowanceByPercentage.values()].sort((left, right) =>
@@ -60,7 +56,7 @@ export function overtimeSummary(entries: readonly OvertimeEntry[]): string {
   )
 
   for (const group of highestFirst) {
-    parts.push(`${plain(group.hours)}h ${plain(group.percentage)}% allowance`)
+    parts.push(`${plainDecimal(group.hours)}h ${plainDecimal(group.percentage)}% allowance`)
   }
 
   return parts.join(' + ')

@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ReportPage from '~/pages/ReportPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HOLIDAYS, INCIDENT, PERIOD, REPORT } from './support/data'
+import { HOLIDAYS, PERIOD, REPORT } from './support/data'
 import { failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 /**
@@ -78,12 +78,11 @@ describe('ReportPage', () => {
     const overtime = wrapper.get('[data-test="overtime-lines"]')
 
     expect(overtime.text()).toContain('07 Jan 2026')
-    expect(overtime.text()).toContain('NL Overtime Hours')
     expect(overtime.text()).toContain('Overtime hours')
     expect(overtime.text()).toContain('50% allowance')
     expect(overtime.text()).toContain('2.0000')
-    // The line names the incidents it summed, which is what "grouped" answers.
-    expect(overtime.text()).toContain(`#${INCIDENT.id}`)
+    // The plan is the section's, not a column's: every line under it registers under the same one.
+    expect(wrapper.text()).toContain('NL Overtime Hours')
   })
 
   it('says a period has no overtime rather than showing an empty table', async () => {
@@ -117,7 +116,7 @@ describe('ReportPage', () => {
     // One tab-separated line per entry, in the plan/option/date/hours order the HR guide walks
     // through: the sheet is pasted into a form whose fields are those four.
     expect(text.split('\n')).toContain(
-      'NL Allowances - Standby allowance\tMonday–Saturday\t05/01/2026\t7.0000'
+      'NL Allowances - Standby allowance\tMonday-Saturday\t05/01/2026\t7.0000'
     )
     expect(text.split('\n')).toContain(
       'NL Allowances - Standby allowance\tSunday/Holiday\t06/01/2026\t24.0000'

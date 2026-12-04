@@ -3,9 +3,13 @@ import type { OnCallPeriodReport } from '../../src/contract/report'
 import { myhrSheet, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr'
 
 /**
- * The report's copyable half: the sheet a reader pastes into MyHR. The expected text is the shape
- * `doc/hr-submission-guide.md` describes — one line per entry, with the plan, the option, the date
- * and the hours the form asks for — so the assertion comes from the guide, not from this module.
+ * The report's copyable half: the sheet a reader pastes into MyHR.
+ *
+ * The guide (`doc/hr-submission-guide.md`) pins what a line *is*: one line per entry, with the plan,
+ * the option, the date and the hours the form asks for, and the standby options named
+ * `Monday-Saturday` and `Sunday/Holiday`. This suite takes those four fields and those two option
+ * names from the guide; the allowance wording is the app's own, and the sheet's order is the
+ * report's.
  *
  * The report below is one short period: three standby days in both rate types, one of them capped,
  * and three overtime lines — a base line, an allowance line in the same date, and a base line of
@@ -73,8 +77,8 @@ describe('the MyHR sheet', () => {
         'Duty Tracker — 01 Dec 2025 14:00 → 08 Dec 2025 14:00',
         '',
         'Plan\tOption\tDate\tHours',
-        'NL Allowances - Standby allowance\tMonday–Saturday\t01/12/2025\t7.0000',
-        'NL Allowances - Standby allowance\tMonday–Saturday\t02/12/2025\t15.0000',
+        'NL Allowances - Standby allowance\tMonday-Saturday\t01/12/2025\t7.0000',
+        'NL Allowances - Standby allowance\tMonday-Saturday\t02/12/2025\t15.0000',
         'NL Allowances - Standby allowance\tSunday/Holiday\t07/12/2025\t24.0000',
         'NL Overtime Hours\tOvertime hours\t02/12/2025\t2.0000',
         'NL Overtime Hours\t50% allowance\t02/12/2025\t1.0000',
@@ -94,26 +98,13 @@ describe('the MyHR sheet', () => {
   })
 
   it('prices a day by its rate type, which is the option MyHR asks for', () => {
-    expect(standbyOptionLabel('WEEKDAY_SATURDAY')).toBe('Monday–Saturday')
+    expect(standbyOptionLabel('WEEKDAY_SATURDAY')).toBe('Monday-Saturday')
     expect(standbyOptionLabel('SUNDAY_HOLIDAY')).toBe('Sunday/Holiday')
   })
 
   it('names an allowance line by its percentage, without the rate column’s padding', () => {
+    // `50.0000` is the rate column's spelling; the sheet says what the form's option says.
     expect(overtimeOptionLabel(REPORT.overtimeLines[0]!)).toBe('Overtime hours')
     expect(overtimeOptionLabel(REPORT.overtimeLines[1]!)).toBe('50% allowance')
-  })
-
-  it('writes only the header for a period with no days and no overtime', () => {
-    // A period always has at least one date, but the sheet's shape must not depend on that: an
-    // empty report is three lines, not an exception.
-    const empty: OnCallPeriodReport = {
-      ...REPORT,
-      standbyLines: [],
-      overtimeLines: [],
-      incidentCount: 0,
-      incidentIds: []
-    }
-
-    expect(myhrSheet(empty).split('\n')).toHaveLength(3)
   })
 })

@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import type { StandbyRateType } from '../../../contract/earnings'
-import CappedBadge from '~/components/CappedBadge.vue'
+import CappedDayMark from '~/components/CappedDayMark.vue'
 import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
 import { useReportCopy } from '~/composables/useReportCopy'
 import { formatDate, formatDateShort, formatDateTime } from '~/utils/dates'
-import { OVERTIME_PLAN, standbyOptionLabel, overtimeOptionLabel } from '~/utils/myhr'
+import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr'
 
 /**
  * `oncall/[id]/report.vue` (#502): the MyHR report of one period, and the sheet a reader registers.
@@ -142,8 +142,8 @@ function copyReport(): void {
           Standby — {{ group.option }}
         </h2>
         <p class="text-muted mb-3 text-xs">
-          {{ group.lines.length }} standby {{ group.lines.length === 1 ? 'day' : 'days' }} at the
-          <span class="font-medium">{{ group.option }}</span> option.
+          {{ group.lines.length }} standby {{ group.lines.length === 1 ? 'day' : 'days' }} ·
+          {{ STANDBY_PLAN }} · {{ group.option }}
         </p>
 
         <table class="w-full text-left text-sm">
@@ -180,7 +180,7 @@ function copyReport(): void {
                 {{ line.hours }}
               </td>
               <td class="py-2">
-                <CappedBadge :capped="line.capped" />
+                <CappedDayMark :capped="line.capped" />
               </td>
             </tr>
           </tbody>
@@ -192,7 +192,7 @@ function copyReport(): void {
           Overtime
         </h2>
         <p class="text-muted mb-3 text-xs">
-          One line per date, option and allowance percentage, as MyHR registers them.
+          One line per date, option and allowance percentage · {{ OVERTIME_PLAN }}
         </p>
 
         <p
@@ -214,16 +214,10 @@ function copyReport(): void {
                 Date
               </th>
               <th class="py-1 font-medium">
-                Plan
-              </th>
-              <th class="py-1 font-medium">
                 Option
               </th>
               <th class="py-1 font-medium">
                 Hours
-              </th>
-              <th class="py-1 font-medium">
-                Incidents
               </th>
             </tr>
           </thead>
@@ -237,16 +231,10 @@ function copyReport(): void {
                 {{ formatDate(line.date) }}
               </td>
               <td class="py-2">
-                {{ OVERTIME_PLAN }}
-              </td>
-              <td class="py-2">
                 {{ overtimeOptionLabel(line) }}
               </td>
               <td class="py-2 tabular-nums">
                 {{ line.hours }}
-              </td>
-              <td class="text-muted py-2 text-xs">
-                {{ line.incidentIds.map((id) => `#${id}`).join(', ') }}
               </td>
             </tr>
           </tbody>

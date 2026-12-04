@@ -2,14 +2,25 @@ import Decimal from 'decimal.js'
 import type { StandbyRateType } from '../../../contract/earnings'
 import type { GroupedOvertimeEntry, OnCallPeriodReport } from '../../../contract/report'
 import { formatDateShort, formatDateTime } from './dates'
+import { plainDecimal } from './decimal'
 
 /**
  * The MyHR contribution sheet, built from the report the main process answered (#502).
  *
  * The report is a screen of tables; MyHR is a form a reader fills in entry by entry, so the
- * copyable half is a plain-text sheet rather than a picture of the tables: one line per entry, in
- * the plan, option, date, hours order `doc/hr-submission-guide.md` walks through, tab separated so
- * it lands in a spreadsheet and reads as columns on the clipboard.
+ * copyable half is a plain-text sheet rather than a picture of the tables: one line per entry with
+ * the plan, the option, the date and the hours — the four fields the contribution form asks for, tab
+ * separated so it lands in a spreadsheet and reads as columns on the clipboard.
+ *
+ * The wording is chosen for the form, not for the screen:
+ *
+ * - **A standby option is named as MyHR names it** (`doc/hr-submission-guide.md`). That is the one
+ *   cell the reader has to match against a dropdown, so it is the form's spelling — a hyphen, and the
+ *   slash — not the en dash the seed's compensation label carries.
+ * - **An allowance line says `<n>% allowance`**, the sentence the ported screen already prints. MyHR
+ *   offers two option names for an allowance bracket (`Extra Hours <n>%` and `Hours overtime all
+ *   <n>%`) and the report does not know which one a reader's form shows, so the sheet names the
+ *   bracket and lets them pick rather than inventing one of the two.
  *
  * Two rules the sheet inherits from the report, because a second spelling of one figure reads as a
  * second figure:
@@ -17,22 +28,21 @@ import { formatDateShort, formatDateTime } from './dates'
  * - **Hours are the report's own text**, at the scale the calculation wrote them (`'15.0000'`).
  *   MyHR takes the number the calculation produced, and a float would print `15`.
  * - **The lines keep the report's order.** Standby days first, in date order, then the grouped
- *   overtime lines as they were grouped. Re-sorting here would answer an order the main process
- *   never promised, and the MyHR form does not care.
+ *   overtime lines as they were grouped. Re-sorting here would answer an order the main process never
+ *   promised, and the form does not care.
  *
- * An allowance line's percentage loses the rate column's padding (`'50.0000'` is `50`): a
- * percentage is a rate, not money at two decimals or hours at four, and `50.0000%` is a figure
- * nobody writes on the form.
+ * A percentage loses the rate column's padding (`'50.0000'` is `50`): it is a rate, not money at two
+ * decimals or hours at four, and `50.0000%` is a figure nobody writes on the form.
  */
 
 /** The two plan labels the contribution form offers, verbatim. */
-const STANDBY_PLAN = 'NL Allowances - Standby allowance'
+export const STANDBY_PLAN = 'NL Allowances - Standby allowance'
 
 export const OVERTIME_PLAN = 'NL Overtime Hours'
 
-/** The two standby options the form offers, keyed by the rate type that earns them. */
+/** The form's standby options, in the guide's spelling, keyed by the rate type that earns them. */
 const STANDBY_OPTIONS = {
-  WEEKDAY_SATURDAY: 'Monday–Saturday',
+  WEEKDAY_SATURDAY: 'Monday-Saturday',
   SUNDAY_HOLIDAY: 'Sunday/Holiday'
 } as const
 
@@ -46,7 +56,7 @@ export function overtimeOptionLabel(line: GroupedOvertimeEntry): string {
     return 'Overtime hours'
   }
 
-  return `${new Decimal(line.allowancePercentage).toFixed()}% allowance`
+  return `${plainDecimal(new Decimal(line.allowancePercentage))}% allowance`
 }
 
 /**

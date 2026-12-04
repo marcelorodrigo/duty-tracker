@@ -300,19 +300,22 @@ describe('useReportCopy', () => {
 
     // The plan/option/date/hours line of one standby entry and one allowance entry: the sheet is the
     // report's own figures, so a copy cannot disagree with the screen.
-    expect(text).toContain('NL Allowances - Standby allowance\tMonday–Saturday\t05/01/2026\t7.0000')
+    expect(text).toContain('NL Allowances - Standby allowance\tMonday-Saturday\t05/01/2026\t7.0000')
     expect(text).toContain('NL Overtime Hours\t50% allowance\t07/01/2026\t2.0000')
   })
 
-  it('swallows a refused copy, which the mutation toasted', async () => {
+  it('swallows a refusal the mutation toasted, field details included', async () => {
     installMockBridge({
-      'clipboard:write': () => failure('INTERNAL', 'The operation failed unexpectedly.')
+      'clipboard:write': () =>
+        failure('VALIDATION_FAILED', 'The request did not pass validation.', [
+          { field: 'text', message: 'Too small: expected string to have >=1 characters' }
+        ])
     })
 
     const { result } = await withComposable(() => useReportCopy())
 
-    // A clipboard write names no field, so the wrapper has nothing to rethrow: a screen that calls
-    // `void copy(report)` must not produce an unhandled rejection.
+    // The copy has no form to mark, so even a failure that names `text` is not rethrown: a screen
+    // that calls `void copy(report)` must not produce an unhandled rejection.
     await expect(result.copy(REPORT)).resolves.toBeUndefined()
   })
 })

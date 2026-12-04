@@ -158,14 +158,12 @@ without a screen of their own.
 await evaluate(`location.hash = '#/debug/rates'`)
 ```
 
-The calculations have one too, `#/debug/earnings` (#494): it reads a period's day entries and its
-earnings over the bridge, so the standby hours, the incident subtotals and the grand total are
-provable by hand. A period has to exist first, and an incident wholly inside 09:00–17:00 is absent
-from the earnings lines rather than priced at zero.
-
-```js
-await evaluate(`location.hash = '#/debug/earnings'`)
-```
+The calculations have no debug route any more: #502 replaced it with the period's own screens, which
+are the way to see those figures by hand. Open a period, then **My Earnings** (`#/oncall/<id>/earnings`)
+for the standby hours, the incident subtotals and the grand total, or **Generate Report**
+(`#/oncall/<id>/report`) for the day entries, the grouped overtime lines, the holidays the
+calculation priced and the copied MyHR sheet. A period has to exist first, and an incident wholly
+inside 09:00–17:00 is absent from the earnings lines rather than priced at zero.
 
 The calendar feed has one too, `#/debug/calendar-feed` (#497): it reads the profile's feed URL and
 calls the preview over the bridge, so the fetch, the parser and the two lists are provable by hand.
@@ -749,13 +747,16 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   subtotals the Nuxt screen summed in floats are not part of the answer, so a ported screen showing
   them could show a number the calculation never rounded. `ReportPage.vue` prints
   `onCallPeriods:getReport`: the day entries under one heading per **rate type** (the option MyHR
-  prices the day with, `WEEKDAY_SATURDAY` → *Monday–Saturday*, `SUNDAY_HOLIDAY` → *Sunday/Holiday*),
+  prices the day with, `WEEKDAY_SATURDAY` → *Monday-Saturday*, `SUNDAY_HOLIDAY` → *Sunday/Holiday*),
   the grouped overtime lines with the incidents each summed, and the holidays the calculation used.
-  A day the 15-hour cap shortened carries `CappedBadge` — *Capped at 15h* in the warning colour —
+  A day the 15-hour cap shortened carries `CappedDayMark` — *Capped at 15h* in the warning colour —
   because its hours would otherwise read as a short day rather than a clipped one. **Copy for MyHR**
-  hands `utils/myhr.ts`'s sheet — one tab-separated `Plan, Option, Date, Hours` line per entry, the
-  four fields `doc/hr-submission-guide.md` walks through — to `clipboard:write` through
-  `useReportCopy`, and the mutation confirms or toasts the way every write does.
+  hands `utils/myhr.ts`'s sheet to `clipboard:write` through `useReportCopy`, and the mutation
+  confirms or toasts the way every write does. The sheet is one tab-separated `Plan, Option, Date,
+  Hours` line per entry — the four fields the contribution form asks for, with the standby options in
+  the form's own spelling (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader
+  matches against a dropdown. An allowance line keeps the screen's `50% allowance`, because MyHR
+  offers two option names for a bracket and the report does not know which one a reader's form shows.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
@@ -833,9 +834,10 @@ stub bridge built by the real `createBridge`, and the theme classes are asserted
 component. `Router.test.ts` covers the twelve screens and the settings redirect, and
 `envelope.test.ts` pins the envelope-to-error and envelope-to-toast mapping, field details included.
 The money screens' suites are the ticket's evidence that their figures are the calculation's:
-`earnings.test.ts` and `report.test.ts` mount the two screens with a stub bridge, `myhr-sheet.test.ts`
-holds the copied sheet against the worked example in `doc/hr-submission-guide.md`, and
-`test/main/ipc/clipboard.test.ts` proves the copy's text reaches the writer unchanged with no window.
+`earnings.test.ts` and `report.test.ts` mount the two screens with a stub bridge and assert the
+figures at the scale the operations answer them, `myhr-sheet.test.ts` holds the copied sheet's fields
+and standby option names against `doc/hr-submission-guide.md`, and `test/main/ipc/clipboard.test.ts`
+proves the copy's text reaches the writer unchanged with no window.
 `test/fixtures/` holds inputs, not test code: the dependency-cruiser violation tree, and the seeded
 profile that the main and renderer suites compare against.
 
