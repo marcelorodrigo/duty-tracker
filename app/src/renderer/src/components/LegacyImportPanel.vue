@@ -56,8 +56,14 @@ async function importDocument(): Promise<void> {
       >
         Choose file
       </UButton>
-      <!-- The picker the button opens: the OS chooser, kept in the tab order for a keyboard. -->
+      <!-- The picker the button opens: the OS chooser, kept in the tab order for a keyboard, and
+           labelled for a reader that announces it. -->
+      <label
+        class="sr-only"
+        for="legacy-import-file"
+      >The export file to import</label>
       <input
+        id="legacy-import-file"
         ref="picker"
         data-test="file"
         class="sr-only"

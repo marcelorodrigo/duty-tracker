@@ -62,16 +62,12 @@ async function onSave(): Promise<void> {
       />
     </UFormField>
 
-    <div class="space-y-2">
-      <p class="text-default text-sm font-medium">
+    <fieldset class="space-y-2 border-0 p-0">
+      <legend class="text-default text-sm font-medium">
         Working days
-      </p>
+      </legend>
 
-      <div
-        class="flex flex-wrap gap-2"
-        role="group"
-        aria-label="Working days"
-      >
+      <div class="flex flex-wrap gap-2">
         <UButton
           v-for="day in DAYS_OF_WEEK"
           :key="day"
@@ -94,7 +90,7 @@ async function onSave(): Promise<void> {
       >
         {{ fieldErrors.workingDays }}
       </p>
-    </div>
+    </fieldset>
 
     <div class="flex items-center gap-2">
       <UButton

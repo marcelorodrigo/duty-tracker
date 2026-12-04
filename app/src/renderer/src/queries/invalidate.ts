@@ -10,11 +10,11 @@ import { QUERY_KEYS } from '~/queries/keys'
  * time, and the setup status is the answer the caller has just written. A resource added to `keys.ts` is
  * therefore covered here the day it lands.
  */
-const NOT_STORE_DATA: readonly unknown[] = [QUERY_KEYS.clock, QUERY_KEYS.setup]
+const NOT_STORE_DATA: ReadonlySet<unknown> = new Set([QUERY_KEYS.clock, QUERY_KEYS.setup])
 
 export function invalidateStoreReads(queryCache: QueryCache): void {
   for (const resource of Object.values(QUERY_KEYS)) {
-    if (NOT_STORE_DATA.includes(resource)) {
+    if (NOT_STORE_DATA.has(resource)) {
       continue
     }
 
