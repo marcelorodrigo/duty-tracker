@@ -27,6 +27,7 @@ const {
   pending,
   error,
   hasMore,
+  loadNext,
   sentinelRef,
   dialogOpen,
   dialogMode,
@@ -103,8 +104,10 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       />
     </div>
 
+    <!-- Nothing to show yet: the first read failed, so the screen says why rather than rendering an
+         empty list. A later page that fails keeps the rows below it and says so there. -->
     <UAlert
-      v-else-if="error"
+      v-else-if="error && incidents.length === 0"
       color="error"
       icon="i-lucide-alert-circle"
       title="The incidents could not be read"
@@ -129,6 +132,27 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       v-else
       class="space-y-3"
     >
+      <UAlert
+        v-if="error"
+        color="error"
+        icon="i-lucide-alert-circle"
+        title="More incidents could not be read"
+        :description="error.message"
+        data-test="incidents-page-error"
+      >
+        <template #actions>
+          <UButton
+            icon="i-lucide-refresh-cw"
+            variant="outline"
+            color="neutral"
+            data-test="incidents-retry"
+            @click="loadNext"
+          >
+            Try again
+          </UButton>
+        </template>
+      </UAlert>
+
       <article
         v-for="incident in incidents"
         :key="incident.id"

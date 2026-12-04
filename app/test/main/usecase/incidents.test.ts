@@ -264,6 +264,34 @@ describe('the incident use cases', () => {
       })
     })
 
+    it('keeps the sub-minute part of an imported row whose minute did not move', () => {
+      // The legacy export writes what the Docker store held, fractions included. The edit form shows
+      // whole minutes and sends back the minute it shows; writing that would erase the fraction and
+      // a re-export would no longer reproduce the imported document.
+      const imported: IncidentRow = {
+        ...ROW,
+        startDateTime: '2025-12-02T02:00:37.527185',
+        endDateTime: '2025-12-02T04:00:37.527185'
+      }
+      const incidents = {
+        ...store(),
+        findById: vi.fn(() => imported)
+      }
+
+      updateIncident(incidents, periods(), CLOCK)({
+        ...EDIT,
+        startDateTime: '2025-12-02T02:00',
+        endDateTime: '2025-12-02T05:00'
+      })
+
+      expect(incidents.update).toHaveBeenCalledWith(ROW.id, {
+        name: EDIT.name,
+        // The start did not move, so the imported text stands; the end did, so it is written.
+        startDateTime: '2025-12-02T02:00:37.527185',
+        endDateTime: '2025-12-02T05:00'
+      })
+    })
+
     it('excludes the row under update from the overlap query, so it may keep its own range', () => {
       const incidents = store()
 

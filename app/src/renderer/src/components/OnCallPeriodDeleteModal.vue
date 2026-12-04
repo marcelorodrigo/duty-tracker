@@ -39,6 +39,7 @@ const range = computed(() => {
     v-model:open="isOpen"
     title="Delete on-call period"
     :dismissible="!pending"
+    :close="!pending"
   >
     <template #body>
       <p

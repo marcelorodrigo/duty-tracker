@@ -56,6 +56,7 @@ const confirmLabel = computed(() =>
     v-model:open="isOpen"
     :title="title"
     :dismissible="!saving"
+    :close="!saving"
   >
     <template #body>
       <form

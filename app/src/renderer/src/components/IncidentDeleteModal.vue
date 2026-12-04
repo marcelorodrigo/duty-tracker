@@ -30,6 +30,7 @@ const isOpen = computed({
     v-model:open="isOpen"
     title="Delete incident"
     :dismissible="!pending"
+    :close="!pending"
   >
     <template #body>
       <p

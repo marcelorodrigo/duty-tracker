@@ -133,6 +133,7 @@ function edit(): void {
         </section>
 
         <IncidentSection
+          :key="period.id"
           :period="period"
           :now="now"
           class="mb-8"
