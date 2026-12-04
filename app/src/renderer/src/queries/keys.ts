@@ -4,6 +4,9 @@
  * keys identify cached data rather than the transport that produced it.
  */
 export const QUERY_KEYS = {
+  clock: {
+    root: () => ['clock'] as const
+  },
   calendarFeed: {
     root: () => ['calendarFeed'] as const,
     preview: () => [...QUERY_KEYS.calendarFeed.root(), 'preview'] as const
@@ -18,7 +21,8 @@ export const QUERY_KEYS = {
   },
   onCallPeriods: {
     root: () => ['onCallPeriods'] as const,
-    list: () => [...QUERY_KEYS.onCallPeriods.root(), 'list'] as const
+    list: () => [...QUERY_KEYS.onCallPeriods.root(), 'list'] as const,
+    byId: (periodId: number) => [...QUERY_KEYS.onCallPeriods.root(), 'byId', periodId] as const
   },
   profile: {
     root: () => ['profile'] as const

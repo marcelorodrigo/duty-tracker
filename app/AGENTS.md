@@ -40,7 +40,7 @@ run `pnpm test` alone for a fast pass.
   what the Docker version stored and a re-export has to reproduce it.
 - `src/main/domain/` is the I/O-free core (money, clock, temporal values, errors). Only
   `domain/clock.ts` reads the clock; ESLint fails `new Date()` and `Date.now()` anywhere else in
-  `src/`.
+  `src/`. The renderer asks for the time through `clock:now` (`nowQuery`/`useNow`), never itself.
 - `src/contract/` is what main, preload and renderer share; it imports neither Electron nor Node.
   `src/main/ipc/` listens on exactly the declared channels, parses input and output, and turns every
   throw into the result envelope. The preload exposes one frozen method per operation and no generic
@@ -62,8 +62,9 @@ run `pnpm test` alone for a fast pass.
 - The renderer's data flow is `queries/` → `composables/` → component. A page may call the bridge
   only if it is a `#/debug/*` route rendering raw envelopes on purpose. `api()` is the typed client,
   `call()` in `src/renderer/src/api/index.ts` is the one place the envelope is unwrapped, and an
-  `ok: false` becomes an `ApiError`. A `VALIDATION_FAILED` goes to the form via
-  `fieldErrors`/`rethrowValidationFailure`; every other failure becomes a toast in the mutation
+  `ok: false` becomes an `ApiError`. A failure that names fields — `VALIDATION_FAILED` or a domain refusal carrying
+  `details` — goes to the form via `fieldErrors`/`rethrowFieldFailure`; every other failure becomes
+  a toast in the mutation
   (`reportFailure`), and a landed write confirms with `reportSuccess`. Pinia Colada owns the caches,
   so a write reconciles its `QUERY_KEYS` entry through `reconcileWrite` (invalidate when it settles,
   reuse the optimistic value while another write is in flight); a paged list that `useInfiniteList`

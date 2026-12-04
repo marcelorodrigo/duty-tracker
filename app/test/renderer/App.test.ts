@@ -4,7 +4,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { installBridge, SEEDED_PROFILE } from './support/bridge'
+import { HISTORY_PAGE, NOW } from './support/data'
+import { installMockBridge, success } from './support/mock-bridge'
 
 async function mountApp(path = '/') {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -20,7 +21,10 @@ async function mountApp(path = '/') {
 }
 
 beforeEach(() => {
-  installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+  installMockBridge({
+    'clock:now': () => success(NOW),
+    'onCallPeriods:list': () => success(HISTORY_PAGE)
+  })
 })
 
 afterEach(() => {

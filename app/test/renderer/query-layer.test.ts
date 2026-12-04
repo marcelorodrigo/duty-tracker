@@ -1,9 +1,11 @@
-import type { QueryCache } from '@pinia/colada'
+import { useQuery, type QueryCache } from '@pinia/colada'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/api'
+import { nowQuery } from '~/queries/clock'
 import {
   fetchOnCallPeriodsPage,
+  onCallPeriodQuery,
   useCreateOnCallPeriod,
   useDeleteOnCallPeriod,
   useUpdateOnCallPeriod
@@ -11,7 +13,7 @@ import {
 import { QUERY_KEYS } from '~/queries/keys'
 import { nextGeneration, reconcileWrite, settleGeneration } from '~/utils/mutationGuard'
 import { withComposable } from './support/composable'
-import { PERIOD, PERIOD_PAGE } from './support/data'
+import { NOW, PERIOD, PERIOD_PAGE } from './support/data'
 import { failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 enableAutoUnmount(afterEach)
@@ -26,10 +28,21 @@ describe('the period operations', () => {
     endDateTime: '2026-01-12T14:00'
   }
 
-  it('reads one page of periods', async () => {
-    installMockBridge({ 'onCallPeriods:list': () => success(PERIOD_PAGE) })
+  it('reads one page of periods, passing the order the screen asked for', async () => {
+    const list = recording(success(PERIOD_PAGE))
 
-    await expect(fetchOnCallPeriodsPage(0, 20)).resolves.toEqual(PERIOD_PAGE)
+    installMockBridge({ 'onCallPeriods:list': list })
+
+    await expect(fetchOnCallPeriodsPage(0, 20, 'startDateTime')).resolves.toEqual(PERIOD_PAGE)
+    expect(list).toHaveBeenCalledWith({ page: 0, size: 20, sort: 'startDateTime' })
+  })
+
+  it('reads the business clock the screens label periods against', async () => {
+    installMockBridge({ 'clock:now': () => success(NOW) })
+
+    const { result } = await withComposable(() => useQuery(() => ({ ...nowQuery })))
+
+    expect(result.data.value).toEqual(NOW)
   })
 
   it('creates a period through the bridge', async () => {
@@ -109,8 +122,11 @@ describe('query keys', () => {
     expect(QUERY_KEYS.earnings.byPeriod(3)).toEqual(['earnings', 3])
     expect(QUERY_KEYS.onCallPeriodReport.root()).toEqual(['onCallPeriodReport'])
     expect(QUERY_KEYS.onCallPeriodReport.byPeriod(3)).toEqual(['onCallPeriodReport', 3])
+    expect(QUERY_KEYS.clock.root()).toEqual(['clock'])
     expect(QUERY_KEYS.onCallPeriods.root()).toEqual(['onCallPeriods'])
     expect(QUERY_KEYS.onCallPeriods.list()).toEqual(['onCallPeriods', 'list'])
+    expect(QUERY_KEYS.onCallPeriods.byId(3)).toEqual(['onCallPeriods', 'byId', 3])
+    expect(onCallPeriodQuery(3).key).toEqual(QUERY_KEYS.onCallPeriods.byId(3))
     expect(QUERY_KEYS.holidays.root()).toEqual(['holidays'])
     expect(QUERY_KEYS.holidays.byPeriod(3)).toEqual(['holidays', 3])
     expect(QUERY_KEYS.incidents.root()).toEqual(['incidents'])

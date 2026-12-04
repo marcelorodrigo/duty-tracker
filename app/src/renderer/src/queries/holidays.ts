@@ -51,12 +51,18 @@ export const useSaveHolidays = defineMutation(() => {
       reportFailure(toast, error, 'Failed to save holidays')
     },
     onSuccess: (saved: Holiday[], _vars: SaveHolidaysVars, context) => {
-      reconcileWrite(
-        queryCache,
-        QUERY_KEYS.holidays.byPeriod(context.periodId ?? _vars.periodId),
-        context.generation,
-        { confirmed: saved }
-      )
+      const periodId = context.periodId ?? _vars.periodId
+
+      reconcileWrite(queryCache, QUERY_KEYS.holidays.byPeriod(periodId), context.generation, {
+        confirmed: saved
+      })
+      // The period's own answer carries its holidays, so the detail screen's cached period is stale
+      // the moment the set changes. The invalidate refetches an active entry: without it the detail
+      // screen would show the previous set until `staleTime` elapsed.
+      void queryCache.invalidateQueries({
+        key: QUERY_KEYS.onCallPeriods.byId(periodId),
+        exact: true
+      })
       reportSuccess(toast, 'Holidays saved')
     }
   })

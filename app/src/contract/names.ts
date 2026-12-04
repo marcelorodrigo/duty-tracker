@@ -10,6 +10,7 @@ export const operationNames = [
   'profile:get',
   'profile:update',
   'profile:delete',
+  'clock:now',
   'onCallPeriods:list',
   'onCallPeriods:get',
   'onCallPeriods:create',

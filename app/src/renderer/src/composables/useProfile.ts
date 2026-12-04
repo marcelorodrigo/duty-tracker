@@ -1,7 +1,7 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import type { EngineerProfileInput } from '../../../contract/profile'
-import { rethrowValidationFailure } from '~/api'
+import { rethrowFieldFailure } from '~/api'
 import { profileQuery, useUpdateProfile } from '~/queries/profile'
 
 export function useProfile() {
@@ -20,9 +20,9 @@ export function useProfile() {
     try {
       await mutateAsync(request)
     } catch (error) {
-      // A validation failure is the form's: it carries the field details. Everything else was
+      // A failure that names a field is the form's: it carries the detail. Everything else was
       // toasted when the mutation settled.
-      rethrowValidationFailure(error)
+      rethrowFieldFailure(error)
     }
   }
 

@@ -56,6 +56,13 @@ export const operations = {
     // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
     output: z.void()
   },
+  // The renderer's one clock read (#500). The main process owns the clock (#488), so a screen asks
+  // what the business wall clock says instead of calling `new Date()`: the home and past screens use
+  // it to label a period scheduled, active or past.
+  'clock:now': {
+    input: z.void(),
+    output: z.object({ now: wallClockTimestamp })
+  },
   'onCallPeriods:list': {
     input: pageQuerySchema,
     output: onCallPeriodListSchema

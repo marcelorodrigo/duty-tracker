@@ -4,7 +4,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
 import { appRoutes, createAppRouter, routes } from '~/router'
 import { appPlugins } from './support/app'
-import { installBridge, SEEDED_PROFILE } from './support/bridge'
+import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
+import { installMockBridge, success } from './support/mock-bridge'
 
 /**
  * The screen list the Nuxt tree had, as paths and the heading each one renders today. The heading
@@ -38,7 +39,11 @@ async function mountAt(path: string) {
 }
 
 beforeEach(() => {
-  installBridge(async () => ({ ok: true, data: SEEDED_PROFILE }))
+  installMockBridge({
+    'clock:now': () => success(NOW),
+    'onCallPeriods:list': () => success(HISTORY_PAGE),
+    'onCallPeriods:get': () => success(PERIOD)
+  })
 })
 
 afterEach(() => {

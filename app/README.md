@@ -10,7 +10,9 @@ and replace with #491 and #492, the profile's four with #489, the compensation-r
 overtime operation with #495, the MyHR period report with #496, the calendar-feed preview with #497
 and the legacy export's import and export with #498. The renderer's foundation — the twelve routes,
 the shell, the typed client over the preload bridge and the Pinia Colada query layer — arrived with
-#499. The error set is Java's, plus the one holiday refusal #492 adds
+#499, and the primary workflow screens with #500: the current period on the home screen, the paged
+and ordered past list, the period detail, and the create/edit/delete forms with their holiday
+editor. The error set is Java's, plus the one holiday refusal #492 adds
 (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the epics (#475, #476)
 and the decision record (#473).
 
@@ -290,10 +292,11 @@ src/
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
-        ├── components/         # AppLogo, PagePlaceholder
+        ├── components/         # AppLogo, PagePlaceholder, the period card, badge,
+        │                       #   delete modal and form (#500)
         ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
         │                       #   settings/{profile,allowance}, the 404, and the debug routes
-        ├── utils/              # mutationGuard and the allowance table's pivot rows
+        ├── utils/              # mutationGuard, the allowance table's pivot rows, dates/status
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
 ```
@@ -612,6 +615,14 @@ The profile's rules are above; its days
   status worth preserving. A slot travels as `'HH:mm'` over the boundary and sits in the column as
   `'HH:MM:SS'`; the percentage leaves at `NUMERIC(10,4)`.
 
+- **The clock.** `clock:now` (#500) answers the business wall clock to the minute, `'YYYY-MM-DDTHH:MM'`
+  — the stored form — through the injected `Clock`. It is a channel of its own because the renderer
+  may not read the clock (see *The domain core*): the home, past and detail screens ask what "now" is
+  to label a period scheduled, active or past, and the answer compares as text. `useNow` re-reads it
+  once a minute while a screen is open (`CLOCK_REFRESH_INTERVAL_MS`), so a screen left open across a
+  handover relabels its periods, and it exposes the read's error and a retry, because a screen that
+  cannot read the clock can label nothing.
+
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
 
@@ -692,8 +703,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
   result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying
   the code, the message and its `details`. `fieldErrors()` keys those details by the dotted field a
-  form marked, and `rethrowValidationFailure()` is the rule that a `VALIDATION_FAILED` belongs to
-  the form while every other refusal was already toasted.
+  form marked, and `rethrowFieldFailure()` is the rule that a failure naming a field — the contract's
+  `VALIDATION_FAILED` or a domain refusal with `details` — belongs to the form while every other
+  refusal was already toasted.
 - **The query layer.** `queries/` holds the `defineQueryOptions`/`defineMutation` definitions for
   the cached reads and every write, plus the paged fetchers a list composable needs, keyed by
   `queries/keys.ts`; `composables/` wraps them with `data`/`pending`/`error` so a component never
@@ -702,6 +714,21 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   caching and invalidation; the optimistic writes and the generation guard are the frontend's, now
   in `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one),
   and `state-management.md` in `frontend/docs/` still describes the layering convention.
+- **The period screens (#500).** `useOnCallPeriods` pages the list through `useInfiniteList` and
+  splits it with `clock:now` into the period in progress (or the next handover), the scheduled ones
+  and the ended ones; the past screen re-asks from page 0 when its order changes and keeps loading
+  while no ended period has turned up, but only once the clock has answered, because nothing can be
+  classified as ended before it does. `useOnCallPeriodForm` owns the create and edit form's range,
+  holiday rows and inline complaints: a failure that names a field (`startDateTime`, or a holiday's
+  `holidays.<n>.date`) is shown on that input or row, and `reportFailure` stays quiet for it; every
+  other refusal is a toast. The holidays are replaced whole, as the operation is, and a created
+  period's id is remembered so a rejected holiday set is retried against that period rather than
+  creating a second one. A save that does not move the displayed minute range sends no range update
+  at all, so the sub-minute part an imported row carries survives an edit that only changed its
+  holidays and a re-export still reproduces the imported document. Dates are `UInputDate` with
+  `granularity="minute"`, rendered `dd/mm/yyyy` by the `en_gb`
+  locale `UApp` installs, and `utils/dates.ts` formats the wall-clock text without building a
+  `Date`.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and

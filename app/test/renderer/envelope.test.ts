@@ -7,7 +7,7 @@ import {
   isApiError,
   isValidationFailure,
   messageForError,
-  rethrowValidationFailure
+  rethrowFieldFailure
 } from '~/api'
 import { reportFailure } from '~/api/toast'
 
@@ -70,13 +70,23 @@ describe('the result envelope', () => {
       details: [{ field: 'name', message: 'Required' }]
     })
 
-    expect(() => rethrowValidationFailure(error)).toThrow(error)
+    expect(() => rethrowFieldFailure(error)).toThrow(error)
+  })
+
+  it('rethrows a domain refusal that names the field it came from', () => {
+    const error = new ApiError({
+      code: 'HOLIDAY_DATE_OUT_OF_PERIOD',
+      message: 'Holiday date must fall within the on-call period',
+      details: [{ field: 'holidays.2.date', message: 'Holiday date must fall within the on-call period' }]
+    })
+
+    expect(() => rethrowFieldFailure(error)).toThrow(error)
   })
 
   it('does not rethrow a failure the mutation already reported as a toast', () => {
     const error = new ApiError({ code: 'PROFILE_MISSING', message: 'No profile' })
 
-    expect(() => rethrowValidationFailure(error)).not.toThrow()
+    expect(() => rethrowFieldFailure(error)).not.toThrow()
   })
 })
 

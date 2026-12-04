@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import PagePlaceholder from '~/components/PagePlaceholder.vue'
+import OnCallPeriodForm from '~/components/OnCallPeriodForm.vue'
+
+/** `/oncall/new` (#500): the create form, with no period to start from. */
 </script>
 
 <template>
-  <PagePlaceholder
-    title="New on-call period"
-    note="The create form arrives with #500."
-  />
+  <OnCallPeriodForm mode="create" />
 </template>

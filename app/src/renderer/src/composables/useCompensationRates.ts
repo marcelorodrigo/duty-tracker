@@ -1,6 +1,6 @@
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
-import { rethrowValidationFailure } from '~/api'
+import { rethrowFieldFailure } from '~/api'
 import { compensationRatesQuery, useUpdateCompensationRate } from '~/queries/compensationRates'
 import { buildPivotRows, type PivotRow } from '~/utils/compensation'
 
@@ -40,9 +40,10 @@ export function useCompensationRates() {
     try {
       await mutateAsync({ id, percentage, label: target.label })
     } catch (error) {
-      // The percentage is the form's input: a validation failure is rethrown with its details.
+      // The percentage is the form's input: a failure that names the field is rethrown with its
+      // details.
       // Every other refusal was toasted when the mutation settled.
-      rethrowValidationFailure(error)
+      rethrowFieldFailure(error)
     }
   }
 
