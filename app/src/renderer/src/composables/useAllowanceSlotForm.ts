@@ -1,35 +1,30 @@
-import Decimal from 'decimal.js'
 import { ref, type Ref } from 'vue'
 import type {
   CompensationRateInput,
   OvertimeDayType
 } from '../../../contract/compensation-rate'
-import { fieldErrors as detailsOf, messageForError } from '~/api'
-import { rateLabel, ratePercentage, type SlotDraft } from '~/utils/compensation'
+import { fieldErrors as detailsOf, isApiError, messageForError } from '~/api'
+import {
+  DAY_TYPE_LABELS,
+  parseRatePercentage,
+  PERCENTAGE_COMPLAINT,
+  rateLabel,
+  type SlotDraft
+} from '~/utils/compensation'
 
 /**
  * The allowance table's add form (#503). The table's cells edit a percentage; a cell the table has
  * no row for is added here, and the create is the one operation that can hit the table's unique
  * index — a second row for the same day type and slot.
  *
- * The screen's own rule is the 0–100 range the Nuxt cell clamped to; everything else the operation
- * decides. A refusal that names a field (`VALIDATION_FAILED`, or the domain refusing the percentage)
- * is shown on that input; one that names none — the duplicate, whose message spells out the day type
- * and the slot — is shown under the form, because there is no input it belongs to.
+ * The screen's own rule is the percentage range the Nuxt cell clamped to; everything else the
+ * operation decides. A refusal that names a field (`VALIDATION_FAILED`, or the domain refusing the
+ * percentage) is shown on that input. The duplicate names none, so the form says it in its own words
+ * — the day type and the slot the person just filled in — because the operation's message spells
+ * the same thing as an enum and a column value, and this is where a reader is looking.
  */
 
-/** What a create sends, before the label is derived. */
-export interface AllowanceSlotValues {
-  overtimeDayType: OvertimeDayType
-  /** `'HH:mm'`. */
-  timeFrom: string
-  timeTo: string
-  percentage: string
-}
-
-const DECIMAL = /^\d+(?:\.\d+)?$/
-
-const MAX_PERCENTAGE = new Decimal(100)
+const DUPLICATE = 'DUPLICATE_COMPENSATION_RATE'
 
 export interface UseAllowanceSlotFormOptions {
   /** The write: `compensationRates:create`, as the page decided. Rejects when it refuses. */
@@ -81,6 +76,7 @@ export function useAllowanceSlotForm(
   function build(): CompensationRateInput | null {
     const errors: Record<string, string> = {}
     const text = percentage.value.trim()
+    const stored = parseRatePercentage(text)
 
     if (timeFrom.value === '') {
       errors.timeFrom = 'Choose the slot’s start.'
@@ -90,16 +86,14 @@ export function useAllowanceSlotForm(
       errors.timeTo = 'Choose the slot’s end.'
     }
 
-    if (!DECIMAL.test(text)) {
-      errors.percentage = 'Enter a percentage, such as 50.'
-    } else if (new Decimal(text).greaterThan(MAX_PERCENTAGE)) {
-      errors.percentage = 'The percentage must be between 0 and 100.'
+    if (stored === null) {
+      errors.percentage = PERCENTAGE_COMPLAINT
     }
 
     fieldErrors.value = errors
     formError.value = null
 
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0 || stored === null) {
       return null
     }
 
@@ -108,8 +102,16 @@ export function useAllowanceSlotForm(
       label: rateLabel(overtimeDayType.value, timeFrom.value, timeTo.value),
       timeFrom: timeFrom.value,
       timeTo: timeTo.value,
-      percentage: ratePercentage(text)
+      percentage: stored
     }
+  }
+
+  /** The duplicate, in the screen's words: what was asked for is already in the table. */
+  function duplicateComplaint(): string {
+    return (
+      `A ${DAY_TYPE_LABELS[overtimeDayType.value]} slot from ${timeFrom.value} to ` +
+      `${timeTo.value} is already in the table.`
+    )
   }
 
   async function submit(): Promise<void> {
@@ -132,7 +134,12 @@ export function useAllowanceSlotForm(
       const errors = detailsOf(error)
 
       fieldErrors.value = errors
-      formError.value = Object.keys(errors).length === 0 ? messageForError(error) : null
+      formError.value =
+        Object.keys(errors).length === 0
+          ? isApiError(error) && error.code === DUPLICATE
+            ? duplicateComplaint()
+            : messageForError(error)
+          : null
     } finally {
       saving.value = false
     }

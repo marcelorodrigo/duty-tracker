@@ -255,12 +255,39 @@ describe('the allowance settings screen', () => {
     await wrapper.get('[data-test="add-slot"]').trigger('click')
     await flushPromises()
 
-    // The refusal names no field — it names the slot — so the form prints it rather than an input.
-    expect(wrapper.get('[data-test="slot-error"]').text()).toContain(
-      'already exists for overtimeDayType=WEEKDAY timeFrom=06:00 timeTo=07:00'
+    // The refusal names no field — it names the slot — so the form says it in the screen's words,
+    // naming the slot the person just filled in rather than the operation's enum spelling of it.
+    expect(wrapper.get('[data-test="slot-error"]').text()).toBe(
+      'A Weekday slot from 06:00 to 07:00 is already in the table.'
     )
     // The values stay, so the duplicate can be corrected into the slot that was meant.
     expect((wrapper.get('#slot-percentage').element as HTMLInputElement).value).toBe('50')
+  })
+
+  it('opens and closes a stored percentage the screen would not accept as a change', async () => {
+    // A table imported from the Java export can hold a value above the screen's range; the cell
+    // shows it, and leaving it alone must not become a write or a complaint.
+    const imported = rates.map((rate) =>
+      rate.overtimeDayType === 'WEEKDAY' && rate.timeFrom === '06:00'
+        ? { ...rate, percentage: '120.0000' }
+        : rate
+    )
+    const update = vi.fn(() => success(imported[0]!))
+    const id = weekdayId(imported, '06:00')
+
+    const wrapper = await mountAllowanceScreen({
+      'compensationRates:list': () => success(page(imported)),
+      'compensationRates:update': update
+    })
+
+    expect(wrapper.get(`[data-test="cell-${id}"]`).text()).toBe('120%')
+
+    await wrapper.get(`[data-test="cell-${id}"]`).trigger('click')
+    await wrapper.get(`[data-test="edit-${id}"]`).trigger('keyup.enter')
+    await flushPromises()
+
+    expect(update).not.toHaveBeenCalled()
+    expect(wrapper.find(`[data-test="cell-error-${id}"]`).exists()).toBe(false)
   })
 
   it('keeps a half-filled slot and offers the missing cell to the add form', async () => {

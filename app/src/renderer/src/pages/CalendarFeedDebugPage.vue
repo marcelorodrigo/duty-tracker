@@ -9,8 +9,8 @@ import { api } from '../api'
  * over the real bridge, so a launch proves the whole chain — preload, registry, use case, gateway,
  * parser — and not only the parser's tests. #505 replaces it with the preview screen.
  *
- * The URL itself is set on `#/debug/profile`; a blank one there clears it, which is what this page
- * reports as "configure a feed first".
+ * The URL itself is set on the profile settings screen (`#/settings/profile`); a blank one there
+ * clears it, which is what this page reports as "configure a feed first".
  */
 
 const feedUrl = ref<string | null>(null)

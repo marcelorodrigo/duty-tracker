@@ -5,9 +5,11 @@ import type {
 } from '../../src/contract/compensation-rate'
 import {
   buildPivotRows,
-  percentageLabel,
+  cellsOf,
+  displayPercentage,
+  parseRatePercentage,
   rateLabel,
-  ratePercentage
+  storedRatePercentage
 } from '~/utils/compensation'
 
 function slot(
@@ -85,14 +87,43 @@ describe('the allowance table’s text', () => {
   })
 
   it('prints a percentage without the column’s padding', () => {
-    expect(percentageLabel('50.0000')).toBe('50')
-    expect(percentageLabel('62.5000')).toBe('62.5')
-    expect(percentageLabel('0.0670')).toBe('0.067')
+    expect(displayPercentage('50.0000')).toBe('50')
+    expect(displayPercentage('62.5000')).toBe('62.5')
+    expect(displayPercentage('0.0670')).toBe('0.067')
   })
 
   it('sends a percentage at the column’s scale', () => {
-    expect(ratePercentage('55')).toBe('55.0000')
-    expect(ratePercentage('55.5')).toBe('55.5000')
-    expect(ratePercentage('0.067')).toBe('0.0670')
+    expect(storedRatePercentage('55')).toBe('55.0000')
+    expect(storedRatePercentage('55.5')).toBe('55.5000')
+    expect(storedRatePercentage('0.067')).toBe('0.0670')
+  })
+
+  it('takes a typed percentage only inside the screen’s range', () => {
+    expect(parseRatePercentage('50')).toBe('50.0000')
+    expect(parseRatePercentage(' 62.5 ')).toBe('62.5000')
+    expect(parseRatePercentage('0')).toBe('0.0000')
+    expect(parseRatePercentage('100')).toBe('100.0000')
+
+    // Not a number, and outside the range the Nuxt cell clamped to. The operation accepts more, so
+    // a stored value above 100 is still shown and left alone — but a change has to land inside.
+    expect(parseRatePercentage('fifty')).toBeNull()
+    expect(parseRatePercentage('100.5')).toBeNull()
+    expect(parseRatePercentage('')).toBeNull()
+  })
+})
+
+describe('cellsOf', () => {
+  it('names a row’s three columns in the order the table prints them, empty ones included', () => {
+    const [row] = buildPivotRows([slot(4, 'WEEKDAY', '18:00', '20:00', '35.0000')])
+    const columns = cellsOf(row!)
+
+    expect(columns.map((column) => column.dayType)).toEqual([
+      'WEEKDAY',
+      'SATURDAY',
+      'SUNDAY_HOLIDAY'
+    ])
+    expect(columns[0]?.cell?.id).toBe(4)
+    expect(columns[1]?.cell).toBeNull()
+    expect(columns[2]?.cell).toBeNull()
   })
 })

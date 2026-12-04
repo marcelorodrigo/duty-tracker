@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import Decimal from 'decimal.js'
 import { computed, ref } from 'vue'
-import type { OvertimeDayType } from '../../../contract/compensation-rate'
 import { messageForError } from '~/api'
-import { percentageLabel, ratePercentage, type DayTypeCell } from '~/utils/compensation'
+import {
+  displayPercentage,
+  parseRatePercentage,
+  PERCENTAGE_COMPLAINT,
+  type DayTypeCell,
+  type SlotDraft
+} from '~/utils/compensation'
 
 /**
  * One cell of the allowance table (#503): the percentage the table edits, or the add affordance when
@@ -14,33 +18,29 @@ import { percentageLabel, ratePercentage, type DayTypeCell } from '~/utils/compe
  * (#189). Enter, Tab and blur all call the same `commit`, which only runs from `editing`, so one
  * value is written once; Escape and blur after it leave nothing to commit. A refused save keeps the
  * input open on the value that was refused, so a correction is a correction and not a retype.
+ *
+ * A value the table already holds is not a write, whatever it is: a stored percentage above the
+ * screen's range — the operation accepts more — can still be opened and closed.
  */
 const props = defineProps<{
-  dayType: OvertimeDayType
+  dayType: SlotDraft['overtimeDayType']
   /** `'HH:mm'`, the slot this cell belongs to. */
   timeFrom: string
   timeTo: string
   /** `null` when the table has no row for this day type in this slot. */
   cell: DayTypeCell | null
   save: (id: number, percentage: string) => Promise<void>
-  add: (draft: {
-    overtimeDayType: OvertimeDayType
-    timeFrom: string
-    timeTo: string
-  }) => void
+  add: (draft: SlotDraft) => void
 }>()
 
 type EditState = 'idle' | 'editing' | 'saving'
-
-const DECIMAL = /^\d+(?:\.\d+)?$/
-const MAX_PERCENTAGE = new Decimal(100)
 
 const state = ref<EditState>('idle')
 const draft = ref('')
 const complaint = ref<string | null>(null)
 
 const shown = computed(() =>
-  props.cell === null ? '' : `${percentageLabel(props.cell.percentage)}%`
+  props.cell === null ? '' : `${displayPercentage(props.cell.percentage)}%`
 )
 
 function start(): void {
@@ -48,7 +48,7 @@ function start(): void {
     return
   }
 
-  draft.value = percentageLabel(props.cell.percentage)
+  draft.value = displayPercentage(props.cell.percentage)
   complaint.value = null
   state.value = 'editing'
 }
@@ -60,17 +60,17 @@ async function commit(): Promise<void> {
 
   const text = draft.value.trim()
 
-  if (!DECIMAL.test(text) || new Decimal(text).greaterThan(MAX_PERCENTAGE)) {
-    complaint.value = 'Enter a percentage between 0 and 100.'
+  // The value the table already holds is not a write: closing the input is the whole answer.
+  if (text === displayPercentage(props.cell.percentage)) {
+    state.value = 'idle'
 
     return
   }
 
-  const percentage = ratePercentage(text)
+  const percentage = parseRatePercentage(text)
 
-  // The value the table already holds is not a write: closing the input is the whole answer.
-  if (percentage === ratePercentage(props.cell.percentage)) {
-    state.value = 'idle'
+  if (percentage === null) {
+    complaint.value = PERCENTAGE_COMPLAINT
 
     return
   }

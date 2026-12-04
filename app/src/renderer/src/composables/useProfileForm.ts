@@ -7,6 +7,7 @@ import {
   type EngineerProfileInput
 } from '../../../contract/profile'
 import { fieldErrors as detailsOf } from '~/api'
+import { isDecimalText } from '~/utils/decimal'
 
 /**
  * The profile form's state and rules (#503). The screen is the only writer of the one profile, so it
@@ -40,9 +41,6 @@ export const DAY_LABELS: Record<DayOfWeek, string> = {
  * every screen. It is the Nuxt screen's threshold, kept because it guards a person, not a rule.
  */
 const HIGH_HOURLY_RATE = new Decimal(200)
-
-/** `42`, `42.5`, `0.06700`: what a decimal input may hold before the contract sees it. */
-const DECIMAL = /^\d+(?:\.\d+)?$/
 
 export interface UseProfileFormOptions {
   /** The profile the form starts from; the page mounts it only once the read has answered. */
@@ -85,6 +83,8 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   const fieldErrors = ref<Record<string, string>>({})
   const saving = ref(false)
   const confirming = ref(false)
+  /** The request the confirmation is about, so confirming saves what was asked and not a rebuild. */
+  const pendingRequest = ref<EngineerProfileInput | null>(null)
 
   function toggleDay(day: DayOfWeek): void {
     workingDays.value = workingDays.value.includes(day)
@@ -146,6 +146,7 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
 
   async function send(request: EngineerProfileInput): Promise<void> {
     saving.value = true
+    pendingRequest.value = null
     confirming.value = false
     fieldErrors.value = {}
 
@@ -172,6 +173,7 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
     }
 
     if (new Decimal(request.hourlyRate ?? '0').greaterThan(HIGH_HOURLY_RATE)) {
+      pendingRequest.value = request
       confirming.value = true
       return
     }
@@ -180,17 +182,15 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   }
 
   async function confirmHighRate(): Promise<void> {
-    const request = build()
+    const request = pendingRequest.value
 
-    if (request === null) {
-      confirming.value = false
-      return
+    if (request !== null) {
+      await send(request)
     }
-
-    await send(request)
   }
 
   function cancelHighRate(): void {
+    pendingRequest.value = null
     confirming.value = false
   }
 
@@ -238,7 +238,7 @@ function requireDecimal(
   text: string,
   example: string
 ): void {
-  if (!DECIMAL.test(text.trim())) {
+  if (!isDecimalText(text.trim())) {
     errors[field] = `Enter a number, such as ${example}.`
   }
 }

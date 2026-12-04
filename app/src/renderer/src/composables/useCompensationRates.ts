@@ -31,16 +31,12 @@ export function useCompensationRates() {
   const { mutateAsync: createRate } = useCreateCompensationRate()
 
   async function updateRate(id: number, percentage: string): Promise<void> {
-    const rates = data.value?.content
+    const target = data.value?.content.find((rate) => rate.id === id)
 
-    if (!rates) {
-      return
-    }
-
-    const target = rates.find((rate) => rate.id === id)
-
-    if (!target) {
-      return
+    if (target === undefined) {
+      // The row the cell was rendered from is no longer in the table, so nothing was written. The
+      // cell has to hear that: a resolved save closes its input and drops what was typed.
+      throw new Error('The allowance table no longer holds that slot.')
     }
 
     try {

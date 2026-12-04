@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js'
 import type { CompensationRate, OvertimeDayType } from '../../../contract/compensation-rate'
+import { isDecimalText } from '~/utils/decimal'
 
 /** One day type's cell in the allowance table: the row that is edited and what it says. */
 export interface DayTypeCell {
@@ -48,17 +49,51 @@ export function rateLabel(
   return `${DAY_TYPE_LABELS[overtimeDayType]} ${timeFrom}-${timeTo}`
 }
 
-/**
- * `'50.0000'` reads `'50'`: the table prints the percentage, not the column's padding. The caller
- * hands a value the contract already accepted, so this never parses something a person typed.
- */
-export function percentageLabel(text: string): string {
+/** `'50.0000'` reads `'50'`: the table prints the percentage, not the column's padding. */
+export function displayPercentage(text: string): string {
   return new Decimal(text).toFixed()
 }
 
 /** The exact decimal the rate column keeps: `'55'` and `'55.5'` both travel at scale 4. */
-export function ratePercentage(text: string): string {
+export function storedRatePercentage(text: string): string {
   return new Decimal(text).toFixed(4)
+}
+
+/**
+ * The screen's range for a percentage, kept from the Nuxt cell that clamped its input to it. The
+ * operation accepts far more — the column's width is the only ceiling there — so a stored value
+ * outside the range is still shown, opened and closed; a *change* has to land inside it.
+ */
+const MAX_PERCENTAGE = new Decimal(100)
+
+/**
+ * The text a percentage edit sends: the column's scale when the input is a number in 0–100, and
+ * `null` when it is not, so the two places that take a typed percentage answer with one rule.
+ */
+export function parseRatePercentage(text: string): string | null {
+  const trimmed = text.trim()
+
+  if (!isDecimalText(trimmed)) {
+    return null
+  }
+
+  const value = new Decimal(trimmed)
+
+  return value.greaterThan(MAX_PERCENTAGE) ? null : value.toFixed(4)
+}
+
+/** The complaint a refused percentage earns, in the one wording both callers print. */
+export const PERCENTAGE_COMPLAINT = 'Enter a percentage between 0 and 100.'
+
+/** A slot's cells in column order, the missing ones included, so the table renders every column. */
+export function cellsOf(
+  row: PivotRow
+): { dayType: OvertimeDayType, cell: DayTypeCell | null }[] {
+  return [
+    { dayType: 'WEEKDAY', cell: row.weekday },
+    { dayType: 'SATURDAY', cell: row.saturday },
+    { dayType: 'SUNDAY_HOLIDAY', cell: row.sundayHoliday }
+  ]
 }
 
 function timeToMinutes(time: string): number {

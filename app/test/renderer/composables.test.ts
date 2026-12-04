@@ -204,7 +204,7 @@ describe('useCompensationRates', () => {
     })
   })
 
-  it('ignores a row that is not in the loaded page', async () => {
+  it('refuses to report a save for a row that is not in the loaded page', async () => {
     const update = recording(success(RATES[0]!))
 
     installMockBridge({
@@ -214,8 +214,10 @@ describe('useCompensationRates', () => {
 
     const { result } = await withComposable(() => useCompensationRates())
 
-    await result.updateRate(999, '99.0000')
-
+    // Nothing is written, so the cell must not be told the save landed.
+    await expect(result.updateRate(999, '99.0000')).rejects.toThrow(
+      'The allowance table no longer holds that slot.'
+    )
     expect(update).not.toHaveBeenCalled()
   })
 

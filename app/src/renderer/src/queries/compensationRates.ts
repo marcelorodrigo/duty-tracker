@@ -1,14 +1,9 @@
 import { useToast } from '@nuxt/ui/composables'
-import {
-  defineMutation,
-  defineQueryOptions,
-  useMutation,
-  useQueryCache,
-  type QueryCache
-} from '@pinia/colada'
+import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { CompensationRateList } from '../../../contract/compensation-rate'
 import type { OperationInput } from '../../../contract/operations'
-import { api, call, reportFailure, reportSuccess } from '~/api'
+import { api, call, isApiError, reportFailure, reportSuccess } from '~/api'
+import { invalidateCalculations } from '~/queries/calculations'
 import { QUERY_KEYS } from '~/queries/keys'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
@@ -16,22 +11,6 @@ export const compensationRatesQuery = defineQueryOptions({
   key: QUERY_KEYS.compensationRates.root(),
   query: () => call(() => api().compensationRates.list({ page: 0, size: 100 }))
 })
-
-/**
- * Every allowance percentage prices overtime, so an edit makes the cached calculations stale: the
- * day entries and earnings, the MyHR report and each incident's overtime. The queries on screen
- * refetch; the rest are marked stale for their next reader. The standby rates in the same table are
- * read again by the earnings and report operations themselves, so those two are covered either way.
- */
-function invalidateCalculations(queryCache: QueryCache): void {
-  for (const key of [
-    QUERY_KEYS.earnings.root(),
-    QUERY_KEYS.onCallPeriodReport.root(),
-    QUERY_KEYS.incidents.root()
-  ]) {
-    void queryCache.invalidateQueries({ key })
-  }
-}
 
 export interface UpdateCompensationRateVars {
   id: number
@@ -88,7 +67,9 @@ export type CreateCompensationRateVars = OperationInput<'compensationRates:creat
 
 /**
  * A create answers one row, so the cached page is marked stale rather than patched: the new slot's
- * place among the 72 is the list operation's ordering, not this mutation's guess.
+ * place among the 72 is the list operation's ordering, not this mutation's guess. That is also what
+ * the period's create does — a creating write holds no optimistic value, so there is no earlier
+ * value for `reconcileWrite` to restore and no generation to settle.
  *
  * A refusal that names a field (`VALIDATION_FAILED`) belongs to the add form that sent it and is
  * rethrown there. The duplicate the table's unique index answers names no field, so the toast here
@@ -109,6 +90,14 @@ export const useCreateCompensationRate = defineMutation(() => {
       reportSuccess(toast, 'Allowance slot added')
       invalidateCalculations(queryCache)
     },
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to add allowance slot')
+    onError: (error: unknown) => {
+      // The duplicate names the slot the add form is filling in, and the form prints that in its own
+      // words; toasting the operation's spelling of it as well would say one thing twice.
+      if (isApiError(error) && error.code === 'DUPLICATE_COMPENSATION_RATE') {
+        return
+      }
+
+      reportFailure(toast, error, 'Failed to add allowance slot')
+    }
   })
 })
