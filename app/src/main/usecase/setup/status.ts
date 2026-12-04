@@ -20,7 +20,15 @@ export interface SeedState {
  * without a second flag to keep in step.
  */
 export function setupStatus(setup: SetupReader, state: SeedState) {
-  return (): SetupStatus => toStatus(setup.read().completedAt, state.holdsOnlySeed())
+  return (): SetupStatus => currentStatus(setup, state)
+}
+
+/**
+ * The status the store answers right now. The three use cases end with it, so what "set up" means is
+ * written once: a recorded minute, or a store the seed alone does not explain.
+ */
+export function currentStatus(setup: SetupReader, state: SeedState): SetupStatus {
+  return toStatus(setup.read().completedAt, state.holdsOnlySeed())
 }
 
 /**

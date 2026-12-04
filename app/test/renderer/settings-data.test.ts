@@ -6,7 +6,14 @@ import type { LegacyImportResult } from '../../src/contract/legacy-export'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { PROFILE } from './support/data'
-import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
+import {
+  SET_UP,
+  failure,
+  installMockBridge,
+  recording,
+  success,
+  type BridgeHandler
+} from './support/mock-bridge'
 
 /**
  * The data screen (#504): the import, which stays reachable after the wizard, and the reset that undoes
@@ -137,9 +144,20 @@ describe('the data screen', () => {
   })
 
   it('resets the app behind a confirmation and hands the window back to the wizard', async () => {
-    const reset = recording(DUE)
+    // The store's answer changes with the reset, because that is what the shell re-reads: the screen
+    // must not be the thing that decides the wizard is due again.
+    let due = false
 
-    const wrapper = await mountDataScreen({ 'setup:reset': reset })
+    const reset = vi.fn<BridgeHandler>(() => {
+      due = true
+
+      return DUE
+    })
+
+    const wrapper = await mountDataScreen({
+      'setup:status': () => (due ? DUE : SET_UP),
+      'setup:reset': reset
+    })
 
     await wrapper.get('[data-test="ask-reset"]').trigger('click')
     await flushPromises()
@@ -152,7 +170,9 @@ describe('the data screen', () => {
     await flushPromises()
 
     expect(reset).toHaveBeenCalledOnce()
-    expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
+    )
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('The app was reset'))
   })

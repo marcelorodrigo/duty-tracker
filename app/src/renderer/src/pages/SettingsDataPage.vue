@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import LegacyImportPanel from '~/components/LegacyImportPanel.vue'
-import { useResetSetup } from '~/queries/setup'
+import { useSetup } from '~/composables/useSetup'
 
 /**
  * `/settings/data` (#504): the import, permanently, and the one way back to a first run.
@@ -9,18 +9,15 @@ import { useResetSetup } from '~/queries/setup'
  * The import is the same panel the wizard shows, because it is the same operation and the same
  * all-or-nothing rule: it writes into a store that holds nothing but the migrations' seed, and a store
  * with history is refused with `IMPORT_STORE_NOT_EMPTY` rather than merged. That is why the reset sits
- * under it: exporting, resetting and importing is how a history from the Docker version replaces one
- * that is already here.
+ * under it: a used app that wants the Docker version's history is reset first, and then imports.
  *
  * The reset empties the store to its seed — periods, holidays, incidents, profile edits and the record
  * of the first run — in one write, so it asks for a confirmation that names all of it. It is also the
  * path a suite walks to prove the wizard without deleting the app's database file.
  */
-const { mutateAsync: resetSetup, asyncStatus: resetStatus } = useResetSetup()
+const { reset, resetting } = useSetup()
 
 const confirming = ref(false)
-
-const resetting = computed(() => resetStatus.value === 'loading')
 
 /** The modal's own open state, so a dismissal (backdrop, Escape) is the same close as the button. */
 const isConfirming = computed({
@@ -42,7 +39,7 @@ function cancelReset(): void {
 
 async function confirmReset(): Promise<void> {
   try {
-    await resetSetup()
+    await reset()
 
     confirming.value = false
   } catch {
@@ -76,8 +73,8 @@ async function confirmReset(): Promise<void> {
         </h2>
         <p class="text-muted mt-0.5 text-xs">
           Resets the app to the state of a fresh install: the shipped profile and rate table, no on-call
-          periods, holidays or incidents, and the first-run setup offered again. There is no undo, so
-          export anything you want to keep first.
+          periods, holidays or incidents, and the first-run setup offered again. There is no undo, and
+          this build cannot export your data yet, so reset only what you are willing to lose.
         </p>
       </div>
 

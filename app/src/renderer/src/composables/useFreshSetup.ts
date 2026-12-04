@@ -7,6 +7,7 @@ import {
 } from '../../../contract/profile'
 import { fieldErrors as detailsOf } from '~/api'
 import { exactDecimalText, isDecimalText } from '~/utils/decimal'
+import { toggleWorkingDay } from '~/utils/working-days'
 
 /**
  * The wizard's fresh-setup step (#504): an hourly rate and the working days, which is all a first run
@@ -49,9 +50,7 @@ export function useFreshSetup(options: UseFreshSetupOptions): UseFreshSetupResul
   const saving = ref(false)
 
   function toggleDay(day: DayOfWeek): void {
-    workingDays.value = workingDays.value.includes(day)
-      ? workingDays.value.filter((selected) => selected !== day)
-      : [...workingDays.value, day]
+    workingDays.value = toggleWorkingDay(workingDays.value, day)
   }
 
   function build(): EngineerProfileInput | null {

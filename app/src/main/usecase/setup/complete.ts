@@ -1,7 +1,7 @@
 import type { SetupStatus } from '../../../contract/setup'
 import type { Clock } from '../../domain/clock'
 import { formatLocalDateTime } from '../../domain/local-date-time'
-import { toStatus, type SetupReader, type SeedState } from './status'
+import { currentStatus, type SetupReader, type SeedState } from './status'
 
 export interface SetupCompleter extends SetupReader {
   /** Records the minute the wizard was dealt with, replacing an earlier record. */
@@ -17,6 +17,6 @@ export function completeSetup(setup: SetupCompleter, clock: Clock, state: SeedSt
   return (): SetupStatus => {
     setup.complete(formatLocalDateTime(clock.now()))
 
-    return toStatus(setup.read().completedAt, state.holdsOnlySeed())
+    return currentStatus(setup, state)
   }
 }

@@ -23,7 +23,6 @@ export interface UseLegacyImportResult {
   failure: Ref<string | null>
   chooseFile: (file: File | undefined) => Promise<void>
   submit: () => Promise<LegacyImportResult | null>
-  reset: () => void
 }
 
 export function useLegacyImport(): UseLegacyImportResult {
@@ -69,12 +68,5 @@ export function useLegacyImport(): UseLegacyImportResult {
     }
   }
 
-  function reset(): void {
-    document.value = ''
-    fileName.value = ''
-    imported.value = null
-    failure.value = null
-  }
-
-  return { fileName, busy, imported, failure, chooseFile, submit, reset }
+  return { fileName, busy, imported, failure, chooseFile, submit }
 }

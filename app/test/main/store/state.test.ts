@@ -162,4 +162,15 @@ describe('the whole-state repository', () => {
     expect(state.incidents).toEqual([])
     expect(store.state.holdsOnlySeed()).toBe(true)
   })
+
+  it('empties a table a later migration added, without being told about it', () => {
+    // `app_setting` is the first of them (#504). A reset reaches every table, so a migration that adds
+    // one does not also have to be remembered here.
+    store.database.exec('CREATE TABLE later_migration (id INTEGER PRIMARY KEY, value TEXT NOT NULL)')
+    store.database.run('INSERT INTO later_migration (value) VALUES (?)', 'written by the user')
+
+    store.state.resetToSeed()
+
+    expect(store.database.all('SELECT * FROM later_migration')).toEqual([])
+  })
 })

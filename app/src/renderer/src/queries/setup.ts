@@ -4,13 +4,14 @@ import type { SetupStatus } from '../../../contract/setup'
 import { api, call, reportFailure, reportSuccess } from '~/api'
 import { invalidateStoreReads } from '~/queries/invalidate'
 import { QUERY_KEYS } from '~/queries/keys'
+import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
 /**
- * The first-run wizard's three operations (#504): the read the shell decides on, the write that
- * records the wizard ran, and the reset that takes the record and the store back to the seed.
+ * The first-run wizard's three operations (#504): the read the shell decides on, the write that records
+ * the wizard ran, and the reset that takes the record and the store back to the seed.
  *
- * The read is a query so the reset can flip it: a screen that writes the status into the cache is how
- * the wizard disappears and reappears without a reload.
+ * The read is a query because both writes reconcile it: the record is what closes the wizard, and the
+ * reset is what opens it again, without a reload in between.
  */
 export const setupStatusQuery = defineQueryOptions({
   key: QUERY_KEYS.setup.root(),
@@ -18,8 +19,9 @@ export const setupStatusQuery = defineQueryOptions({
 })
 
 /**
- * Finishing or skipping the wizard. The write answers the status, so the cache holds the operation's
- * answer rather than a guess, and the shell that reads it switches to the app in the same tick.
+ * Finishing or skipping the wizard. The answer is the store's new status, and both writes go through
+ * `reconcileWrite` like every other write: an answer that settles after a newer one has been sent does
+ * not get to put its own status in the cache.
  *
  * No success toast: the wizard going away is the confirmation. A failure is toasted, because there is
  * nowhere on the screen it belongs.
@@ -31,10 +33,15 @@ export const useCompleteSetup = defineMutation(() => {
 
   return useMutation({
     mutation: () => call(() => api().setup.complete()),
-    onSuccess: (status: SetupStatus) => {
-      queryCache.setQueryData(key, status)
+    onMutate: () => ({
+      previous: queryCache.getQueryData<SetupStatus>(key) ?? null,
+      generation: nextGeneration(key)
+    }),
+    onSuccess: (status: SetupStatus, _input: void, context) => {
+      reconcileWrite(queryCache, key, context.generation, { confirmed: status })
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, _input: void, context) => {
+      reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
       reportFailure(toast, error, 'Setup could not be finished')
     }
   })
@@ -42,7 +49,7 @@ export const useCompleteSetup = defineMutation(() => {
 
 /**
  * Back to the first run: the store is emptied to its seed and the record is cleared in one write, so
- * every cached read is stale and the wizard is due again as soon as the status lands.
+ * every cached read is stale and the wizard is due again as soon as the status agrees.
  */
 export const useResetSetup = defineMutation(() => {
   const toast = useToast()
@@ -51,12 +58,17 @@ export const useResetSetup = defineMutation(() => {
 
   return useMutation({
     mutation: () => call(() => api().setup.reset()),
-    onSuccess: (status: SetupStatus) => {
-      queryCache.setQueryData(key, status)
+    onMutate: () => ({
+      previous: queryCache.getQueryData<SetupStatus>(key) ?? null,
+      generation: nextGeneration(key)
+    }),
+    onSuccess: (status: SetupStatus, _input: void, context) => {
+      reconcileWrite(queryCache, key, context.generation, { confirmed: status })
       invalidateStoreReads(queryCache)
       reportSuccess(toast, 'The app was reset')
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, _input: void, context) => {
+      reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
       reportFailure(toast, error, 'The app could not be reset')
     }
   })

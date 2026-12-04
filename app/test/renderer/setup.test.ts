@@ -6,7 +6,14 @@ import type { LegacyImportResult } from '../../src/contract/legacy-export'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PROFILE } from './support/data'
-import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
+import {
+  SET_UP,
+  failure,
+  installMockBridge,
+  recording,
+  success,
+  type BridgeHandler
+} from './support/mock-bridge'
 
 /**
  * The first run (#504), mounted through `App` because the whole of it is the shell's decision: the
@@ -49,6 +56,24 @@ const APP_READS = {
 }
 
 type Wrapper = Awaited<ReturnType<typeof mount>>
+
+/**
+ * A store whose answer changes with the writes the wizard makes, the way the real one does: the record
+ * is what the shell re-reads when a write settles, so a stub that keeps answering "due" would pass a
+ * screen that closed the wizard on its own say-so.
+ */
+function storeAnswers() {
+  const state = { completed: false }
+
+  return {
+    status: () => (state.completed ? RECORDED : DUE),
+    complete: () => {
+      state.completed = true
+
+      return RECORDED
+    }
+  }
+}
 
 async function mountApp(): Promise<Wrapper> {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -115,9 +140,10 @@ describe('the first run', () => {
   })
 
   it('records the setup with the shipped defaults when it is skipped', async () => {
-    const complete = recording(RECORDED)
+    const store = storeAnswers()
+    const complete = vi.fn<BridgeHandler>(store.complete)
 
-    installMockBridge({ 'setup:status': () => DUE, 'setup:complete': complete, ...APP_READS })
+    installMockBridge({ 'setup:status': store.status, 'setup:complete': complete, ...APP_READS })
 
     const wrapper = await mountApp()
 
@@ -132,11 +158,12 @@ describe('the first run', () => {
   })
 
   it('sends the rate and the working days, then records the setup', async () => {
+    const store = storeAnswers()
     const update = recording(success(PROFILE))
-    const complete = recording(RECORDED)
+    const complete = vi.fn<BridgeHandler>(store.complete)
 
     installMockBridge({
-      'setup:status': () => DUE,
+      'setup:status': store.status,
       'setup:complete': complete,
       'profile:get': () => success(PROFILE),
       'profile:update': update,
@@ -167,8 +194,10 @@ describe('the first run', () => {
   })
 
   it('stays on the wizard when the setup could not be recorded', async () => {
+    const store = storeAnswers()
+
     installMockBridge({
-      'setup:status': () => DUE,
+      'setup:status': store.status,
       'setup:complete': () => failure('INTERNAL', 'the store could not be written'),
       ...APP_READS
     })
@@ -185,13 +214,14 @@ describe('the first run', () => {
   })
 
   it('asks for the rate before it writes anything', async () => {
+    const store = storeAnswers()
     const update = recording(success(PROFILE))
 
     installMockBridge({
-      'setup:status': () => DUE,
+      'setup:status': store.status,
       'profile:get': () => success(PROFILE),
       'profile:update': update,
-      'setup:complete': recording(RECORDED),
+      'setup:complete': vi.fn<BridgeHandler>(store.complete),
       ...APP_READS
     })
 
@@ -206,11 +236,12 @@ describe('the first run', () => {
   })
 
   it('shows what an import brought, and stays up until the summary has been read', async () => {
+    const store = storeAnswers()
     const importer = recording(success(IMPORTED))
-    const complete = recording(RECORDED)
+    const complete = vi.fn<BridgeHandler>(store.complete)
 
     installMockBridge({
-      'setup:status': () => DUE,
+      'setup:status': store.status,
       'setup:complete': complete,
       'migration:import': importer,
       ...APP_READS
@@ -243,10 +274,11 @@ describe('the first run', () => {
   })
 
   it('leaves the wizard on its two paths when the import is refused, and says why', async () => {
-    const complete = recording(RECORDED)
+    const store = storeAnswers()
+    const complete = vi.fn<BridgeHandler>(store.complete)
 
     installMockBridge({
-      'setup:status': () => DUE,
+      'setup:status': store.status,
       'setup:complete': complete,
       'migration:import': () =>
         failure('IMPORT_INVALID_DOCUMENT', 'holiday 2 names a period that is not in the file', [

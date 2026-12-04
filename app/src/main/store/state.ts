@@ -110,12 +110,28 @@ export function createStateRepository(database: Database): StateRepository {
       const seed = seededState()
 
       database.transaction(() => {
-        // A store the migrations just created has no recorded settings either, so the first-run state
-        // is only reached by clearing both.
-        database.exec('DELETE FROM app_setting')
+        emptyEveryTable(database)
         writeState(database, seed)
       })
     }
+  }
+}
+
+/**
+ * Every table the schema holds, and not just the five this file knows: a reset reaches the recorded
+ * settings too, and a table a later migration adds must not survive one because nobody remembered to
+ * list it here. Read from `sqlite_master`, so the list is the database's. The order is the schema's own
+ * — a parent's delete cascades to its children (`ON DELETE CASCADE`).
+ */
+function emptyEveryTable(database: Database): void {
+  const tables = database
+    .all<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
+    )
+    .map((row) => row.name)
+
+  for (const table of tables) {
+    database.exec(`DELETE FROM ${table}`)
   }
 }
 

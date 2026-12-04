@@ -1,5 +1,5 @@
 import type { SetupStatus } from '../../../contract/setup'
-import { toStatus, type SetupReader, type SeedState } from './status'
+import { currentStatus, type SetupReader, type SeedState } from './status'
 
 export interface SeedRestore extends SeedState {
   /** Empties the five tables and the recorded settings and writes the migrations' seed back. */
@@ -18,6 +18,6 @@ export function resetSetup(setup: SetupReader, state: SeedRestore) {
   return (): SetupStatus => {
     state.resetToSeed()
 
-    return toStatus(setup.read().completedAt, state.holdsOnlySeed())
+    return currentStatus(setup, state)
   }
 }

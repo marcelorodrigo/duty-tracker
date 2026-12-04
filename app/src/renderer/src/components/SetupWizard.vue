@@ -15,8 +15,8 @@ import { useSetup } from '~/composables/useSetup'
  * come back:
  *
  * - **fresh setup** writes the profile and then records the setup. Skipping is the same record without
- *   the write, because the migrations' seed is already a working default — the three base rates, the 75
- *   allowance rows and Mon–Fri 09:00–17:00.
+ *   the write, because the migrations' seed is already a working default — the default profile, the three
+ *   base rates and the 72 allowance rows.
  * - **import** writes the five tables in one transaction and *then* records the setup. The store counts
  *   as set up from that moment, so `SetupGate` keeps the wizard up until `finished` is emitted: the
  *   summary of what arrived is only read after the write it describes.
@@ -141,9 +141,12 @@ async function recordImport(result: LegacyImportResult): Promise<void> {
         <h1 class="text-highlighted text-2xl font-semibold">
           Import from the Docker version
         </h1>
-        <p class="text-muted mt-2 mb-4 text-sm">
+        <p class="text-muted mt-2 text-sm">
           Export your data from the Docker app first. The file is validated whole: a truncated or edited
           document is refused and nothing is written.
+        </p>
+        <p class="text-muted mt-1 mb-4 text-xs">
+          A refused file leaves the app as it was. Go back to set it up from scratch instead.
         </p>
 
         <LegacyImportPanel @imported="recordImport" />

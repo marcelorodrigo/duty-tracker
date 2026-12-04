@@ -8,7 +8,7 @@ import { createEngineerProfileRepository, type EngineerProfileRepository } from 
 import { createHolidayRepository, type HolidayRepository } from './holiday'
 import { createIncidentRepository, type IncidentRepository } from './incident'
 import { createOnCallPeriodRepository, type OnCallPeriodRepository } from './on-call-period'
-import { createSetupRepository, type SetupRepository } from '../setup'
+import { createSetupRepository, type SetupRepository } from './setup'
 
 export interface Repositories {
   readonly profile: EngineerProfileRepository
@@ -40,4 +40,4 @@ export type { HolidayRepository } from './holiday'
 export type { IncidentRepository } from './incident'
 export type { OnCallPeriodRepository } from './on-call-period'
 export type { StateRepository, StoreState } from '../state'
-export type { SetupRecord, SetupRepository } from '../setup'
+export type { SetupRecord, SetupRepository } from './setup'

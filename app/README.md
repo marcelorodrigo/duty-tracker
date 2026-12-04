@@ -676,9 +676,10 @@ the first-run flow (#504) does.
   `app_setting` (`key`, `value`), because the first-run wizard has to record that it ran (#504) and that
   record belongs beside the data it describes — a settings file would survive a store that did not.
   `store.setup` reads and rewrites `setup_completed_at`; the five ported tables and the legacy export
-  never see it. `store.state.resetToSeed()` is the one call that empties both: it writes the seed's five
-  tables back and drops the recorded settings in one transaction, which is exactly what a fresh install
-  holds — which is why the wizard is due again after a reset.
+  never see it. `store.state.resetToSeed()` is the one call that puts both back: in one transaction it
+  empties *every* table the schema holds — read from `sqlite_master`, so a table a later migration adds is
+  cleared without being listed — and writes the seed's five back. That is exactly what a fresh install
+  holds, which is why the wizard is due again after a reset.
 - **Rows stay strings.** `records.ts` describes what a table hands back; turning `'0.06700'` into
   money or `'2026-04-27T09:00'` into a wall-clock value is the domain's job (`domain/money.ts`,
   `domain/local-date-time.ts`), so a repository never makes that decision on its own.

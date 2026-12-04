@@ -2,23 +2,22 @@ import type { QueryCache } from '@pinia/colada'
 import { QUERY_KEYS } from '~/queries/keys'
 
 /**
- * Every cached read the store answers, which is what a write that replaces the whole store leaves
- * stale: the legacy import writes all five tables (#498) and the first-run reset empties them (#504).
- * A narrower rule would leave a screen showing rows that are no longer there.
+ * The cached reads a write that replaces the whole store leaves stale: the legacy import writes all five
+ * tables (#498) and the first-run reset empties them (#504). A narrower rule would leave a screen showing
+ * rows that are no longer there.
  *
- * A new resource belongs in this list for the same reason it belongs in `keys.ts`.
+ * The list is the key tree's, minus the two entries that are not store data: the clock is the business
+ * time, and the setup status is the answer the caller has just written. A resource added to `keys.ts` is
+ * therefore covered here the day it lands.
  */
+const NOT_STORE_DATA: readonly unknown[] = [QUERY_KEYS.clock, QUERY_KEYS.setup]
+
 export function invalidateStoreReads(queryCache: QueryCache): void {
-  for (const key of [
-    QUERY_KEYS.profile.root(),
-    QUERY_KEYS.compensationRates.root(),
-    QUERY_KEYS.onCallPeriods.root(),
-    QUERY_KEYS.holidays.root(),
-    QUERY_KEYS.incidents.root(),
-    QUERY_KEYS.earnings.root(),
-    QUERY_KEYS.onCallPeriodReport.root(),
-    QUERY_KEYS.calendarFeed.root()
-  ]) {
-    void queryCache.invalidateQueries({ key })
+  for (const resource of Object.values(QUERY_KEYS)) {
+    if (NOT_STORE_DATA.includes(resource)) {
+      continue
+    }
+
+    void queryCache.invalidateQueries({ key: resource.root() })
   }
 }

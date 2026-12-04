@@ -5,8 +5,9 @@ import { DAY_LABELS } from '~/composables/useProfileForm'
 
 /**
  * The fresh-setup step's two questions (#504): an hourly rate and the working days. The operation keeps
- * everything the request omits, so the window, the standby percentages and the feed URL stay as the
- * seed wrote them — and the allowance table, all 75 rows of it, is never rewritten by this screen.
+ * everything the request omits, so the window, the standby percentages and the feed URL stay as the seed
+ * wrote them. Nor does this screen touch the rate table: the three base rates and the 72 allowance rows
+ * are the seed's.
  *
  * The wizard mounts this once the profile read has answered, the way `/settings/profile` mounts its
  * form: the days start as the stored ones rather than as a guess that fills itself in later.

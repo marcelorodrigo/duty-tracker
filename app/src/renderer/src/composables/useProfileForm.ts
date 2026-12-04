@@ -8,6 +8,7 @@ import {
 } from '../../../contract/profile'
 import { fieldErrors as detailsOf } from '~/api'
 import { exactDecimalText, isDecimalText } from '~/utils/decimal'
+import { toggleWorkingDay } from '~/utils/working-days'
 
 /**
  * The profile form's state and rules (#503). The screen is the only writer of the one profile, so it
@@ -94,9 +95,7 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   const confirmedWorkEndTime = ref(options.profile.workEndTime)
 
   function toggleDay(day: DayOfWeek): void {
-    workingDays.value = workingDays.value.includes(day)
-      ? workingDays.value.filter((selected) => selected !== day)
-      : [...workingDays.value, day]
+    workingDays.value = toggleWorkingDay(workingDays.value, day)
   }
 
   /** The request the form's values make, or `null` when a value cannot leave the window. */

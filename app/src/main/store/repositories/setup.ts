@@ -1,4 +1,4 @@
-import type { Database } from './database'
+import type { Database } from '../database'
 
 /**
  * What the store recorded about the first run (#504), kept in `app_setting` rather than in the five
