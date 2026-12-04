@@ -60,8 +60,8 @@ export function createHandlers(
     'clock:now': () => ({ now: formatLocalDateTime(clock.now()) }),
     // The one way the window can put text on the OS clipboard (#502): the renderer holds no
     // clipboard, so the MyHR sheet travels here and the platform's writer puts it down.
-    'clipboard:write': ({ text }) => {
-      clipboard(text)
+    'clipboard:write': async ({ text }) => {
+      await clipboard(text)
     },
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),

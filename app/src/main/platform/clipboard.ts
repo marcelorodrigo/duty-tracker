@@ -6,6 +6,4 @@ import type { ClipboardWriter } from '../gateway/clipboard'
  * cannot write it — every renderer permission is denied and `electron` is a main-process import — so
  * this is the one place the app puts something on the clipboard.
  */
-export const writeClipboard: ClipboardWriter = (text: string) => {
-  clipboard.writeText(text)
-}
+export const writeClipboard: ClipboardWriter = (text: string) => clipboard.writeText(text)

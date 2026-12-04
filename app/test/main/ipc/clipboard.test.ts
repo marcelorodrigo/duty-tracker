@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { registerOperations } from '../../../src/main/ipc'
 import { createHandlers } from '../../../src/main/ipc/handlers'
@@ -62,5 +62,30 @@ describe('the clipboard operation', () => {
     expect(result.ok).toBe(false)
     expect(!result.ok && result.error.code).toBe('VALIDATION_FAILED')
     expect(clipboard.written).toEqual([])
+  })
+
+  it('answers INTERNAL when the write fails, and logs the real error in this process', async () => {
+    // Electron's writer answers a promise, so a failed write is a rejection rather than a throw. The
+    // boundary owns turning it into an envelope: an unhandled promise would reach the window as
+    // nothing at all, and the screen would say it copied.
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const failing = new FakeRegistrar()
+
+    registerOperations(
+      failing,
+      createHandlers(store, fixedClock('2026-01-05T14:00:00Z'), unavailableCalendarFeed, () =>
+        Promise.reject(new Error('the clipboard is unavailable'))
+      )
+    )
+
+    const result = await failing.invoke('clipboard:write', { text: 'anything' })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INTERNAL', message: 'The operation failed unexpectedly.' }
+    })
+    expect(logged).toHaveBeenCalled()
+
+    logged.mockRestore()
   })
 })

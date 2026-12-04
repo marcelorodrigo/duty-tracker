@@ -11,11 +11,11 @@ export function recordingClipboard(): { readonly written: string[], readonly wri
 
   return {
     written,
-    writer: (text: string) => {
+    writer: async (text: string) => {
       written.push(text)
     }
   }
 }
 
 /** For the suites that answer every channel but do not copy anything. */
-export const noopClipboard: ClipboardWriter = () => undefined
+export const noopClipboard: ClipboardWriter = () => Promise.resolve()

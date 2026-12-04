@@ -624,7 +624,9 @@ The profile's rules are above; its days
   request and check) and cannot import Electron, so the clipboard is a main-process capability like
   the clock. `main/gateway/clipboard.ts` declares the writer, `platform/clipboard.ts` is the only
   implementation, and `createHandlers` takes it as a parameter for the reason it takes the clock — so
-  a suite proves the channel without a window.
+  a suite proves the channel without a window. The port is asynchronous because Electron's is
+  (`clipboard.writeText` answers a promise): a write that does not land answers `INTERNAL` and the
+  window toasts it, where a dropped promise would have the screen report a copy that never happened.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
