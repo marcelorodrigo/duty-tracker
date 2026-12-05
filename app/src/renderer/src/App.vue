@@ -3,6 +3,7 @@ import { en_gb } from '@nuxt/ui/locale'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppLogo from '~/components/AppLogo.vue'
 import SetupGate from '~/components/SetupGate.vue'
+import UpdateBanner from '~/components/UpdateBanner.vue'
 import { useAppCommands } from '~/composables/useAppCommands'
 
 // The tray and the application menu reach the window as commands (#506); this is where the shell
@@ -35,6 +36,9 @@ useAppCommands(useRouter())
       </UHeader>
 
       <UMain>
+        <!-- A staged update waits here without blocking the screen: restarting is the user's call
+             (#507). -->
+        <UpdateBanner />
         <RouterView />
       </UMain>
     </SetupGate>

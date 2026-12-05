@@ -37,6 +37,8 @@ pnpm test            # both vitest projects (watch; add --run for one shot)
 pnpm test:main       # node environment
 pnpm test:renderer   # happy-dom
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
+pnpm updater:keygen  # writes a signing key pair; the public half lands in src/main/updater
+pnpm updater:sign    # signs a release archive into latest.json (needs the private key)
 ```
 
 `pnpm verify` is the same sequence `app-ci.yml` runs, in the same order, so a green local run and a
@@ -271,7 +273,14 @@ src/
 │   │   ├── legacy-export.ts    # the document's rules: version, ids, references, the review list
 │   │   └── errors.ts       # one class per Java exception, each with its ErrorCode
 │   ├── gateway/            # the adapters that leave the process
-│   │   └── calendar-feed.ts # the ICS fetch: status codes, no redirect, 1 MB cap, 5 s connect / 10 s read
+│   │   ├── calendar-feed.ts # the ICS fetch: status codes, no redirect, 1 MB cap, 5 s connect / 10 s read
+│   │   └── update.ts       # the release manifest and archive fetch, HTTPS only, size-capped
+│   ├── updater/            # the self-update rules (#507), with no Electron
+│   │   ├── manifest.ts     # latest.json schema, the signed payload, the SHA-256 and size checks
+│   │   ├── check.ts        # the check order: signature, version, size, checksum, then stage
+│   │   ├── install.ts      # ditto unpack, bundle discovery, the detached replacement script
+│   │   ├── public-key.ts   # the ed25519 trust anchor compiled into the binary
+│   │   └── service.ts      # the UpdateService the menu, tray and IPC share
 │   ├── platform/           # the only place Electron is imported
 │   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC + tray + menu wiring
 │   │   ├── ipc.ts          # ipcMain.handle behind the registrar interface
@@ -280,7 +289,7 @@ src/
 │   │   ├── tray-menu.ts    # pure: the tray's rows, their enablement and the status line
 │   │   ├── application-menu.ts             # installs the menu and the About panel (#506)
 │   │   ├── application-menu-template.ts    # pure: the macOS menu structure
-│   │   ├── updates.ts      # the UpdateChecker seam #507 fills; this build says so
+│   │   ├── updates.ts      # the signed check, staging, dialogs and the swap/relaunch (#507)
 │   │   ├── security.ts     # window-open, will-navigate and webview guards
 │   │   ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
 │   │   ├── protocol-rules.ts   # pure: path containment, CSP string
@@ -324,6 +333,8 @@ src/
         └── assets/             # css and the two logos
 resources/tray/                # the menu-bar template icon and its @2x (#506)
 scripts/make-tray-icons.mjs    # `pnpm icons:tray`: draws those two PNGs from code
+scripts/updater-keygen.mjs     # `pnpm updater:keygen`: the ed25519 pair, private half outside the tree
+scripts/sign-manifest.mjs      # `pnpm updater:sign`: size, SHA-256 and signature into latest.json
 ```
 
 ## The domain core
@@ -774,9 +785,44 @@ The tray (#506) is why this is a desktop app and not a browser tab. It lives ent
 - **Closing is not quitting.** While a tray exists, `window-all-closed` leaves the app running and
   the tray brings the window back — creating it again if it was closed. A platform whose status bar
   refused the icon still starts, and then closing the last window quits as it always did.
-- **Updates.** Check for Updates calls the `UpdateChecker` seam in `platform/updates.ts`. This build
-  answers with the running version and says the updater is not here yet; #507 replaces that one
-  object with the signed manifest check, and the menu and tray keep their rows.
+- **Updates.** Check for Updates calls the same `UpdateService` the launch timer does, and the tray
+  keeps its row. The updater itself is the section below.
+
+## The self-updater
+
+The app updates itself without an Apple Developer ID (#507, #473). It checks
+`releases/latest/download/latest.json` on GitHub, verifies what it downloaded, and replaces its own
+`.app` as one unit.
+
+- **The manifest is signed, not trusted.** `latest.json` carries `version`, `url`, `size`, `sha256`
+  and an ed25519 `signature` over `JSON.stringify([version, url, size, sha256])`. The public key is
+  compiled in (`updater/public-key.ts`); the private key is not in the repository and reaches the
+  release script through `DUTY_TRACKER_SIGNING_KEY` (or `--key`). `scripts/sign-manifest.mjs` writes
+  the file, and `test/main/updater/release-script.test.ts` runs the script and verifies its output
+  with the app's own verifier, so the two payload definitions cannot drift.
+- **Nothing unverified touches the disk as an app.** `updater/check.ts` fixes the order: parse the
+  manifest, verify its signature, refuse an older version, then download. The archive's size and
+  SHA-256 are checked before `ditto` sees it. A failure returns an outcome and only `ready` names a
+  staged bundle; the platform reports a discard and the staged directory is never installed.
+- **`ditto -x -k`, not `unzip`.** Plain `unzip` loses the symlinks and extended attributes a bundle
+  carries, which breaks the ad-hoc code signature. `updater/install.ts` writes the archive, unpacks
+  it into a temporary directory with `ditto`, and requires exactly one `.app`.
+- **The swap happens after the app quits.** A running process cannot reliably replace the bundle it
+  is executing from, so `restart` writes a small detached shell script that waits for the pid to
+  disappear, moves the old bundle to `.updating`, moves the staged one into place, restores the old
+  one if that fails, and relaunches with `open`.
+- **A read-only install disables the updater with an explanation.** `updateEligibility` refuses a
+  development build, a platform the updater does not handle yet, and a bundle in a folder the
+  account cannot write to — and the last one names the folder and says to move the app to
+  `~/Applications`, rather than failing silently.
+- **Checks run on launch and every 24 hours.** A background check stays silent unless it stages an
+  update; then main sends `update-ready` and the window shows a non-blocking banner with
+  "Restart to update" and "Not now". The restart dialog's default and cancel button is *Later*, so a
+  stray Return or Escape never quits an app with a half-filled form. Checking from the menu while an
+  update is staged offers the restart without downloading again.
+- **The key pair.** `pnpm updater:keygen` writes `.secrets/updater-signing-key.pem` (git-ignored) and
+  `src/main/updater/public-key.ts`. Store the private half as the `DUTY_TRACKER_SIGNING_KEY` secret;
+  losing it means the next release needs a new trust anchor.
 
 ## The renderer
 

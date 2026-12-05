@@ -1,0 +1,104 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  findApplicationBundle,
+  replacementScript,
+  shellQuote,
+  stageUpdateArchive,
+  unpackArchive
+} from '../../../src/main/updater/install'
+
+const directories: string[] = []
+
+function temporaryDirectory(): string {
+  const directory = mkdtempSync(join(tmpdir(), 'duty-tracker-install-test-'))
+
+  directories.push(directory)
+
+  return directory
+}
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+describe('unpacking an update', () => {
+  it('uses ditto rather than unzip, because unzip breaks the bundle signature', () => {
+    const run = vi.fn()
+
+    unpackArchive('/tmp/update.zip', '/tmp/out', run)
+
+    expect(run).toHaveBeenCalledWith('ditto', ['-x', '-k', '/tmp/update.zip', '/tmp/out'])
+  })
+
+  it('writes the archive, unpacks it with ditto and answers the one bundle it contains', () => {
+    const directory = temporaryDirectory()
+    const run = vi.fn((_command: string, args: readonly string[]) => {
+      // What `ditto` would have produced.
+      mkdirSync(join(args[3] as string, 'Duty Tracker.app'), { recursive: true })
+    })
+
+    const bundle = stageUpdateArchive(new Uint8Array([1, 2, 3]), directory, run)
+
+    expect(bundle).toBe(join(directory, 'unpacked', 'Duty Tracker.app'))
+    expect(readFileSync(join(directory, 'update.zip'))).toEqual(Buffer.from([1, 2, 3]))
+    expect(run).toHaveBeenCalledWith('ditto', [
+      '-x',
+      '-k',
+      join(directory, 'update.zip'),
+      join(directory, 'unpacked')
+    ])
+  })
+
+  it('refuses an archive with no bundle, or with two, instead of guessing which to install', () => {
+    const empty = temporaryDirectory()
+
+    expect(() => findApplicationBundle(empty)).toThrow('found 0')
+
+    mkdirSync(join(empty, 'One.app'))
+    mkdirSync(join(empty, 'Two.app'))
+
+    expect(() => findApplicationBundle(empty)).toThrow('found 2')
+  })
+})
+
+describe('the replacement script', () => {
+  it('waits for the running app to quit, swaps the bundle as a unit, and relaunches it', () => {
+    const script = replacementScript({
+      pid: 4242,
+      stagedBundle: '/tmp/staged/Duty Tracker.app',
+      targetBundle: '/Users/someone/Applications/Duty Tracker.app'
+    })
+
+    expect(script).toContain('while kill -0 4242 2>/dev/null; do sleep 0.2; done')
+    expect(script).toContain(`mv '/Users/someone/Applications/Duty Tracker.app'`)
+    expect(script).toContain(`mv '/tmp/staged/Duty Tracker.app' '/Users/someone/Applications/Duty Tracker.app'`)
+    // The old bundle is restored if the new one cannot be moved into place.
+    expect(script).toContain(`mv '/Users/someone/Applications/Duty Tracker.app.updating'`)
+    expect(script).toContain(`open '/Users/someone/Applications/Duty Tracker.app'`)
+  })
+
+  it('quotes a path with an apostrophe so the shell does not end the string early', () => {
+    expect(shellQuote("/Users/o'brien/Applications/Duty Tracker.app")).toBe(
+      `'/Users/o'\\''brien/Applications/Duty Tracker.app'`
+    )
+  })
+})
+
+describe('a script written to disk', () => {
+  it('is executable, so /bin/sh runs the swap after the app has gone', () => {
+    const directory = temporaryDirectory()
+    const path = join(directory, 'update.sh')
+
+    writeFileSync(path, replacementScript({ pid: 1, stagedBundle: '/a', targetBundle: '/b' }), {
+      mode: 0o755
+    })
+
+    expect(readFileSync(path, 'utf8')).toContain('#!/bin/sh')
+    expect(statSync(path).mode & 0o777).toBe(0o755)
+  })
+})

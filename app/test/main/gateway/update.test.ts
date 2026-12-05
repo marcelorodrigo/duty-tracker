@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  MANIFEST_URL,
+  createGitHubUpdateSource,
+  type FetchImplementation
+} from '../../../src/main/gateway/update'
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' }
+  })
+}
+
+describe('the GitHub update source', () => {
+  it('reads the manifest from the releases URL the app ships with', async () => {
+    expect(MANIFEST_URL).toBe(
+      'https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/latest.json'
+    )
+  })
+
+  it('returns the manifest unparsed, so the updater’s schema is the one that judges it', async () => {
+    const fetchImplementation = vi.fn<FetchImplementation>(async () => jsonResponse({ any: 'thing' }))
+    const source = createGitHubUpdateSource(fetchImplementation)
+
+    await expect(source.fetchManifest(MANIFEST_URL)).resolves.toEqual({ any: 'thing' })
+  })
+
+  it('refuses a plain-HTTP manifest before any request leaves the machine', async () => {
+    const fetchImplementation = vi.fn<FetchImplementation>()
+    const source = createGitHubUpdateSource(fetchImplementation)
+
+    await expect(source.fetchManifest('http://example.com/latest.json')).rejects.toThrow('HTTPS')
+    expect(fetchImplementation).not.toHaveBeenCalled()
+  })
+
+  it('reports a non-success status as a failed check', async () => {
+    const source = createGitHubUpdateSource(async () => new Response('missing', { status: 404 }))
+
+    await expect(source.fetchManifest(MANIFEST_URL)).rejects.toThrow('404')
+  })
+
+  it('downloads the archive as bytes', async () => {
+    const source = createGitHubUpdateSource(async () => new Response(new Uint8Array([7, 8, 9])))
+
+    await expect(source.download('https://example.test/app.zip')).resolves.toEqual(
+      new Uint8Array([7, 8, 9])
+    )
+  })
+
+  it('refuses an archive whose declared length is past the cap', async () => {
+    const source = createGitHubUpdateSource(
+      async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-length': '3' } }),
+      { maxArchiveBytes: 2 }
+    )
+
+    await expect(source.download('https://example.test/app.zip')).rejects.toThrow('larger')
+  })
+
+  it('stops a chunked body that grows past the cap, which declares no length', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]))
+        controller.enqueue(new Uint8Array([3, 4]))
+        controller.close()
+      }
+    })
+    const source = createGitHubUpdateSource(async () => new Response(stream), {
+      maxArchiveBytes: 3
+    })
+
+    await expect(source.download('https://example.test/app.zip')).rejects.toThrow('larger')
+  })
+
+  it('refuses an archive URL that is not HTTPS', async () => {
+    const source = createGitHubUpdateSource(async () => new Response(new Uint8Array([1])))
+
+    await expect(source.download('http://example.test/app.zip')).rejects.toThrow('HTTPS')
+  })
+})

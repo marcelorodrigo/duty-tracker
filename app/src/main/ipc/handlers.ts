@@ -34,6 +34,7 @@ import { getProfile } from '../usecase/profile/get'
 import { updateProfile } from '../usecase/profile/update'
 import { completeSetup } from '../usecase/setup/complete'
 import { resetSetup } from '../usecase/setup/reset'
+import { noUpdateService, type UpdateService } from '../updater/service'
 import { setupStatus } from '../usecase/setup/status'
 
 /**
@@ -51,7 +52,8 @@ export function createHandlers(
   store: Store,
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
-  clipboard: ClipboardWriter
+  clipboard: ClipboardWriter,
+  updates: UpdateService = noUpdateService()
 ): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),
@@ -127,6 +129,12 @@ export function createHandlers(
     // The legacy export document: written from the whole state, and read back all-or-nothing. The
     // export reads the clock for `exportedAt`; the import writes in one transaction inside the store.
     'migration:export': exportLegacyExport(store.state, clock),
-    'migration:import': importLegacyExport(store.state)
+    'migration:import': importLegacyExport(store.state),
+    // The window's half of the updater (#507): main staged and verified the bundle, and the banner
+    // asks for the swap. The service writes the detached script and quits, so this returns before
+    // the process ends.
+    'update:restart': () => {
+      updates.restart()
+    }
   }
 }

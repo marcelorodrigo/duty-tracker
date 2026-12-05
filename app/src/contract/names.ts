@@ -37,7 +37,10 @@ export const operationNames = [
   'compensationRates:delete',
   'calendarFeed:preview',
   'migration:export',
-  'migration:import'
+  'migration:import',
+  // The self-updater's one operation (#507): the window asks main to swap the staged bundle and
+  // relaunch. Checking stays in main; the menu, the tray and the launch timer all call it there.
+  'update:restart'
 ] as const satisfies readonly OperationName[]
 
 /**

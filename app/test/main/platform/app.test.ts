@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow, installApplicationMenu, showErrorBox } =
+const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow, installApplicationMenu, showErrorBox, updateChecker } =
   vi.hoisted(() => {
     const listeners = new Map<string, ((...args: never[]) => void)[]>()
 
@@ -43,7 +43,13 @@ const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow
       showWindow: vi.fn(),
       toggleWindow: vi.fn(),
       installApplicationMenu: vi.fn(),
-      showErrorBox: vi.fn()
+      showErrorBox: vi.fn(),
+      updateChecker: {
+        check: vi.fn(),
+        restart: vi.fn(),
+        start: vi.fn(),
+        dispose: vi.fn()
+      }
     }
   })
 
@@ -68,7 +74,7 @@ vi.mock('../../../src/main/platform/protocol', () => ({
 }))
 vi.mock('../../../src/main/platform/tray', () => ({ createAppTray }))
 vi.mock('../../../src/main/platform/updates', () => ({
-  unavailableUpdateCheck: () => ({ check: vi.fn() })
+  createPlatformUpdateChecker: () => updateChecker
 }))
 vi.mock('../../../src/main/platform/window', () => ({
   createMainWindowController: () => ({ show: showWindow, toggle: toggleWindow })
@@ -139,12 +145,19 @@ describe('start()', () => {
     expect(fakeApp.quit).toHaveBeenCalled()
   })
 
-  it('destroys the tray and closes the store on quit', async () => {
+  it('starts the updater’s launch check once the window is up', async () => {
+    await started()
+
+    expect(updateChecker.start).toHaveBeenCalledOnce()
+  })
+
+  it('destroys the tray, stops the updater and closes the store on quit', async () => {
     await started()
 
     fakeApp.emit('will-quit')
 
     expect(trayDestroy).toHaveBeenCalledOnce()
+    expect(updateChecker.dispose).toHaveBeenCalledOnce()
     expect(openStore.mock.results[0]?.value.close).toHaveBeenCalledOnce()
   })
 

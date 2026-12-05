@@ -196,6 +196,12 @@ export const operations = {
   'migration:import': {
     input: legacyImportInputSchema,
     output: legacyImportResultSchema
+  },
+  // The self-updater's one operation (#507). The banner's "Restart to update" calls this; main
+  // swaps the staged bundle and quits, so the answer is only that the swap was started.
+  'update:restart': {
+    input: z.void(),
+    output: z.void()
   }
 } as const
 

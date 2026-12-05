@@ -15,6 +15,11 @@ export interface MainWindowController {
   show(command?: AppCommand): void
   /** The tray's left click toggles visibility: visible hides, anything else comes forward. */
   toggle(): void
+  /**
+   * A command for a window that already exists (#507). Unlike `show` it never creates one: an update
+   * becoming ready in the background must not pop the window in front of someone.
+   */
+  send(command: AppCommand): void
 }
 
 export function createMainWindowController(): MainWindowController {
@@ -76,6 +81,12 @@ export function createMainWindowController(): MainWindowController {
       }
 
       open()
+    },
+
+    send(command) {
+      if (window !== null) {
+        sendWhenLoaded(window, command)
+      }
     }
   }
 }

@@ -20,7 +20,12 @@ export const appCommandSchema = z.discriminatedUnion('type', [
   /** Open a period's screen with its log-incident dialog waiting. */
   z.object({ type: z.literal('log-incident'), periodId: z.int().positive() }),
   /** Open a period's report. */
-  z.object({ type: z.literal('open-report'), periodId: z.int().positive() })
+  z.object({ type: z.literal('open-report'), periodId: z.int().positive() }),
+  /**
+   * A signed update has been downloaded and staged; the shell shows its non-blocking banner. It
+   * carries the version so the banner names what is about to be installed.
+   */
+  z.object({ type: z.literal('update-ready'), version: z.string().min(1) })
 ])
 
 export type AppCommand = z.infer<typeof appCommandSchema>
