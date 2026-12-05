@@ -27,6 +27,9 @@ export function createMainWindowController(): MainWindowController {
   // What the last click asked for. A new window is created hidden and shown on `ready-to-show`, so a
   // toggle that arrives before the page is ready has to be able to cancel that show.
   let visibleRequested = false
+  // A staged update outlives the window (#507). Keeping the command means a closed-and-reopened
+  // window shows the banner again; there is no other point at which the renderer asks for it.
+  let pendingUpdate: AppCommand | null = null
 
   function open(): BrowserWindow {
     const isNew = window === null
@@ -49,6 +52,10 @@ export function createMainWindowController(): MainWindowController {
     }
 
     visibleRequested = true
+
+    if (pendingUpdate !== null) {
+      sendWhenLoaded(window, pendingUpdate)
+    }
 
     if (window.isMinimized()) {
       window.restore()
@@ -84,6 +91,10 @@ export function createMainWindowController(): MainWindowController {
     },
 
     send(command) {
+      if (command.type === 'update-ready') {
+        pendingUpdate = command
+      }
+
       if (window !== null) {
         sendWhenLoaded(window, command)
       }

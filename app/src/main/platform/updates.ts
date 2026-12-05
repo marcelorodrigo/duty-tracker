@@ -1,12 +1,12 @@
 import { app, dialog } from 'electron'
 import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
 import { spawn } from 'node:child_process'
-import { accessSync, constants, mkdtempSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createGitHubUpdateSource, MANIFEST_URL } from '../gateway/update'
 import { checkForUpdate, type StageUpdate, type UpdateOutcome, type UpdateSource } from '../updater/check'
-import { replacementScript, stageUpdateArchive } from '../updater/install'
+import { stageUpdateArchive, writeReplacementScript } from '../updater/install'
 import { UPDATE_PUBLIC_KEY } from '../updater/public-key'
 import type { UpdateService } from '../updater/service'
 
@@ -292,8 +292,10 @@ export function createPlatformUpdateChecker(options: { notifyReady(version: stri
   const executable = app.getPath('exe')
   const bundlePath = bundlePathFromExecutable(executable)
   const pid = process.pid
+  const stagingDirectories: string[] = []
+  let applying = false
 
-  return createUpdateChecker({
+  const service = createUpdateChecker({
     currentVersion: app.getVersion(),
     eligibility: updateEligibility({
       isPackaged: app.isPackaged,
@@ -313,15 +315,17 @@ export function createPlatformUpdateChecker(options: { notifyReady(version: stri
     stage: async (archive) => {
       const staging = mkdtempSync(join(tmpdir(), 'duty-tracker-update-'))
 
+      stagingDirectories.push(staging)
+
       return stageUpdateArchive(archive, staging)
     },
     notifyReady: options.notifyReady,
     install: (stagedBundle) => {
+      applying = true
+
       const scriptPath = join(tmpdir(), `duty-tracker-update-${String(pid)}.sh`)
 
-      writeFileSync(scriptPath, replacementScript({ pid, stagedBundle, targetBundle: bundlePath }), {
-        mode: 0o755
-      })
+      writeReplacementScript(scriptPath, { pid, stagedBundle, targetBundle: bundlePath })
 
       const child = spawn('/bin/sh', [scriptPath], { detached: true, stdio: 'ignore' })
 
@@ -330,4 +334,19 @@ export function createPlatformUpdateChecker(options: { notifyReady(version: stri
     },
     showMessageBox: (messageOptions) => dialog.showMessageBox(messageOptions)
   })
+
+  return {
+    ...service,
+    dispose() {
+      service.dispose()
+
+      // A staged archive the user did not install is this launch's rubbish. When the swap is
+      // running the script still needs it, so it is only removed on an ordinary quit.
+      if (!applying) {
+        for (const directory of stagingDirectories.splice(0)) {
+          rmSync(directory, { recursive: true, force: true })
+        }
+      }
+    }
+  }
 }

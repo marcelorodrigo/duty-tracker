@@ -1,5 +1,3 @@
-import type { UpdateOutcome } from './check'
-
 /**
  * What the platform layer offers the rest of the app (#507). The menu and the tray call `check`, the
  * window's "Restart to update" button calls `restart`, and `start`/`dispose` own the launch check and
@@ -27,6 +25,3 @@ export function noUpdateService(): UpdateService {
     dispose() {}
   }
 }
-
-/** Exported for the platform tests that assert the outcome wording, not for production use. */
-export type { UpdateOutcome }

@@ -6,7 +6,7 @@ import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
 import { HISTORY_PAGE, PERIOD, SCHEDULED_PERIOD } from './support/data'
-import { SET_UP, installMockBridge, recording, success } from './support/mock-bridge'
+import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 const EMPTY_INCIDENTS = {
   content: [],
@@ -92,6 +92,29 @@ describe('the update banner', () => {
     await flushPromises()
 
     expect(restart).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the banner when the restart is refused, so the user can try again', async () => {
+    installMockBridge({
+      'setup:status': () => SET_UP,
+      'clock:now': () => success({ now: '2026-01-07T09:00' }),
+      'onCallPeriods:list': () => success(HISTORY_PAGE),
+      'onCallPeriods:get': () => success(PERIOD),
+      'incidents:list': () => success(EMPTY_INCIDENTS),
+      'update:restart': () => failure('INTERNAL', 'The swap could not start.')
+    })
+
+    await mountApp()
+
+    emitAppCommand({ type: 'update-ready', version: '1.1.0' })
+    await flushPromises()
+
+    document.body
+      .querySelector<HTMLButtonElement>('[data-test="update-restart"]')
+      ?.click()
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-test="update-banner"]')).not.toBeNull()
   })
 
   it('can be dismissed without touching the staged update', async () => {

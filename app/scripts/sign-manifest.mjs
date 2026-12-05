@@ -3,6 +3,7 @@ import { createHash, createPrivateKey, sign } from 'node:crypto'
 import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArguments } from './lib/parse-arguments.mjs'
 
 /**
  * Writes `latest.json`, the signed manifest the app's updater reads (#507).
@@ -85,21 +86,4 @@ function readPrivateKey(explicitPath) {
   return fromEnvironment.includes('-----BEGIN')
     ? createPrivateKey(fromEnvironment)
     : createPrivateKey({ key: Buffer.from(fromEnvironment, 'base64'), format: 'der', type: 'pkcs8' })
-}
-
-function parseArguments(argv) {
-  const parsed = {}
-
-  for (let index = 0; index < argv.length; index += 2) {
-    const name = argv[index]
-    const value = argv[index + 1]
-
-    if (!name?.startsWith('--') || value === undefined) {
-      throw new Error(`unexpected argument: ${String(name)}`)
-    }
-
-    parsed[name.slice(2)] = value
-  }
-
-  return parsed
 }

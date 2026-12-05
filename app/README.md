@@ -240,7 +240,7 @@ src/
 │   ├── index.ts            # composition root: calls start()
 │   ├── ipc/                # Electron-free: parse input, run the use case, parse output
 │   │   ├── index.ts        # registerOperations: one listener per declared operation
-│   │   └── handlers.ts     # the operations this build answers, wired to their use cases
+│   │   └── handlers.ts     # the operations this build answers; use cases, plus the updater's restart
 │   ├── usecase/            # the business operations; no store, no Electron
 │   │   ├── pagination.ts   # PaginationSupport, ported: defaults, bounds and the sort whitelist
 │   │   ├── profile/        # the four profile operations (#489): create, get, update, delete
@@ -317,12 +317,13 @@ src/
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page;
-        │                       #   useAppCommands turns a tray command into a route (#506)
+        │                       #   useAppCommands turns a tray command into a route (#506);
+        │                       #   useUpdateReady turns an update-ready command into a banner (#507)
         ├── components/         # AppLogo, the period card, badge, delete modal and form
         │                       #   (#500), the incident section, dialog, delete modal and
         │                       #   overtime summary (#501), the capped-day badge both money
-        │                       #   screens use (#502), and the profile form with the
-        │                       #   allowance table and its cells (#503)
+        │                       #   screens use (#502), the profile form with the allowance
+        │                       #   table and its cells (#503), and the update banner (#507)
         ├── pages/              # home, past, calendar-feed, oncall/new, oncall/:id, its
         │                       #   edit/earnings/report, settings/{profile,allowance,data},
         │                       #   and the 404

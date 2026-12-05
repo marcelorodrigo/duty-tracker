@@ -43,7 +43,7 @@ describe('the GitHub update source', () => {
   it('downloads the archive as bytes', async () => {
     const source = createGitHubUpdateSource(async () => new Response(new Uint8Array([7, 8, 9])))
 
-    await expect(source.download('https://example.test/app.zip')).resolves.toEqual(
+    await expect(source.download('https://example.test/app.zip', 3)).resolves.toEqual(
       new Uint8Array([7, 8, 9])
     )
   })
@@ -54,7 +54,7 @@ describe('the GitHub update source', () => {
       { maxArchiveBytes: 2 }
     )
 
-    await expect(source.download('https://example.test/app.zip')).rejects.toThrow('larger')
+    await expect(source.download('https://example.test/app.zip', 3)).rejects.toThrow('larger')
   })
 
   it('stops a chunked body that grows past the cap, which declares no length', async () => {
@@ -69,12 +69,37 @@ describe('the GitHub update source', () => {
       maxArchiveBytes: 3
     })
 
-    await expect(source.download('https://example.test/app.zip')).rejects.toThrow('larger')
+    await expect(source.download('https://example.test/app.zip', 4)).rejects.toThrow('larger')
   })
 
   it('refuses an archive URL that is not HTTPS', async () => {
     const source = createGitHubUpdateSource(async () => new Response(new Uint8Array([1])))
 
-    await expect(source.download('http://example.test/app.zip')).rejects.toThrow('HTTPS')
+    await expect(source.download('http://example.test/app.zip', 1)).rejects.toThrow('HTTPS')
+  })
+
+  it('refuses a body that announces a size other than the signed one before reading it', async () => {
+    const source = createGitHubUpdateSource(
+      async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-length': '5' } })
+    )
+
+    await expect(source.download('https://example.test/app.zip', 3)).rejects.toThrow(
+      'announced 5 bytes, expected 3'
+    )
+  })
+
+  it('stops a chunked body that runs past the signed size', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]))
+        controller.enqueue(new Uint8Array([3, 4]))
+        controller.close()
+      }
+    })
+    const source = createGitHubUpdateSource(async () => new Response(stream))
+
+    await expect(source.download('https://example.test/app.zip', 3)).rejects.toThrow(
+      'longer than the 3 bytes'
+    )
   })
 })

@@ -26,8 +26,11 @@ export type UpdateOutcome =
 export interface UpdateSource {
   /** The manifest's JSON, unvalidated: parsing is this module's job. */
   fetchManifest(url: string): Promise<unknown>
-  /** The archive bytes, unverified: the size and checksum checks come after. */
-  download(url: string): Promise<Uint8Array>
+  /**
+   * The archive bytes. `expectedSize` is the signed manifest's size, so the transport can stop an
+   * oversized body before reading it; the byte length is checked again here.
+   */
+  download(url: string, expectedSize: number): Promise<Uint8Array>
 }
 
 /** Unpacks a verified archive and answers the bundle it produced; the platform owns the temp dir. */
@@ -80,7 +83,7 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
   let archive: Uint8Array
 
   try {
-    archive = await options.source.download(manifest.url)
+    archive = await options.source.download(manifest.url, manifest.size)
   } catch (error) {
     return { kind: 'offline', message: describe(error) }
   }

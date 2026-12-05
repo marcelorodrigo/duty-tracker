@@ -16,7 +16,7 @@ export const updateManifestSchema = z.object({
   url: z
     .url()
     .refine((value) => value.startsWith('https://'), 'the archive URL must be HTTPS'),
-  /** Bytes, checked before the archive is read, so a claimed 2 KB does not become a 2 GB download. */
+  /** Bytes. The download is capped at this before the body is read, then checked again after. */
   size: z.int().positive(),
   /** Lower-case hex SHA-256 of the archive. */
   sha256: z.string().regex(/^[0-9a-f]{64}$/, 'not a SHA-256 digest'),

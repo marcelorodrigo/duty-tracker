@@ -1,11 +1,11 @@
-import { onScopeDispose, ref, type Ref } from 'vue'
-import { api, call } from '~/api'
+import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 import { appCommandSchema } from '../../../contract/commands'
+import { useRestartForUpdate } from '~/queries/update'
 
 export interface UpdateReady {
   /** The staged version, or `null` while no update is waiting. */
   readonly version: Ref<string | null>
-  readonly restarting: Ref<boolean>
+  readonly restarting: ComputedRef<boolean>
   /** Ask main to swap the bundle and relaunch; the window goes away with the process. */
   restart(): Promise<void>
   /** Hide the banner without touching the staged update. */
@@ -19,7 +19,7 @@ export interface UpdateReady {
  */
 export function useUpdateReady(): UpdateReady {
   const version = ref<string | null>(null)
-  const restarting = ref(false)
+  const { mutateAsync: restartForUpdate, isLoading } = useRestartForUpdate()
 
   const stop = window.api.commands.on((command) => {
     const parsed = appCommandSchema.safeParse(command)
@@ -33,15 +33,12 @@ export function useUpdateReady(): UpdateReady {
 
   return {
     version,
-    restarting,
+    restarting: computed(() => isLoading.value),
     async restart() {
-      restarting.value = true
-
       try {
-        await call(() => api().update.restart())
-      } finally {
-        // The app quits on the main side, so this only matters when the swap could not start.
-        restarting.value = false
+        await restartForUpdate()
+      } catch {
+        // Reported by the mutation; the banner stays so the user can try again.
       }
     },
     dismiss() {

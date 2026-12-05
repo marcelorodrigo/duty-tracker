@@ -43,7 +43,7 @@ export function createGitHubUpdateSource(
       return response.json()
     },
 
-    async download(url: string): Promise<Uint8Array> {
+    async download(url: string, expectedSize: number): Promise<Uint8Array> {
       requireHttps(url)
 
       const response = await fetchImplementation(url, {
@@ -55,10 +55,19 @@ export function createGitHubUpdateSource(
         throw new Error(`the update archive answered ${String(response.status)}`)
       }
 
-      const declared = Number(response.headers.get('content-length'))
+      const declaredHeader = response.headers.get('content-length')
+      const declared = declaredHeader === null ? Number.NaN : Number(declaredHeader)
 
       if (Number.isFinite(declared) && declared > maxArchiveBytes) {
         throw new Error('the update archive is larger than this updater will download')
+      }
+
+      // The signed manifest names the size; a body that announces another one is the wrong archive
+      // (or an attack) and is refused before it is read.
+      if (Number.isFinite(declared) && declared !== expectedSize) {
+        throw new Error(
+          `the update archive announced ${String(declared)} bytes, expected ${String(expectedSize)}`
+        )
       }
 
       const reader = response.body?.getReader()
@@ -79,12 +88,20 @@ export function createGitHubUpdateSource(
 
         total += value.byteLength
 
-        // Checked as it arrives too: a chunked response declares no length, and the manifest's own
-        // size is only checked after the whole body is in hand.
+        // Checked as it arrives too: a chunked response declares no length, so the signed size is
+        // the budget rather than a number read after the whole body is in hand.
         if (total > maxArchiveBytes) {
           await reader.cancel()
 
           throw new Error('the update archive is larger than this updater will download')
+        }
+
+        if (total > expectedSize) {
+          await reader.cancel()
+
+          throw new Error(
+            `the update archive is longer than the ${String(expectedSize)} bytes its manifest declares`
+          )
         }
 
         chunks.push(value)

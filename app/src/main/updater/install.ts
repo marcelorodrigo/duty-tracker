@@ -26,8 +26,8 @@ export function runCommand(command: string, args: readonly string[]): void {
 }
 
 /**
- * Unpacks an archive into an empty directory. The caller owns that directory and removes it when the
- * update is discarded or the app quits without applying it.
+ * Unpacks an archive into an empty directory. The caller owns that directory: the platform removes it
+ * when the app quits without applying the update.
  */
 export function unpackArchive(
   archivePath: string,
@@ -101,6 +101,14 @@ export function replacementScript(options: {
     `${relaunch} ${shellQuote(options.targetBundle)}`,
     ''
   ].join('\n')
+}
+
+/** Writes the swap script, executable so `/bin/sh` can run it after the app has gone. */
+export function writeReplacementScript(
+  scriptPath: string,
+  options: Parameters<typeof replacementScript>[0]
+): void {
+  writeFileSync(scriptPath, replacementScript(options), { mode: 0o755 })
 }
 
 /** Single-quote a path for `/bin/sh`; an apostrophe in a username must not end the quoting. */

@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArguments } from './lib/parse-arguments.mjs'
 
 /**
  * Creates the ed25519 pair the updater's trust anchor comes from (#507).
@@ -45,20 +46,3 @@ console.log(`public key:  ${publicPath}`)
 console.log(`public key:  ${publicBase64}`)
 console.log('')
 console.log('Add the private key as the DUTY_TRACKER_SIGNING_KEY repository secret before releasing.')
-
-function parseArguments(argv) {
-  const parsed = {}
-
-  for (let index = 0; index < argv.length; index += 2) {
-    const name = argv[index]
-    const value = argv[index + 1]
-
-    if (!name?.startsWith('--') || value === undefined) {
-      throw new Error(`unexpected argument: ${String(name)}`)
-    }
-
-    parsed[name.slice(2)] = value
-  }
-
-  return parsed
-}

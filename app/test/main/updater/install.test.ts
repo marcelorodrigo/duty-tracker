@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,8 @@ import {
   replacementScript,
   shellQuote,
   stageUpdateArchive,
-  unpackArchive
+  unpackArchive,
+  writeReplacementScript
 } from '../../../src/main/updater/install'
 
 const directories: string[] = []
@@ -90,15 +91,15 @@ describe('the replacement script', () => {
 })
 
 describe('a script written to disk', () => {
-  it('is executable, so /bin/sh runs the swap after the app has gone', () => {
+  it('is written executable, so /bin/sh runs the swap after the app has gone', () => {
     const directory = temporaryDirectory()
     const path = join(directory, 'update.sh')
 
-    writeFileSync(path, replacementScript({ pid: 1, stagedBundle: '/a', targetBundle: '/b' }), {
-      mode: 0o755
-    })
+    writeReplacementScript(path, { pid: 1, stagedBundle: '/a', targetBundle: '/b' })
 
-    expect(readFileSync(path, 'utf8')).toContain('#!/bin/sh')
+    expect(readFileSync(path, 'utf8')).toBe(
+      replacementScript({ pid: 1, stagedBundle: '/a', targetBundle: '/b' })
+    )
     expect(statSync(path).mode & 0o777).toBe(0o755)
   })
 })
