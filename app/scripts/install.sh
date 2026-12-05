@@ -5,9 +5,18 @@
 #
 # No `sudo`, no administrator prompt, and no Gatekeeper dialog: the app is written to a directory the
 # account owns, and a `curl` download carries no `com.apple.quarantine` attribute — only a browser
-# download does. The release manifest is the signed one the updater reads, so the installer checks
-# the same size and SHA-256 before it unpacks anything. It is safe to re-run: an existing install is
-# replaced, not duplicated.
+# download does.
+#
+# The installer reads the same `latest.json` the app's updater reads and checks the archive's size and
+# SHA-256 against it before unpacking anything. It does **not** verify the manifest's ed25519
+# signature: that needs the compiled-in public key and a verifier, neither of which is available to a
+# shell script, so TLS from the release host is what authenticates this download. The app's own
+# updater verifies the signature before it swaps a bundle (#507); the installer is the path for a
+# first install, where there is no trusted bundle to do it.
+#
+# It is safe to re-run: an existing install is replaced, not duplicated. The four fields it reads are
+# also defined by `src/main/updater/manifest.ts` and written by `scripts/sign-manifest.mjs` — the
+# installer reads only `version`, `url`, `size` and `sha256`, so it stays a one-paragraph script.
 #
 # The environment is read so the script can be rehearsed without touching the network or ~/Applications:
 #   DUTY_TRACKER_RELEASES_URL   where latest.json and the archive live (default: the latest release)

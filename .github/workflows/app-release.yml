@@ -7,8 +7,8 @@ name: App Release
 # `.zip` (never a `.dmg`), signs the manifest with the same ed25519 key the app verifies, and uploads
 # the three files a user or an installed app fetches: the archive, `latest.json` and `install.sh`.
 #
-# `releases/latest/download/latest.json` is what the app checks, so the release must be the latest
-# one; `--latest` keeps that true even when an older line is published afterwards.
+# `releases/latest/download/latest.json` is what the app checks, so the app release must own the
+# `latest` slot; the java line's release notes say `gh release create --latest=false` for that reason.
 
 on:
   push:

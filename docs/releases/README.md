@@ -39,7 +39,9 @@ the notes in `docs/releases/<tag>.md`, and the images. So:
    ```
    The first `release.yml` publish was amd64-only and could not be pulled on Apple Silicon; step 5
    is what catches that class of mistake.
-6. `gh release create java-x.y.z --verify-tag --title "..." --notes-file docs/releases/<tag>.md`.
+6. `gh release create java-x.y.z --verify-tag --latest=false --title "..." --notes-file docs/releases/<tag>.md`.
+   `--latest=false` matters: `releases/latest/download/latest.json` is where the desktop app checks for
+   updates, and a `java-*` release must not take that slot from the app's release.
 
 ## Checklist for a `v*` app release
 
@@ -48,7 +50,9 @@ the notes in `docs/releases/<tag>.md`, and the images. So:
    manifest.
 2. `docs/releases/<tag>.md` exists if the notes are written ahead of time; the workflow uses it when
    it is there and GitHub's generated notes otherwise. The body is still editable afterwards, and the
-   install command leads the notes (see #511, #513).
+   install command leads the notes (see #511, #513). The body also says how to uninstall: delete
+   `~/Applications/Duty Tracker.app`, and delete `~/Library/Application Support/Duty Tracker` only if
+   the data should go too (#508).
 3. `git tag -a vx.y.z -m "..."` and `git push origin vx.y.z`. The tag is the publish trigger; the
    branch does not have to be pushed first.
 4. The workflow runs `pnpm verify`, builds the arm64 `.zip`, checks the ad-hoc signature and the

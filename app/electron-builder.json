@@ -1,6 +1,5 @@
 {
   "appId": "com.marcelorodrigo.dutytracker",
-  "productName": "Duty Tracker",
   "copyright": "Copyright © 2026 Marcelo Rodrigo",
   "directories": {
     "output": "dist",

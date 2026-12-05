@@ -68,7 +68,7 @@ describe('electron-builder.json', () => {
     expect(config.artifactName).toBe('DutyTracker-${version}-${arch}.${ext}')
   })
 
-  it('writes artefacts to a git-ignored directory', () => {
+  it('writes artefacts to dist/ rather than into the checkout', () => {
     expect(config.directories?.output).toBe('dist')
   })
 })
