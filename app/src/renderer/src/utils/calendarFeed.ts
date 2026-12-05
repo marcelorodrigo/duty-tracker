@@ -14,13 +14,20 @@ import { minutePart } from '~/utils/dates'
  */
 export const UNTITLED_EVENT_NAME = 'On-call'
 
+/** The summary as a screen writes it, and the name an incident takes from it. */
+export function calendarFeedEventName(event: CalendarFeedEvent): string {
+  const summary = event.summary.trim()
+
+  return summary === '' ? UNTITLED_EVENT_NAME : summary
+}
+
 export function incidentFrom(
   event: CalendarFeedEvent,
   onCallPeriodId: number
 ): IncidentLogInput {
   return {
     onCallPeriodId,
-    name: event.summary.trim() === '' ? UNTITLED_EVENT_NAME : event.summary,
+    name: calendarFeedEventName(event),
     startDateTime: minutePart(event.startDateTime),
     endDateTime: minutePart(event.endDateTime)
   }

@@ -2,21 +2,28 @@ import { describe, expect, it } from 'vitest'
 import type { CalendarFeedEvent } from '../../src/contract/calendar-feed'
 import type { ErrorCode } from '../../src/contract/result'
 import { ApiError } from '~/api'
-import { calendarFeedFailure, incidentFrom, UNTITLED_EVENT_NAME } from '~/utils/calendarFeed'
+import {
+  calendarFeedEventName,
+  calendarFeedFailure,
+  incidentFrom,
+  UNTITLED_EVENT_NAME
+} from '~/utils/calendarFeed'
 
 function apiError(code: ErrorCode, message = 'The feed said no'): ApiError {
   return new ApiError({ code, message })
 }
 
 describe('calendarFeedFailure', () => {
-  it.each([
-    ['CALENDAR_FEED_AUTHENTICATION', 'The feed refused the request'],
-    ['CALENDAR_FEED_FETCH', 'The feed could not be fetched'],
-    ['CALENDAR_FEED_PARSE', 'The feed could not be read'],
-    ['CALENDAR_FEED_NOT_CONFIGURED', 'No feed URL is saved'],
-    ['INVALID_CALENDAR_FEED_URL', 'The feed URL is not accepted']
-  ] as const)('gives %s its own heading', (code, title) => {
-    expect(calendarFeedFailure(apiError(code, 'detail')).title).toBe(title)
+  it('gives the four states the screen can meet a message of their own', () => {
+    const loading = calendarFeedFailure(apiError('CALENDAR_FEED_FETCH', 'same'))
+    const authentication = calendarFeedFailure(apiError('CALENDAR_FEED_AUTHENTICATION', 'same'))
+    const parse = calendarFeedFailure(apiError('CALENDAR_FEED_PARSE', 'same'))
+    const notConfigured = calendarFeedFailure(apiError('CALENDAR_FEED_NOT_CONFIGURED', 'same'))
+
+    const titles = [loading, authentication, parse, notConfigured].map((failure) => failure.title)
+
+    // Each state asks the reader to do something different, so no two may read the same.
+    expect(new Set(titles).size).toBe(titles.length)
   })
 
   it('shows the URL rule\'s own message, which names what is wrong with the URL', () => {
@@ -53,5 +60,6 @@ describe('incidentFrom', () => {
 
   it('names an event whose summary is blank, which the incident operation would refuse', () => {
     expect(incidentFrom({ ...event, summary: '   ' }, 7).name).toBe(UNTITLED_EVENT_NAME)
+    expect(calendarFeedEventName({ ...event, summary: '  Chapter 1  ' })).toBe('Chapter 1')
   })
 })

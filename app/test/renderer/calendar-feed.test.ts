@@ -37,7 +37,9 @@ const EMPTY_FEED: CalendarFeedPreview = { upcoming: [], past: [] }
 type Answer = (payload: unknown) => Result<unknown> | Promise<Result<unknown>>
 
 /** The bridge the screen needs, with one answer per test overridden. */
-function answers(extra: Partial<Record<OperationName, Answer>> = {}): Record<string, Answer> {
+function answers(
+  extra: Partial<Record<OperationName, Answer>> = {}
+): Partial<Record<OperationName, Answer>> {
   return {
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
@@ -211,6 +213,34 @@ describe('the calendar feed screen', () => {
     await wrapper.get('[data-test="add-event"]').trigger('click')
     await flushPromises()
 
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('waits for an event to finish, because an incident may not end in the future', async () => {
+    const log = recording(success({}))
+    const wrapper = await mountCalendarFeedPage({
+      'calendarFeed:preview': () =>
+        success({
+          upcoming: [
+            {
+              startDateTime: '2026-01-08T02:00:00',
+              endDateTime: '2026-01-08T04:00:00',
+              summary: 'Still ahead'
+            }
+          ],
+          past: PREVIEW.past
+        }),
+      'incidents:log': log
+    })
+
+    const upcoming = wrapper.get('[data-test="upcoming-event"]')
+
+    expect(upcoming.get('[data-test="not-loggable"]').text()).toBe('Not finished yet')
+    expect(upcoming.find('[data-test="add-event"]').exists()).toBe(false)
+    // The past, finished event is still offered.
+    expect(wrapper.get('[data-test="past-event"]').find('[data-test="add-event"]').exists()).toBe(
+      true
+    )
     expect(log).not.toHaveBeenCalled()
   })
 

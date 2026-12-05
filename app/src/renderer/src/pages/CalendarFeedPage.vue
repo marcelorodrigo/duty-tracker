@@ -5,8 +5,8 @@ import { fieldErrors as detailsOf } from '~/api'
 import { useCalendarFeed } from '~/composables/useCalendarFeed'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
 import { useProfile } from '~/composables/useProfile'
-import { calendarFeedFailure } from '~/utils/calendarFeed'
-import { formatDateTime } from '~/utils/dates'
+import { calendarFeedEventName, calendarFeedFailure } from '~/utils/calendarFeed'
+import { formatDateTime, minutePart } from '~/utils/dates'
 
 /**
  * `/calendar-feed` (#505): the profile's incident.io feed, previewed before anything is written.
@@ -25,14 +25,16 @@ const { profile, pending: profilePending, error: profileError, save } = useProfi
 const {
   currentPeriod,
   statusOf,
+  now,
   pending: periodsPending,
   error: periodsError
 } = useOnCallPeriods()
 
 /**
- * The period an event can be logged on. A scheduled period is the home screen's "current" one, but
- * an incident may not start in the future, so only an active period can take one; the period detail
- * makes the same call (`IncidentSection`'s `canLog`).
+ * The period an event can be logged on: the current one, which only an active period is. A
+ * scheduled period is the home screen's "current" one too, but an incident may not sit in the
+ * future, so the feed's action waits until that period begins. (The period detail's `canLog` is
+ * wider on purpose: a past period can still be corrected there.)
  */
 const incidentPeriod = computed(() => {
   const period = currentPeriod.value
@@ -46,9 +48,9 @@ const {
   preview,
   pending: previewPending,
   error: previewError,
-  importing,
+  logging,
   refresh,
-  importEvent
+  logIncident
 } = useCalendarFeed({
   enabled: hasFeedUrl,
   onCallPeriodId: () => incidentPeriod.value?.id ?? null
@@ -105,8 +107,14 @@ const nextPeriodIsScheduled = computed(
   () => currentPeriod.value !== null && statusOf(currentPeriod.value) === 'scheduled'
 )
 
-async function add(event: CalendarFeedEvent): Promise<void> {
-  await importEvent(event)
+/**
+ * Whether the event can be logged as an incident now. An incident may not end in the future, so an
+ * upcoming event — and a past event that is still running — waits; the operation would refuse it.
+ */
+function canLog(event: CalendarFeedEvent): boolean {
+  const current = now.value
+
+  return current !== null && minutePart(event.endDateTime) <= current
 }
 </script>
 
@@ -175,7 +183,7 @@ async function add(event: CalendarFeedEvent): Promise<void> {
                 :loading="savingUrl"
                 data-test="save-feed-url"
               >
-                Save URL
+                Save and preview
               </UButton>
             </div>
           </UFormField>
@@ -313,22 +321,30 @@ async function add(event: CalendarFeedEvent): Promise<void> {
                   >
                     <div class="min-w-0">
                       <p class="text-highlighted truncate text-sm font-medium">
-                        {{ event.summary.trim() === '' ? 'Untitled event' : event.summary }}
+                        {{ calendarFeedEventName(event) }}
                       </p>
                       <p class="text-muted text-xs">
                         {{ formatDateTime(event.startDateTime) }} →
                         {{ formatDateTime(event.endDateTime) }}
                       </p>
                     </div>
+                    <span
+                      v-if="!canLog(event)"
+                      class="text-muted shrink-0 text-xs"
+                      data-test="not-loggable"
+                    >
+                      Not finished yet
+                    </span>
                     <UButton
+                      v-else
                       icon="i-lucide-plus"
                       variant="outline"
                       color="neutral"
                       size="xs"
-                      :loading="importing"
-                      :disabled="importing || noCurrentPeriod"
+                      :loading="logging"
+                      :disabled="logging || noCurrentPeriod"
                       data-test="add-event"
-                      @click="add(event)"
+                      @click="logIncident(event)"
                     >
                       Add incident
                     </UButton>

@@ -408,7 +408,7 @@ describe('useCalendarFeed', () => {
 
     const event = CALENDAR_FEED.upcoming[0]!
 
-    expect(await result.importEvent(event)).toBe(true)
+    await result.logIncident(event)
     expect(log).toHaveBeenCalledWith({
       onCallPeriodId: PERIOD.id,
       name: event.summary,
@@ -428,9 +428,9 @@ describe('useCalendarFeed', () => {
 
     await flushPromises()
 
-    // The mutation toasted the refusal; the screen only needs to know the row did not land.
-    expect(await result.importEvent(CALENDAR_FEED.upcoming[0]!)).toBe(false)
-    expect(result.importing.value).toBe(false)
+    // The mutation toasted the refusal; the event stays in the list and the row is not left spinning.
+    await result.logIncident(CALENDAR_FEED.upcoming[0]!)
+    expect(result.logging.value).toBe(false)
   })
 
   it('does not write an event when there is no period to log it against', async () => {
@@ -445,7 +445,7 @@ describe('useCalendarFeed', () => {
 
     await flushPromises()
 
-    expect(await result.importEvent(CALENDAR_FEED.upcoming[0]!)).toBe(false)
+    await result.logIncident(CALENDAR_FEED.upcoming[0]!)
     expect(log).not.toHaveBeenCalled()
   })
 })

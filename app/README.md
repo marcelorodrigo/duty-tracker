@@ -176,8 +176,8 @@ inside 09:00–17:00 is absent from the earnings lines rather than priced at zer
 
 The calendar feed has a screen of its own, `#/calendar-feed` (#505): it pre-fills the profile's feed
 URL, saves a new one and previews the events the app would propose, split into what is upcoming and
-what happened in the past year. Pick an event and **Add incident** logs it against the current period
-at the store's minute precision; the operation refuses a window outside that period or one that
+what happened in the past year. Pick a finished event and **Add incident** logs it against the
+active period at the store's minute precision; the operation refuses a window outside that period or one that
 overlaps, and its toast says so. All-day events and hourly, minutely and secondly recurrences are
 absent because the parser drops them. The preview is the one operation that needs a network, and it
 says which failure it met: a feed that refused the URL is not the same as one that could not be
@@ -823,8 +823,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   (`utils/calendarFeed.ts` maps the codes), because the four a person can fix need different actions.
   **Add incident** sends `incidents:log` with the summary as the name and both ends cut to the
   store's minute; the operation still decides whether the window fits the current period, and a
-  refusal is the mutation's toast. With no current period the action is disabled and the screen says
-  why.
+  refusal is the mutation's toast. The action is offered only once an event has finished and an
+  active period exists — an incident may neither end in the future nor belong to a period that has
+  not begun — and the screen says which of the two it is waiting for.
 - **The first run (#504).** `SetupGate` is what the window shows before anything else: it reads
   `setup:status` and renders the wizard or the app, with the header inside the gate so a wizard is never
   framed by navigation into an app that is not set up. `SetupWizard` offers the two paths and the skip:
