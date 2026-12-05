@@ -77,5 +77,7 @@ Creating the release, and keeping its body in sync with `docs/releases/<tag>.md`
 
 `app-release.yml` is the opposite: the GitHub Release is the delivery mechanism. The app reads
 `releases/latest/download/latest.json`, so the release is created by the workflow itself and marked
-`latest`; re-running the job replaces its assets with `--clobber` rather than deleting and recreating
-the tag or the release.
+`latest`. A re-run for an existing tag adds only the assets that are missing and leaves published ones
+in place, so it never takes `latest.json`, the zip or `install.sh` offline; an existing draft fails the
+job, because publishing it from here would move the `latest` pointer and a re-run of an older tag must
+not do that.

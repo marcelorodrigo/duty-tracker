@@ -132,6 +132,8 @@ done`
       encoding: 'utf8',
       env: {
         ...process.env,
+        // Pinned so an ambient value in the caller's environment cannot redirect the install.
+        DUTY_TRACKER_APPLICATIONS_DIR: applications,
         HOME: home,
         PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
         FAKE_RELEASE: release,

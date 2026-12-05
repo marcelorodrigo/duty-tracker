@@ -95,9 +95,12 @@ done
 mkdir -p "$APPLICATIONS_DIR" || fail "could not create $APPLICATIONS_DIR."
 
 target="$APPLICATIONS_DIR/$(basename "$bundle")"
+# `pgrep -f` reads a regular expression, so a path such as `Duty Tracker [1].app` has to be quoted
+# before it is matched literally. `]` leads the bracket expression; the backslash is escaped too.
+pgrep_pattern="$(printf '%s' "$target/Contents/MacOS/" | sed 's/[][\\.^$*+?(){}|]/\\&/g')"
 # Replacing a running bundle deletes the files under the live process. The menu-bar app is easy to
 # forget about, so a re-run while it is open stops here rather than halfway through a swap.
-if pgrep -f "$target/Contents/MacOS/" >/dev/null 2>&1; then
+if pgrep -f "$pgrep_pattern" >/dev/null 2>&1; then
   fail "Duty Tracker is running from $target. Quit it, then run this again."
 fi
 
@@ -109,6 +112,8 @@ if [ -e "$target" ]; then
 fi
 
 if ! mv "$bundle" "$target"; then
+  # A partially written `$target` would swallow the restore below, so clear it first.
+  rm -rf "$target"
   [ -z "$previous" ] || mv "$previous" "$target"
   fail "could not move the app into $target."
 fi

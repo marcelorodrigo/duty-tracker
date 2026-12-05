@@ -125,8 +125,28 @@ jobs:
           assets="dist/DutyTracker-$VERSION-arm64.zip dist/latest.json scripts/install.sh"
 
           if gh release view "$TAG" > /dev/null 2>&1; then
-            # A re-run of the same tag replaces its assets rather than failing on the existing ones.
-            gh release upload "$TAG" $assets --clobber
+            # A draft is published by hand, not here: uploading into it and publishing would move the
+            # `latest` pointer, and a re-run of an older tag must never do that. Fail so the operator
+            # decides whether this tag owns the `latest` slot.
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = 'true' ]; then
+              echo "::error::a draft release $TAG exists. Publish it (or delete it) and re-run; this job will not publish a draft, because doing so would move the 'latest' pointer."
+              exit 1
+            fi
+            # A published release keeps its bytes on a re-run: a missing asset is added, an existing one
+            # is left alone. `--clobber` deletes the asset before re-uploading it, which would take
+            # `latest.json`, the zip and `install.sh` offline if the upload failed, and would let an
+            # older tag's build replace what users already downloaded.
+            published="$(mktemp)"
+            gh release view "$TAG" --json assets --jq '.assets[].name' > "$published"
+            for asset in $assets; do
+              name="$(basename "$asset")"
+              if grep -qxF "$name" "$published"; then
+                echo "$name is already published with $TAG; leaving it as-is."
+              else
+                gh release upload "$TAG" "$asset"
+              fi
+            done
+            rm -f "$published"
           else
             notes="--generate-notes"
             if [ -f "../docs/releases/$TAG.md" ]; then
