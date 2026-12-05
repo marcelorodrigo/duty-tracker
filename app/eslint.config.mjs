@@ -94,6 +94,8 @@ export default defineConfig([
       'src/preload/**/*.ts',
       'scripts/**/*.mjs',
       '*.config.mts?',
+      'playwright.config.ts',
+      'e2e/**/*.ts',
       '.dependency-cruiser.cjs',
       'test/main/**/*.ts'
     ],

@@ -29,6 +29,7 @@ Run from `app/`.
 pnpm install         # also fetches the Electron binary (~120 MB)
 pnpm dev             # window over app://, HMR from the Vite dev server
 pnpm verify          # the gate: lint → arch → build → typecheck → test --run → parity
+pnpm test:e2e        # Playwright against the packaged app; needs `pnpm package` first (macOS)
 pnpm build           # out/{main,preload,renderer}; also generates components.d.ts
 pnpm typecheck       # main + preload (tsc) and renderer (vue-tsc)
 pnpm lint            # eslint, including the "no Node in the renderer" rule
@@ -52,6 +53,12 @@ it reports that it skipped.
 configuration is `electron-builder.json` and the signing entitlements are
 `build/entitlements.mac.plist`; the `package` script passes `--publish never` because the release
 workflow publishes with `gh`, not with electron-builder's own publishers.
+
+`pnpm test:e2e` is outside `pnpm verify` because it drives the packaged bundle: it needs macOS and a
+`pnpm package` run first. It launches `dist/mac-arm64/Duty Tracker.app` on a throwaway user-data
+directory and walks the first run — the wizard, a period, an incident and the earnings total — so a
+bundle that cannot open, migrate or write is caught before the release workflow publishes it. Set
+`DUTY_TRACKER_E2E_APP` to drive another bundle; `e2e/` holds the spec and its fixtures.
 
 To open the built bundle the way `pnpm dev` opens the dev one:
 
@@ -102,8 +109,10 @@ checkout from before #508 set no `productName`, so its development build kept th
 
 CI runs the tests, the linters, the architecture rules and the build, and none of them opens a window.
 A ticket whose definition of done is "the window renders", "the profile comes back over IPC" or "the
-screen shows the earnings" is proven by driving the real app. #509 turns this recipe into a Playwright
-smoke test; until then, run it by hand.
+screen shows the earnings" is proven by driving the real app. The first run's path to a period total
+is now automated: `pnpm test:e2e` after `pnpm package` launches the signed bundle on a throwaway
+profile, finishes the wizard, creates a period, logs an incident and asserts the earnings total
+(#509). The recipe below remains for the screens that test does not visit.
 
 One caveat before you start: started from an agent's shell, the launch can stall before the app is
 ready. Chromium initialises (the DevTools line appears) but `app.whenReady()` never runs: the main
