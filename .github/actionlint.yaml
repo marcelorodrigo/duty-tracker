@@ -1,0 +1,6 @@
+# actionlint's built-in runner list lags GitHub's images: `ubuntu-26.04` is a real GitHub-hosted
+# runner, but the pinned actionlint release does not know it yet. Declared here so the workflows can
+# move to a new image without waiting for a linter release.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
