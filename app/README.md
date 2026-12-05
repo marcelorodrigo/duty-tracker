@@ -174,14 +174,17 @@ for the standby hours, the incident subtotals and the grand total, or **Generate
 calculation priced and the copied MyHR sheet. A period has to exist first, and an incident wholly
 inside 09:00–17:00 is absent from the earnings lines rather than priced at zero.
 
-The calendar feed has one too, `#/debug/calendar-feed` (#497): it reads the profile's feed URL and
-calls the preview over the bridge, so the fetch, the parser and the two lists are provable by hand.
-Set the URL on the profile screen first — a blank one clears it, which is the "not configured"
-answer — and remember that the preview is the one operation that needs a network: an offline launch
-answers `CALENDAR_FEED_FETCH` rather than an empty list.
+The calendar feed has a screen of its own, `#/calendar-feed` (#505): it pre-fills the profile's feed
+URL, saves a new one and previews the events the app would propose, split into what is upcoming and
+what happened in the past year. Pick an event and **Add incident** logs it against the current period
+at the store's minute precision; the operation refuses a window outside that period or one that
+overlaps, and its toast says so. All-day events and hourly, minutely and secondly recurrences are
+absent because the parser drops them. The preview is the one operation that needs a network, and it
+says which failure it met: a feed that refused the URL is not the same as one that could not be
+fetched.
 
 ```js
-await evaluate(`location.hash = '#/debug/calendar-feed'`)
+await evaluate(`location.hash = '#/calendar-feed'`)
 ```
 
 The legacy import has a screen of its own, `#/settings/data` (#504): the same `LegacyImportPanel` the
@@ -294,7 +297,7 @@ src/
     └── src/
         ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI
         ├── App.vue             # the shell: header, settings link, colour-mode toggle, <RouterView>
-        ├── router.ts           # the 12 routes over hash history, plus the milestone-3 debug routes
+        ├── router.ts           # the screens over hash history; no debug routes remain
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
@@ -303,8 +306,9 @@ src/
         │                       #   overtime summary (#501), the capped-day badge both money
         │                       #   screens use (#502), and the profile form with the
         │                       #   allowance table and its cells (#503)
-        ├── pages/              # home, past, oncall/new, oncall/:id, its edit/earnings/report,
-        │                       #   settings/{profile,allowance}, the 404, and the debug routes
+        ├── pages/              # home, past, calendar-feed, oncall/new, oncall/:id, its
+        │                       #   edit/earnings/report, settings/{profile,allowance,data},
+        │                       #   and the 404
         ├── utils/              # mutationGuard, the allowance pivot rows and slot text (#503),
         │                       #   dates/status, overtime, and the MyHR sheet the report
         │                       #   copies (#502)
@@ -729,11 +733,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
 
 - **The routes, hash history.** `router.ts` lists the screens the Nuxt tree had — home, the past
   list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
-  tabs with their index redirect, and the 404 catch-all — plus the data screen #504 adds, and keeps
-  the milestone-3 debug routes in a separate `debugRoutes` list, down to the calendar feed's alone now
-  that #502 deleted the earnings route, #503 the profile's and the rate table's, and #504 the
-  migration's. A screen ticket deletes its own debug route; when the last one has landed, that list
-  goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
+  tabs with their index redirect, and the 404 catch-all — plus the two screens this port adds: the
+  calendar-feed preview (#505) and the data tab (#504). The milestone-3 debug routes are gone with the
+  last of them. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
   `/settings/profile` and lands the unknown path on the catch-all. The first-run wizard is not one of
   them: it is a gate, not a screen (see *The first run* below).
 - **The shell.** `App.vue` is `UApp` → `SetupGate` → `UHeader` (the logo, the settings link,
@@ -812,6 +814,17 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   Either write reconciles its `QUERY_KEYS` entry and invalidates `earnings`, `onCallPeriodReport` and
   `incidents` — a percentage prices the hours those screens show — and a profile save invalidates the
   calendar feed's preview too, because the preview reads the profile's URL.
+- **The calendar feed (#505).** `CalendarFeedPage` is the URL field and the two event lists, with
+  `useCalendarFeed` holding the preview query and the one write. The URL is the profile's own field,
+  so saving it sends `profile:update` with that field alone; the save's `details` land under the
+  input, and a landed save flips the query's `enabled` so the preview runs — entering a URL is the
+  whole preview action. The screen's states are distinct on purpose: reading, empty, authentication
+  refused, fetch failed, parse failed and not configured each say what happened
+  (`utils/calendarFeed.ts` maps the codes), because the four a person can fix need different actions.
+  **Add incident** sends `incidents:log` with the summary as the name and both ends cut to the
+  store's minute; the operation still decides whether the window fits the current period, and a
+  refusal is the mutation's toast. With no current period the action is disabled and the screen says
+  why.
 - **The first run (#504).** `SetupGate` is what the window shows before anything else: it reads
   `setup:status` and renders the wizard or the app, with the header inside the gate so a wizard is never
   framed by navigation into an app that is not set up. `SetupWizard` offers the two paths and the skip:

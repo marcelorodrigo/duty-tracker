@@ -1,0 +1,250 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import type { CalendarFeedPreview } from '../../src/contract/calendar-feed'
+import type { EngineerProfile } from '../../src/contract/profile'
+import type { OperationName } from '../../src/contract/operations'
+import type { Result } from '../../src/contract/result'
+import CalendarFeedPage from '~/pages/CalendarFeedPage.vue'
+import { appRoutes } from '~/router'
+import { appPlugins } from './support/app'
+import { HISTORY_PAGE, NOW, PROFILE, SCHEDULED_PERIOD } from './support/data'
+import { failure, recording, success } from './support/mock-bridge'
+import { installOperationsBridge } from './support/bridge'
+
+const FEED_URL = 'https://app.incident.io/feed.ics'
+
+const PREVIEW: CalendarFeedPreview = {
+  upcoming: [
+    {
+      startDateTime: '2026-01-07T02:00:30',
+      endDateTime: '2026-01-07T04:00:45',
+      summary: 'Primary on-call'
+    }
+  ],
+  past: [
+    {
+      startDateTime: '2026-01-05T16:00:00',
+      endDateTime: '2026-01-06T09:00:00',
+      summary: 'Backup'
+    }
+  ]
+}
+
+const EMPTY_FEED: CalendarFeedPreview = { upcoming: [], past: [] }
+
+/** An answer a test can give, sync or not: the loading state needs one that settles later. */
+type Answer = (payload: unknown) => Result<unknown> | Promise<Result<unknown>>
+
+/** The bridge the screen needs, with one answer per test overridden. */
+function answers(extra: Partial<Record<OperationName, Answer>> = {}): Record<string, Answer> {
+  return {
+    'clock:now': () => success(NOW),
+    'onCallPeriods:list': () => success(HISTORY_PAGE),
+    'profile:get': () => success({ ...PROFILE, calendarFeedUrl: FEED_URL }),
+    'calendarFeed:preview': () => success(PREVIEW),
+    ...extra
+  }
+}
+
+async function mountCalendarFeedPage(
+  extra: Partial<Record<OperationName, Answer>> = {}
+): Promise<Awaited<ReturnType<typeof mount>>> {
+  const handlers = answers(extra)
+
+  installOperationsBridge(async (channel, payload) => {
+    const handler = handlers[channel]
+
+    if (handler === undefined) {
+      throw new Error(`the renderer stub does not answer ${channel}`)
+    }
+
+    return handler(payload)
+  })
+
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+
+  await router.push('/')
+  await router.isReady()
+
+  const wrapper = mount(CalendarFeedPage, {
+    global: { plugins: appPlugins([router]) },
+    attachTo: document.body
+  })
+
+  await flushPromises()
+
+  return wrapper
+}
+
+function feedUrlInput(wrapper: Awaited<ReturnType<typeof mount>>) {
+  return wrapper.get('[data-test="feed-url"]')
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('the calendar feed screen', () => {
+  it('pre-fills the profile\'s URL and previews the events by local time', async () => {
+    const wrapper = await mountCalendarFeedPage()
+
+    expect((feedUrlInput(wrapper).element as HTMLInputElement).value).toBe(FEED_URL)
+    expect(wrapper.text()).toContain('07 Jan 2026 02:00')
+    expect(wrapper.text()).toContain('Primary on-call')
+    expect(wrapper.text()).toContain('05 Jan 2026 16:00')
+    expect(wrapper.text()).toContain('Backup')
+  })
+
+  it('saves a typed URL to the profile, which is where the preview reads it', async () => {
+    const update = recording(success<EngineerProfile>({ ...PROFILE, calendarFeedUrl: FEED_URL }))
+    const wrapper = await mountCalendarFeedPage({ 'profile:update': update })
+
+    await feedUrlInput(wrapper).setValue(FEED_URL)
+    await wrapper.get('[data-test="save-feed-url"]').trigger('click')
+    await flushPromises()
+
+    // The request is the one field this screen owns; the operation keeps every value it omits.
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: FEED_URL })
+  })
+
+  it('shows the operation\'s complaint under the URL input', async () => {
+    const wrapper = await mountCalendarFeedPage({
+      'profile:update': () =>
+        failure('VALIDATION_FAILED', 'The request is invalid', [
+          { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+        ])
+    })
+
+    await feedUrlInput(wrapper).setValue('https://example.com/feed.ics')
+    await wrapper.get('[data-test="save-feed-url"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
+  })
+
+  it('shows a spinner while the preview is on its way', async () => {
+    let release: ((result: Result<unknown>) => void) | undefined
+
+    const wrapper = await mountCalendarFeedPage({
+      'calendarFeed:preview': () =>
+        new Promise<Result<unknown>>((resolve) => {
+          release = resolve
+        })
+    })
+
+    expect(wrapper.find('[data-test="feed-loading"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="feed-empty"]').exists()).toBe(false)
+
+    release?.({ ok: true, data: PREVIEW })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="feed-loading"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Primary on-call')
+  })
+
+  it('says the feed held no events when both lists are empty', async () => {
+    const wrapper = await mountCalendarFeedPage({
+      'calendarFeed:preview': () => success(EMPTY_FEED)
+    })
+
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-test="feed-empty"]').text()).toContain(
+        'The feed held no events in its window'
+      )
+    )
+  })
+
+  it('tells an authentication failure apart from a fetch failure', async () => {
+    const refused = await mountCalendarFeedPage({
+      'calendarFeed:preview': () =>
+        failure('CALENDAR_FEED_AUTHENTICATION', 'Calendar feed authentication failed')
+    })
+
+    await vi.waitFor(() =>
+      expect(refused.get('[data-test="feed-error"]').text()).toContain(
+        'The feed refused the request'
+      )
+    )
+
+    const unreachable = await mountCalendarFeedPage({
+      'calendarFeed:preview': () =>
+        failure('CALENDAR_FEED_FETCH', 'Failed to fetch calendar feed')
+    })
+
+    await vi.waitFor(() =>
+      expect(unreachable.get('[data-test="feed-error"]').text()).toContain(
+        'The feed could not be fetched'
+      )
+    )
+  })
+
+  it('creates an incident on the current period at the store\'s minute precision', async () => {
+    const log = recording(success({}))
+    const wrapper = await mountCalendarFeedPage({ 'incidents:log': log })
+
+    await wrapper.get('[data-test="add-event"]').trigger('click')
+    await flushPromises()
+
+    expect(log).toHaveBeenCalledWith({
+      onCallPeriodId: 1,
+      name: 'Primary on-call',
+      startDateTime: '2026-01-07T02:00',
+      endDateTime: '2026-01-07T04:00'
+    })
+  })
+
+  it('cannot add an event when there is no current period to log it against', async () => {
+    const log = recording(success({}))
+    const wrapper = await mountCalendarFeedPage({
+      'onCallPeriods:list': () =>
+        success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+      'incidents:log': log
+    })
+
+    expect(wrapper.get('[data-test="no-current-period"]').text()).toContain(
+      'no current on-call period'
+    )
+    expect(wrapper.get('[data-test="add-event"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-test="add-event"]').trigger('click')
+    await flushPromises()
+
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('does not offer an incident on a period that has not started', async () => {
+    const log = recording(success({}))
+    const wrapper = await mountCalendarFeedPage({
+      'onCallPeriods:list': () =>
+        success({ content: [SCHEDULED_PERIOD], page: 0, size: 20, totalElements: 1, totalPages: 1 }),
+      'incidents:log': log
+    })
+
+    // The next handover is the home screen's "current" period, but an incident may not start in the
+    // future, so the action waits for the period to begin.
+    expect(wrapper.get('[data-test="no-current-period"]').text()).toContain(
+      'The next period has not started'
+    )
+    expect(wrapper.get('[data-test="add-event"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-test="add-event"]').trigger('click')
+    await flushPromises()
+
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('asks for a feed URL instead of reading one when the profile holds none', async () => {
+    const preview = recording(success(PREVIEW))
+    const wrapper = await mountCalendarFeedPage({
+      'profile:get': () => success({ ...PROFILE, calendarFeedUrl: null }),
+      'calendarFeed:preview': preview
+    })
+
+    expect(wrapper.get('[data-test="no-feed-url"]').text()).toContain(
+      'No calendar feed URL is saved'
+    )
+    expect(preview).not.toHaveBeenCalled()
+  })
+})

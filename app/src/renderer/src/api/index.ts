@@ -27,8 +27,8 @@ export function api(): DutyTrackerBridge {
 /**
  * Unwraps the result envelope in one place. `ok: true` becomes the data a query or mutation wants;
  * `ok: false` becomes an `ApiError` carrying the code and, when the failure names inputs, the field
- * details a form shows. This is the only `result.ok` check outside the debug routes, which render
- * the envelope itself on purpose.
+ * details a form shows. This is the only `result.ok` check in the renderer: every screen reads
+ * through `call()`, and a debug route that printed the envelope itself is gone.
  */
 export async function call<Data>(operation: () => Promise<Result<Data>>): Promise<Data> {
   const result = await operation()

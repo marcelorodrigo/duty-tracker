@@ -366,7 +366,7 @@ describe('useCalendarFeed', () => {
     expect(result.preview.value).toEqual(CALENDAR_FEED)
     expect(result.pending.value).toBe(false)
 
-    await result.fetchPreview()
+    await result.refresh()
     await flushPromises()
 
     expect(preview).toHaveBeenCalledTimes(2)
@@ -387,11 +387,66 @@ describe('useCalendarFeed', () => {
 
     installMockBridge({ 'calendarFeed:preview': preview })
 
-    const { result } = await withComposable(() => useCalendarFeed(false))
+    const { result } = await withComposable(() => useCalendarFeed({ enabled: false }))
 
     expect(result.preview.value).toBeUndefined()
     expect(result.pending.value).toBe(false)
     expect(preview).not.toHaveBeenCalled()
+  })
+
+  it('logs a picked event as an incident on the period it is given', async () => {
+    const log = recording(success(INCIDENT))
+
+    installMockBridge({
+      'calendarFeed:preview': () => success(CALENDAR_FEED),
+      'incidents:log': log
+    })
+
+    const { result } = await withComposable(() => useCalendarFeed({ onCallPeriodId: PERIOD.id }))
+
+    await flushPromises()
+
+    const event = CALENDAR_FEED.upcoming[0]!
+
+    expect(await result.importEvent(event)).toBe(true)
+    expect(log).toHaveBeenCalledWith({
+      onCallPeriodId: PERIOD.id,
+      name: event.summary,
+      startDateTime: '2026-02-02T14:00',
+      endDateTime: '2026-02-09T14:00'
+    })
+  })
+
+  it('answers false when the incident operation refuses the event', async () => {
+    installMockBridge({
+      'calendarFeed:preview': () => success(CALENDAR_FEED),
+      'incidents:log': () =>
+        failure('INVALID_INCIDENT', 'Incident startDateTime must be within the on-call period')
+    })
+
+    const { result } = await withComposable(() => useCalendarFeed({ onCallPeriodId: PERIOD.id }))
+
+    await flushPromises()
+
+    // The mutation toasted the refusal; the screen only needs to know the row did not land.
+    expect(await result.importEvent(CALENDAR_FEED.upcoming[0]!)).toBe(false)
+    expect(result.importing.value).toBe(false)
+  })
+
+  it('does not write an event when there is no period to log it against', async () => {
+    const log = recording(success(INCIDENT))
+
+    installMockBridge({
+      'calendarFeed:preview': () => success(CALENDAR_FEED),
+      'incidents:log': log
+    })
+
+    const { result } = await withComposable(() => useCalendarFeed({ onCallPeriodId: null }))
+
+    await flushPromises()
+
+    expect(await result.importEvent(CALENDAR_FEED.upcoming[0]!)).toBe(false)
+    expect(log).not.toHaveBeenCalled()
   })
 })
 

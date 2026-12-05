@@ -1,20 +1,77 @@
 import { useQuery } from '@pinia/colada'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import type { CalendarFeedEvent } from '../../../contract/calendar-feed'
+import { useCreateIncident } from '~/queries/incidents'
 import { calendarFeedPreviewQuery } from '~/queries/calendarFeed'
+import { incidentFrom } from '~/utils/calendarFeed'
 
-export function useCalendarFeed(enabled: MaybeRefOrGetter<boolean> = true) {
+export interface UseCalendarFeedOptions {
+  /**
+   * Whether a feed URL is saved. The preview operation reads the profile itself, so the screen only
+   * decides whether asking is worth a request; the moment a save lands, this flips true and Colada
+   * fetches, which is what makes "enter a URL and see its events" one action.
+   */
+  enabled?: MaybeRefOrGetter<boolean>
+  /** The period an event becomes an incident on; `null` until the current period is known. */
+  onCallPeriodId?: MaybeRefOrGetter<number | null>
+}
+
+/**
+ * The calendar-feed preview and its one write (#505): the two lists the operation answers, and the
+ * event a person picks turned into an incident on the current period.
+ *
+ * The preview is a query and the incident is a mutation, so the component stays out of both caches:
+ * a landed write toasts through `useCreateIncident` and marks the incident caches stale, and the
+ * preview needs no invalidation because a new incident does not remove an event from the feed.
+ */
+export function useCalendarFeed(options: UseCalendarFeedOptions = {}) {
+  const enabled = options.enabled ?? true
+
   const {
     state: previewState,
     data: preview,
     asyncStatus,
-    refetch: fetchPreview
+    refetch
   } = useQuery(() => ({
     ...calendarFeedPreviewQuery,
     enabled: toValue(enabled)
   }))
 
   const pending = computed(() => asyncStatus.value === 'loading')
-  const error = computed(() => previewState.value.error as Error | null)
+  const error = computed(() => (previewState.value.error as Error | null) ?? null)
 
-  return { preview, pending, error, fetchPreview }
+  const { mutateAsync, isLoading } = useCreateIncident()
+
+  /**
+   * Logs the event against the current period. The mutation's own `onError` reports the refusal —
+   * an event outside the period or overlapping an incident says so in a toast — so the answer here
+   * is only whether it landed, which a screen uses to keep its row state honest.
+   */
+  async function importEvent(event: CalendarFeedEvent): Promise<boolean> {
+    const periodId = options.onCallPeriodId === undefined ? null : toValue(options.onCallPeriodId)
+
+    if (periodId === null) {
+      return false
+    }
+
+    try {
+      await mutateAsync(incidentFrom(event, periodId))
+
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return {
+    preview,
+    pending,
+    error,
+    importing: computed(() => isLoading.value),
+    /** A button's click handler, so it cannot hand `refetch`'s argument position a `MouseEvent`. */
+    refresh: async (): Promise<void> => {
+      await refetch()
+    },
+    importEvent
+  }
 }
