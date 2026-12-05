@@ -82,7 +82,11 @@ function platform(name: NodeJS.Platform): void {
 
 beforeEach(() => {
   FakeTray.instances = []
+  vi.clearAllMocks()
   vi.useFakeTimers()
+  // The macOS branch is the default shape of these tests; the suites that exercise the installed
+  // context menu override it.
+  platform('darwin')
 })
 
 afterEach(() => {
@@ -182,5 +186,15 @@ describe('destroying the tray', () => {
 
     expect(FakeTray.instances[0]?.destroyed).toBe(true)
     expect(buildFromTemplate).not.toHaveBeenCalled()
+  })
+
+  it('destroys a half-built icon when its setup throws, and rethrows', () => {
+    const trayOptions = options()
+    trayOptions.readCurrent.mockImplementation(() => {
+      throw new Error('the store is gone')
+    })
+
+    expect(() => createAppTray(trayOptions)).toThrow('the store is gone')
+    expect(FakeTray.instances[0]?.destroyed).toBe(true)
   })
 })

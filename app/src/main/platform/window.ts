@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
-import { APP_COMMAND_CHANNEL, type AppCommand } from '../../contract/commands'
+import type { AppCommand } from '../../contract/commands'
+import { APP_COMMAND_CHANNEL } from '../../contract/names'
 import { APP_ENTRY_URL } from './protocol-rules'
 import { hardenWindow } from './security'
 
@@ -18,8 +19,13 @@ export interface MainWindowController {
 
 export function createMainWindowController(): MainWindowController {
   let window: BrowserWindow | null = null
+  // What the last click asked for. A new window is created hidden and shown on `ready-to-show`, so a
+  // toggle that arrives before the page is ready has to be able to cancel that show.
+  let visibleRequested = false
 
   function open(): BrowserWindow {
+    const isNew = window === null
+
     if (window === null) {
       const created = createMainWindow()
 
@@ -28,15 +34,26 @@ export function createMainWindowController(): MainWindowController {
       created.once('closed', () => {
         window = null
       })
+      created.once('ready-to-show', () => {
+        if (visibleRequested) {
+          created.show()
+          created.focus()
+        }
+      })
       window = created
     }
+
+    visibleRequested = true
 
     if (window.isMinimized()) {
       window.restore()
     }
 
-    window.show()
-    window.focus()
+    if (!isNew) {
+      // A new window is shown on `ready-to-show`, so the first paint is not an empty rectangle.
+      window.show()
+      window.focus()
+    }
 
     return window
   }
@@ -52,6 +69,7 @@ export function createMainWindowController(): MainWindowController {
 
     toggle() {
       if (window !== null && window.isVisible()) {
+        visibleRequested = false
         window.hide()
 
         return
@@ -105,10 +123,6 @@ export function createMainWindow(): BrowserWindow {
   })
 
   hardenWindow(window)
-
-  window.once('ready-to-show', () => {
-    window.show()
-  })
 
   void window.loadURL(APP_ENTRY_URL)
 

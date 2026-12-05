@@ -62,19 +62,29 @@ export function createAppTray(options: AppTrayOptions): AppTray {
     }
   }
 
-  if (process.platform === 'darwin') {
-    // No `setContextMenu` on macOS: it would replace the left-click toggle with a menu. The menu is
-    // built when it is asked for, which is also the freshest it can be.
-    tray.on('right-click', () => tray.popUpContextMenu(menu()))
+  let timer: NodeJS.Timeout
+
+  try {
+    if (process.platform === 'darwin') {
+      // No `setContextMenu` on macOS: it would replace the left-click toggle with a menu. The menu
+      // is built when it is asked for, which is also the freshest it can be.
+      tray.on('right-click', () => tray.popUpContextMenu(menu()))
+    }
+
+    tray.on('click', () => options.toggleWindow())
+
+    refresh()
+
+    timer = setInterval(refresh, TRAY_REFRESH_INTERVAL_MS)
+    // A timer must not be the reason the process stays alive after Quit.
+    timer.unref()
+  } catch (error) {
+    // A half-built status item would outlive the failure, and `start()` would report an app with a
+    // broken tray it cannot destroy.
+    tray.destroy()
+
+    throw error
   }
-
-  tray.on('click', () => options.toggleWindow())
-
-  refresh()
-
-  const timer = setInterval(refresh, TRAY_REFRESH_INTERVAL_MS)
-  // A timer must not be the reason the process stays alive after Quit.
-  timer.unref()
 
   return {
     refresh,

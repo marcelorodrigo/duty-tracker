@@ -752,17 +752,19 @@ The tray (#506) is why this is a desktop app and not a browser tab. It lives ent
   item's `autosaveName`, which is what makes macOS remember where the user dragged the icon; a
   generated identifier would drop it back in the middle of the menu bar on every launch.
 - **The clicks.** On macOS the tray does not use `setContextMenu` — that would turn the left click
-  into a menu and take the toggle away. Left-click hides a visible, focused window and brings
-  anything else forward; right-click pops the menu, built on the spot from the store. On Windows and
-  Linux, where the OS opens the menu itself, the menu is installed and refreshed instead.
+  into a menu and take the toggle away. Left-click hides a visible window and brings a hidden one
+  forward; a new window is shown on `ready-to-show`, and a click that hides it before then cancels
+  that show. Right-click pops the menu, built on the spot from the store. On Windows and Linux,
+  where the OS opens the menu itself, the menu is installed and refreshed instead.
 - **The status.** `currentOnCall` (a use case, not the platform) picks the period the clock is inside,
   else the next handover, with the same half-open range the domain's overlap rule uses. The first row
   says `On call until 12 Jan 14:00`, `On call from 05 Jan 14:00` or `No on-call period`; it is
   recomputed every minute and whenever the window gains focus. "Log incident" is enabled only for a
   period in progress, because the domain refuses an incident in a future window.
 - **The commands.** The tray cannot navigate the window, so main sends `app:command` — a declared,
-  Zod-validated discriminated union in `src/contract/commands.ts` — and the window subscribes through
-  `window.api.commands.on`. The route stays in the renderer, which is the only side that knows the
+  Zod-validated discriminated union in `src/contract/commands.ts`, with its channel constant in the
+  zod-free `names.ts` so the preload can import the channel without loading a validator — and the
+  window subscribes through `window.api.commands.on`. The route stays in the renderer, which is the only side that knows the
   router: `log-incident` opens `/oncall/:id?incident=new`, the detail screen opens its dialog and
   clears the query; `open-report` opens `/oncall/:id/report`. A malformed command is ignored.
 - **The menu bar.** The application menu keeps the macOS shape (app, Edit, View, Window, Help) with

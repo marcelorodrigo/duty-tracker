@@ -1,13 +1,15 @@
 import { z } from 'zod'
+import { APP_COMMAND_CHANNEL } from './names'
 
 /**
- * The one channel that travels the other way (#506): commands the main process sends to the window
- * when the user acts in the tray or the application menu. Operations are request/answer; this is a
- * notification, so it has its own small schema rather than a fake operation name.
+ * The commands the main process sends to the window when the user acts in the tray or the
+ * application menu (#506). Operations are request/answer; this is a notification, so it has its own
+ * small schema rather than a fake operation name.
  *
- * Like the rest of `contract/`, this file imports neither Electron nor Node.
+ * Like the rest of `contract/`, this file imports neither Electron nor Node — but it does import
+ * zod, so the preload imports the channel from `names.ts` instead.
  */
-export const APP_COMMAND_CHANNEL = 'app:command'
+export { APP_COMMAND_CHANNEL }
 
 /**
  * What a menu-bar click asks the window to do. The command names a screen, not a renderer route:

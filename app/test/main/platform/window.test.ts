@@ -87,12 +87,15 @@ beforeEach(() => {
 })
 
 describe('the main window controller', () => {
-  it('creates the window on first show and focuses it', () => {
+  it('creates the window and shows it when the page is ready', () => {
     const controller = createMainWindowController()
 
     controller.show()
 
     expect(FakeWindow.instances).toHaveLength(1)
+
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
+
     expect(FakeWindow.instances[0]?.visible).toBe(true)
     expect(FakeWindow.instances[0]?.focused).toBe(true)
   })
@@ -110,6 +113,7 @@ describe('the main window controller', () => {
     const controller = createMainWindowController()
 
     controller.show()
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
     controller.toggle()
 
     expect(FakeWindow.instances[0]?.visible).toBe(false)
@@ -119,6 +123,7 @@ describe('the main window controller', () => {
     const controller = createMainWindowController()
 
     controller.show()
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
     FakeWindow.instances[0]?.hide()
     controller.toggle()
 
@@ -130,11 +135,25 @@ describe('the main window controller', () => {
     const controller = createMainWindowController()
 
     controller.show()
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
     FakeWindow.instances[0]?.close()
     controller.show()
+    FakeWindow.instances[1]?.handlers.get('ready-to-show')?.()
 
     expect(FakeWindow.instances).toHaveLength(2)
     expect(FakeWindow.instances[1]?.visible).toBe(true)
+  })
+
+  it('does not show a window the user hid before it was ready', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+    // Visible is false until `ready-to-show`, so this goes through `open`; then the user hides.
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
+    controller.toggle()
+    FakeWindow.instances[0]?.handlers.get('ready-to-show')?.()
+
+    expect(FakeWindow.instances[0]?.visible).toBe(false)
   })
 
   it('delivers a command to a loaded page immediately', () => {

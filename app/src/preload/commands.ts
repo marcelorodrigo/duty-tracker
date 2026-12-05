@@ -1,5 +1,5 @@
 import type { AppCommand } from '../contract/commands'
-import { APP_COMMAND_CHANNEL } from '../contract/commands'
+import { APP_COMMAND_CHANNEL } from '../contract/names'
 import type { Subscribe } from './bridge'
 
 /**

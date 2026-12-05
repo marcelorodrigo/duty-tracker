@@ -39,3 +39,10 @@ export const operationNames = [
   'migration:export',
   'migration:import'
 ] as const satisfies readonly OperationName[]
+
+/**
+ * The one channel that travels the other way (#506): main sends the window a command. It lives here,
+ * beside the operation names, because the preload must not load zod — the command schema does, and
+ * a preload that imported `contract/commands.ts` would ship a validator into the sandbox.
+ */
+export const APP_COMMAND_CHANNEL = 'app:command'

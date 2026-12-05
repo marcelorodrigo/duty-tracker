@@ -57,8 +57,12 @@ describe('the commands the menu bar sends', () => {
 
     expect(router.currentRoute.value.name).toBe('oncall-detail')
     expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
-    // The dialog is open, and the one-shot query that asked for it is gone so a reload is quiet.
-    expect(document.body.textContent).toContain('Log incident')
+    // The dialog itself is open, and the one-shot query that asked for it is gone so a reload is
+    // quiet.
+    const dialog = document.body.querySelector('[role="dialog"]')
+
+    expect(dialog).not.toBeNull()
+    expect(dialog?.querySelector('[data-test="incident-name"]')).not.toBeNull()
     expect(router.currentRoute.value.query.incident).toBeUndefined()
   })
 
@@ -72,7 +76,7 @@ describe('the commands the menu bar sends', () => {
     // No dialog: the domain refuses a window in the future. But the query is gone, so a reload does
     // not fire the request again.
     expect(router.currentRoute.value.query.incident).toBeUndefined()
-    expect(document.body.textContent).not.toContain('Log incident')
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     expect(document.body.textContent).toContain('Incidents can be logged once')
   })
 

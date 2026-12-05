@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, type ComponentPublicInstance } from 'vue'
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import IncidentDeleteModal from '~/components/IncidentDeleteModal.vue'
 import IncidentDialog from '~/components/IncidentDialog.vue'
@@ -37,6 +37,7 @@ const {
   loadNext,
   sentinelRef,
   dialogOpen,
+  dialogKey,
   dialogMode,
   editingIncident,
   deleteModalOpen,
@@ -61,13 +62,29 @@ const status = computed(() =>
 const canLog = computed(() => status.value !== 'scheduled')
 
 // The tray's command is a one-shot request, not a mode: open the dialog when asked, tell the screen
-// it is done, and let it clear the query so a reload does not reopen it.
+// it is done, and let it clear the query so a reload does not reopen it. A second request (the tray
+// used again while this screen is open) re-arms it.
+const requestHandled = ref(false)
+
 watch(
   () => props.autoOpenCreate,
   (asked) => {
-    if (asked !== true) {
+    if (asked === true) {
+      requestHandled.value = false
+    }
+  }
+)
+
+watch(
+  () => [props.autoOpenCreate, props.now] as const,
+  ([asked, now]) => {
+    // Without a clock the period's status is unknown, and opening a dialog the outcome forbids is
+    // worse than waiting: `useNow` answers within a tick, and its failure is shown on the screen.
+    if (asked !== true || now === null || requestHandled.value) {
       return
     }
+
+    requestHandled.value = true
 
     // The request is consumed either way: a scheduled period refuses the dialog, and leaving the
     // query behind would fire it again on the next visit.
@@ -234,6 +251,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
 
     <IncidentDialog
       v-if="dialogOpen"
+      :key="dialogKey"
       :mode="dialogMode"
       :incident="editingIncident"
       :period="period"
