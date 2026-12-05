@@ -60,17 +60,25 @@ type Wrapper = Awaited<ReturnType<typeof mount>>
 /**
  * A store whose answer changes with the writes the wizard makes, the way the real one does: the record
  * is what the shell re-reads when a write settles, so a stub that keeps answering "due" would pass a
- * screen that closed the wizard on its own say-so.
+ * screen that closed the wizard on its own say-so. An import writes history and no record, so it makes
+ * the store count as set up with `completedAt` still null — the status the imported rows produce.
  */
 function storeAnswers() {
-  const state = { completed: false }
+  const state = { completed: false, populated: false }
 
   return {
-    status: () => (state.completed ? RECORDED : DUE),
+    status: () => {
+      if (state.completed) return RECORDED
+
+      return state.populated ? success({ completed: true, completedAt: null }) : DUE
+    },
     complete: () => {
       state.completed = true
 
       return RECORDED
+    },
+    populate: () => {
+      state.populated = true
     }
   }
 }
@@ -264,7 +272,11 @@ describe('the first run', () => {
 
   it('shows what an import brought, and stays up until the summary has been read', async () => {
     const store = storeAnswers()
-    const importer = recording(success(IMPORTED))
+    const importer = vi.fn<BridgeHandler>(() => {
+      store.populate()
+
+      return success(IMPORTED)
+    })
     const complete = vi.fn<BridgeHandler>(store.complete)
 
     installMockBridge({

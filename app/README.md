@@ -135,11 +135,15 @@ node store-check.mjs "$TMP/duty-tracker.db"
 
 That launch created a new profile, so the first-run wizard comes before the shell: the second
 `page-check` line shows `Welcome to Duty Tracker`, its two paths and the Skip button, and no header. Read
-that wizard, then complete either path or press **Skip for now** and read the page again — the
-`setup:complete` write it makes is what lets the shell render. The window counts as rendered when the
-second `page-check` line shows the `Duty Tracker` heading and the home screen's `No on-call period yet`
-empty state, which a throwaway profile always has. A bridge that answers into a blank window passes the
-first line and fails this one; the seed's values are checked on the profile screen below.
+that wizard, then press **Skip for now** — or finish the fresh setup — and read the page again: the
+`setup:complete` write it makes is what lets the shell render. On those two paths the window counts as
+rendered when the second `page-check` line shows the `Duty Tracker` heading and the home screen's `No
+on-call period yet` empty state, which a throwaway profile has because it holds no history. A bridge that
+answers into a blank window passes the first line and fails this one; the seed's values are checked on
+the profile screen below. The import path is the exception — it puts the fixture's three periods in the
+store, so the same line shows the fixture's current period while the clock is inside its
+`2026-11-30T14:00`–`2026-12-07T14:00` window, and the empty state above a **Past periods** list once that
+window has passed.
 
 The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SATURDAY`, one
 `ONCALL_SUNDAY_HOLIDAY`, one `OVERTIME_BASE` and 72 `OVERTIME_ALLOWANCE` rows. A count cannot tell a
@@ -149,10 +153,13 @@ correct seed from 75 rows of the wrong percentages, so the second line reads the
 The profile and the allowance table have no debug route any more: #503 replaced them with the two
 settings screens, which are the way to see those operations by hand. **Settings** (`#/settings`, which
 redirects to `#/settings/profile`) edits the one profile — the working days, the work window, the
-hourly rate, both standby percentages and the calendar-feed URL. The seed's values should read back as
-`09:00`–`17:00`, `1.00`, `0.06700`, `0.08400` and an empty feed URL. **Allowance** lists the 72 slots
-the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and the
-screen confirms with a toast and prices every cached calculation again; add a slot the table is
+hourly rate, both standby percentages and the calendar-feed URL. The work window, both standby
+percentages and the feed URL are still the seed's: `09:00`–`17:00`, `0.06700`, `0.08400` and an empty
+URL. The rate and the working days depend on the setup: a launch whose wizard was skipped (or an import,
+whose fixture profile matches the seed) reads back `1.00` and Monday–Friday, while a finished fresh setup
+reads back what you entered, such as `42.50`, and the days you left pressed. **Allowance** lists the 72
+slots the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and
+the screen confirms with a toast and prices every cached calculation again; add a slot the table is
 missing from the form under the table, where a slot that already exists is refused by name.
 
 ```js
@@ -178,12 +185,14 @@ await evaluate(`location.hash = '#/debug/calendar-feed'`)
 ```
 
 The legacy import has a screen of its own, `#/settings/data` (#504): the same `LegacyImportPanel` the
-wizard offers, with the reset under it. Import into a store that still holds only the seed — a launch
-whose wizard was skipped is one; a profile finished or edited, or an earlier import, is not. Choose
-`fixtures/legacy-export/java-1.0.0.json` and press **Import**: the panel reprints what arrived — the
-export's `2026-12-01T16:37`, 1 profile, 75 compensation rates, 3 on-call periods, 1 holiday and 5
-incidents — and then the holidays to review, which for this fixture is an empty list, so it says every
-stored holiday is one the CAO has. A launch whose store holds anything else answers
+wizard offers, with the reset under it. Import into a store that still holds only the seed, and what
+decides that is the stored values, not which path finished the wizard: a launch whose wizard was skipped
+qualifies, and so does a fresh setup that kept the seed's `1.00` rate and Monday–Friday working days. A
+profile or rate-table value that differs from the seed, a hand-made period, or an earlier import does
+not qualify. Choose `fixtures/legacy-export/java-1.0.0.json` and press **Import**: the panel reprints
+what arrived — the export's `2026-12-01T16:37`, 1 profile, 75 compensation rates, 3 on-call periods, 1
+holiday and 5 incidents — and then the holidays to review, which for this fixture is an empty list, so it
+says every stored holiday is one the CAO has. A launch whose store holds anything else answers
 `IMPORT_STORE_NOT_EMPTY` — the rule working, not a bug — and **Reset this app…** on the same screen is
 what makes the import possible again.
 
