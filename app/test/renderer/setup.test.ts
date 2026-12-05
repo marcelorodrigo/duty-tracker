@@ -289,14 +289,53 @@ describe('the first run', () => {
     expect(wrapper.get('[data-test="review"]').text()).toContain('Good Friday')
     expect(wrapper.get('[data-test="review"]').text()).toContain('Good Friday is not a CAO holiday')
 
-    // The import made the store count as set up, and the wizard stays anyway: the summary is the
-    // point of the step, and the record is written before the person reads it.
-    expect(complete).toHaveBeenCalledOnce()
+    // The import made the store count as set up, but the wizard stays anyway: the summary is the point
+    // of the step, and the record is written when the person presses Continue.
+    expect(complete).not.toHaveBeenCalled()
     expect(wrapper.find('header').exists()).toBe(false)
 
     await wrapper.get('[data-test="finish-import"]').trigger('click')
     await flushPromises()
 
+    expect(complete).toHaveBeenCalledOnce()
+    expect(wrapper.get('header').text()).toContain('Duty Tracker')
+  })
+
+  it('keeps the import summary up when its completion is refused, and offers Continue again', async () => {
+    // The record is the wizard's own close: a refusal must leave the summary where it is, so the same
+    // button retries rather than showing an app whose first run was never recorded.
+    const store = storeAnswers()
+    const importer = recording(success(IMPORTED))
+    const complete = vi
+      .fn<BridgeHandler>()
+      .mockImplementationOnce(() => failure('INTERNAL', 'the store could not be written'))
+      .mockImplementation(store.complete)
+
+    installMockBridge({
+      'setup:status': store.status,
+      'setup:complete': complete,
+      'migration:import': importer,
+      ...APP_READS
+    })
+
+    const wrapper = await mountApp()
+
+    await wrapper.get('[data-test="choose-import"]').trigger('click')
+    await flushPromises()
+    await chooseFile(wrapper)
+    await wrapper.get('[data-test="import"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-test="finish-import"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="counts"]').text()).toContain('75')
+    expect(wrapper.find('header').exists()).toBe(false)
+
+    await wrapper.get('[data-test="finish-import"]').trigger('click')
+    await flushPromises()
+
+    expect(complete).toHaveBeenCalledTimes(2)
     expect(wrapper.get('header').text()).toContain('Duty Tracker')
   })
 

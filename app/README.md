@@ -133,10 +133,13 @@ console.log(
 node store-check.mjs "$TMP/duty-tracker.db"
 ```
 
-The window counts as rendered when the second `page-check` line shows the `Duty Tracker` heading and
-the seed's values — `09:00:00 – 17:00:00`, `1.00`, `0.06700`, `0.08400`, `None` — and no longer the
-`Reading the profile…` placeholder it displays while the IPC call is in flight. A bridge that answers
-into a blank window passes the first line and fails this one.
+That launch created a new profile, so the first-run wizard comes before the shell: the second
+`page-check` line shows `Welcome to Duty Tracker`, its two paths and the Skip button, and no header. Read
+that wizard, then complete either path or press **Skip for now** and read the page again — the
+`setup:complete` write it makes is what lets the shell render. The window counts as rendered when the
+second `page-check` line shows the `Duty Tracker` heading and the home screen's `No on-call period yet`
+empty state, which a throwaway profile always has. A bridge that answers into a blank window passes the
+first line and fails this one; the seed's values are checked on the profile screen below.
 
 The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SATURDAY`, one
 `ONCALL_SUNDAY_HOLIDAY`, one `OVERTIME_BASE` and 72 `OVERTIME_ALLOWANCE` rows. A count cannot tell a
@@ -146,7 +149,8 @@ correct seed from 75 rows of the wrong percentages, so the second line reads the
 The profile and the allowance table have no debug route any more: #503 replaced them with the two
 settings screens, which are the way to see those operations by hand. **Settings** (`#/settings`, which
 redirects to `#/settings/profile`) edits the one profile — the working days, the work window, the
-hourly rate, both standby percentages and the calendar-feed URL — and **Allowance** lists the 72 slots
+hourly rate, both standby percentages and the calendar-feed URL. The seed's values should read back as
+`09:00`–`17:00`, `1.00`, `0.06700`, `0.08400` and an empty feed URL. **Allowance** lists the 72 slots
 the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and the
 screen confirms with a toast and prices every cached calculation again; add a slot the table is
 missing from the form under the table, where a slot that already exists is refused by name.
@@ -173,15 +177,18 @@ answers `CALENDAR_FEED_FETCH` rather than an empty list.
 await evaluate(`location.hash = '#/debug/calendar-feed'`)
 ```
 
-The legacy export has one too, `#/debug/migration` (#498): a file input reads the export's text, the
-import button sends it over the bridge, and the page shows the counts, the holidays for review and
-the document the store writes back. Choose `fixtures/legacy-export/java-1.0.0.json`, then compare
-the exported textarea with the original file. The import only writes into a store that holds nothing
-but the seed, so a launch that has already imported something answers `IMPORT_STORE_NOT_EMPTY` — the
-rule working, not a bug.
+The legacy import has a screen of its own, `#/settings/data` (#504): the same `LegacyImportPanel` the
+wizard offers, with the reset under it. Import into a store that still holds only the seed — a launch
+whose wizard was skipped is one; a profile finished or edited, or an earlier import, is not. Choose
+`fixtures/legacy-export/java-1.0.0.json` and press **Import**: the panel reprints what arrived — the
+export's `2026-12-01T16:37`, 1 profile, 75 compensation rates, 3 on-call periods, 1 holiday and 5
+incidents — and then the holidays to review, which for this fixture is an empty list, so it says every
+stored holiday is one the CAO has. A launch whose store holds anything else answers
+`IMPORT_STORE_NOT_EMPTY` — the rule working, not a bug — and **Reset this app…** on the same screen is
+what makes the import possible again.
 
 ```js
-await evaluate(`location.hash = '#/debug/migration'`)
+await evaluate(`location.hash = '#/settings/data'`)
 ```
 
 Once every reader prints what is described above, stop the window this recipe launched and delete
