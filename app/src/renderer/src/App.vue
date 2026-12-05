@@ -3,6 +3,7 @@ import { en_gb } from '@nuxt/ui/locale'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppLogo from '~/components/AppLogo.vue'
 import SetupGate from '~/components/SetupGate.vue'
+import UpdateBanner from '~/components/UpdateBanner.vue'
 import { useAppCommands } from '~/composables/useAppCommands'
 
 // The tray and the application menu reach the window as commands (#506); this is where the shell
@@ -12,6 +13,10 @@ useAppCommands(useRouter())
 
 <template>
   <UApp :locale="en_gb">
+    <!-- Outside the gate: the banner's subscription must exist even while the first-run wizard is
+         up, or an update staged before it mounted would be lost (#507). -->
+    <UpdateBanner />
+
     <!-- The first run decides between the wizard and the shell (#504); the header is inside the gate
          so a wizard is not framed by navigation into an app that is not set up yet. -->
     <SetupGate>

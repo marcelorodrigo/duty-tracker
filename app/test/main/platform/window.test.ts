@@ -184,3 +184,33 @@ describe('the main window controller', () => {
     expect(window.sent).toEqual([{ type: 'open-report', periodId: 3 }])
   })
 })
+
+describe('the commands main sends on its own (#507)', () => {
+  it('does not create a window just because an update became ready', () => {
+    const controller = createMainWindowController()
+
+    controller.send({ type: 'update-ready', version: '1.1.0' })
+
+    expect(FakeWindow.instances).toHaveLength(0)
+  })
+
+  it('delivers a staged update to the window when one opens, so the banner survives a close', () => {
+    const controller = createMainWindowController()
+
+    controller.send({ type: 'update-ready', version: '1.1.0' })
+    controller.show()
+
+    expect(FakeWindow.instances[0]?.sent).toContainEqual({ type: 'update-ready', version: '1.1.0' })
+  })
+
+  it('does not replay a dismissed update when an existing window is simply reshown', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+    controller.send({ type: 'update-ready', version: '1.1.0' })
+    controller.toggle()
+    controller.toggle()
+
+    expect(FakeWindow.instances[0]?.sent).toEqual([{ type: 'update-ready', version: '1.1.0' }])
+  })
+})

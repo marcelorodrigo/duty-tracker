@@ -13,7 +13,7 @@ import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
 import { createAppTray, type AppTray } from './tray'
-import { unavailableUpdateCheck } from './updates'
+import { createPlatformUpdateChecker } from './updates'
 import { createMainWindowController } from './window'
 
 /** Composition root of the main process: every Electron call lives under `platform/`. */
@@ -56,17 +56,22 @@ export function start(): void {
     }
 
     const clock = systemClock()
-    const updates = unavailableUpdateCheck()
+    // The updater stages a signed bundle and tells the open window; the banner it shows is what
+    // asks for the restart (#507). A background check never creates a window.
+    const updates = createPlatformUpdateChecker({
+      notifyReady: (version) => windows.send({ type: 'update-ready', version })
+    })
     const checkForUpdates = (): void => updates.check({ interactive: true })
 
     // Handlers before the window: a page that loads first would call a channel nobody listens on.
     app.once('will-quit', () => {
+      updates.dispose()
       tray?.destroy()
       store.close()
     })
     registerOperations(
       electronRegistrar(),
-      createHandlers(store, clock, createHttpCalendarFeedGateway(), writeClipboard)
+      createHandlers(store, clock, createHttpCalendarFeedGateway(), writeClipboard, updates)
     )
 
     installApplicationMenu({ isPackaged: app.isPackaged, checkForUpdates })
@@ -84,6 +89,10 @@ export function start(): void {
     })
 
     windows.show()
+
+    // Launch check plus every 24 hours; the launch check is what makes a user who never opens the
+    // menu still receive updates.
+    updates.start()
   })
 }
 

@@ -15,6 +15,11 @@ export interface MainWindowController {
   show(command?: AppCommand): void
   /** The tray's left click toggles visibility: visible hides, anything else comes forward. */
   toggle(): void
+  /**
+   * A command for a window that already exists (#507). Unlike `show` it never creates one: an update
+   * becoming ready in the background must not pop the window in front of someone.
+   */
+  send(command: AppCommand): void
 }
 
 export function createMainWindowController(): MainWindowController {
@@ -22,6 +27,9 @@ export function createMainWindowController(): MainWindowController {
   // What the last click asked for. A new window is created hidden and shown on `ready-to-show`, so a
   // toggle that arrives before the page is ready has to be able to cancel that show.
   let visibleRequested = false
+  // A staged update outlives the window (#507). Keeping the command means a closed-and-reopened
+  // window shows the banner again; there is no other point at which the renderer asks for it.
+  let pendingUpdate: AppCommand | null = null
 
   function open(): BrowserWindow {
     const isNew = window === null
@@ -44,6 +52,12 @@ export function createMainWindowController(): MainWindowController {
     }
 
     visibleRequested = true
+
+    // Only a window that is being created needs the retained update replayed: an existing window
+    // already received it, and a dismissed banner must not come back when the window is reshown.
+    if (isNew && pendingUpdate !== null) {
+      sendWhenLoaded(window, pendingUpdate)
+    }
 
     if (window.isMinimized()) {
       window.restore()
@@ -76,6 +90,16 @@ export function createMainWindowController(): MainWindowController {
       }
 
       open()
+    },
+
+    send(command) {
+      if (command.type === 'update-ready') {
+        pendingUpdate = command
+      }
+
+      if (window !== null) {
+        sendWhenLoaded(window, command)
+      }
     }
   }
 }
