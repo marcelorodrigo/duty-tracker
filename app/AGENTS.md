@@ -16,6 +16,7 @@ pnpm install         # also fetches the Electron binary; required before typeche
 pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
 pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
+pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
 ```
 
 `pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck because the build

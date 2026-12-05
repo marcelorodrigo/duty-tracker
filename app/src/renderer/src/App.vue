@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { en_gb } from '@nuxt/ui/locale'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppLogo from '~/components/AppLogo.vue'
 import SetupGate from '~/components/SetupGate.vue'
+import { useAppCommands } from '~/composables/useAppCommands'
+
+// The tray and the application menu reach the window as commands (#506); this is where the shell
+// subscribes, once, for as long as it is mounted.
+useAppCommands(useRouter())
 </script>
 
 <template>

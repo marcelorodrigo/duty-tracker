@@ -15,7 +15,7 @@ describe('the preload bridge', () => {
     const bridge = createBridge(vi.fn())
 
     expect(methodPaths(bridge).sort()).toEqual(
-      operationNames.map((name) => name.replace(':', '.')).sort()
+      [...operationNames.map((name) => name.replace(':', '.')), 'commands.on'].sort()
     )
     // The rejected generic dispatcher: a renderer holding `invoke` could name any channel the main
     // process happens to listen on, declared or not.
@@ -43,5 +43,19 @@ describe('the preload bridge', () => {
 
     expect(Object.isFrozen(bridge)).toBe(true)
     expect(Object.isFrozen(bridge.profile)).toBe(true)
+  })
+
+  it('exposes the command subscription on the one declared channel, and nothing else', () => {
+    const listener = vi.fn()
+    const unsubscribe = vi.fn()
+    const subscribe = vi.fn(() => unsubscribe)
+    const bridge = createBridge(vi.fn(), subscribe)
+
+    const stop = bridge.commands.on(listener)
+
+    expect(subscribe).toHaveBeenCalledWith(listener)
+    expect(stop).toBe(unsubscribe)
+    expect(Object.isFrozen(bridge.commands)).toBe(true)
+    expect(Object.keys(bridge.commands)).toEqual(['on'])
   })
 })

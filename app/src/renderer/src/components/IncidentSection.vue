@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type ComponentPublicInstance } from 'vue'
+import { computed, watch, type ComponentPublicInstance } from 'vue'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import IncidentDeleteModal from '~/components/IncidentDeleteModal.vue'
 import IncidentDialog from '~/components/IncidentDialog.vue'
@@ -20,6 +20,13 @@ const props = defineProps<{
   period: OnCallPeriod
   /** The business clock; `null` until it has answered, so a status is never guessed. */
   now: string | null
+  /** Set when the window arrived from the tray's "Log incident" (#506): open the dialog at once. */
+  autoOpenCreate?: boolean
+}>()
+
+const emit = defineEmits<{
+  /** The dialog the command asked for is open; the screen can drop the query that asked. */
+  opened: []
 }>()
 
 const {
@@ -52,6 +59,19 @@ const status = computed(() =>
 
 /** A scheduled period cannot hold an incident yet; an unread clock does not hide the button. */
 const canLog = computed(() => status.value !== 'scheduled')
+
+// The tray's command is a one-shot request, not a mode: open the dialog when asked, tell the screen
+// it is done, and let it clear the query so a reload does not reopen it.
+watch(
+  () => props.autoOpenCreate,
+  (asked) => {
+    if (asked === true && canLog.value) {
+      openCreateDialog()
+      emit('opened')
+    }
+  },
+  { immediate: true }
+)
 
 /** The row the confirmation is about; the id is read from it rather than from the template. */
 function confirmDelete(): Promise<void> {

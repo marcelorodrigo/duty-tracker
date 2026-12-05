@@ -1,4 +1,5 @@
 import type { DutyTrackerBridge } from '../contract/bridge'
+import type { AppCommand } from '../contract/commands'
 import { operationNames } from '../contract/names'
 import type { OperationName } from '../contract/operations'
 
@@ -8,12 +9,15 @@ import type { OperationName } from '../contract/operations'
  */
 export type Invoke = (channel: OperationName, payload: unknown) => Promise<unknown>
 
+/** Subscribes to the main process's commands; the returned function unsubscribes. */
+export type Subscribe = (listener: (command: AppCommand) => void) => () => void
+
 /**
  * Builds `window.api` from the contract's channel list: one nested method per declared
  * operation (`profile:get` → `profile.get`), and no way to name a channel that is not in it. The
  * object is frozen so page code cannot swap an operation for its own function.
  */
-export function createBridge(invoke: Invoke): DutyTrackerBridge {
+export function createBridge(invoke: Invoke, subscribe: Subscribe = () => () => {}): DutyTrackerBridge {
   const namespaces: Record<string, Record<string, (payload: unknown) => Promise<unknown>>> = {}
 
   for (const name of operationNames) {
@@ -25,7 +29,7 @@ export function createBridge(invoke: Invoke): DutyTrackerBridge {
     group[method] = (payload) => invoke(name, payload)
   }
 
-  return deepFreeze(namespaces) as DutyTrackerBridge
+  return deepFreeze({ ...namespaces, commands: { on: subscribe } }) as DutyTrackerBridge
 }
 
 function deepFreeze<Value>(value: Value): Value {

@@ -231,7 +231,8 @@ src/
 │   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
 │   ├── calendar-feed.ts    # the preview: one event schema and the two lists it answers
 │   ├── legacy-export.ts    # the export document: envelope, five table schemas, the import result
-│   ├── bridge.ts           # the `window.api` type, derived from the operations
+│   ├── commands.ts         # the main→window commands (#506): one channel, one Zod union
+│   ├── bridge.ts           # the `window.api` type: the operations plus the command subscription
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
 ├── main/
 │   ├── index.ts            # composition root: calls start()
@@ -272,9 +273,14 @@ src/
 │   ├── gateway/            # the adapters that leave the process
 │   │   └── calendar-feed.ts # the ICS fetch: status codes, no redirect, 1 MB cap, 5 s connect / 10 s read
 │   ├── platform/           # the only place Electron is imported
-│   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC wiring
+│   │   ├── app.ts          # single-instance lock, lifecycle, store + IPC + tray + menu wiring
 │   │   ├── ipc.ts          # ipcMain.handle behind the registrar interface
-│   │   ├── window.ts       # BrowserWindow + its webPreferences
+│   │   ├── window.ts       # the window controller: create, show, toggle, send a command
+│   │   ├── tray.ts         # the menu-bar icon: template image, GUID, clicks, refresh (#506)
+│   │   ├── tray-menu.ts    # pure: the tray's rows, their enablement and the status line
+│   │   ├── application-menu.ts             # installs the menu and the About panel (#506)
+│   │   ├── application-menu-template.ts    # pure: the macOS menu structure
+│   │   ├── updates.ts      # the UpdateChecker seam #507 fills; this build says so
 │   │   ├── security.ts     # window-open, will-navigate and webview guards
 │   │   ├── protocol.ts     # app:// handler (dev proxy, production files, CSP header)
 │   │   ├── protocol-rules.ts   # pure: path containment, CSP string
@@ -290,8 +296,9 @@ src/
 │       ├── state.ts        # the whole state in id order, the seed comparison, one-transaction replace
 │       └── repositories/   # one per table in records.ts: profile, rates, periods, holidays, incidents
 ├── preload/
-│   ├── index.ts            # contextBridge: exactly the declared operations, nothing else
-│   └── bridge.ts           # builds the nested bridge; frozen, no generic invoke
+│   ├── index.ts            # contextBridge: exactly the declared operations and one subscription
+│   ├── bridge.ts           # builds the nested bridge; frozen, no generic invoke
+│   └── commands.ts         # forwards app:command payloads; the renderer parses them
 └── renderer/
     ├── index.html
     └── src/
@@ -300,7 +307,8 @@ src/
         ├── router.ts           # the screens over hash history; no debug routes remain
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps (#499)
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
-        ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page
+        ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page;
+        │                       #   useAppCommands turns a tray command into a route (#506)
         ├── components/         # AppLogo, the period card, badge, delete modal and form
         │                       #   (#500), the incident section, dialog, delete modal and
         │                       #   overtime summary (#501), the capped-day badge both money
@@ -314,6 +322,8 @@ src/
         │                       #   copies (#502)
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
+resources/tray/                # the menu-bar template icon and its @2x (#506)
+scripts/make-tray-icons.mjs    # `pnpm icons:tray`: draws those two PNGs from code
 ```
 
 ## The domain core
@@ -727,6 +737,45 @@ must point at the app root. Nuxt UI writes its generated theme templates to
 `<root>/node_modules/.nuxt-ui`, and pointing `root` at `src/renderer` leaves Tailwind unable to scan
 them, so the components render without their theme classes.
 
+## The menu-bar extra and the application menu
+
+The tray (#506) is why this is a desktop app and not a browser tab. It lives entirely in
+`src/main/platform/`: `tray-menu.ts` builds the rows as data, `tray.ts` owns the `Tray` and
+`application-menu.ts` owns the menu bar. The window's side is one contract channel.
+
+- **The icon.** `resources/tray/dutyTemplate.png` and its `@2x`: an alpha-only clock face, so macOS
+  paints it black on a light menu bar and white on a dark one. Both files are drawn by
+  `pnpm icons:tray` (`scripts/make-tray-icons.mjs`), which is a plain Node script with its own PNG
+  encoder — the assets are reviewable source, not opaque binaries. Rename one, and
+  `test/main/platform/tray-assets.test.ts` reads it back.
+- **The position.** `new Tray(icon, TRAY_ID)` passes a fixed GUID. Electron hands that to the status
+  item's `autosaveName`, which is what makes macOS remember where the user dragged the icon; a
+  generated identifier would drop it back in the middle of the menu bar on every launch.
+- **The clicks.** On macOS the tray does not use `setContextMenu` — that would turn the left click
+  into a menu and take the toggle away. Left-click hides a visible, focused window and brings
+  anything else forward; right-click pops the menu, built on the spot from the store. On Windows and
+  Linux, where the OS opens the menu itself, the menu is installed and refreshed instead.
+- **The status.** `currentOnCall` (a use case, not the platform) picks the period the clock is inside,
+  else the next handover, with the same half-open range the domain's overlap rule uses. The first row
+  says `On call until 12 Jan 14:00`, `On call from 05 Jan 14:00` or `No on-call period`; it is
+  recomputed every minute and whenever the window gains focus. "Log incident" is enabled only for a
+  period in progress, because the domain refuses an incident in a future window.
+- **The commands.** The tray cannot navigate the window, so main sends `app:command` — a declared,
+  Zod-validated discriminated union in `src/contract/commands.ts` — and the window subscribes through
+  `window.api.commands.on`. The route stays in the renderer, which is the only side that knows the
+  router: `log-incident` opens `/oncall/:id?incident=new`, the detail screen opens its dialog and
+  clears the query; `open-report` opens `/oncall/:id/report`. A malformed command is ignored.
+- **The menu bar.** The application menu keeps the macOS shape (app, Edit, View, Window, Help) with
+  About naming `app.getVersion()` through the native About panel, Check for Updates beside it, and
+  Reload/Developer Tools only in an unpackaged build. `pnpm dev` shows them; a packaged build does
+  not.
+- **Closing is not quitting.** While a tray exists, `window-all-closed` leaves the app running and
+  the tray brings the window back — creating it again if it was closed. A platform whose status bar
+  refused the icon still starts, and then closing the last window quits as it always did.
+- **Updates.** Check for Updates calls the `UpdateChecker` seam in `platform/updates.ts`. This build
+  answers with the running version and says the updater is not here yet; #507 replaces that one
+  object with the signed manifest check, and the menu and tray keep their rows.
+
 ## The renderer
 
 The renderer kept the Nuxt frontend's architecture and lost the framework. What that means in code:
@@ -929,6 +978,13 @@ the window back to the wizard. `test/main/ipc/setup.test.ts` proves the three ch
 store, and `test/main/store/setup.test.ts` the record that outlives a reopen. Every screen suite mounts
 through `App`, so `support/mock-bridge.ts` exports `SET_UP` — the status of a store that has already been
 set up — and only the wizard's own suite answers anything else.
+The menu-bar suites are #506's: `test/main/platform/tray-menu.test.ts` and
+`application-menu-template.test.ts` pin every row, its enablement and the versioned About panel,
+`tray.test.ts` proves the click handlers, the stable GUID and the minute refresh with Electron mocked,
+`app.test.ts` proves a closed window does not quit while a tray exists, and `app-commands.test.ts`
+mounts the shell and asserts the two commands land on the right screens (with the log dialog open and
+the one-shot query already cleared). `tray-assets.test.ts` reads the template PNGs back rather than
+trusting the script.
 The settings screens' suites are #503's evidence: `settings-profile.test.ts` and
 `settings-allowance.test.ts` mount the two screens in the shell — the toaster a save confirms through
 included — and assert what they send, from the whole profile and one cell's percentage at the column's

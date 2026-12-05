@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, dialog } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { systemClock } from '../domain/clock'
@@ -6,11 +6,15 @@ import { createHttpCalendarFeedGateway } from '../gateway/calendar-feed'
 import { registerOperations } from '../ipc'
 import { createHandlers } from '../ipc/handlers'
 import { openStore, type Store } from '../store'
+import { currentOnCall } from '../usecase/on-call-period/current'
+import { installApplicationMenu } from './application-menu'
 import { writeClipboard } from './clipboard'
 import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
-import { createMainWindow } from './window'
+import { createAppTray, type AppTray } from './tray'
+import { unavailableUpdateCheck } from './updates'
+import { createMainWindowController } from './window'
 
 /** Composition root of the main process: every Electron call lives under `platform/`. */
 export function start(): void {
@@ -22,19 +26,24 @@ export function start(): void {
 
   registerAppScheme()
 
-  app.on('second-instance', focusExistingWindow)
+  const windows = createMainWindowController()
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow()
-    }
-  })
+  app.on('second-instance', () => windows.show())
+
+  // `activate` is the Dock icon on macOS: it brings the window back the same way the tray does.
+  app.on('activate', () => windows.show())
+
+  // Set once the tray exists. A closed window is a hidden app, not a quit — but if the platform
+  // gave us no tray there is nothing left to click, so the old behaviour stands.
+  let tray: AppTray | null = null
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    if (tray === null) {
       app.quit()
     }
   })
+
+  app.on('browser-window-focus', () => tray?.refresh())
 
   void app.whenReady().then(() => {
     denyPermissions()
@@ -46,14 +55,51 @@ export function start(): void {
       return
     }
 
+    const clock = systemClock()
+    const updates = unavailableUpdateCheck()
+    const checkForUpdates = (): void => updates.check({ interactive: true })
+
     // Handlers before the window: a page that loads first would call a channel nobody listens on.
-    app.once('will-quit', () => store.close())
+    app.once('will-quit', () => {
+      tray?.destroy()
+      store.close()
+    })
     registerOperations(
       electronRegistrar(),
-      createHandlers(store, systemClock(), createHttpCalendarFeedGateway(), writeClipboard)
+      createHandlers(store, clock, createHttpCalendarFeedGateway(), writeClipboard)
     )
-    createMainWindow()
+
+    installApplicationMenu({ isPackaged: app.isPackaged, checkForUpdates })
+
+    tray = createTrayOrReport({
+      readCurrent: currentOnCall(store.periods, clock),
+      toggleWindow: () => windows.toggle(),
+      actions: {
+        openApp: () => windows.show(),
+        logIncident: (periodId) => windows.show({ type: 'log-incident', periodId }),
+        report: (periodId) => windows.show({ type: 'open-report', periodId }),
+        checkForUpdates,
+        quit: () => app.quit()
+      }
+    })
+
+    windows.show()
   })
+}
+
+/**
+ * The menu-bar extra (#506) is what makes this a desktop app, but it is not worth refusing to start
+ * over: a platform whose status bar refuses the icon still gets the window, and closing that window
+ * quits as it did before the tray existed.
+ */
+function createTrayOrReport(options: Parameters<typeof createAppTray>[0]): AppTray | null {
+  try {
+    return createAppTray(options)
+  } catch (error) {
+    console.error('[tray] the menu-bar icon could not be created', error)
+
+    return null
+  }
 }
 
 /**
@@ -82,23 +128,4 @@ function openStoreOrReport(): Store | undefined {
 
     return undefined
   }
-}
-
-function focusExistingWindow(): void {
-  const [existing] = BrowserWindow.getAllWindows()
-
-  if (existing === undefined) {
-    // The window was closed but the app is still running (macOS keeps it alive): a second launch
-    // has nothing to focus, so open the window the first launch should have produced.
-    createMainWindow()
-
-    return
-  }
-
-  if (existing.isMinimized()) {
-    existing.restore()
-  }
-
-  existing.show()
-  existing.focus()
 }
