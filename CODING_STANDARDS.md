@@ -31,6 +31,11 @@ plausible wrong one passes either way, so vary it until the rule is the only thi
 the recorded answer — a different work window, a rate row that pays nothing, a boundary on the hour —
 and name that wrong implementation in the description.
 
+A test that spawns a script pins the environment the script reads. `...process.env` hands the
+caller's `DUTY_TRACKER_*` values to a real installer, so the suite answers differently on a machine
+that exports them than in CI; set every variable the script reads explicitly, and spread a per-run
+override last.
+
 ## What a sub-project may read from outside itself
 
 `backend/` and `frontend/` build alone. A build may read a path outside its own sub-project only

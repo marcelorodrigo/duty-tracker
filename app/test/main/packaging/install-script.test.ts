@@ -24,7 +24,9 @@ interface WorkspaceOptions {
   readonly reportedSha256?: string
   /** How many `.app` bundles the `ditto` stub unpacks. */
   readonly bundles?: number
-  /** Whether the `pgrep` stub reports a running app. */
+  /** The `.app` name the `ditto` stub unpacks; a metacharacter-heavy name is a real install path. */
+  readonly bundleName?: string
+  /** Whether the `pgrep` stub finds the app running, by matching its pattern as `pgrep` does. */
   readonly running?: boolean
 }
 
@@ -116,12 +118,25 @@ for argument in "$@"; do dest="$argument"; done
 mkdir -p "$dest"
 bundle=1
 while [ "$bundle" -le "$FAKE_BUNDLES" ]; do
-  mkdir -p "$dest/Duty Tracker.app/Contents/MacOS"
-  printf 'bundle %s\\n' "$bundle" > "$dest/Duty Tracker.app/Contents/MacOS/bundle"
+  mkdir -p "$dest/$FAKE_BUNDLE_NAME/Contents/MacOS"
+  printf 'bundle %s\\n' "$bundle" > "$dest/$FAKE_BUNDLE_NAME/Contents/MacOS/bundle"
   bundle=$((bundle + 1))
 done`
   )
-  stub('pgrep', `exit ${options.running === true ? 0 : 1}`)
+  // `pgrep -f` reads a regular expression, so the stub matches its pattern as `pgrep` would: an
+  // installer that forgets to quote a metacharacter in the path stops finding the running copy.
+  stub(
+    'pgrep',
+    `pattern=''
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -f) shift; pattern="$1" ;;
+    -*) ;;
+  esac
+  shift
+done
+printf '%s\\n' "$FAKE_PROCESSES" | grep -E "$pattern" > /dev/null`
+  )
   stub('open', 'printf \'%s\\n\' "$1" >> "$FAKE_OPEN_LOG"')
 
   const run: Workspace['run'] = (extraEnvironment = {}) => {
@@ -141,6 +156,11 @@ done`
         FAKE_OPEN_LOG: join(root, 'open.log'),
         FAKE_SHA256: options.reportedSha256 ?? digests.sha256,
         FAKE_BUNDLES: String(options.bundles ?? 1),
+        FAKE_BUNDLE_NAME: options.bundleName ?? 'Duty Tracker.app',
+        FAKE_PROCESSES:
+          options.running === true
+            ? join(applications, options.bundleName ?? 'Duty Tracker.app', 'Contents/MacOS/Duty Tracker')
+            : '',
         DUTY_TRACKER_RELEASES_URL: 'https://example.test/releases/latest/download',
         ...extraEnvironment
       }
@@ -247,6 +267,20 @@ describe('scripts/install.sh', () => {
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('Quit it')
     expect(existsSync(join(files.applications, 'Duty Tracker.app/Contents/running'))).toBe(true)
+    expect(existsSync(join(files.root, 'open.log'))).toBe(false)
+  })
+
+  it('finds a running app whose path holds regular-expression metacharacters', () => {
+    const bundleName = 'Duty Tracker [1].app'
+    const files = workspace({ bundleName, running: true })
+    mkdirSync(join(files.applications, bundleName, 'Contents'), { recursive: true })
+    writeFileSync(join(files.applications, bundleName, 'Contents/running'), 'live')
+
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('Quit it')
+    expect(existsSync(join(files.applications, bundleName, 'Contents/running'))).toBe(true)
     expect(existsSync(join(files.root, 'open.log'))).toBe(false)
   })
 
