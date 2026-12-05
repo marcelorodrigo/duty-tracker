@@ -1,5 +1,6 @@
 {
   "name": "duty-tracker",
+  "productName": "Duty Tracker",
   "version": "0.0.0",
   "private": true,
   "description": "Desktop Duty Tracker: Electron window, Vue renderer, local SQLite store",
@@ -12,6 +13,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "package": "electron-vite build && electron-builder --mac --arm64 --publish never",
+    "package:dir": "electron-vite build && electron-builder --mac --arm64 --dir --publish never",
     "postinstall": "install-electron",
     "typecheck": "pnpm typecheck:node && pnpm typecheck:renderer",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -52,6 +55,7 @@
     "@vue/test-utils": "^2.6.0",
     "dependency-cruiser": "^18.9.0",
     "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
@@ -62,5 +66,11 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
+  },
+  "author": "Marcelo Rodrigo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marcelorodrigo/duty-tracker.git",
+    "directory": "app"
   }
 }

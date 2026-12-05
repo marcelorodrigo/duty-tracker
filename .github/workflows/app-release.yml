@@ -1,0 +1,137 @@
+name: App Release
+
+# Publishes the macOS build of the desktop app for a `v*` tag (#508).
+#
+# The tag is the version: `package.json` has to carry the same number, because `app.getVersion()`
+# answers from it and the updater compares that with the manifest. The workflow builds one arm64
+# `.zip` (never a `.dmg`), signs the manifest with the same ed25519 key the app verifies, and uploads
+# the three files a user or an installed app fetches: the archive, `latest.json` and `install.sh`.
+#
+# `releases/latest/download/latest.json` is what the app checks, so the release must be the latest
+# one; `--latest` keeps that true even when an older line is published afterwards.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    # Apple silicon, because the packaging is arm64 and `codesign` only exists on macOS.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          show-progress: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the tag is the package version
+        id: version
+        working-directory: app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          package_version="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$package_version" ]; then
+            echo "::error::tag $TAG does not match app/package.json version $package_version"
+            exit 1
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::tag $TAG is not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The same gate a pull request runs. A broken build must not become the release a stranger
+      # installs, and `verify` includes the tests that guard the updater's manifest.
+      - name: Verify
+        working-directory: app
+        run: pnpm verify
+
+      - name: Package
+        working-directory: app
+        run: pnpm package
+
+      - name: Check the artefacts the updater expects
+        working-directory: app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          archive="dist/DutyTracker-$VERSION-arm64.zip"
+          app="dist/mac-arm64/Duty Tracker.app"
+
+          test -f "$archive"
+          if find dist -maxdepth 1 -name '*.dmg' -print -quit | grep -q .; then
+            echo "::error::a .dmg was produced; the release is a .zip only"
+            exit 1
+          fi
+
+          codesign --verify --deep --strict "$app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -q 'flags=.*adhoc'
+          codesign -d --entitlements - "$app" 2>/dev/null |
+            grep -q 'com.apple.security.cs.disable-library-validation'
+          # Hardened runtime would make the ad-hoc-signed bundle refuse to launch after a swap.
+          if codesign -dv --verbose=2 "$app" 2>&1 | grep -q 'flags=.*runtime'; then
+            echo "::error::hardened runtime is enabled; the updater's bundle swap would break"
+            exit 1
+          fi
+
+          # A `ditto` round trip is what the updater does; prove the zip survives it.
+          unpacked="$(mktemp -d)"
+          ditto -x -k "$archive" "$unpacked"
+          codesign --verify --deep --strict "$unpacked/Duty Tracker.app"
+
+      - name: Sign the release manifest
+        working-directory: app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DUTY_TRACKER_SIGNING_KEY: ${{ secrets.DUTY_TRACKER_SIGNING_KEY }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/sign-manifest.mjs \
+            --archive "dist/DutyTracker-$VERSION-arm64.zip" \
+            --version "$VERSION" \
+            --url "https://github.com/$REPOSITORY/releases/download/$TAG/DutyTracker-$VERSION-arm64.zip" \
+            --out dist/latest.json
+
+      - name: Publish the release
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          assets="dist/DutyTracker-$VERSION-arm64.zip dist/latest.json scripts/install.sh"
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A re-run of the same tag replaces its assets rather than failing on the existing ones.
+            gh release upload "$TAG" $assets --clobber
+          else
+            notes="--generate-notes"
+            if [ -f "../docs/releases/$TAG.md" ]; then
+              notes="--notes-file ../docs/releases/$TAG.md"
+            fi
+            # shellcheck disable=SC2086 # the notes argument is one flag pair or none
+            gh release create "$TAG" --verify-tag --latest --title "Duty Tracker $VERSION" $notes $assets
+          fi
