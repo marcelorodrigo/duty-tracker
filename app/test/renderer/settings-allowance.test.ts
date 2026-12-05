@@ -10,7 +10,7 @@ import type {
 import { appRoutes } from '~/router'
 import { rateLabel } from '~/utils/compensation'
 import { appPlugins } from './support/app'
-import { failure, installMockBridge, success } from './support/mock-bridge'
+import { SET_UP, failure, installMockBridge, success } from './support/mock-bridge'
 
 /**
  * The seeded allowance table: 24 hourly slots for each of the three day types, at the percentages
@@ -86,7 +86,7 @@ function weekdayId(rates: readonly CompensationRate[], timeFrom: string): number
 async function mountAllowanceScreen(
   answers: Parameters<typeof installMockBridge>[0]
 ): Promise<Awaited<ReturnType<typeof mount>>> {
-  installMockBridge(answers)
+  installMockBridge({ 'setup:status': () => SET_UP, ...answers })
 
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 

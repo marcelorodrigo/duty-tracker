@@ -88,7 +88,9 @@ run `pnpm test` alone for a fast pass.
 
 The renderer tests mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada + Nuxt UI), so a
 composable that needs the query cache works in a test the way it works in the window. `Router.test.ts`
-visits every screen and `envelope.test.ts` covers the envelope's two failure paths.
+visits every screen and `envelope.test.ts` covers the envelope's two failure paths. A suite that mounts
+`App` answers `setup:status`: the shell's first-run gate reads it before it renders anything, and
+`support/mock-bridge.ts` exports `SET_UP` for every suite that is not the wizard's own.
 
 Wrong folder = not picked up by the intended project. `test/fixtures/` holds inputs, not test code.
 The store tests under `test/main/store/` open a real `.db` file in a temporary directory

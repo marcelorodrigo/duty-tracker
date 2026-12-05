@@ -7,7 +7,8 @@ import {
   type EngineerProfileInput
 } from '../../../contract/profile'
 import { fieldErrors as detailsOf } from '~/api'
-import { isDecimalText } from '~/utils/decimal'
+import { exactDecimalText, isDecimalText } from '~/utils/decimal'
+import { toggleWorkingDay } from '~/utils/working-days'
 
 /**
  * The profile form's state and rules (#503). The screen is the only writer of the one profile, so it
@@ -94,9 +95,7 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   const confirmedWorkEndTime = ref(options.profile.workEndTime)
 
   function toggleDay(day: DayOfWeek): void {
-    workingDays.value = workingDays.value.includes(day)
-      ? workingDays.value.filter((selected) => selected !== day)
-      : [...workingDays.value, day]
+    workingDays.value = toggleWorkingDay(workingDays.value, day)
   }
 
   /** The request the form's values make, or `null` when a value cannot leave the window. */
@@ -139,11 +138,11 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
       workingDays: DAYS_OF_WEEK.filter((day) => workingDays.value.includes(day)),
       workStartTime: timeText(workStartTime.value, confirmedWorkStartTime.value),
       workEndTime: timeText(workEndTime.value, confirmedWorkEndTime.value),
-      hourlyRate: exactDecimal(hourlyRate.value),
-      standbyWeekdaySaturdayPercentage: exactDecimal(
+      hourlyRate: exactDecimalText(hourlyRate.value),
+      standbyWeekdaySaturdayPercentage: exactDecimalText(
         standbyWeekdaySaturdayPercentage.value
       ),
-      standbyWeekdaySundayHolidayPercentage: exactDecimal(
+      standbyWeekdaySundayHolidayPercentage: exactDecimalText(
         standbyWeekdaySundayHolidayPercentage.value
       ),
       // Sent as typed, blanks included: a blank URL is the one value that clears the stored one.
@@ -235,13 +234,6 @@ function minuteOf(stored: string): string {
  */
 function timeText(minute: string, stored: string): string {
   return minuteOf(stored) === minute ? stored : `${minute}:00`
-}
-
-/** `'42'` reads `'42.00'`: the contract wants a decimal point, the domain rounds it. */
-function exactDecimal(text: string): string {
-  const trimmed = text.trim()
-
-  return trimmed.includes('.') ? trimmed : `${trimmed}.00`
 }
 
 function requireDecimal(

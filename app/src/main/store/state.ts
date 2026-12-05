@@ -43,8 +43,19 @@ export interface StateRepository {
    * Empties all five tables and writes `state` in their place, in one transaction: the import is
    * all-or-nothing, so a failure halfway leaves the store exactly as it was. Ids are written as
    * given, which is what keeps holidays and incidents attached to the periods they came with.
+   *
+   * The recorded settings are left alone: an import replaces history, not the fact that the app has
+   * been set up.
    */
   replaceAll(state: StoreState): void
+
+  /**
+   * Puts the store back to what the migrations left — the seed's five tables and no recorded settings
+   * — in one transaction. This is the first-run state (#504), so the setup record goes with it and the
+   * wizard is due again; it is the reset a store with history needs to be walked through setup once
+   * more, and there is no undo.
+   */
+  resetToSeed(): void
 }
 
 const COLUMNS = {
@@ -90,82 +101,114 @@ export function createStateRepository(database: Database): StateRepository {
     holdsOnlySeed: () => sameState(readState(database), seededState()),
 
     replaceAll(state) {
+      database.transaction(() => writeState(database, state))
+    },
+
+    resetToSeed() {
+      // Read (and migrate) the reference store before the transaction opens: this connection is not
+      // allowed to nest one.
+      const seed = seededState()
+
       database.transaction(() => {
-        database.exec('DELETE FROM incident')
-        database.exec('DELETE FROM holiday')
-        database.exec('DELETE FROM on_call_period')
-        database.exec('DELETE FROM compensation_rate')
-        database.exec('DELETE FROM engineer_profile')
-
-        if (state.profile !== null) {
-          database.run(
-            `INSERT INTO engineer_profile
-               (id, working_days, work_start_time, work_end_time, hourly_rate,
-                standby_weekday_saturday_pct, standby_sunday_holiday_pct, calendar_feed_url, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            state.profile.id,
-            state.profile.workingDays,
-            state.profile.workStartTime,
-            state.profile.workEndTime,
-            state.profile.hourlyRate,
-            state.profile.standbyWeekdaySaturdayPct,
-            state.profile.standbySundayHolidayPct,
-            state.profile.calendarFeedUrl,
-            state.profile.createdAt
-          )
-        }
-
-        for (const rate of state.compensationRates) {
-          database.run(
-            `INSERT INTO compensation_rate
-               (id, rate_category, overtime_day_type, label, time_from, time_to, percentage)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            rate.id,
-            rate.rateCategory,
-            rate.overtimeDayType,
-            rate.label,
-            rate.timeFrom,
-            rate.timeTo,
-            rate.percentage
-          )
-        }
-
-        for (const period of state.onCallPeriods) {
-          database.run(
-            `INSERT INTO on_call_period (id, start_date_time, end_date_time, created_at)
-             VALUES (?, ?, ?, ?)`,
-            period.id,
-            period.startDateTime,
-            period.endDateTime,
-            period.createdAt
-          )
-        }
-
-        for (const holiday of state.holidays) {
-          database.run(
-            `INSERT INTO holiday (id, on_call_period_id, name, date) VALUES (?, ?, ?, ?)`,
-            holiday.id,
-            holiday.onCallPeriodId,
-            holiday.name,
-            holiday.date
-          )
-        }
-
-        for (const incident of state.incidents) {
-          database.run(
-            `INSERT INTO incident
-               (id, on_call_period_id, name, start_date_time, end_date_time, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            incident.id,
-            incident.onCallPeriodId,
-            incident.name,
-            incident.startDateTime,
-            incident.endDateTime,
-            incident.createdAt
-          )
-        }
+        emptyEveryTable(database)
+        writeState(database, seed)
       })
     }
+  }
+}
+
+/**
+ * Every table the schema holds, and not just the five this file knows: a reset reaches the recorded
+ * settings too, and a table a later migration adds must not survive one because nobody remembered to
+ * list it here. Read from `sqlite_master`, so the list is the database's. The order is the schema's own
+ * — a parent's delete cascades to its children (`ON DELETE CASCADE`).
+ */
+function emptyEveryTable(database: Database): void {
+  const tables = database
+    .all<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
+    )
+    .map((row) => row.name)
+
+  for (const table of tables) {
+    database.exec(`DELETE FROM ${table}`)
+  }
+}
+
+/** The five tables in id order, emptied and rewritten with `state`. Runs inside the caller's transaction. */
+function writeState(database: Database, state: StoreState): void {
+  database.exec('DELETE FROM incident')
+  database.exec('DELETE FROM holiday')
+  database.exec('DELETE FROM on_call_period')
+  database.exec('DELETE FROM compensation_rate')
+  database.exec('DELETE FROM engineer_profile')
+
+  if (state.profile !== null) {
+    database.run(
+      `INSERT INTO engineer_profile
+         (id, working_days, work_start_time, work_end_time, hourly_rate,
+          standby_weekday_saturday_pct, standby_sunday_holiday_pct, calendar_feed_url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      state.profile.id,
+      state.profile.workingDays,
+      state.profile.workStartTime,
+      state.profile.workEndTime,
+      state.profile.hourlyRate,
+      state.profile.standbyWeekdaySaturdayPct,
+      state.profile.standbySundayHolidayPct,
+      state.profile.calendarFeedUrl,
+      state.profile.createdAt
+    )
+  }
+
+  for (const rate of state.compensationRates) {
+    database.run(
+      `INSERT INTO compensation_rate
+         (id, rate_category, overtime_day_type, label, time_from, time_to, percentage)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      rate.id,
+      rate.rateCategory,
+      rate.overtimeDayType,
+      rate.label,
+      rate.timeFrom,
+      rate.timeTo,
+      rate.percentage
+    )
+  }
+
+  for (const period of state.onCallPeriods) {
+    database.run(
+      `INSERT INTO on_call_period (id, start_date_time, end_date_time, created_at)
+       VALUES (?, ?, ?, ?)`,
+      period.id,
+      period.startDateTime,
+      period.endDateTime,
+      period.createdAt
+    )
+  }
+
+  for (const holiday of state.holidays) {
+    database.run(
+      `INSERT INTO holiday (id, on_call_period_id, name, date) VALUES (?, ?, ?, ?)`,
+      holiday.id,
+      holiday.onCallPeriodId,
+      holiday.name,
+      holiday.date
+    )
+  }
+
+  for (const incident of state.incidents) {
+    database.run(
+      `INSERT INTO incident
+         (id, on_call_period_id, name, start_date_time, end_date_time, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      incident.id,
+      incident.onCallPeriodId,
+      incident.name,
+      incident.startDateTime,
+      incident.endDateTime,
+      incident.createdAt
+    )
   }
 }
 

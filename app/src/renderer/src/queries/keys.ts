@@ -7,6 +7,10 @@ export const QUERY_KEYS = {
   clock: {
     root: () => ['clock'] as const
   },
+  /** Whether the first-run wizard is due (#504): the store's answer, re-read after a reset. */
+  setup: {
+    root: () => ['setup'] as const
+  },
   calendarFeed: {
     root: () => ['calendarFeed'] as const,
     preview: () => [...QUERY_KEYS.calendarFeed.root(), 'preview'] as const

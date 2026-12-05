@@ -32,6 +32,9 @@ import { createProfile } from '../usecase/profile/create'
 import { deleteProfile } from '../usecase/profile/delete'
 import { getProfile } from '../usecase/profile/get'
 import { updateProfile } from '../usecase/profile/update'
+import { completeSetup } from '../usecase/setup/complete'
+import { resetSetup } from '../usecase/setup/reset'
+import { setupStatus } from '../usecase/setup/status'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -63,6 +66,12 @@ export function createHandlers(
     'clipboard:write': async ({ text }) => {
       await clipboard(text)
     },
+    // The first-run wizard (#504): the store answers whether it is due, records the minute it was
+    // dealt with, and goes back to the seed when the data screen asks it to. No input, because the one
+    // thing a caller could say — "skip" — is the same write as finishing.
+    'setup:status': setupStatus(store.setup, store.state),
+    'setup:complete': completeSetup(store.setup, clock, store.state),
+    'setup:reset': resetSetup(store.setup, store.state),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),

@@ -28,6 +28,7 @@ import { overtimeEntriesSchema } from './overtime'
 import { pageQuerySchema } from './pagination'
 import { onCallPeriodReportSchema } from './report'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
+import { setupStatusSchema } from './setup'
 import { wallClockTimestamp } from './values'
 
 /**
@@ -70,6 +71,21 @@ export const operations = {
   'clipboard:write': {
     input: z.object({ text: z.string().min(1) }),
     output: z.void()
+  },
+  // The first-run wizard (#504): whether the shell should show it, the write that records it ran, and
+  // the reset that takes the record and the store back to the seed. The status is the store's, not a
+  // remembered flag, so a reset makes the wizard due again on the next read.
+  'setup:status': {
+    input: z.void(),
+    output: setupStatusSchema
+  },
+  'setup:complete': {
+    input: z.void(),
+    output: setupStatusSchema
+  },
+  'setup:reset': {
+    input: z.void(),
+    output: setupStatusSchema
   },
   'onCallPeriods:list': {
     input: pageQuerySchema,

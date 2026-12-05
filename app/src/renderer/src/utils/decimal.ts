@@ -20,3 +20,14 @@ export function plainDecimal(value: Decimal): string {
 export function isDecimalText(text: string): boolean {
   return /^\d+(?:\.\d+)?$/.test(text)
 }
+
+/**
+ * A typed decimal in the form the contract takes: `'42'` reads `'42.00'`, because every stored value
+ * is written with a scale. A value that already carries a point travels as typed — the domain rounds
+ * it to the column's scale, and the request's own scale is the one the person wrote.
+ */
+export function exactDecimalText(text: string): string {
+  const trimmed = text.trim()
+
+  return trimmed.includes('.') ? trimmed : `${trimmed}.00`
+}

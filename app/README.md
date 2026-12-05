@@ -15,7 +15,9 @@ and ordered past list, the period detail, and the create/edit/delete forms with 
 editor. The incident screens arrived with #501: logging, editing and deleting an incident from the
 period that owns it, and each row's calculated overtime. The money screens arrived with #502: the
 earnings breakdown of a period, the MyHR report grouped the way the contribution form asks for it,
-and the copy that puts the report on the clipboard. The error set is Java's, plus the one holiday refusal #492 adds
+and the copy that puts the report on the clipboard. The first run arrived with #504: a wizard that sets
+the profile up from scratch or imports the Docker version's export, the data screen that keeps the
+import reachable afterwards, and the reset that makes the wizard due again. The error set is Java's, plus the one holiday refusal #492 adds
 (`HOLIDAY_DATE_OUT_OF_PERIOD`) and the three import refusals #498 adds. See the epics (#475, #476)
 and the decision record (#473).
 
@@ -131,10 +133,17 @@ console.log(
 node store-check.mjs "$TMP/duty-tracker.db"
 ```
 
-The window counts as rendered when the second `page-check` line shows the `Duty Tracker` heading and
-the seed's values — `09:00:00 – 17:00:00`, `1.00`, `0.06700`, `0.08400`, `None` — and no longer the
-`Reading the profile…` placeholder it displays while the IPC call is in flight. A bridge that answers
-into a blank window passes the first line and fails this one.
+That launch created a new profile, so the first-run wizard comes before the shell: the second
+`page-check` line shows `Welcome to Duty Tracker`, its two paths and the Skip button, and no header. Read
+that wizard, then press **Skip for now** — or finish the fresh setup — and read the page again: the
+`setup:complete` write it makes is what lets the shell render. On those two paths the window counts as
+rendered when the second `page-check` line shows the `Duty Tracker` heading and the home screen's `No
+on-call period yet` empty state, which a throwaway profile has because it holds no history. A bridge that
+answers into a blank window passes the first line and fails this one; the seed's values are checked on
+the profile screen below. The import path is the exception — it puts the fixture's three periods in the
+store, so the same line shows the fixture's current period while the clock is inside its
+`2026-11-30T14:00`–`2026-12-07T14:00` window, and the empty state above a **Past periods** list once that
+window has passed.
 
 The first `store-check` line counts what the seed wrote: one `ONCALL_WEEKDAY_SATURDAY`, one
 `ONCALL_SUNDAY_HOLIDAY`, one `OVERTIME_BASE` and 72 `OVERTIME_ALLOWANCE` rows. A count cannot tell a
@@ -144,9 +153,13 @@ correct seed from 75 rows of the wrong percentages, so the second line reads the
 The profile and the allowance table have no debug route any more: #503 replaced them with the two
 settings screens, which are the way to see those operations by hand. **Settings** (`#/settings`, which
 redirects to `#/settings/profile`) edits the one profile — the working days, the work window, the
-hourly rate, both standby percentages and the calendar-feed URL — and **Allowance** lists the 72 slots
-the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and the
-screen confirms with a toast and prices every cached calculation again; add a slot the table is
+hourly rate, both standby percentages and the calendar-feed URL. The work window, both standby
+percentages and the feed URL are still the seed's: `09:00`–`17:00`, `0.06700`, `0.08400` and an empty
+URL. The rate and the working days depend on the setup: a launch whose wizard was skipped (or an import,
+whose fixture profile matches the seed) reads back `1.00` and Monday–Friday, while a finished fresh setup
+reads back what you entered, such as `42.50`, and the days you left pressed. **Allowance** lists the 72
+slots the table holds, one row per slot and one column per day type. Edit a percentage, press Enter, and
+the screen confirms with a toast and prices every cached calculation again; add a slot the table is
 missing from the form under the table, where a slot that already exists is refused by name.
 
 ```js
@@ -171,15 +184,20 @@ answers `CALENDAR_FEED_FETCH` rather than an empty list.
 await evaluate(`location.hash = '#/debug/calendar-feed'`)
 ```
 
-The legacy export has one too, `#/debug/migration` (#498): a file input reads the export's text, the
-import button sends it over the bridge, and the page shows the counts, the holidays for review and
-the document the store writes back. Choose `fixtures/legacy-export/java-1.0.0.json`, then compare
-the exported textarea with the original file. The import only writes into a store that holds nothing
-but the seed, so a launch that has already imported something answers `IMPORT_STORE_NOT_EMPTY` — the
-rule working, not a bug.
+The legacy import has a screen of its own, `#/settings/data` (#504): the same `LegacyImportPanel` the
+wizard offers, with the reset under it. Import into a store that still holds only the seed, and what
+decides that is the stored values, not which path finished the wizard: a launch whose wizard was skipped
+qualifies, and so does a fresh setup that kept the seed's `1.00` rate and Monday–Friday working days. A
+profile or rate-table value that differs from the seed, a hand-made period, or an earlier import does
+not qualify. Choose `fixtures/legacy-export/java-1.0.0.json` and press **Import**: the panel reprints
+what arrived — the export's `2026-12-01T16:37`, 1 profile, 75 compensation rates, 3 on-call periods, 1
+holiday and 5 incidents — and then the holidays to review, which for this fixture is an empty list, so it
+says every stored holiday is one the CAO has. A launch whose store holds anything else answers
+`IMPORT_STORE_NOT_EMPTY` — the rule working, not a bug — and **Reset this app…** on the same screen is
+what makes the import possible again.
 
 ```js
-await evaluate(`location.hash = '#/debug/migration'`)
+await evaluate(`location.hash = '#/settings/data'`)
 ```
 
 Once every reader prints what is described above, stop the window this recipe launched and delete
@@ -616,6 +634,15 @@ The profile's rules are above; its days
   once a minute while a screen is open (`CLOCK_REFRESH_INTERVAL_MS`), so a screen left open across a
   handover relabels its periods, and it exposes the read's error and a retry, because a screen that
   cannot read the clock can label nothing.
+- **The first run.** `setup:status`, `setup:complete` and `setup:reset` (#504) are the wizard's three:
+  the status says whether the shell should show the wizard, the write records the minute it was finished
+  or skipped, and the reset puts the store back to its seed. The status is the store's answer rather than
+  a remembered flag, and it is two things at once: the record (`setup_completed_at`) and
+  `state.holdsOnlySeed()`. Either one means the wizard is behind us, so a store upgraded from a build
+  without a wizard — one with periods in it and no record — is never asked to set itself up again, and a
+  reset (which clears both) makes the wizard due without a second thing to keep in step. All three take
+  no input: the one thing a caller could say, "skip", is the same write as finishing, because the
+  migrations' seed is already a working default.
 - **The clipboard.** `clipboard:write` (#502) puts one string on the OS clipboard, and that is all it
   does: the report screen sends the MyHR sheet's text, unchanged. It is an operation rather than a
   `navigator.clipboard` call because the renderer holds no permission (`permissions.ts` denies every
@@ -634,8 +661,8 @@ Adding an operation is therefore: schemas in `operations`, the name in `operatio
 SQLite, one file, opened through `openStore({ file })`. The caller chooses the path —
 `platform/app.ts` passes `app.getPath('userData')/duty-tracker.db` — and the store decides what is in
 it. If the file cannot be opened or upgraded, the app says so in a native dialog and quits, rather
-than running with no window and no message; the first-run flow that repairs or recreates a store
-instead is #504.
+than running with no window and no message: a corrupt store is fatal, and repairing one is not what
+the first-run flow (#504) does.
 
 - **The seam.** `Database` has `prepare`, `run`, `all`, `get`, `exec` and `transaction`. `sqlite.ts`
   is the only module in the app that imports `node:sqlite`, and dependency-cruiser enforces it, so
@@ -661,6 +688,14 @@ instead is #504.
   values, so the index folds them to `''` — `COALESCE(overtime_day_type, ''), COALESCE(time_from, ''),
   COALESCE(time_to, '')` — which keeps the three base rates unique against a second copy of
   themselves.
+- **The app's own bookkeeping.** `004-setup.sql` adds one table the Java schema did not have,
+  `app_setting` (`key`, `value`), because the first-run wizard has to record that it ran (#504) and that
+  record belongs beside the data it describes — a settings file would survive a store that did not.
+  `store.setup` reads and rewrites `setup_completed_at`; the five ported tables and the legacy export
+  never see it. `store.state.resetToSeed()` is the one call that puts both back: in one transaction it
+  empties *every* table the schema holds — read from `sqlite_master`, so a table a later migration adds is
+  cleared without being listed — and writes the seed's five back. That is exactly what a fresh install
+  holds, which is why the wizard is due again after a reset.
 - **Rows stay strings.** `records.ts` describes what a table hands back; turning `'0.06700'` into
   money or `'2026-04-27T09:00'` into a wall-clock value is the domain's job (`domain/money.ts`,
   `domain/local-date-time.ts`), so a repository never makes that decision on its own.
@@ -692,17 +727,20 @@ them, so the components render without their theme classes.
 
 The renderer kept the Nuxt frontend's architecture and lost the framework. What that means in code:
 
-- **Twelve routes, hash history.** `router.ts` lists the screens the Nuxt tree had — home, the past
+- **The routes, hash history.** `router.ts` lists the screens the Nuxt tree had — home, the past
   list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
-  tabs with their index redirect, and the 404 catch-all — and keeps the milestone-3 debug routes in
-  a separate `debugRoutes` list, down to the calendar feed's and the migration's now that #503 has
-  deleted the profile's and the rate table's. A screen ticket deletes its own debug route; when the
-  last one has landed, that list goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
-  `/settings/profile` and lands the unknown path on the catch-all.
-- **The shell.** `App.vue` is `UApp` → `UHeader` (the logo, the settings link, `UColorModeButton`) →
-  `UMain` → `<RouterView>`, which is the header and the container the Nuxt `app.vue` rendered. The
-  colour mode comes from Nuxt UI's Vue plugin, and `AppLogo` picks its light or dark asset with
-  Tailwind's `dark:` variant rather than reading the mode itself.
+  tabs with their index redirect, and the 404 catch-all — plus the data screen #504 adds, and keeps
+  the milestone-3 debug routes in a separate `debugRoutes` list, down to the calendar feed's alone now
+  that #502 deleted the earnings route, #503 the profile's and the rate table's, and #504 the
+  migration's. A screen ticket deletes its own debug route; when the last one has landed, that list
+  goes. `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
+  `/settings/profile` and lands the unknown path on the catch-all. The first-run wizard is not one of
+  them: it is a gate, not a screen (see *The first run* below).
+- **The shell.** `App.vue` is `UApp` → `SetupGate` → `UHeader` (the logo, the settings link,
+  `UColorModeButton`) → `UMain` → `<RouterView>`, which is the header and the container the Nuxt
+  `app.vue` rendered, behind the first-run decision #504 adds. The colour mode comes from Nuxt UI's Vue
+  plugin, and `AppLogo` picks its light or dark asset with Tailwind's `dark:` variant rather than
+  reading the mode itself.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;
   there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
   result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying
@@ -774,6 +812,21 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   Either write reconciles its `QUERY_KEYS` entry and invalidates `earnings`, `onCallPeriodReport` and
   `incidents` — a percentage prices the hours those screens show — and a profile save invalidates the
   calendar feed's preview too, because the preview reads the profile's URL.
+- **The first run (#504).** `SetupGate` is what the window shows before anything else: it reads
+  `setup:status` and renders the wizard or the app, with the header inside the gate so a wizard is never
+  framed by navigation into an app that is not set up. `SetupWizard` offers the two paths and the skip:
+  *fresh setup* writes the profile through `profile:update` with the rate and the working days only —
+  the operation keeps every value the request omits, so the shipped rate table and the seed's window are
+  untouched — and *import* is the `LegacyImportPanel` the data screen also mounts, which reads the
+  chosen file's text (the renderer's only access to the disk), sends it to `migration:import`, and prints
+  the counts per table and the holidays the removed suggester would have proposed. Each path ends with
+  `setup:complete`; the wizard is not a route, so a completed app cannot navigate back to it. The gate
+  keeps the wizard up after an import lands — the store already counts as set up then — until the
+  summary has been read and Continue says so.
+  `/settings/data` is where the import stays: the same panel, the store rule stated beside it (an import
+  writes only into an app that holds no history), and *Start over*, the reset behind a confirmation that
+  names everything it deletes. That reset is also the path a suite walks to see the wizard again without
+  deleting the database file, which is what #504's "a reset path for testing" means.
 - **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
   imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
   Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
@@ -855,6 +908,13 @@ The money screens' suites are the ticket's evidence that their figures are the c
 figures at the scale the operations answer them, `myhr-sheet.test.ts` holds the copied sheet's fields
 and standby option names against `doc/hr-submission-guide.md`, and `test/main/ipc/clipboard.test.ts`
 proves the copy's text reaches the writer unchanged with no window.
+The first-run suites are #504's: `setup.test.ts` mounts `App` with a store that is due, walks all three
+ways out — skip, fresh setup and import — and pins what each operation received and what the window
+showed; `settings-data.test.ts` proves the import stays reachable in Settings and that the reset hands
+the window back to the wizard. `test/main/ipc/setup.test.ts` proves the three channels against a real
+store, and `test/main/store/setup.test.ts` the record that outlives a reopen. Every screen suite mounts
+through `App`, so `support/mock-bridge.ts` exports `SET_UP` — the status of a store that has already been
+set up — and only the wizard's own suite answers anything else.
 The settings screens' suites are #503's evidence: `settings-profile.test.ts` and
 `settings-allowance.test.ts` mount the two screens in the shell — the toaster a save confirms through
 included — and assert what they send, from the whole profile and one cell's percentage at the column's
