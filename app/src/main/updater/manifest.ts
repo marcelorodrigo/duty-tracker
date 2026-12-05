@@ -77,14 +77,16 @@ export function checkArchive(bytes: Uint8Array, manifest: UpdateManifest): Archi
 
 /**
  * Numeric comparison of the three release segments. `1.10.0` is newer than `1.9.0`, which string
- * comparison gets wrong. Each part is a safe integer by the schema, so no precision is lost.
+ * comparison gets wrong. A segment is a run of digits without leading zeros by the schema, so
+ * comparing length and then lexicographically is numeric order at any size; nothing is converted to
+ * `Number`, so two distinct large versions cannot collapse into the same unsafe integer.
  */
 export function compareVersions(left: string, right: string): number {
-  const leftParts = left.split('.').map(Number)
-  const rightParts = right.split('.').map(Number)
+  const leftParts = left.split('.')
+  const rightParts = right.split('.')
 
   for (let index = 0; index < 3; index += 1) {
-    const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0)
+    const difference = compareSegments(leftParts[index] ?? '0', rightParts[index] ?? '0')
 
     if (difference !== 0) {
       return difference
@@ -92,4 +94,16 @@ export function compareVersions(left: string, right: string): number {
   }
 
   return 0
+}
+
+function compareSegments(left: string, right: string): number {
+  if (left.length !== right.length) {
+    return left.length - right.length
+  }
+
+  if (left === right) {
+    return 0
+  }
+
+  return left < right ? -1 : 1
 }

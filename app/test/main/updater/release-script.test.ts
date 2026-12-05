@@ -78,6 +78,32 @@ describe('scripts/sign-manifest.mjs', () => {
     expect(verifyManifestSignature({ ...manifest, version: '9.9.9' }, files.publicKey)).toBe(false)
   })
 
+  it('refuses a malformed or non-HTTPS URL before signing', () => {
+    const files = workspace()
+
+    for (const url of ['not-a-url', 'http://example.test/app.zip', 'https://']) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          script,
+          '--archive',
+          files.archivePath,
+          '--version',
+          '1.0.0',
+          '--url',
+          url,
+          '--out',
+          files.manifestPath,
+          '--key',
+          files.keyPath
+        ],
+        { encoding: 'utf8' }
+      )
+
+      expect(result.status, `${url}: ${result.stderr}`).not.toBe(0)
+    }
+  })
+
   it('refuses to write a manifest without a key, rather than producing an unsigned one', () => {
     const files = workspace()
     const result = spawnSync(

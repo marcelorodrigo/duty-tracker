@@ -53,7 +53,9 @@ export function createMainWindowController(): MainWindowController {
 
     visibleRequested = true
 
-    if (pendingUpdate !== null) {
+    // Only a window that is being created needs the retained update replayed: an existing window
+    // already received it, and a dismissed banner must not come back when the window is reshown.
+    if (isNew && pendingUpdate !== null) {
       sendWhenLoaded(window, pendingUpdate)
     }
 

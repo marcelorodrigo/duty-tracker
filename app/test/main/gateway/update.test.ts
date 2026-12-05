@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   MANIFEST_URL,
+  MAX_MANIFEST_BYTES,
   createGitHubUpdateSource,
   type FetchImplementation
 } from '../../../src/main/gateway/update'
@@ -32,6 +33,30 @@ describe('the GitHub update source', () => {
 
     await expect(source.fetchManifest('http://example.com/latest.json')).rejects.toThrow('HTTPS')
     expect(fetchImplementation).not.toHaveBeenCalled()
+  })
+
+  it('refuses a manifest whose declared length is past the manifest cap', async () => {
+    const source = createGitHubUpdateSource(
+      async () =>
+        new Response('{}', {
+          headers: { 'content-length': String(MAX_MANIFEST_BYTES + 1) }
+        })
+    )
+
+    await expect(source.fetchManifest(MANIFEST_URL)).rejects.toThrow('larger')
+  })
+
+  it('stops a chunked manifest that grows past the manifest cap', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(MAX_MANIFEST_BYTES))
+        controller.enqueue(new Uint8Array([1]))
+        controller.close()
+      }
+    })
+    const source = createGitHubUpdateSource(async () => new Response(stream))
+
+    await expect(source.fetchManifest(MANIFEST_URL)).rejects.toThrow('larger')
   })
 
   it('reports a non-success status as a failed check', async () => {

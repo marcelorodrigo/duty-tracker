@@ -129,18 +129,84 @@ describe('the update checker', () => {
     expect(test.install).not.toHaveBeenCalled()
   })
 
-  it('installs only when the user picks Restart, and restart() is the banner’s path to it', async () => {
+  it('installs when the user picks Restart', async () => {
     const test = harness()
 
     test.show.mockResolvedValue({ response: 0, checkboxChecked: false })
     test.checker.check({ interactive: true })
 
     await vi.waitFor(() => expect(test.install).toHaveBeenCalledWith('/tmp/staged/Duty Tracker.app'))
+  })
 
-    test.install.mockClear()
+  it('restart() is the banner’s path to the staged bundle', async () => {
+    const test = harness()
+
+    test.checker.check({ interactive: false })
+    await vi.waitFor(() => expect(test.notifyReady).toHaveBeenCalled())
+
+    expect(test.install).not.toHaveBeenCalled()
+
     test.checker.restart()
 
     expect(test.install).toHaveBeenCalledWith('/tmp/staged/Duty Tracker.app')
+  })
+
+  it('keeps one restart dialog while the launch check and a menu click overlap', async () => {
+    const test = harness()
+    let answer: ((value: { response: number; checkboxChecked: boolean }) => void) | undefined
+
+    test.show.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        })
+    )
+
+    test.checker.check({ interactive: true })
+    await vi.waitFor(() => expect(test.show).toHaveBeenCalledOnce())
+
+    test.checker.check({ interactive: true })
+    await Promise.resolve()
+
+    expect(test.show).toHaveBeenCalledOnce()
+
+    answer?.({ response: 1, checkboxChecked: false })
+    test.show.mockImplementation(async () => ({ response: 1, checkboxChecked: false }))
+
+    // Once the dialog has resolved the next check is allowed to offer the update again.
+    await vi.waitFor(() => {
+      test.checker.check({ interactive: true })
+      expect(test.show).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('starts the swap once, even when the menu and the banner both ask', async () => {
+    const test = harness()
+
+    test.checker.check({ interactive: false })
+    await vi.waitFor(() => expect(test.notifyReady).toHaveBeenCalled())
+
+    test.checker.restart()
+    test.checker.restart()
+
+    expect(test.install).toHaveBeenCalledOnce()
+  })
+
+  it('allows a retry when the installer fails to start', async () => {
+    const test = harness()
+
+    test.checker.check({ interactive: false })
+    await vi.waitFor(() => expect(test.notifyReady).toHaveBeenCalled())
+
+    test.install.mockImplementationOnce(() => {
+      throw new Error('the replacement script could not be written')
+    })
+
+    expect(() => test.checker.restart()).toThrow('the replacement script could not be written')
+
+    test.checker.restart()
+
+    expect(test.install).toHaveBeenCalledTimes(2)
   })
 
   it('does not download the update again when a second check arrives while one is staged', async () => {
@@ -241,16 +307,16 @@ describe('the update checker', () => {
     test.checker.start()
 
     await vi.waitFor(() => expect(test.fetchManifest).toHaveBeenCalledOnce())
-    // Let the first check's promise chain finish before re-entering: a check already in flight is
-    // shared by design, so firing the timer in the same turn would not reach the source again.
-    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(test.schedule).toHaveBeenCalledWith(expect.any(Function), UPDATE_CHECK_INTERVAL_MS)
 
     const scheduled = test.schedule.mock.calls[0]?.[0] as () => void
 
-    scheduled()
-
-    await vi.waitFor(() => expect(test.fetchManifest).toHaveBeenCalledTimes(2))
+    // Poll the scheduled callback rather than sleeping: a check already in flight is shared by
+    // design, so the first attempts may not reach the source until the launch check has finished.
+    await vi.waitFor(() => {
+      scheduled()
+      expect(test.fetchManifest).toHaveBeenCalledTimes(2)
+    })
 
     test.checker.dispose()
 

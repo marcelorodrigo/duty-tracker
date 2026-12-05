@@ -37,7 +37,7 @@ pnpm test            # both vitest projects (watch; add --run for one shot)
 pnpm test:main       # node environment
 pnpm test:renderer   # happy-dom
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
-pnpm updater:keygen  # writes a signing key pair; the public half lands in src/main/updater
+pnpm updater:keygen  # writes a signing pair once; refuses to overwrite an existing one
 pnpm updater:sign    # signs a release archive into latest.json (needs the private key)
 ```
 
@@ -823,7 +823,9 @@ The app updates itself without an Apple Developer ID (#507, #473). It checks
   update is staged offers the restart without downloading again.
 - **The key pair.** `pnpm updater:keygen` writes `.secrets/updater-signing-key.pem` (git-ignored) and
   `src/main/updater/public-key.ts`. Store the private half as the `DUTY_TRACKER_SIGNING_KEY` secret;
-  losing it means the next release needs a new trust anchor.
+  losing it means the next release needs a new trust anchor. It refuses to overwrite either half, so
+  rotating the key is deliberate: remove the old pair first, or pass new `--private`/`--public`
+  paths.
 
 ## The renderer
 
@@ -838,7 +840,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   them: it is a gate, not a screen (see *The first run* below).
 - **The shell.** `App.vue` is `UApp` → `SetupGate` → `UHeader` (the logo, the settings link,
   `UColorModeButton`) → `UMain` → `<RouterView>`, which is the header and the container the Nuxt
-  `app.vue` rendered, behind the first-run decision #504 adds. The colour mode comes from Nuxt UI's Vue
+  `app.vue` rendered, behind the first-run decision #504 adds. `UpdateBanner` sits outside the gate so
+  its subscription exists while the wizard is up; otherwise an update staged before the banner
+  mounted would be lost. The colour mode comes from Nuxt UI's Vue
   plugin, and `AppLogo` picks its light or dark asset with Tailwind's `dark:` variant rather than
   reading the mode itself.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;

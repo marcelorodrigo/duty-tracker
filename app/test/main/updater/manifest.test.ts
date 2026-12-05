@@ -81,4 +81,15 @@ describe('version ordering', () => {
     expect(compareVersions('1.2.3', '1.2.3')).toBe(0)
     expect(compareVersions('2.0.0', '1.99.99')).toBeGreaterThan(0)
   })
+
+  it('compares segments beyond the safe-integer range without collapsing them', () => {
+    expect(compareVersions('9007199254740993.0.0', '9007199254740992.0.0')).toBeGreaterThan(0)
+    expect(compareVersions('9007199254740993.0.0', '9007199254740993.0.0')).toBe(0)
+    expect(
+      compareVersions(
+        '123456789012345678901234567890.0.0',
+        '12345678901234567890123456789.9.9'
+      )
+    ).toBeGreaterThan(0)
+  })
 })

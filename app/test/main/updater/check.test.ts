@@ -1,6 +1,7 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  UpdateIntegrityError,
   checkForUpdate,
   type UpdateCheckOptions,
   type UpdateSource
@@ -115,6 +116,21 @@ describe('checkForUpdate', () => {
     const outcome = await checkForUpdate(setup.options)
 
     expect(outcome.kind).toBe('offline')
+    expect(setup.stage).not.toHaveBeenCalled()
+  })
+
+  it('discards an archive the transport rejected as malformed, rather than calling it offline', async () => {
+    const setup = options()
+    setup.source.download.mockRejectedValue(
+      new UpdateIntegrityError('the update archive announced 5 bytes, expected 3')
+    )
+
+    const outcome = await checkForUpdate(setup.options)
+
+    expect(outcome).toEqual({
+      kind: 'invalid',
+      message: 'the update archive announced 5 bytes, expected 3'
+    })
     expect(setup.stage).not.toHaveBeenCalled()
   })
 

@@ -36,6 +36,13 @@ export interface UpdateSource {
 /** Unpacks a verified archive and answers the bundle it produced; the platform owns the temp dir. */
 export type StageUpdate = (archive: Uint8Array, manifest: UpdateManifest) => Promise<string>
 
+/**
+ * A response that arrived but was not what the updater asked for: an oversized body, one that
+ * announces another size, or none at all. It is a bad update, not a bad connection, so the check
+ * discards it as invalid rather than telling the user they are offline.
+ */
+export class UpdateIntegrityError extends Error {}
+
 export interface UpdateCheckOptions {
   currentVersion: string
   manifestUrl: string
@@ -50,7 +57,7 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
   try {
     rawManifest = await options.source.fetchManifest(options.manifestUrl)
   } catch (error) {
-    return { kind: 'offline', message: describe(error) }
+    return failure(error)
   }
 
   let manifest: UpdateManifest
@@ -85,7 +92,7 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
   try {
     archive = await options.source.download(manifest.url, manifest.size)
   } catch (error) {
-    return { kind: 'offline', message: describe(error) }
+    return failure(error)
   }
 
   const archiveCheck = checkArchive(archive, manifest)
@@ -109,6 +116,12 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
   } catch (error) {
     return { kind: 'failed', message: describe(error) }
   }
+}
+
+function failure(error: unknown): UpdateOutcome {
+  return error instanceof UpdateIntegrityError
+    ? { kind: 'invalid', message: describe(error) }
+    : { kind: 'offline', message: describe(error) }
 }
 
 function describe(error: unknown): string {

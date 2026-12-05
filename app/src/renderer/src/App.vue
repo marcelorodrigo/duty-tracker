@@ -13,6 +13,10 @@ useAppCommands(useRouter())
 
 <template>
   <UApp :locale="en_gb">
+    <!-- Outside the gate: the banner's subscription must exist even while the first-run wizard is
+         up, or an update staged before it mounted would be lost (#507). -->
+    <UpdateBanner />
+
     <!-- The first run decides between the wizard and the shell (#504); the header is inside the gate
          so a wizard is not framed by navigation into an app that is not set up yet. -->
     <SetupGate>
@@ -36,9 +40,6 @@ useAppCommands(useRouter())
       </UHeader>
 
       <UMain>
-        <!-- A staged update waits here without blocking the screen: restarting is the user's call
-             (#507). -->
-        <UpdateBanner />
         <RouterView />
       </UMain>
     </SetupGate>

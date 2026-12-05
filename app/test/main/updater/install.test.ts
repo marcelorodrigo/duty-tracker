@@ -28,22 +28,22 @@ afterEach(() => {
 })
 
 describe('unpacking an update', () => {
-  it('uses ditto rather than unzip, because unzip breaks the bundle signature', () => {
-    const run = vi.fn()
+  it('uses ditto rather than unzip, because unzip breaks the bundle signature', async () => {
+    const run = vi.fn(async () => {})
 
-    unpackArchive('/tmp/update.zip', '/tmp/out', run)
+    await unpackArchive('/tmp/update.zip', '/tmp/out', run)
 
     expect(run).toHaveBeenCalledWith('ditto', ['-x', '-k', '/tmp/update.zip', '/tmp/out'])
   })
 
-  it('writes the archive, unpacks it with ditto and answers the one bundle it contains', () => {
+  it('writes the archive, unpacks it with ditto and answers the one bundle it contains', async () => {
     const directory = temporaryDirectory()
-    const run = vi.fn((_command: string, args: readonly string[]) => {
+    const run = vi.fn(async (_command: string, args: readonly string[]) => {
       // What `ditto` would have produced.
       mkdirSync(join(args[3] as string, 'Duty Tracker.app'), { recursive: true })
     })
 
-    const bundle = stageUpdateArchive(new Uint8Array([1, 2, 3]), directory, run)
+    const bundle = await stageUpdateArchive(new Uint8Array([1, 2, 3]), directory, run)
 
     expect(bundle).toBe(join(directory, 'unpacked', 'Duty Tracker.app'))
     expect(readFileSync(join(directory, 'update.zip'))).toEqual(Buffer.from([1, 2, 3]))
@@ -78,9 +78,23 @@ describe('the replacement script', () => {
     expect(script).toContain('while kill -0 4242 2>/dev/null; do sleep 0.2; done')
     expect(script).toContain(`mv '/Users/someone/Applications/Duty Tracker.app'`)
     expect(script).toContain(`mv '/tmp/staged/Duty Tracker.app' '/Users/someone/Applications/Duty Tracker.app'`)
-    // The old bundle is restored if the new one cannot be moved into place.
+    // The old bundle is restored if the new one cannot be moved into place, and a partial move is
+    // removed first so restoring the backup cannot fail on top of it.
     expect(script).toContain(`mv '/Users/someone/Applications/Duty Tracker.app.updating'`)
+    expect(script).toContain(`rm -rf '/Users/someone/Applications/Duty Tracker.app'`)
     expect(script).toContain(`open '/Users/someone/Applications/Duty Tracker.app'`)
+  })
+
+  it('cleans up the archive and itself once the swap has succeeded', () => {
+    const script = replacementScript({
+      pid: 4242,
+      stagedBundle: '/tmp/staging/unpacked/Duty Tracker.app',
+      targetBundle: '/Users/someone/Applications/Duty Tracker.app',
+      scriptPath: '/tmp/duty-tracker-update-4242.sh'
+    })
+
+    expect(script).toContain(`rm -f '/tmp/staging/update.zip'`)
+    expect(script).toContain(`rm -f '/tmp/duty-tracker-update-4242.sh'`)
   })
 
   it('quotes a path with an apostrophe so the shell does not end the string early', () => {
@@ -98,8 +112,8 @@ describe('a script written to disk', () => {
     writeReplacementScript(path, { pid: 1, stagedBundle: '/a', targetBundle: '/b' })
 
     expect(readFileSync(path, 'utf8')).toBe(
-      replacementScript({ pid: 1, stagedBundle: '/a', targetBundle: '/b' })
+      replacementScript({ pid: 1, stagedBundle: '/a', targetBundle: '/b', scriptPath: path })
     )
-    expect(statSync(path).mode & 0o777).toBe(0o755)
+    expect(statSync(path).mode & 0o777).toBe(0o755 & ~process.umask())
   })
 })

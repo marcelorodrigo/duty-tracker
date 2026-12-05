@@ -114,6 +114,11 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   let staged: StagedUpdate | null = null
   let running: Promise<UpdateOutcome> | null = null
   let timer: ReturnType<typeof setInterval> | null = null
+  // One restart dialog at a time: the launch check and a menu click while it is open share it.
+  let restartOffer: Promise<void> | null = null
+  // The swap is handed off once; a second Restart (banner and menu, or a double click) must not
+  // start a second installer after the first has already begun.
+  let installing = false
 
   async function run(interactive: boolean): Promise<UpdateOutcome> {
     if (staged !== null) {
@@ -219,6 +224,16 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   }
 
   async function offerRestart(version: string): Promise<void> {
+    if (restartOffer === null) {
+      restartOffer = showRestartDialog(version).finally(() => {
+        restartOffer = null
+      })
+    }
+
+    await restartOffer
+  }
+
+  async function showRestartDialog(version: string): Promise<void> {
     const answer = await options.showMessageBox({
       type: 'info',
       title: 'Update ready',
@@ -238,11 +253,20 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   }
 
   function install(): void {
-    if (staged === null) {
+    if (staged === null || installing) {
       return
     }
 
-    options.install(staged.bundle)
+    installing = true
+
+    try {
+      options.install(staged.bundle)
+    } catch (error) {
+      // The swap never started, so the staged bundle is still there and a retry is allowed.
+      installing = false
+
+      throw error
+    }
   }
 
   return {
@@ -321,14 +345,15 @@ export function createPlatformUpdateChecker(options: { notifyReady(version: stri
     },
     notifyReady: options.notifyReady,
     install: (stagedBundle) => {
-      applying = true
-
       const scriptPath = join(tmpdir(), `duty-tracker-update-${String(pid)}.sh`)
 
+      // Preparation comes first: if the script cannot be written, nothing is applying, so the
+      // staged bundle stays for a retry and an ordinary quit still removes it.
       writeReplacementScript(scriptPath, { pid, stagedBundle, targetBundle: bundlePath })
 
       const child = spawn('/bin/sh', [scriptPath], { detached: true, stdio: 'ignore' })
 
+      applying = true
       child.unref()
       app.quit()
     },

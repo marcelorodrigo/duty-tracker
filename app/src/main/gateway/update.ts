@@ -1,4 +1,4 @@
-import type { UpdateSource } from '../updater/check'
+import { UpdateIntegrityError, type UpdateSource } from '../updater/check'
 
 /**
  * The network half of the updater (#507): the manifest and the archive come from GitHub Releases.
@@ -12,6 +12,9 @@ export const MANIFEST_URL =
 
 export const MANIFEST_TIMEOUT_MS = 15_000
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60_000
+
+/** A manifest is a handful of fields; this cap keeps a redirect or a wrong asset from being read. */
+export const MAX_MANIFEST_BYTES = 64 * 1024
 
 /** Half a gigabyte is already far beyond an Electron bundle; the cap is a guard, not a budget. */
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
@@ -40,7 +43,12 @@ export function createGitHubUpdateSource(
         throw new Error(`the update manifest answered ${String(response.status)}`)
       }
 
-      return response.json()
+      const body = await readBoundedBody(response, {
+        limit: MAX_MANIFEST_BYTES,
+        subject: 'the update manifest'
+      })
+
+      return JSON.parse(new TextDecoder().decode(body)) as unknown
     },
 
     async download(url: string, expectedSize: number): Promise<Uint8Array> {
@@ -55,69 +63,84 @@ export function createGitHubUpdateSource(
         throw new Error(`the update archive answered ${String(response.status)}`)
       }
 
-      const declaredHeader = response.headers.get('content-length')
-      const declared = declaredHeader === null ? Number.NaN : Number(declaredHeader)
-
-      if (Number.isFinite(declared) && declared > maxArchiveBytes) {
-        throw new Error('the update archive is larger than this updater will download')
-      }
-
-      // The signed manifest names the size; a body that announces another one is the wrong archive
-      // (or an attack) and is refused before it is read.
-      if (Number.isFinite(declared) && declared !== expectedSize) {
-        throw new Error(
-          `the update archive announced ${String(declared)} bytes, expected ${String(expectedSize)}`
-        )
-      }
-
-      const reader = response.body?.getReader()
-
-      if (reader === undefined) {
-        throw new Error('the update archive had no body')
-      }
-
-      const chunks: Uint8Array[] = []
-      let total = 0
-
-      for (;;) {
-        const { done, value } = await reader.read()
-
-        if (done) {
-          break
-        }
-
-        total += value.byteLength
-
-        // Checked as it arrives too: a chunked response declares no length, so the signed size is
-        // the budget rather than a number read after the whole body is in hand.
-        if (total > maxArchiveBytes) {
-          await reader.cancel()
-
-          throw new Error('the update archive is larger than this updater will download')
-        }
-
-        if (total > expectedSize) {
-          await reader.cancel()
-
-          throw new Error(
-            `the update archive is longer than the ${String(expectedSize)} bytes its manifest declares`
-          )
-        }
-
-        chunks.push(value)
-      }
-
-      const archive = new Uint8Array(total)
-      let offset = 0
-
-      for (const chunk of chunks) {
-        archive.set(chunk, offset)
-        offset += chunk.byteLength
-      }
-
-      return archive
+      return readBoundedBody(response, {
+        limit: maxArchiveBytes,
+        expectedSize,
+        subject: 'the update archive'
+      })
     }
   }
+}
+
+/**
+ * Reads a response body with a byte budget, refusing an oversized body before it is parsed or kept.
+ * `expectedSize` is the signed manifest's size: a body that announces another one is the wrong
+ * archive (or an attack) and is refused before it is read.
+ */
+async function readBoundedBody(
+  response: Response,
+  limits: { readonly limit: number; readonly expectedSize?: number; readonly subject: string }
+): Promise<Uint8Array> {
+  const { limit, expectedSize, subject } = limits
+  const declaredHeader = response.headers.get('content-length')
+  const declared = declaredHeader === null ? Number.NaN : Number(declaredHeader)
+
+  if (Number.isFinite(declared) && declared > limit) {
+    throw new UpdateIntegrityError(`${subject} is larger than this updater will accept`)
+  }
+
+  if (expectedSize !== undefined && Number.isFinite(declared) && declared !== expectedSize) {
+    throw new UpdateIntegrityError(
+      `${subject} announced ${String(declared)} bytes, expected ${String(expectedSize)}`
+    )
+  }
+
+  const reader = response.body?.getReader()
+
+  if (reader === undefined) {
+    throw new UpdateIntegrityError(`${subject} had no body`)
+  }
+
+  const chunks: Uint8Array[] = []
+  let total = 0
+
+  for (;;) {
+    const { done, value } = await reader.read()
+
+    if (done) {
+      break
+    }
+
+    total += value.byteLength
+
+    // Checked as it arrives too: a chunked response declares no length, so the budget rather than a
+    // number read after the whole body is in hand is what stops it.
+    if (total > limit) {
+      await reader.cancel()
+
+      throw new UpdateIntegrityError(`${subject} is larger than this updater will accept`)
+    }
+
+    if (expectedSize !== undefined && total > expectedSize) {
+      await reader.cancel()
+
+      throw new UpdateIntegrityError(
+        `${subject} is longer than the ${String(expectedSize)} bytes its manifest declares`
+      )
+    }
+
+    chunks.push(value)
+  }
+
+  const body = new Uint8Array(total)
+  let offset = 0
+
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  return body
 }
 
 function requireHttps(url: string): void {

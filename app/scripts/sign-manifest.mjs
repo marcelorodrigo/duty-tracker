@@ -36,9 +36,7 @@ if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(options.version)) {
   throw new Error(`--version must be MAJOR.MINOR.PATCH, got ${options.version}`)
 }
 
-if (!options.url.startsWith('https://')) {
-  throw new Error('--url must be an HTTPS URL')
-}
+requireHttpsUrl(options.url)
 
 const archivePath = resolve(appRoot, options.archive)
 const size = statSync(archivePath).size
@@ -68,6 +66,20 @@ async function sha256File(path) {
   })
 
   return hash.digest('hex')
+}
+
+function requireHttpsUrl(value) {
+  let parsed
+
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error(`--url must be an absolute HTTPS URL, got ${value}`)
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('--url must be an HTTPS URL')
+  }
 }
 
 function readPrivateKey(explicitPath) {
