@@ -7,9 +7,9 @@ name: App Release
 # `.zip` (never a `.dmg`), signs the manifest with the same ed25519 key the app verifies, and uploads
 # the three files a user or an installed app fetches: the archive, `latest.json` and `install.sh`.
 #
-# Before anything is signed, `pnpm test:e2e` launches the bundle this job just built (#509): the
-# wizard, a period, an incident and the earnings total on a throwaway profile. A release that cannot
-# open a window or write its store fails here instead of in a user's first run.
+# Before the release manifest is signed, `pnpm test:e2e` launches the bundle this job just built
+# (#509): the wizard, a period, an incident and the earnings total on a throwaway profile. A release
+# that cannot open a window or write its store fails here instead of in a user's first run.
 #
 # `releases/latest/download/latest.json` is what the app checks, so the app release must own the
 # `latest` slot; the java line's release notes say `gh release create --latest=false` for that reason.

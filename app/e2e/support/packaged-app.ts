@@ -7,12 +7,9 @@ import { join } from 'node:path'
  */
 export const PACKAGED_APP_BINARY = 'dist/mac-arm64/Duty Tracker.app/Contents/MacOS/Duty Tracker'
 
-/**
- * The binary the smoke test drives. `DUTY_TRACKER_E2E_APP` points it at another bundle (an installed
- * copy, a `vc` build from an older tag), which is also how a rehearsal runs without repackaging.
- */
-export function packagedAppBinary(root: string, override = process.env.DUTY_TRACKER_E2E_APP): string {
-  return override && override.length > 0 ? override : join(root, PACKAGED_APP_BINARY)
+/** The binary the smoke test drives: the bundle `pnpm package` just wrote, under `app/`. */
+export function packagedAppBinary(root: string): string {
+  return join(root, PACKAGED_APP_BINARY)
 }
 
 /**

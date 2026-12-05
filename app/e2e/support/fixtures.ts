@@ -12,6 +12,16 @@ import { packagedAppBinary, requirePackagedApp } from './packaged-app'
 /** `app/`, resolved from this file so the test runs from wherever Playwright was started. */
 const appRoot = join(__dirname, '../..')
 
+/**
+ * The bundle to drive. `DUTY_TRACKER_E2E_APP` points a rehearsal at another one (an installed copy,
+ * a build kept from an older tag); CI exports nothing, so it always tests the bundle it just packaged.
+ */
+function bundleBinary(): string {
+  const override = process.env.DUTY_TRACKER_E2E_APP
+
+  return requirePackagedApp(override && override.length > 0 ? override : packagedAppBinary(appRoot))
+}
+
 interface SmokeFixtures {
   /** The launched bundle, for the tests that need to reach the main process directly. */
   app: ElectronApplication
@@ -31,18 +41,22 @@ export const test = base.extend<SmokeFixtures>({
   // eslint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies.
   app: async ({}, use) => {
     const userDataDir = await mkdtemp(join(tmpdir(), 'duty-tracker-e2e-'))
-    const app = await electron.launch({
-      executablePath: requirePackagedApp(packagedAppBinary(appRoot)),
-      args: [`--user-data-dir=${userDataDir}`],
-      cwd: appRoot
-    })
+    let app: ElectronApplication | undefined
 
     try {
+      app = await electron.launch({
+        executablePath: bundleBinary(),
+        args: [`--user-data-dir=${userDataDir}`],
+        cwd: appRoot
+      })
+
       await use(app)
     } finally {
-      await app.close().catch(() => {
+      await app?.close().catch(() => {
         // A window the test already closed has nothing left to quit.
       })
+      // The store, the Chromium profile and the WAL files are all inside it: a run leaves nothing,
+      // including a launch that never became a window.
       await rm(userDataDir, { recursive: true, force: true })
     }
   },

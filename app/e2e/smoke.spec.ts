@@ -79,8 +79,10 @@ test('a packaged app takes a first run from the wizard to a period total', async
 
     await page.getByTestId('incident-save').click()
 
-    await expect(page.getByText('Database failover')).toBeVisible()
-    await expect(page.getByText('1h overtime + 1h 35% allowance')).toBeVisible()
+    const row = page.locator('[data-test^="incident-row-"]')
+
+    await expect(row).toContainText('Database failover')
+    await expect(row).toContainText('1h overtime + 1h 35% allowance')
   })
 
   await test.step('the earnings screen answers the expected total', async () => {

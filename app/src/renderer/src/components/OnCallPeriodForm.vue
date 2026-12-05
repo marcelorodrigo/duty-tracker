@@ -177,7 +177,6 @@ const {
             >
               <UInputDate
                 v-model="newHolidayDate"
-                data-test="holiday-date"
                 granularity="day"
                 :disabled="saving"
                 class="w-full"

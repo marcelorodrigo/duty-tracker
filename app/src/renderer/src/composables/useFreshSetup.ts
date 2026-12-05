@@ -17,7 +17,7 @@ import { toggleWorkingDay } from '~/utils/working-days'
  * the payload as `UpdateEngineerProfileValidator` did, which refused a missing
  * `workStartTime`/`workEndTime` — the merge that keeps omitted values happens after the rules. So the
  * stored window travels with the request, unchanged and unedited.
- * *
+ *
  * This deliberately does not reuse `useProfileForm`. That form edits the whole profile and sends all of
  * it, because `/settings/profile` is where every field lives; this step asks two questions, and a form
  * that carried the other five would be sending values nobody looked at. The one rule they share — a
