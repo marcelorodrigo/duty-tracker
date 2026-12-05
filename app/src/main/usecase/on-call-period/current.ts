@@ -4,8 +4,9 @@ import type { PeriodRow } from './response'
 
 /**
  * Today's answer for the menu bar (#506): the period the handover is in, or — when none is — the
- * next one, exactly as the home screen's "current period" is chosen. The tray cannot ask the
- * renderer, so it asks the store through the same use-case layer the window's operations use.
+ * next one. The home screen makes the same choice from its newest-first page; overlapping periods
+ * are refused, so "earliest" here and "the one the page found" there cannot disagree. The tray
+ * cannot ask the renderer, so it asks the store through the same use-case layer the operations use.
  */
 export type OnCallStatus = 'active' | 'scheduled' | 'none'
 

@@ -5,7 +5,7 @@ import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
-import { HISTORY_PAGE, PERIOD } from './support/data'
+import { HISTORY_PAGE, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 const EMPTY_INCIDENTS = {
@@ -37,7 +37,8 @@ beforeEach(() => {
     'setup:status': () => SET_UP,
     'clock:now': () => success({ now: '2026-01-07T09:00' }),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
-    'onCallPeriods:get': () => success(PERIOD),
+    'onCallPeriods:get': (payload) =>
+      success((payload as { id: number }).id === SCHEDULED_PERIOD.id ? SCHEDULED_PERIOD : PERIOD),
     'incidents:list': () => success(EMPTY_INCIDENTS)
   })
 })
@@ -59,6 +60,20 @@ describe('the commands the menu bar sends', () => {
     // The dialog is open, and the one-shot query that asked for it is gone so a reload is quiet.
     expect(document.body.textContent).toContain('Log incident')
     expect(router.currentRoute.value.query.incident).toBeUndefined()
+  })
+
+  it('consumes the one-shot request even when the period cannot hold an incident yet', async () => {
+    const { router } = await mountApp()
+
+    emitAppCommand({ type: 'log-incident', periodId: SCHEDULED_PERIOD.id })
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('oncall-detail')
+    // No dialog: the domain refuses a window in the future. But the query is gone, so a reload does
+    // not fire the request again.
+    expect(router.currentRoute.value.query.incident).toBeUndefined()
+    expect(document.body.textContent).not.toContain('Log incident')
+    expect(document.body.textContent).toContain('Incidents can be logged once')
   })
 
   it('opens the current period’s report', async () => {

@@ -65,10 +65,17 @@ const canLog = computed(() => status.value !== 'scheduled')
 watch(
   () => props.autoOpenCreate,
   (asked) => {
-    if (asked === true && canLog.value) {
-      openCreateDialog()
-      emit('opened')
+    if (asked !== true) {
+      return
     }
+
+    // The request is consumed either way: a scheduled period refuses the dialog, and leaving the
+    // query behind would fire it again on the next visit.
+    if (canLog.value) {
+      openCreateDialog()
+    }
+
+    emit('opened')
   },
   { immediate: true }
 )

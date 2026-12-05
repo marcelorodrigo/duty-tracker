@@ -42,7 +42,7 @@ export function formatMoment(timestamp: string): string {
  * The one line the tray shows: what the on-call arrangement is right now. A scheduled period is not
  * "on call" yet, so it says when the duty starts rather than claiming it.
  */
-export function statusLabel(current: CurrentOnCall): string {
+export function trayStatusLabel(current: CurrentOnCall): string {
   const period = current.period
 
   if (period === null) {
@@ -55,8 +55,8 @@ export function statusLabel(current: CurrentOnCall): string {
 }
 
 /** What a hover over the icon says; the menu's first row is the same line. */
-export function statusToolTip(current: CurrentOnCall): string {
-  return `Duty Tracker — ${statusLabel(current)}`
+export function trayStatusToolTip(current: CurrentOnCall): string {
+  return `Duty Tracker — ${trayStatusLabel(current)}`
 }
 
 /**
@@ -70,18 +70,19 @@ export function trayMenuTemplate(
   actions: TrayMenuActions
 ): MenuItemConstructorOptions[] {
   const periodId = current.period?.id
-  const onCall = periodId !== undefined && current.status === 'active'
+  // A period in progress is the only one the domain lets an incident be logged in (#501).
+  const onCall = current.status === 'active' ? periodId : undefined
 
   return [
-    { label: statusLabel(current), enabled: false },
+    { label: trayStatusLabel(current), enabled: false },
     { type: 'separator' },
     { label: 'Open Duty Tracker', click: () => actions.openApp() },
     {
       label: 'Log incident',
-      enabled: onCall,
+      enabled: onCall !== undefined,
       click: () => {
-        if (onCall) {
-          actions.logIncident(periodId)
+        if (onCall !== undefined) {
+          actions.logIncident(onCall)
         }
       }
     },

@@ -17,7 +17,7 @@ export type Subscribe = (listener: (command: AppCommand) => void) => () => void
  * operation (`profile:get` → `profile.get`), and no way to name a channel that is not in it. The
  * object is frozen so page code cannot swap an operation for its own function.
  */
-export function createBridge(invoke: Invoke, subscribe: Subscribe = () => () => {}): DutyTrackerBridge {
+export function createBridge(invoke: Invoke, subscribe: Subscribe): DutyTrackerBridge {
   const namespaces: Record<string, Record<string, (payload: unknown) => Promise<unknown>>> = {}
 
   for (const name of operationNames) {

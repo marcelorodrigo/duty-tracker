@@ -1,7 +1,7 @@
 import { app, Menu, Tray, nativeImage } from 'electron'
 import { join } from 'node:path'
 import type { CurrentOnCall } from '../usecase/on-call-period/current'
-import { statusToolTip, trayMenuTemplate, type TrayMenuActions } from './tray-menu'
+import { trayMenuTemplate, trayStatusToolTip, type TrayMenuActions } from './tray-menu'
 
 /**
  * The menu-bar extra (#506). macOS remembers where a status item sits by its autosave name, and
@@ -32,6 +32,8 @@ export interface AppTray {
  * glyph, so the same file reads correctly on a light and a dark menu bar.
  */
 export function trayIconPath(isPackaged: boolean, appPath: string, resourcesPath: string): string {
+  // The packaged path is where electron-builder puts `extraResources` (#508); the checkout keeps the
+  // same directory under the app root.
   return isPackaged
     ? join(resourcesPath, 'tray', 'dutyTemplate.png')
     : join(appPath, 'resources', 'tray', 'dutyTemplate.png')
@@ -52,7 +54,7 @@ export function createAppTray(options: AppTrayOptions): AppTray {
   const refresh = (): void => {
     const current = options.readCurrent()
 
-    tray.setToolTip(statusToolTip(current))
+    tray.setToolTip(trayStatusToolTip(current))
 
     if (process.platform !== 'darwin') {
       // Windows and Linux open the menu themselves on right-click, so the menu has to be installed.

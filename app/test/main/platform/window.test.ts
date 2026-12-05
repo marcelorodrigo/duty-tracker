@@ -106,7 +106,7 @@ describe('the main window controller', () => {
     expect(FakeWindow.instances).toHaveLength(1)
   })
 
-  it('hides a visible, focused window on toggle', () => {
+  it('hides a visible window on toggle', () => {
     const controller = createMainWindowController()
 
     controller.show()
@@ -115,16 +115,11 @@ describe('the main window controller', () => {
     expect(FakeWindow.instances[0]?.visible).toBe(false)
   })
 
-  it('brings a hidden or unfocused window forward instead of hiding it', () => {
+  it('brings a hidden window forward instead of hiding it', () => {
     const controller = createMainWindowController()
 
     controller.show()
     FakeWindow.instances[0]?.hide()
-    controller.toggle()
-
-    expect(FakeWindow.instances[0]?.visible).toBe(true)
-
-    FakeWindow.instances[0]!.focused = false
     controller.toggle()
 
     expect(FakeWindow.instances[0]?.visible).toBe(true)

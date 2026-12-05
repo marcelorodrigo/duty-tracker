@@ -381,7 +381,7 @@ describe('the profile operations', () => {
   it('carries the four operations from the store to the preload bridge in one call each', async () => {
     // The chain the window uses, minus Electron: the real bridge over the real registry over a real
     // database file, with both schemas parsing in between.
-    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload))
+    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload), () => () => {})
 
     await expect(bridge.profile.get()).resolves.toMatchObject({ ok: true, data: { id: 1 } })
 

@@ -12,7 +12,7 @@ import { hardenWindow } from './security'
 export interface MainWindowController {
   /** Show and focus the window, creating it if it was closed; then deliver the command. */
   show(command?: AppCommand): void
-  /** The tray's left click: hide a visible window, bring anything else forward. */
+  /** The tray's left click toggles visibility: visible hides, anything else comes forward. */
   toggle(): void
 }
 
@@ -51,7 +51,7 @@ export function createMainWindowController(): MainWindowController {
     },
 
     toggle() {
-      if (window !== null && window.isVisible() && window.isFocused()) {
+      if (window !== null && window.isVisible()) {
         window.hide()
 
         return

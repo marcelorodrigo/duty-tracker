@@ -13,6 +13,8 @@ interface Decoded {
   height: number
   /** One byte per pixel: the template's alpha. */
   alpha: number[]
+  /** Pixels that carry colour; a template image must have none. */
+  coloured: number
 }
 
 /** Just enough PNG to read back what the icon script wrote: RGBA, filter 0, one IDAT. */
@@ -47,16 +49,24 @@ function decode(name: string): Decoded {
 
   const raw = inflateSync(Buffer.concat(data))
   const alpha: number[] = []
+  let coloured = 0
 
   for (let row = 0; row < height; row += 1) {
     expect(raw[row * (width * 4 + 1)]).toBe(0) // filter: None
 
     for (let column = 0; column < width; column += 1) {
-      alpha.push(raw[row * (width * 4 + 1) + 1 + column * 4 + 3] ?? 0)
+      const pixel = row * (width * 4 + 1) + 1 + column * 4
+      const [red, green, blue, opacity] = [raw[pixel], raw[pixel + 1], raw[pixel + 2], raw[pixel + 3]]
+
+      alpha.push(opacity ?? 0)
+
+      if ((opacity ?? 0) > 0 && (red !== 0 || green !== 0 || blue !== 0)) {
+        coloured += 1
+      }
     }
   }
 
-  return { width, height, alpha }
+  return { width, height, alpha, coloured }
 }
 
 describe('the menu-bar template icon', () => {
@@ -66,11 +76,12 @@ describe('the menu-bar template icon', () => {
   })
 
   it('is alpha only, so macOS can paint it black or white', () => {
-    const { alpha } = decode('dutyTemplate.png')
+    const { alpha, coloured } = decode('dutyTemplate.png')
 
-    // A template image needs both fully transparent and fully inked pixels; anything else is a
-    // coloured icon macOS would render as a grey blob.
+    // A template image needs both fully transparent and fully inked pixels, and no colour of its
+    // own: macOS supplies the black or white.
     expect(alpha).toContain(0)
     expect(alpha).toContain(255)
+    expect(coloured).toBe(0)
   })
 })

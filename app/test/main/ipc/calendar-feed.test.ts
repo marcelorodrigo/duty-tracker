@@ -157,7 +157,7 @@ describe('the calendarFeed:preview operation', () => {
 
   it('answers over the real preload bridge, which is the call the window makes', async () => {
     store.database.run('UPDATE engineer_profile SET calendar_feed_url = ?', FEED_URL)
-    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload))
+    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload), () => () => {})
 
     const answer = await bridge.calendarFeed.preview()
 

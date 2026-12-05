@@ -2,8 +2,8 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import {
   formatMoment,
-  statusLabel,
-  statusToolTip,
+  trayStatusLabel,
+  trayStatusToolTip,
   trayMenuTemplate,
   type TrayMenuActions
 } from '../../../src/main/platform/tray-menu'
@@ -45,9 +45,9 @@ function row(
 
 describe('the tray menu', () => {
   it('names the end of an active duty and the start of a scheduled one', () => {
-    expect(statusLabel(ACTIVE)).toBe('On call until 12 Jan 14:00')
-    expect(statusLabel(SCHEDULED)).toBe('On call from 05 Jan 14:00')
-    expect(statusLabel(NONE)).toBe('No on-call period')
+    expect(trayStatusLabel(ACTIVE)).toBe('On call until 12 Jan 14:00')
+    expect(trayStatusLabel(SCHEDULED)).toBe('On call from 05 Jan 14:00')
+    expect(trayStatusLabel(NONE)).toBe('No on-call period')
   })
 
   it('formats a stored minute without consulting a time zone', () => {
@@ -58,7 +58,7 @@ describe('the tray menu', () => {
     const template = trayMenuTemplate(ACTIVE, actions())
 
     expect(template[0]).toMatchObject({ label: 'On call until 12 Jan 14:00', enabled: false })
-    expect(statusToolTip(ACTIVE)).toBe('Duty Tracker — On call until 12 Jan 14:00')
+    expect(trayStatusToolTip(ACTIVE)).toBe('Duty Tracker — On call until 12 Jan 14:00')
   })
 
   it('offers the five actions the ticket names, in a stable order', () => {

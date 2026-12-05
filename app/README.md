@@ -979,7 +979,8 @@ store, and `test/main/store/setup.test.ts` the record that outlives a reopen. Ev
 through `App`, so `support/mock-bridge.ts` exports `SET_UP` — the status of a store that has already been
 set up — and only the wizard's own suite answers anything else.
 The menu-bar suites are #506's: `test/main/platform/tray-menu.test.ts` and
-`application-menu-template.test.ts` pin every row, its enablement and the versioned About panel,
+`application-menu-template.test.ts` pin every row and its enablement, `application-menu.test.ts` pins
+the versioned About panel,
 `tray.test.ts` proves the click handlers, the stable GUID and the minute refresh with Electron mocked,
 `app.test.ts` proves a closed window does not quit while a tray exists, and `app-commands.test.ts`
 mounts the shell and asserts the two commands land on the right screens (with the log dialog open and
