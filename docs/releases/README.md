@@ -45,27 +45,30 @@ the notes in `docs/releases/<tag>.md`, and the images. So:
 
 ## Checklist for a `v*` app release
 
-1. `app/package.json` version equals the tag's number (`v1.0.0` → `1.0.0`); the workflow refuses a
+1. The secrets the workflow reads are set — `gh secret list` shows `DUTY_TRACKER_SIGNING_KEY` — and the
+   private half still matches `app/src/main/updater/public-key.ts`: the workflow fails in seconds
+   without the key, and a rotated key is a new trust anchor, not a re-sign (see the last step).
+2. `app/package.json` version equals the tag's number (`v1.0.0` → `1.0.0`); the workflow refuses a
    mismatch, because `app.getVersion()` answers from that field and the updater compares it with the
    manifest.
-2. `docs/releases/<tag>.md` exists if the notes are written ahead of time; the workflow uses it when
+3. `docs/releases/<tag>.md` exists if the notes are written ahead of time; the workflow uses it when
    it is there and GitHub's generated notes otherwise. The body is still editable afterwards, and the
    install command leads the notes (see #511, #513). The body also says how to uninstall: delete
    `~/Applications/Duty Tracker.app`, and delete `~/Library/Application Support/Duty Tracker` only if
    the data should go too (#508).
-3. `git tag -a vx.y.z -m "..."` and `git push origin vx.y.z`. The tag is the publish trigger; the
+4. `git tag -a vx.y.z -m "..."` and `git push origin vx.y.z`. The tag is the publish trigger; the
    branch does not have to be pushed first.
-4. The workflow runs `pnpm verify`, builds the arm64 `.zip`, checks the ad-hoc signature and the
+5. The workflow runs `pnpm verify`, builds the arm64 `.zip`, checks the ad-hoc signature and the
    `disable-library-validation` entitlement on it and on a `ditto` round trip, signs `latest.json`
    with the `DUTY_TRACKER_SIGNING_KEY` secret, and uploads the zip, `latest.json` and `install.sh` to
    the GitHub Release with `--latest`.
-5. Verify what a user actually gets, on a machine that never had the app:
+6. Verify what a user actually gets, on a machine that never had the app:
    ```bash
    curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
    ```
    Then create a period, quit, and relaunch: the data is still there, and **Check for Updates** in
    the app menu names the version the tag published.
-6. A lost or rotated signing key is a new trust anchor, not a re-sign: the app only trusts the public
+7. A lost or rotated signing key is a new trust anchor, not a re-sign: the app only trusts the public
    half compiled into it (`app/README.md`, *The self-updater*).
 
 ## What the workflow does not do

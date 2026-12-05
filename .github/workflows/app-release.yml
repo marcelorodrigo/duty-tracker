@@ -28,6 +28,16 @@ jobs:
         with:
           show-progress: false
 
+      - name: Check the signing secret is present
+        env:
+          DUTY_TRACKER_SIGNING_KEY: ${{ secrets.DUTY_TRACKER_SIGNING_KEY }}
+        run: |
+          # Without the key the manifest step throws after the build has already run. Fail in seconds.
+          if [ -z "$DUTY_TRACKER_SIGNING_KEY" ]; then
+            echo "::error::DUTY_TRACKER_SIGNING_KEY is not set for this repository. Add it under Settings -> Secrets and variables -> Actions, then re-run."
+            exit 1
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -54,7 +64,7 @@ jobs:
             echo "::error::tag $TAG does not match app/package.json version $package_version"
             exit 1
           fi
-          if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+          if ! grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' <<< "$version"; then
             echo "::error::tag $TAG is not MAJOR.MINOR.PATCH"
             exit 1
           fi
@@ -80,17 +90,19 @@ jobs:
           app="dist/mac-arm64/Duty Tracker.app"
 
           test -f "$archive"
-          if find dist -maxdepth 1 -name '*.dmg' -print -quit | grep -q .; then
+          if [ -n "$(find dist -maxdepth 1 -name '*.dmg' -print -quit)" ]; then
             echo "::error::a .dmg was produced; the release is a .zip only"
             exit 1
           fi
 
           codesign --verify --deep --strict "$app"
-          codesign -dv --verbose=2 "$app" 2>&1 | grep -q 'flags=.*adhoc'
+          # `grep` without `-q`: GitHub runs `run:` blocks under `pipefail`, and an early exit would
+          # SIGPIPE the `codesign` that feeds it and fail the step.
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E 'flags=.*adhoc' > /dev/null
           codesign -d --entitlements - "$app" 2>/dev/null |
-            grep -q 'com.apple.security.cs.disable-library-validation'
+            grep -E 'com.apple.security.cs.disable-library-validation' > /dev/null
           # Hardened runtime would make the ad-hoc-signed bundle refuse to launch after a swap.
-          if codesign -dv --verbose=2 "$app" 2>&1 | grep -q 'flags=.*runtime'; then
+          if codesign -dv --verbose=2 "$app" 2>&1 | grep -E 'flags=.*runtime' > /dev/null; then
             echo "::error::hardened runtime is enabled; the updater's bundle swap would break"
             exit 1
           fi
