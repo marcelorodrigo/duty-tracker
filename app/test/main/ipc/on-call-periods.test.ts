@@ -543,7 +543,7 @@ describe('the onCallPeriods operations', () => {
   it('carries the operations from the store to the preload bridge in one call', async () => {
     // The chain the window uses, minus Electron: the real bridge over the real registry over a real
     // database file, with both schemas parsing in between.
-    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload))
+    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload), () => () => {})
 
     await expect(
       bridge.onCallPeriods.create({ startDateTime: '2025-12-01T14:00', endDateTime: '2025-12-08T14:00' })

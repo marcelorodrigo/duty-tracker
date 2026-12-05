@@ -1,7 +1,101 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import type { AppCommand } from '../../contract/commands'
+import { APP_COMMAND_CHANNEL } from '../../contract/names'
 import { APP_ENTRY_URL } from './protocol-rules'
 import { hardenWindow } from './security'
+
+/**
+ * The one window the app keeps (#506). The tray, the application menu and a second launch all need
+ * to bring it forward, and after the window is closed they need to be able to create it again — so
+ * nobody else holds a `BrowserWindow` reference.
+ */
+export interface MainWindowController {
+  /** Show and focus the window, creating it if it was closed; then deliver the command. */
+  show(command?: AppCommand): void
+  /** The tray's left click toggles visibility: visible hides, anything else comes forward. */
+  toggle(): void
+}
+
+export function createMainWindowController(): MainWindowController {
+  let window: BrowserWindow | null = null
+  // What the last click asked for. A new window is created hidden and shown on `ready-to-show`, so a
+  // toggle that arrives before the page is ready has to be able to cancel that show.
+  let visibleRequested = false
+
+  function open(): BrowserWindow {
+    const isNew = window === null
+
+    if (window === null) {
+      const created = createMainWindow()
+
+      // The window is closed by its own close button while the app stays alive in the tray; the
+      // next show has to create a new one rather than call a destroyed object.
+      created.once('closed', () => {
+        window = null
+      })
+      created.once('ready-to-show', () => {
+        if (visibleRequested) {
+          created.show()
+          created.focus()
+        }
+      })
+      window = created
+    }
+
+    visibleRequested = true
+
+    if (window.isMinimized()) {
+      window.restore()
+    }
+
+    if (!isNew) {
+      // A new window is shown on `ready-to-show`, so the first paint is not an empty rectangle.
+      window.show()
+      window.focus()
+    }
+
+    return window
+  }
+
+  return {
+    show(command) {
+      const current = open()
+
+      if (command !== undefined) {
+        sendWhenLoaded(current, command)
+      }
+    },
+
+    toggle() {
+      if (window !== null && window.isVisible()) {
+        visibleRequested = false
+        window.hide()
+
+        return
+      }
+
+      open()
+    }
+  }
+}
+
+/**
+ * The window is created and the command sent in the same turn, so the page may not have run yet.
+ * `did-finish-load` is the point at which the renderer's modules have executed and `App` has
+ * subscribed; sending earlier would be a message nobody heard.
+ */
+function sendWhenLoaded(window: BrowserWindow, command: AppCommand): void {
+  const deliver = (): void => {
+    window.webContents.send(APP_COMMAND_CHANNEL, command)
+  }
+
+  if (window.webContents.isLoading()) {
+    window.webContents.once('did-finish-load', deliver)
+  } else {
+    deliver()
+  }
+}
 
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -29,10 +123,6 @@ export function createMainWindow(): BrowserWindow {
   })
 
   hardenWindow(window)
-
-  window.once('ready-to-show', () => {
-    window.show()
-  })
 
   void window.loadURL(APP_ENTRY_URL)
 

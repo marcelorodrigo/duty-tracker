@@ -27,6 +27,9 @@ export function useIncidents(onCallPeriodId: number) {
   const dialogOpen = ref(false)
   const dialogMode = ref<'create' | 'edit'>('create')
   const editingIncident = ref<Incident | null>(null)
+  // Bumped for every open, so the dialog remounts and its form starts from the incident it was
+  // opened for — never from the values an earlier dialog was left with.
+  const dialogKey = ref(0)
 
   const deleteModalOpen = ref(false)
   const deletingIncident = ref<Incident | null>(null)
@@ -35,12 +38,14 @@ export function useIncidents(onCallPeriodId: number) {
     dialogMode.value = 'create'
     editingIncident.value = null
     dialogOpen.value = true
+    dialogKey.value += 1
   }
 
   function openEditDialog(incident: Incident): void {
     dialogMode.value = 'edit'
     editingIncident.value = incident
     dialogOpen.value = true
+    dialogKey.value += 1
   }
 
   function closeDialog(): void {
@@ -118,6 +123,7 @@ export function useIncidents(onCallPeriodId: number) {
     loadNext,
     sentinelRef,
     dialogOpen,
+    dialogKey,
     dialogMode,
     editingIncident,
     deleteModalOpen,

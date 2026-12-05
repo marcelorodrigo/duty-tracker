@@ -46,7 +46,7 @@ describe('the profile:get operation', () => {
   it('carries the seeded profile from the database to the preload bridge in one call', async () => {
     // The whole chain the window uses, minus Electron: the real bridge over the real registry over
     // the seeded store, with both schemas parsing in between.
-    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload))
+    const bridge = createBridge((channel, payload) => registrar.invoke(channel, payload), () => () => {})
 
     await expect(bridge.profile.get()).resolves.toEqual({
       ok: true,

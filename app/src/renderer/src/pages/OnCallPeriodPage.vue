@@ -30,6 +30,23 @@ const status = computed(() =>
     : periodStatus(period.value.startDateTime, period.value.endDateTime, now.value)
 )
 
+/**
+ * The tray's "Log incident" (#506) arrives as `?incident=new`. The query is cleared as soon as the
+ * dialog is open, so a reload or a later visit shows the screen without the dialog.
+ */
+const autoOpenIncident = computed(() => route.query.incident === 'new')
+
+function incidentOpened(): void {
+  if (!autoOpenIncident.value) {
+    return
+  }
+
+  const query = { ...route.query }
+  delete query.incident
+
+  void router.replace({ query })
+}
+
 const {
   open: deleteOpen,
   period: deletingPeriod,
@@ -136,7 +153,9 @@ function edit(): void {
           :key="period.id"
           :period="period"
           :now="now"
+          :auto-open-create="autoOpenIncident"
           class="mb-8"
+          @opened="incidentOpened"
         />
 
         <section>
