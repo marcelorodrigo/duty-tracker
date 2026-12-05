@@ -423,6 +423,12 @@ describe('useOnCallPeriodForm', () => {
       id: imported.id,
       holidays: [imported.holidays[1]]
     })
+
+    // The rows are reactive where the form keeps them; the preload structured-clones the payload for
+    // `ipcRenderer.invoke`, and a Proxy cannot be cloned. This is the assertion the window would fail
+    // with "An object could not be cloned" while a mock bridge passed.
+    const [payload] = replace.mock.calls[0] as [{ holidays: Holiday[] }]
+    expect(() => structuredClone(payload)).not.toThrow()
   })
 
   it('sends the update when the range itself moves', async () => {
