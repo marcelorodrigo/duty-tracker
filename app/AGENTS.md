@@ -17,6 +17,7 @@ pnpm dev             # window over app:// with HMR (the dev server is pinned to 
 pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
+pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)
 ```
 
 `pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck because the build
@@ -74,6 +75,11 @@ run `pnpm test` alone for a fast pass.
   Node into the renderer program. The enforceable guard is `eslint.config.mjs`
   (`no-restricted-imports` and `no-restricted-syntax` for `node:*`, builtins and `electron`). Do not
   relax it to fix a lint error.
+- The macOS package is `electron-builder.json`: one `zip` target at `arm64`, ad-hoc signed
+  (`identity: "-"`) with hardened runtime **off**, and `build/entitlements.mac.plist` carrying
+  `disable-library-validation`. No `.dmg` target: the updater's archive is the zip, and the one-liner
+  (`scripts/install.sh`, published as a release asset) installs it into `~/Applications`. The
+  artefacts land in `dist/`, which is git-ignored.
 - `electron.vite.config.mts` passes `ui({ root: __dirname })`: Nuxt UI writes its theme templates to
   `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root. The same call
   bundles the `i-lucide-*` icons through `icon.clientBundle.scan`, so a component's icon is data in

@@ -1,5 +1,6 @@
 allowBuilds:
   electron: true
+  electron-winstaller: false
   vue-demi: false
 minimumReleaseAgeExclude:
   - '@iconify-json/lucide@1.2.163'

@@ -1,0 +1,279 @@
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it } from 'vitest'
+
+/**
+ * The one-liner installer (#508): "a stranger installs the app with one command, without an admin
+ * prompt and without Gatekeeper". Every macOS tool it calls — `uname`, `sysctl`, `curl`, `shasum`,
+ * `ditto`, `open` — is stubbed in a temporary `PATH`, because the properties worth proving are the
+ * script's own decisions: refusing Intel, refusing a checksum mismatch, replacing an existing install
+ * instead of nesting one, and never installing what it could not verify. None of that needs a Mac.
+ */
+const script = fileURLToPath(new URL('../../../scripts/install.sh', import.meta.url))
+const directories: string[] = []
+
+interface WorkspaceOptions {
+  readonly os?: string
+  readonly arch?: string
+  readonly appleSilicon?: boolean
+  /** What the `shasum` stub reports; the default is the archive's real digest, the manifest's value. */
+  readonly reportedSha256?: string
+  /** How many `.app` bundles the `ditto` stub unpacks. */
+  readonly bundles?: number
+  /** Whether the `pgrep` stub reports a running app. */
+  readonly running?: boolean
+}
+
+interface Workspace {
+  readonly root: string
+  readonly home: string
+  readonly applications: string
+  run(extraEnvironment?: Record<string, string>): { status: number | null; stdout: string; stderr: string }
+}
+
+function workspace(options: WorkspaceOptions = {}): Workspace {
+  const root = mkdtempSync(join(tmpdir(), 'duty-tracker-install-test-'))
+  const home = join(root, 'home')
+  const bin = join(root, 'bin')
+  const release = join(root, 'release')
+  const applications = join(home, 'Applications')
+
+  directories.push(root)
+
+  for (const directory of [home, bin, release]) {
+    mkdirSync(directory, { recursive: true })
+  }
+
+  const archive = join(release, 'DutyTracker-1.2.3-arm64.zip')
+  const archiveBytes = Buffer.from('a release archive')
+
+  writeFileSync(archive, archiveBytes)
+
+  const digests = {
+    sha256: createHash('sha256').update(archiveBytes).digest('hex'),
+    // What a substituted or corrupted download would hash to.
+    wrong: 'f'.repeat(64)
+  }
+
+  writeFileSync(
+    join(release, 'manifest.json'),
+    `${JSON.stringify(
+      {
+        version: '1.2.3',
+        url: 'https://example.test/DutyTracker-1.2.3-arm64.zip',
+        size: archiveBytes.byteLength,
+        sha256: digests.sha256,
+        signature: 'unused-by-the-installer'
+      },
+      null,
+      2
+    )}\n`
+  )
+
+  const stub = (name: string, body: string): void => {
+    const path = join(bin, name)
+
+    writeFileSync(path, `#!/bin/sh\n${body}\n`)
+    chmodSync(path, 0o755)
+  }
+
+  stub(
+    'uname',
+    `case "$1" in
+  -s) echo "${options.os ?? 'Darwin'}" ;;
+  -m) echo "${options.arch ?? 'arm64'}" ;;
+  *) echo "${options.os ?? 'Darwin'}" ;;
+esac`
+  )
+  stub('sysctl', `echo "${options.appleSilicon === false ? 0 : 1}"`)
+  stub(
+    'curl',
+    `out=''
+url=''
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) shift; out="$1" ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+printf '%s\\n' "$url" >> "$FAKE_CURL_LOG"
+case "$url" in
+  */latest.json) cp "$FAKE_RELEASE/manifest.json" "$out" ;;
+  *) cp "$FAKE_RELEASE/archive.zip" "$out" ;;
+esac`
+  )
+  stub('shasum', 'echo "$FAKE_SHA256  $3"')
+  stub(
+    'ditto',
+    `dest=''
+for argument in "$@"; do dest="$argument"; done
+mkdir -p "$dest"
+bundle=1
+while [ "$bundle" -le "$FAKE_BUNDLES" ]; do
+  mkdir -p "$dest/Duty Tracker.app/Contents/MacOS"
+  printf 'bundle %s\\n' "$bundle" > "$dest/Duty Tracker.app/Contents/MacOS/bundle"
+  bundle=$((bundle + 1))
+done`
+  )
+  stub('pgrep', `exit ${options.running === true ? 0 : 1}`)
+  stub('open', 'printf \'%s\\n\' "$1" >> "$FAKE_OPEN_LOG"')
+
+  const run: Workspace['run'] = (extraEnvironment = {}) => {
+    rmSync(join(root, 'curl.log'), { force: true })
+    rmSync(join(root, 'open.log'), { force: true })
+
+    const result = spawnSync('sh', [script], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        // Pinned so an ambient value in the caller's environment cannot redirect the install.
+        DUTY_TRACKER_APPLICATIONS_DIR: applications,
+        HOME: home,
+        PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
+        FAKE_RELEASE: release,
+        FAKE_CURL_LOG: join(root, 'curl.log'),
+        FAKE_OPEN_LOG: join(root, 'open.log'),
+        FAKE_SHA256: options.reportedSha256 ?? digests.sha256,
+        FAKE_BUNDLES: String(options.bundles ?? 1),
+        DUTY_TRACKER_RELEASES_URL: 'https://example.test/releases/latest/download',
+        ...extraEnvironment
+      }
+    })
+
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  }
+
+  // The `curl` stub copies from a fixed archive name; the manifest names the release's own.
+  writeFileSync(join(release, 'archive.zip'), archiveBytes)
+
+  return { root, home, applications, run }
+}
+
+function curlCalls(root: string): string[] {
+  const path = join(root, 'curl.log')
+
+  return existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n').filter(Boolean) : []
+}
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+describe('scripts/install.sh', () => {
+  it('verifies the release, installs it into ~/Applications and launches it', () => {
+    const files = workspace()
+    const result = files.run()
+
+    expect(result.status, result.stderr).toBe(0)
+
+    const installed = join(files.applications, 'Duty Tracker.app')
+
+    expect(existsSync(join(installed, 'Contents/MacOS/bundle'))).toBe(true)
+    expect(readFileSync(join(files.root, 'open.log'), 'utf8').trim()).toBe(installed)
+    expect(result.stdout).toContain('Duty Tracker 1.2.3 installed')
+    expect(curlCalls(files.root)).toHaveLength(2)
+  })
+
+  it('replaces an existing install instead of nesting one, so a re-run is safe', () => {
+    const files = workspace()
+    const installed = join(files.applications, 'Duty Tracker.app')
+
+    mkdirSync(join(installed, 'Contents'), { recursive: true })
+    writeFileSync(join(installed, 'Contents/previous-install'), 'old')
+
+    const first = files.run()
+    const second = files.run()
+
+    expect(first.status, first.stderr).toBe(0)
+    expect(second.status, second.stderr).toBe(0)
+    expect(existsSync(join(installed, 'Contents/previous-install'))).toBe(false)
+    expect(existsSync(`${installed}.previous`)).toBe(false)
+    expect(readFileSync(join(installed, 'Contents/MacOS/bundle'), 'utf8').trim()).toBe('bundle 1')
+  })
+
+  it('refuses an Intel Mac before downloading anything', () => {
+    const files = workspace({ arch: 'x86_64', appleSilicon: false })
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('Apple silicon')
+    expect(result.stderr).toContain('Intel Mac')
+    expect(existsSync(files.applications)).toBe(false)
+    expect(curlCalls(files.root)).toHaveLength(0)
+  })
+
+  it('installs on an Apple silicon Mac from a Rosetta shell, where uname reports x86_64', () => {
+    const files = workspace({ arch: 'x86_64', appleSilicon: true })
+    const result = files.run()
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(existsSync(join(files.applications, 'Duty Tracker.app'))).toBe(true)
+  })
+
+  it('refuses a host that is not macOS', () => {
+    const files = workspace({ os: 'Linux', arch: 'aarch64' })
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('macOS')
+    expect(existsSync(files.applications)).toBe(false)
+  })
+
+  it('refuses a checksum mismatch and installs nothing', () => {
+    const files = workspace({ reportedSha256: 'wrong' })
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('SHA-256')
+    expect(existsSync(files.applications)).toBe(false)
+    expect(existsSync(join(files.root, 'open.log'))).toBe(false)
+  })
+
+  it('refuses to replace a running app, rather than deleting the live bundle', () => {
+    const files = workspace({ running: true })
+    mkdirSync(join(files.applications, 'Duty Tracker.app/Contents'), { recursive: true })
+    writeFileSync(join(files.applications, 'Duty Tracker.app/Contents/running'), 'live')
+
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('Quit it')
+    expect(existsSync(join(files.applications, 'Duty Tracker.app/Contents/running'))).toBe(true)
+    expect(existsSync(join(files.root, 'open.log'))).toBe(false)
+  })
+
+  it('refuses an archive that does not hold exactly one .app bundle', () => {
+    const files = workspace({ bundles: 0 })
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('exactly one .app')
+    expect(existsSync(files.applications)).toBe(false)
+  })
+
+  it('refuses a manifest whose archive URL is not HTTPS', () => {
+    const files = workspace()
+
+    writeFileSync(
+      join(files.root, 'release/manifest.json'),
+      readFileSync(join(files.root, 'release/manifest.json'), 'utf8').replace(
+        'https://example.test/DutyTracker-1.2.3-arm64.zip',
+        'http://example.test/DutyTracker-1.2.3-arm64.zip'
+      )
+    )
+
+    const result = files.run()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('non-HTTPS')
+    expect(existsSync(files.applications)).toBe(false)
+  })
+})

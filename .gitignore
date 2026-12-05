@@ -17,6 +17,7 @@ frontend/.pnpm-debug.log
 
 # App
 app/out/
+app/dist/
 app/coverage/
 app/auto-imports.d.ts
 app/components.d.ts

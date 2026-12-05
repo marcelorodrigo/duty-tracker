@@ -39,6 +39,8 @@ pnpm test:renderer   # happy-dom
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 pnpm updater:keygen  # writes a signing pair once; refuses to overwrite an existing one
 pnpm updater:sign    # signs a release archive into latest.json (needs the private key)
+pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS, arm64)
+pnpm package:dir     # the same bundle in dist/mac-arm64, without the zip
 ```
 
 `pnpm verify` is the same sequence `app-ci.yml` runs, in the same order, so a green local run and a
@@ -46,11 +48,55 @@ green CI run mean the same thing. The build comes before the typecheck because i
 `components.d.ts`; the parity probe is last because it needs a JDK, which CI does not install — there
 it reports that it skipped.
 
+`pnpm package` runs only on macOS: it signs the bundle with `codesign`, which no other host has. The
+configuration is `electron-builder.json` and the signing entitlements are
+`build/entitlements.mac.plist`; the `package` script passes `--publish never` because the release
+workflow publishes with `gh`, not with electron-builder's own publishers.
+
 To open the built bundle the way `pnpm dev` opens the dev one:
 
 ```bash
 pnpm build && npx electron .
 ```
+
+## Installing, updating and uninstalling
+
+The install path #508 builds is one command, which puts the latest release in `~/Applications` and
+launches it. It becomes the supported path with the first `v*` release (#513); until then
+`install.sh` is a release asset nothing published.
+
+```bash
+curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
+```
+
+`scripts/install.sh` is that script, and CI publishes it as a release asset. It reads `latest.json`
+— the same manifest the updater reads — refuses anything but an arm64 macOS host, checks the
+archive's size and SHA-256 before unpacking it with `ditto`, replaces an existing install instead of
+nesting one, and launches the result. It needs no `sudo`, and it shows no Gatekeeper dialog: the app
+is written to a folder the account owns, and a `curl` download carries no `com.apple.quarantine`
+attribute, so there is nothing for Gatekeeper to assess. A `.zip` fetched in a browser is the other
+path, and macOS quarantines that one, so its first launch goes through *Open Anyway*.
+
+The installer checks the download against the manifest; unlike the updater it cannot verify the
+manifest's ed25519 signature (that needs the compiled-in public key), so TLS to the release host is
+what authenticates a first install. The installer is safe to re-run; that is also the fallback when
+an update cannot replace the bundle (see *The self-updater* below). Updates are otherwise the app's
+own job. `docs/releases/README.md` has the end-to-end check a release runs on a machine that never
+had the app.
+
+To uninstall, quit the app, delete it, and decide about the database:
+
+```bash
+rm -rf ~/Applications/Duty\ Tracker.app
+rm -rf ~/Library/Application\ Support/Duty\ Tracker   # optional: this deletes the data
+```
+
+The app's data lives in `~/Library/Application Support/Duty Tracker/` (`productName`, so a packaged
+build and a development build share it): `duty-tracker.db` is every period, incident and setting.
+Deleting only the `.app` keeps the data for a reinstall later, and the export from **Settings → Data**
+is the portable backup. Deleting the folder as well is what makes the next launch a first run. A
+checkout from before #508 set no `productName`, so its development build kept the database under
+`…/Application Support/duty-tracker`; move that folder (or import its export) to carry it over.
 
 ## Verifying the app by hand
 
@@ -333,6 +379,9 @@ src/
         ├── types/              # Page<Item>
         └── assets/             # css and the two logos
 resources/tray/                # the menu-bar template icon and its @2x (#506)
+build/entitlements.mac.plist   # the ad-hoc signature's disable-library-validation entitlement (#508)
+electron-builder.json          # the macOS package (#508): one arm64 zip, no dmg, no hardened runtime
+scripts/install.sh             # the one-liner installer (#508), published as a release asset
 scripts/make-tray-icons.mjs    # `pnpm icons:tray`: draws those two PNGs from code
 scripts/updater-keygen.mjs     # `pnpm updater:keygen`: the ed25519 pair, private half outside the tree
 scripts/sign-manifest.mjs      # `pnpm updater:sign`: size, SHA-256 and signature into latest.json
