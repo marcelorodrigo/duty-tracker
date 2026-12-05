@@ -15,6 +15,7 @@ import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 const SCREENS: readonly { path: string, heading: string, text?: string }[] = [
   { path: '/', heading: 'Duty Tracker' },
   { path: '/past', heading: 'Past on-call periods' },
+  { path: '/calendar-feed', heading: 'Calendar feed' },
   // `/settings` is the index redirect, not a screen of its own.
   { path: '/settings', heading: 'Settings', text: 'Working days' },
   { path: '/settings/profile', heading: 'Settings', text: 'Working days' },
@@ -63,12 +64,12 @@ describe('router', () => {
     expect(router.getRoutes().some((route) => route.name === 'oncall-detail')).toBe(true)
   })
 
-  it('defines the routes the Nuxt tree had, plus the data screen #504 adds', () => {
+  it('defines the routes the Nuxt tree had, plus the calendar feed and data screens', () => {
     const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
     // Two of them are the settings parent and its index redirect, and one is the catch-all; the
     // screen list below covers the navigable ones.
-    expect(router.getRoutes()).toHaveLength(13)
+    expect(router.getRoutes()).toHaveLength(14)
   })
 
   it('redirects /settings to the profile tab', async () => {

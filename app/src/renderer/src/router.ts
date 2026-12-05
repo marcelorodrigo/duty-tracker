@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
-import CalendarFeedDebugPage from '~/pages/CalendarFeedDebugPage.vue'
+import CalendarFeedPage from '~/pages/CalendarFeedPage.vue'
 import EditOnCallPeriodPage from '~/pages/EditOnCallPeriodPage.vue'
 import EarningsPage from '~/pages/EarningsPage.vue'
 import HomePage from '~/pages/HomePage.vue'
@@ -14,8 +14,8 @@ import SettingsLayout from '~/pages/SettingsLayout.vue'
 import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 
 /**
- * The routes the Nuxt tree had, one for one: the home screen, the past list, the settings tabs with
- * their index redirect, the five period screens, and the 404 catch-all. The file-based pages became
+ * The routes the Nuxt tree had, one for one, plus the two screens this port adds: the legacy
+ * import's settings tab (#504) and the calendar-feed preview (#505). The file-based pages became
  * these records, and the nested ones keep their parent: `/settings` renders the tab layout, and
  * `oncall/[id].vue` is both the period screen and the parent of `edit`, `earnings` and `report`.
  *
@@ -25,6 +25,7 @@ import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 export const appRoutes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomePage },
   { path: '/past', name: 'past', component: PastPage },
+  { path: '/calendar-feed', name: 'calendar-feed', component: CalendarFeedPage },
   {
     path: '/settings',
     name: 'settings',
@@ -54,20 +55,10 @@ export const appRoutes: RouteRecordRaw[] = [
 ]
 
 /**
- * The temporary routes the milestone-3 slices are demonstrated through. Each screen ticket deletes
- * its own (#502 deleted the earnings route, #503 the profile and rate tables, #504 the migration one;
- * #505 deletes the last); they are kept out of `appRoutes` so "the app's routes" stays the set the Nuxt
- * app had, plus the data screen #504 adds.
+ * The routes the window mounts. The milestone-3 debug routes are gone: the calendar feed's preview
+ * was the last one, and #505 replaced it with the screen in `appRoutes`.
  */
-export const debugRoutes: RouteRecordRaw[] = [
-  {
-    path: '/debug/calendar-feed',
-    name: 'debug-calendar-feed',
-    component: CalendarFeedDebugPage
-  }
-]
-
-export const routes: RouteRecordRaw[] = [...appRoutes, ...debugRoutes]
+export const routes: RouteRecordRaw[] = appRoutes
 
 export function createAppRouter(): ReturnType<typeof createRouter> {
   return createRouter({

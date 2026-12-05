@@ -59,6 +59,18 @@ function edit(period: OnCallPeriod): void {
         </UButton>
       </div>
 
+      <div class="mb-4 flex justify-end">
+        <UButton
+          to="/calendar-feed"
+          icon="i-lucide-calendar-days"
+          variant="ghost"
+          color="neutral"
+          size="sm"
+        >
+          Calendar feed
+        </UButton>
+      </div>
+
       <div
         v-if="pending"
         class="flex justify-center py-12"
