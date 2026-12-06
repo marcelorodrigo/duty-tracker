@@ -62,6 +62,11 @@ function installOffset(file: string, notes: string): number {
   expect(install, `${file} buries the install command under a section`).toBeLessThan(
     firstSection(notes)
   )
+  // The URL alone is not the command: the opening has to carry the pipe into `sh`, the way a reader
+  // copies it, rather than a later example incidentally containing both.
+  expect(notes.slice(install, firstSection(notes)), `${file} never completes the command`).toContain(
+    '| sh'
+  )
 
   return install
 }
@@ -88,8 +93,6 @@ describe(`docs/releases/v${version}.md`, () => {
 
   it('leads with the install command, before any section a changelog could start', () => {
     expect(installOffset(file, notes)).toBeGreaterThan(-1)
-    // The installer reads `latest`, so the command works from the day the release is published.
-    expect(notes).toContain('| sh')
   })
 
   it('sends the reader to the migration guide before they install', () => {

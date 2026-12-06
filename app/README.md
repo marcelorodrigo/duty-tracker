@@ -107,10 +107,13 @@ rm -rf ~/Library/Application\ Support/Duty\ Tracker   # optional: this deletes t
 
 The app's data lives in `~/Library/Application Support/Duty Tracker/` (`productName`, so a packaged
 build and a development build share it): `duty-tracker.db` is every period, incident and setting.
-Deleting only the `.app` keeps the data for a reinstall later, and the export from **Settings → Data**
-is the portable backup. Deleting the folder as well is what makes the next launch a first run. A
-checkout from before #508 set no `productName`, so its development build kept the database under
-`…/Application Support/duty-tracker`; move that folder (or import its export) to carry it over.
+Deleting only the `.app` keeps the data for a reinstall later. **Settings → Data** cannot export in
+this build — `migration:export` exists in main, but no screen calls it — so the portable backup is the
+folder: quit the app and copy `~/Library/Application Support/Duty Tracker/`, which matters because in
+WAL mode the last writes sit in `duty-tracker.db-wal` until it closes. Deleting the folder as well is
+what makes the next launch a first run. A checkout from before #508 set no `productName`, so its
+development build kept the database under `…/Application Support/duty-tracker`; move that folder (or
+import its export once the button exists) to carry it over.
 
 ## Verifying the app by hand
 

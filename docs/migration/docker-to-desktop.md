@@ -194,18 +194,19 @@ The panel shows a red **Nothing was imported** alert with one of these messages,
 
 ## Installing and updating the app
 
-Installation is one command, which puts the [v1.0.0 release](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0)
-in `~/Applications` and launches it (#508):
+Installation is one command, which installs the latest release into `~/Applications` and launches it
+(#508). `v1.0.0` is the first release it has:
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
 ```
 
-From then on the app updates itself: it checks for a release, verifies it, and offers **Restart to
-update**; quitting replaces the bundle and starts the new version. The swap was measured on macOS
-27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App Management*
-prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS version
-could be tested.
+From then on the app updates itself: it checks for a release, verifies it, stages it, and offers
+**Restart to update**. Choosing that quits the app, replaces the bundle and starts the new version; an
+ordinary quit throws the staged update away, and the next launch checks again. The swap was measured on
+macOS 27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App
+Management* prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS
+version could be tested.
 
 Your history is not part of an update. It lives in
 `~/Library/Application Support/Duty Tracker/duty-tracker.db`, and neither the app's swap nor the

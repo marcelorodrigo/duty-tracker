@@ -50,10 +50,11 @@ is linked to from `docs/migration/docker-to-desktop.md`.
    app at that commit — the "not published yet" sentences are gone by the time the tag exists, not
    after it.
 5. The workflow runs `pnpm verify` — the golden parity fixtures included, so the parity claim in the
-   notes is true of the tree the tag builds — then packages the arm64 `.zip`, checks the ad-hoc
-   signature and the `disable-library-validation` entitlement on it and on a `ditto` round trip, signs
-   `latest.json` with the `DUTY_TRACKER_SIGNING_KEY` secret, and uploads the zip, `latest.json` and
-   `install.sh` to the GitHub Release with `--latest`.
+   notes is true of the tree the tag builds — then packages the arm64 `.zip`, checks the ad-hoc flag
+   and the `disable-library-validation` entitlement on the built bundle, and unpacks the archive with
+   `ditto` to check the extracted bundle still passes `codesign --verify --deep --strict` (it does not
+   re-check the entitlement on the copy). It then signs `latest.json` with the `DUTY_TRACKER_SIGNING_KEY`
+   secret and uploads the zip, `latest.json` and `install.sh` to the GitHub Release with `--latest`.
 6. Verify what a user actually gets, on a machine that never had the app:
    ```bash
    curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
@@ -65,9 +66,17 @@ is linked to from `docs/migration/docker-to-desktop.md`.
    **Check for Updates…** offers **Restart to update**, the swap puts the bundle back on failure, and
    the relaunched app reports `1.0.1` with its history intact. Until this has run once, no release
    note may claim the updater is verified — only that it is built to do it.
+   Then rehearse the failure, on a throwaway install: check for updates and wait for the banner, delete
+   the staged copy the app unpacked
+   (`rm -rf "${TMPDIR:-/tmp}"/duty-tracker-update-*/unpacked`) and press **Restart to update**. The
+   swap moves the old bundle aside, cannot move the missing one into place, puts the old bundle back and
+   exits without relaunching, so launching the app again has to work. `chmod a-w ~/Applications` before
+   **Restart** is the other branch worth one look: the first move fails, the bundle is never touched,
+   and the app has to be launched and `chmod u+w`-ed again.
 8. Point the Docker release at this one. That text lives in the published body, not on `master` at a
    tag, so it is the one edit `java-1.0.0` allows: add a *Superseded, not withdrawn* paragraph and the
-   link to this release to `docs/releases/java-1.0.0.md`, then
+   link to this release to `docs/releases/java-1.0.0.md`, and replace the "not published yet" item in
+   its *What's next* with that link, in the same edit. Then
    `gh release edit java-1.0.0 --notes-file docs/releases/java-1.0.0.md`. The tag's files stay frozen.
 9. A lost or rotated signing key is a new trust anchor, not a re-sign: the app only trusts the public
    half compiled into it (`app/README.md`, *The self-updater*).
