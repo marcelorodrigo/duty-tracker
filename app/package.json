@@ -25,6 +25,7 @@
     "test": "vitest",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
+    "test:e2e": "playwright test",
     "sonar:report": "node scripts/sonar-test-execution.mjs",
     "test:main": "vitest --project main",
     "test:renderer": "vitest --project renderer",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.0",
     "@vitest/coverage-v8": "^5.1.2",

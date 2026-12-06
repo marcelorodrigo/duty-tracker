@@ -190,11 +190,15 @@ describe('the first run', () => {
     await wrapper.get('[data-test="hourly-rate"]').setValue('42.5')
     await submit(wrapper)
 
-    // Two values travel; the window, the standby percentages and the feed URL are the seed's, and the
-    // operation keeps them because the request omits them. The rate goes as typed — the domain rounds
-    // it to the column's scale — which is what `/settings/profile` sends too.
+    // The rate and the days are the answers; the window travels unchanged because `profile:update`
+    // refuses a payload without it (the merge comes after the rules). The standby percentages and the
+    // feed URL are the seed's, and the operation keeps them because the request omits them. The rate
+    // goes as typed — the domain rounds it to the column's scale — which is what `/settings/profile`
+    // sends too.
     expect(update).toHaveBeenCalledWith({
       workingDays: ['MONDAY', 'TUESDAY', 'THURSDAY', 'FRIDAY'],
+      workStartTime: PROFILE.workStartTime,
+      workEndTime: PROFILE.workEndTime,
       hourlyRate: '42.5'
     })
     expect(complete).toHaveBeenCalledOnce()

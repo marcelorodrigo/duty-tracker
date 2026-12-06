@@ -7,3 +7,5 @@ components.d.ts
 *.log
 .DS_Store
 .secrets/
+playwright-report/
+test-results/

@@ -81,6 +81,7 @@ const {
           >
             <UInputDate
               v-model="startDateTime"
+              data-test="period-start"
               granularity="minute"
               :disabled="saving"
               class="w-full"
@@ -95,6 +96,7 @@ const {
           >
             <UInputDate
               v-model="endDateTime"
+              data-test="period-end"
               granularity="minute"
               :disabled="saving"
               class="w-full"

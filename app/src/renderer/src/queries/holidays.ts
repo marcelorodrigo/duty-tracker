@@ -39,7 +39,13 @@ export const useSaveHolidays = defineMutation(() => {
     },
     mutation: (vars: SaveHolidaysVars) =>
       call(() =>
-        api().onCallPeriods.replaceHolidays({ id: vars.periodId, holidays: vars.holidays })
+        api().onCallPeriods.replaceHolidays({
+          id: vars.periodId,
+          // The rows come from `ref`/`reactive` state, so they are Proxies. The preload hands the
+          // payload to `ipcRenderer.invoke`, which structured-clones it, and a Proxy cannot be
+          // cloned: plain copies are what crosses the boundary.
+          holidays: vars.holidays.map((holiday) => ({ date: holiday.date, name: holiday.name }))
+        })
       ),
     onError: (error: unknown, _vars: SaveHolidaysVars, context) => {
       reconcileWrite(

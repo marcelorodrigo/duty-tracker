@@ -11,9 +11,12 @@ import { toggleWorkingDay } from '~/utils/working-days'
 
 /**
  * The wizard's fresh-setup step (#504): an hourly rate and the working days, which is all a first run
- * has to ask for. The operation keeps every value this request omits, so the standby percentages, the
- * window and the feed URL stay as the seed wrote them, and the 75-row rate table the app ships with is
- * not something the screen offers to write.
+ * has to ask for. The operation keeps every value this request omits, so the standby percentages and
+ * the feed URL stay as the seed wrote them, and the 75-row rate table the app ships with is not
+ * something the screen offers to write. The work window is the exception: `profile:update` validates
+ * the payload as `UpdateEngineerProfileValidator` did, which refused a missing
+ * `workStartTime`/`workEndTime` — the merge that keeps omitted values happens after the rules. So the
+ * stored window travels with the request, unchanged and unedited.
  *
  * This deliberately does not reuse `useProfileForm`. That form edits the whole profile and sends all of
  * it, because `/settings/profile` is where every field lives; this step asks two questions, and a form
@@ -75,6 +78,8 @@ export function useFreshSetup(options: UseFreshSetupOptions): UseFreshSetupResul
 
     return {
       workingDays: DAYS_OF_WEEK.filter((day) => workingDays.value.includes(day)),
+      workStartTime: options.profile.workStartTime,
+      workEndTime: options.profile.workEndTime,
       hourlyRate: exactDecimalText(hourlyRate.value)
     }
   }

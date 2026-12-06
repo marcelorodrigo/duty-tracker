@@ -15,6 +15,7 @@ Run from `app/`.
 pnpm install         # also fetches the Electron binary; required before typecheck
 pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
 pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
+pnpm test:e2e        # Playwright against the packaged app: needs `pnpm package` and a macOS host
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
 pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)
@@ -111,3 +112,10 @@ port's answer is compared with the one the Java build produced, and
 a byte comparison. The read is legitimate because the fixtures outlive the Java tree
 (`CODING_STANDARDS.md`, "What a sub-project may read from outside itself"), and `app-ci.yml` is
 path-filtered on `fixtures/**` so a fixture change runs this suite.
+
+`e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
+`pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
+needs a macOS host and a completed packaging run. It exists to open a window — the wizard, a period,
+an incident and the earnings total — after `verify` has proven everything that does not (#509).
+`app-release.yml` runs `pnpm test:e2e` after `pnpm package`, so a bundle that cannot launch or write
+fails the release instead of a user's first run.
