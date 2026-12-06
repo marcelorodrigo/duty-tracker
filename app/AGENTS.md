@@ -88,6 +88,12 @@ run `pnpm test` alone for a fast pass.
   the build, never a runtime Iconify request; a new icon collection needs its `@iconify-json/*`
   package installed or the build fails.
 
+## ui-sdk
+
+Before using ui-sdk, follow the ui-sdk skill if it is installed, and read
+`node_modules/@ui-sdk/vue/docs/llms.txt`. To build a new component, also search
+`node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
+
 ## Tests
 
 | Project | Location | Environment |

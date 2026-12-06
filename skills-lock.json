@@ -15,6 +15,13 @@
       "computedHash": "a7ad5b9be2a266f7f7c972bdc1d167c82088b1e11b64127ebe3037f0597d25c3",
       "commit": "ffa1f904012f48f5bdf34ebb692daa09c778d47f"
     },
+    "ui-sdk": {
+      "source": "vercel-labs/ui",
+      "sourceType": "github",
+      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
+      "computedHash": "1528778f4a86bf0550a44ccb18d69b2ecbbaef0f6ca528e5a23bbd77f2a7c87e",
+      "commit": "5afb3628d100420b117820a93b904d4a0212ab7f"
+    },
     "vitest": {
       "source": "antfu/skills",
       "sourceType": "github",
