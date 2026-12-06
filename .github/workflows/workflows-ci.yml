@@ -50,8 +50,8 @@ jobs:
       - name: shellcheck
         run: |
           set -eu
-          # Every shell script a build or a user runs is linted at warning level: the installer a user
-          # pipes into `sh`, and the packaging/parity scripts under `app/`.
+          # Every shell script a build or a user runs is linted at warning level — today that is only
+          # the installer a user pipes into `sh`; a new `*.sh` is picked up here without an edit.
           git ls-files -- '*.sh' | while read -r script; do
             shellcheck --severity=warning "$script"
           done

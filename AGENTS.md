@@ -10,8 +10,7 @@ runs inside `app/`. Read it before working there.
 One application and three directories that outlive it:
 
 - `app/` — the Electron desktop app (Electron 45 / Vue 3 / electron-vite / pnpm 11.6.0 / Node 26,
-  pinned by the root `.nvmrc`). **The only place a build runs.** There is no root `package.json` and
-  no root POM.
+  pinned by the root `.nvmrc`). **The only place a build runs.** There is no root `package.json`.
 - `doc/` — the compensation rules (standby hours, overtime, allowance percentages, edge cases). They
   bind the code, not the other way round. Change calculation behaviour only against these docs.
 - `fixtures/` — artefacts that outlive a build. `fixtures/legacy-export/` holds the real export
@@ -38,7 +37,7 @@ Always `cd app` first. Nothing builds from the repo root.
 cd app
 pnpm install     # also fetches the Electron binary
 pnpm dev         # window over app:// with HMR
-pnpm verify      # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
+pnpm verify      # the gate, in the order CI runs it (`app/AGENTS.md`)
 pnpm test        # both vitest projects, watch; add --run for one shot
 pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
 ```
@@ -53,11 +52,12 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
 - `master` is protected and the integration branch: every change arrives as a PR with CI green,
   including one-line fixes — especially one-line fixes made in a hurry. Branch from `origin/master`
   before the first edit, then commit.
-- `app-ci.yml`: `pnpm install --frozen-lockfile` → `pnpm verify`, then a SonarCloud scan. It is
-  path-filtered on `app/**`, `fixtures/**`, `docs/**` and itself — the two extra paths because the
-  golden suite reads the fixtures and one test reads the migration guide. Only a change under `app/`
-  triggers the scan, so a fixtures-only fix still runs the goldens without re-analysing unchanged
-  sources.
+- `app-ci.yml`: two jobs. `check` runs `pnpm install --frozen-lockfile` → `pnpm verify` on
+  `ubuntu-26.04`, then a SonarCloud scan; `e2e` runs `pnpm package` → `pnpm test:e2e` on `macos-26`,
+  because the smoke test drives a signed bundle. It is path-filtered on `app/**`, `fixtures/**`,
+  `docs/**` and itself — the two extra paths because the golden suite reads the fixtures and one test
+  reads the migration guide. Only a change under `app/` triggers the scan, so a fixtures-only fix
+  still runs the goldens without re-analysing unchanged sources.
 - `app-release.yml`: on a `v*` tag, on an arm64 macOS runner — `pnpm verify`, `pnpm package`, a check
   that the ad-hoc signature carries `disable-library-validation` and no hardened runtime, then
   `pnpm test:e2e` (Playwright driving the packaged bundle through the first run), then a signed
@@ -67,8 +67,8 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   build or a user runs, on `.github/**` and `**/*.sh`. It is the only check the release workflow gets
   before a tag.
 - Branch and pull-request workflows are path-filtered (`app/**`, `fixtures/**`, `docs/**`) and pinned
-  to `ubuntu-26.04`; the tag workflow is not path-filtered (`app-release.yml` on `v*`, on
-  `macos-26` because packaging needs `codesign`). The Sonar job skips Dependabot PRs. `actionlint`
+  to `ubuntu-26.04`, except the e2e job that needs `macos-26` for `codesign`; the tag workflow is not
+  path-filtered (`app-release.yml` on `v*`, also on `macos-26`). The Sonar job skips Dependabot PRs. `actionlint`
   does not know the `ubuntu-26.04` label; `.github/actionlint.yaml` declares it.
 - Commit messages follow Conventional Commits (`feat(app):`, `fix(app):`, `chore(deps):`).
 - There is no pre-commit hook. The one that existed ran in `frontend/`, which #512 removed; `pnpm
@@ -105,5 +105,6 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, plus the binding
 ### Skills in `.agents/skills/`
 
 `nuxt-ui`, `tailwindcss`, `vitest` and `vue-best-practices` are vendored from their upstream
-repositories (`skills-lock.json`); they apply to the renderer. The Java/Spring skills retired with
-the Java tree — nothing in this repo consumes them.
+repositories (`skills-lock.json`); they apply to the renderer. The Java/Spring skills that once sat
+here moved to the user's agent config in #518 — this repository carries none, and nothing in it
+consumes them.

@@ -95,3 +95,35 @@ jobs:
           projectBaseDir: app
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_APP }}
+
+  # `pnpm test:e2e` (#509) drives the bundle `pnpm package` writes, and that needs `codesign`, so it
+  # cannot run on the Ubuntu runner above. It is its own job rather than part of `pnpm verify`: the
+  # gate stays minutes long, and a window that no longer opens fails here on every change under
+  # `app/**` instead of on release day.
+  e2e:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Package
+        working-directory: app
+        run: pnpm package
+
+      - name: Smoke test the packaged app
+        working-directory: app
+        run: pnpm test:e2e

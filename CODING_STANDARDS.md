@@ -66,7 +66,7 @@ it lives at a frozen tag rather than on `master`, say which tag.
 
 Files a user fetches by tag are frozen with that tag. A correction goes into the next tag, or into
 the GitHub Release body (which is editable and separate from the tag). Never re-point a published
-tag — see [`docs/releases/README.md`](../docs/releases/README.md). The `java-1.0.0` line is the case
+tag — see [`docs/releases/README.md`](docs/releases/README.md). The `java-1.0.0` line is the case
 this rule protects: its compose file, its images and its notes are still what users are sent to, and
 none of them exist on `master` any more.
 

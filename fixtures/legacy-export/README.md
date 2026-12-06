@@ -1,8 +1,8 @@
 # Legacy export fixtures
 
 Real export documents produced by the final Java/Docker release. They are the input the desktop
-app's importer is built and tested against, and `LegacyExportFixtureTest` kept that application honest
-about still emitting the shape they describe — it went with the Java tree in #512, so read it with
+app's importer is built and tested against, and `LegacyExportFixtureTest` kept the Java build honest
+about still emitting the shape they describe — it went with that tree in #512, so read it with
 `git show fb009a4:backend/src/test/java/com/github/marcelorodrigo/dutytracker/legacyexport/LegacyExportFixtureTest.java`.
 [`legacy-export.test.ts`](../../app/test/main/golden/legacy-export.test.ts)
 imports `java-1.0.0.json` into a real store and exports it again, asserting the two documents are

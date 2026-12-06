@@ -944,7 +944,7 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   caching and invalidation; the optimistic writes and the generation guard are the frontend's, now
   in `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one),
   and the layering convention is the one `state-management.md` described in the Nuxt project before
-  #512 (`git show fb009a4:frontend/docs/state-management.md`).
+  #512 (`git show java-1.0.0:frontend/docs/state-management.md`).
 - **The period screens (#500).** `useOnCallPeriods` pages the list through `useInfiniteList` and
   splits it with `clock:now` into the period in progress (or the next handover), the scheduled ones
   and the ended ones; the past screen re-asks from page 0 when its order changes and keeps loading

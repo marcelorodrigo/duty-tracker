@@ -107,7 +107,7 @@ Node 26 (the root `.nvmrc`) and pnpm 11.6.0. Everything happens inside `app/`; t
 cd app
 pnpm install    # also fetches the Electron binary
 pnpm dev        # window over app:// with HMR
-pnpm verify     # the gate CI runs: lint → arch → build → typecheck → test:coverage → parity
+pnpm verify     # the gate CI runs; `app/AGENTS.md` lists the steps
 ```
 
 `app/AGENTS.md` is the binding summary of the layout, the layer rules and the test wiring;
@@ -121,8 +121,8 @@ fixtures, and how to verify the app by hand. `pnpm verify` is what a commit has 
 `app-release.yml`; `app/package.json`'s version has to equal the tag. A published tag is immutable —
 a correction is a new tag or an edited release body, never a re-pointed tag.
 
-`fixtures/` and `doc/` are read by the build and by the app's tests, so they live at the repo root
-rather than inside `app/`.
+`fixtures/` and `docs/` are read by the app's tests, so they live at the repo root rather than inside
+`app/`; `doc/` is the compensation rules, which bind the code.
 
 ---
 

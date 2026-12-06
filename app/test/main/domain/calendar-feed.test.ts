@@ -11,7 +11,8 @@ import { CalendarFeedParseError } from '../../../src/main/domain/errors'
 import { parseLocalDateTime, type LocalDateTime } from '../../../src/main/domain/local-date-time'
 
 /**
- * `Ical4jCalendarFeedParserTest`, ported case for case (`git show fb009a4:backend/…/Ical4jCalendarFeedParserTest`),
+ * `Ical4jCalendarFeedParserTest`, ported case for case
+ * (`git show java-1.0.0:backend/src/test/java/com/github/marcelorodrigo/dutytracker/gateway/calendarfeed/Ical4jCalendarFeedParserTest.java`),
  * with the calendars stored as `.ics` files instead of inline strings: the feed is the input, so it
  * belongs in `test/fixtures/calendar-feed/` where a reader can diff it against a real one.
  *

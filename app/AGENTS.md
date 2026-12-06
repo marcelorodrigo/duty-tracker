@@ -126,5 +126,5 @@ what #511's images are.
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
 needs a macOS host and a completed packaging run. It exists to open a window — the wizard, a period,
 an incident and the earnings total — after `verify` has proven everything that does not (#509).
-`app-release.yml` runs `pnpm test:e2e` after `pnpm package`, so a bundle that cannot launch or write
-fails the release instead of a user's first run.
+`app-ci.yml`'s `e2e` job and `app-release.yml` both run it after `pnpm package`, so a bundle that
+cannot launch or write fails a pull request instead of a user's first run.
