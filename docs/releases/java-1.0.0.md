@@ -1,5 +1,11 @@
 # Duty Tracker 1.0.0 — final Java/Docker release
 
+> **Superseded, not withdrawn.** The desktop app is published as
+> [Duty Tracker 1.0.0 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0).
+> This release is still the way to export the history you already have, and its tag is never deleted
+> or re-pointed — it is also the way back if the desktop app does not suit you. Start here, export,
+> then follow [the migration guide](https://github.com/marcelorodrigo/duty-tracker/blob/master/docs/migration/docker-to-desktop.md).
+
 This is the last release of the Spring Boot + PostgreSQL + Docker version of Duty Tracker. Its only
 new feature is the export you migrate with.
 
@@ -73,10 +79,11 @@ Invoke-WebRequest http://localhost:8080/api/v1/export -OutFile duty-tracker-expo
 
 ## What's next
 
-The desktop app ships as v1.0 for macOS, then Windows and Linux. Its release notes will lead with
-how to migrate an export like yours. This release and this tag stay published and are never deleted,
-so the Docker version remains available if you kept its volume.
+The desktop app ships as v1.0 for macOS, then Windows and Linux. Its release notes lead with how to
+migrate an export like yours. This release and this tag stay published and are never deleted, so the
+Docker version remains available if you kept its volume.
 
-- [Desktop app releases](https://github.com/marcelorodrigo/duty-tracker/releases) — not published yet
+- [Duty Tracker 1.0.0 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0)
+  — the desktop app, and the first place to look
 - [Decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473)
 - [Release plan and epics](https://github.com/marcelorodrigo/duty-tracker/issues/479)
