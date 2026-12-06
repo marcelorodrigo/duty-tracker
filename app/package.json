@@ -41,6 +41,8 @@
     "@internationalized/date": "3.12.4",
     "@nuxt/ui": "^4.13.1",
     "@pinia/colada": "^1.4.9",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/vue": "0.1.0-beta.24",
     "decimal.js": "^10.6.0",
     "ical.js": "^2.2.1",
     "pinia": "^4.1.0",
