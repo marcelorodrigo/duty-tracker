@@ -113,7 +113,7 @@ re-exports it for a byte comparison. Three smaller suites read outside `app/` as
 `test/main/docs/migration-guide.test.ts` reads `docs/migration/docker-to-desktop.md` to keep the
 refusals it quotes equal to the messages the domain throws, `test/main/docs/release-notes.test.ts`
 reads `docs/releases/v<version>.md` to keep the notes a tag would publish equal to the version in
-`package.json` and to keep the install command and the way back above the fold, and
+`package.json` and to keep the install command before the first section, and
 `e2e/screenshots/guide.spec.ts` ("`pnpm screenshots`", below) reads that same export and **writes**
 the guide's images into `../../docs/migration/images/`.
 

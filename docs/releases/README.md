@@ -45,30 +45,32 @@ is linked to from `docs/migration/docker-to-desktop.md`.
    only if the data should go too (#508), and how to go back: the `java-1.0.0` export file and the
    frozen tag.
 4. `git tag -a vx.y.z -m "..."` and `git push origin vx.y.z`. The tag is the publish trigger; the
-   branch does not have to be pushed first.
-5. The workflow runs `pnpm verify`, builds the arm64 `.zip`, checks the ad-hoc signature and the
-   `disable-library-validation` entitlement on it and on a `ditto` round trip, signs `latest.json`
-   with the `DUTY_TRACKER_SIGNING_KEY` secret, and uploads the zip, `latest.json` and `install.sh` to
-   the GitHub Release with `--latest`.
+   branch does not have to be pushed first. The commit it points at is what a user's guide says, so the
+   wording of `docs/migration/docker-to-desktop.md` and `app/README.md` has to describe the published
+   app at that commit — the "not published yet" sentences are gone by the time the tag exists, not
+   after it.
+5. The workflow runs `pnpm verify` — the golden parity fixtures included, so the parity claim in the
+   notes is true of the tree the tag builds — then packages the arm64 `.zip`, checks the ad-hoc
+   signature and the `disable-library-validation` entitlement on it and on a `ditto` round trip, signs
+   `latest.json` with the `DUTY_TRACKER_SIGNING_KEY` secret, and uploads the zip, `latest.json` and
+   `install.sh` to the GitHub Release with `--latest`.
 6. Verify what a user actually gets, on a machine that never had the app:
    ```bash
    curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
    ```
-   Then create a period, quit, and relaunch: the data is still there, and **Check for Updates** in
-   the app menu names the version the tag published.
+   Then create a period, quit, and relaunch: the data is still there, and **About Duty Tracker** names
+   the version the tag published.
 7. Prove the updater, which one tag cannot do. Push a patch release — `1.0.1` in `app/package.json`,
    `docs/releases/v1.0.1.md`, tag `v1.0.1` — and watch the v1.0.0 app installed in step 6 find it:
-   **Check for Updates** offers **Restart to update**, the swap puts the bundle back on failure, and
+   **Check for Updates…** offers **Restart to update**, the swap puts the bundle back on failure, and
    the relaunched app reports `1.0.1` with its history intact. Until this has run once, no release
-   note may claim the updater is verified.
-8. Make the Docker notes point here: `gh release edit java-1.0.0 --notes-file docs/releases/java-1.0.0.md`.
-   The body is editable and separate from the tag, so this is the one update `java-1.0.0` is allowed —
-   its files stay frozen.
-9. Flip the "not published yet" paragraphs to the published install command
-   (`docs/migration/docker-to-desktop.md` and `app/README.md`) in the first commit after the tag. Their
-   wording is a claim about what a user can download today, so it changes when that becomes true.
-10. A lost or rotated signing key is a new trust anchor, not a re-sign: the app only trusts the public
-    half compiled into it (`app/README.md`, *The self-updater*).
+   note may claim the updater is verified — only that it is built to do it.
+8. Point the Docker release at this one. That text lives in the published body, not on `master` at a
+   tag, so it is the one edit `java-1.0.0` allows: add a *Superseded, not withdrawn* paragraph and the
+   link to this release to `docs/releases/java-1.0.0.md`, then
+   `gh release edit java-1.0.0 --notes-file docs/releases/java-1.0.0.md`. The tag's files stay frozen.
+9. A lost or rotated signing key is a new trust anchor, not a re-sign: the app only trusts the public
+   half compiled into it (`app/README.md`, *The self-updater*).
 
 ## What the workflow does not do
 

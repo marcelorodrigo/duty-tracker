@@ -76,8 +76,8 @@ pnpm build && npx electron .
 ## Installing, updating and uninstalling
 
 The install path #508 builds is one command, which puts the latest release in `~/Applications` and
-launches it. It becomes the supported path with the first `v*` release (#513); until then
-`install.sh` is a release asset nothing published.
+launches it. It is the supported path from
+[v1.0.0](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0), the first `v*` release.
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh

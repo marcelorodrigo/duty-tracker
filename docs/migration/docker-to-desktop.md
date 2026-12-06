@@ -7,10 +7,11 @@ app replaces it. This guide moves your history from one to the other:
 2. Export that history to one JSON file.
 3. Import the file into the desktop app.
 
-> **Status.** The Docker side of this guide is final. The desktop app is not published yet; the first
-> `v*` release is [#513](https://github.com/marcelorodrigo/duty-tracker/issues/513). The desktop side
-> describes the build in this repository as it behaves today, including the wording of every screen it
-> names. Until the app is available, do steps 1 and 2 and keep the file.
+> **Status.** The Docker side of this guide is final. The desktop app is
+> [Duty Tracker 1.0.0 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0),
+> installed with one command (see *Installing and updating the app*). The desktop side describes the
+> build in this repository as it behaves today, including the wording of every screen it names. Do
+> steps 1 and 2 before you install, and keep the file.
 
 Do not delete the Docker volume until the import has succeeded and you have compared the numbers.
 The export file is your copy of the history if the volume is lost.
@@ -24,7 +25,8 @@ You need:
 
 - Docker with Compose;
 - the Docker volume that holds your current history;
-- the desktop app for step 3 (not published yet);
+- the desktop app for step 3, installed with the one-liner in
+  *[Installing and updating the app](#installing-and-updating-the-app)*;
 - the `duty-tracker-export.json` file you create in step 2.
 
 The export needs the final Docker version because earlier versions do not have `GET /api/v1/export`.
@@ -192,8 +194,8 @@ The panel shows a red **Nothing was imported** alert with one of these messages,
 
 ## Installing and updating the app
 
-The app is not published yet; the first `v*` release is #513. When it ships, installation is one
-command, which puts the app in `~/Applications` and launches it (#508):
+Installation is one command, which puts the [v1.0.0 release](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0)
+in `~/Applications` and launches it (#508):
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
