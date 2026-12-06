@@ -1,5 +1,5 @@
 {
-  "description": "With no profile at all, the calculation still prices overtime against Java's default 09:00-17:00 Monday-Friday week: a Monday 04:00-05:00 incident is outside it and earns the weekday 50% slot.",
+  "description": "With no profile at all, the calculation still prices overtime against the default 09:00-17:00 Monday-Friday week: a Monday 04:00-05:00 incident is outside it and earns the weekday 50% slot.",
   "expected": {
     "body": {
       "entries": [

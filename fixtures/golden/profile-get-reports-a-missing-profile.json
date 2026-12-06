@@ -1,5 +1,5 @@
 {
-  "description": "Reading with no profile row answers 404 and the Java exception's message instead of an empty body or a crash. A port that answered null, an empty object, or a different message changes this body.",
+  "description": "Reading with no profile row answers 404 and the refusal's message instead of an empty body or a crash. An implementation that answered null, an empty object, or a different message changes this body.",
   "expected": {
     "body": {
       "detail": "No engineer profile found to delete",

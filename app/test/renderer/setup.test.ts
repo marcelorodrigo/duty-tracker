@@ -2,8 +2,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
-import type { LegacyImportResult } from '../../src/contract/legacy-export'
-import { MIGRATION_GUIDE_URL } from '../../src/contract/links'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PROFILE } from './support/data'
@@ -18,8 +16,8 @@ import {
 
 /**
  * The first run (#504), mounted through `App` because the whole of it is the shell's decision: the
- * wizard appears instead of the home screen, and each of its three ways out — fresh setup, import,
- * skip — ends with `setup:complete` and the app in place of the wizard.
+ * wizard appears instead of the home screen, and each of its ways out — fresh setup, skip — ends with
+ * `setup:complete` and the app in place of the wizard.
  */
 
 /** A store the migrations just seeded: nothing recorded, nothing the user wrote. */
@@ -28,27 +26,6 @@ const DUE = success({ completed: false, completedAt: null })
 const STAMP = '2026-01-05T14:00'
 
 const RECORDED = success({ completed: true, completedAt: STAMP })
-
-const DOCUMENT = '{"formatVersion":1,"exportedAt":"2026-12-01T16:37"}'
-
-const IMPORTED: LegacyImportResult = {
-  exportedAt: '2026-12-01T16:37',
-  counts: {
-    profile: 1,
-    compensationRates: 75,
-    onCallPeriods: 3,
-    holidays: 2,
-    incidents: 5
-  },
-  holidaysForReview: [
-    {
-      onCallPeriodId: 3,
-      date: '2026-04-03',
-      name: 'Good Friday',
-      reason: 'GOOD_FRIDAY'
-    }
-  ]
-}
 
 /** The screens behind the gate: what the home screen reads once the app, not the wizard, is shown. */
 const APP_READS = {
@@ -61,25 +38,17 @@ type Wrapper = Awaited<ReturnType<typeof mount>>
 /**
  * A store whose answer changes with the writes the wizard makes, the way the real one does: the record
  * is what the shell re-reads when a write settles, so a stub that keeps answering "due" would pass a
- * screen that closed the wizard on its own say-so. An import writes history and no record, so it makes
- * the store count as set up with `completedAt` still null — the status the imported rows produce.
+ * screen that closed the wizard on its own say-so.
  */
 function storeAnswers() {
-  const state = { completed: false, populated: false }
+  const state = { completed: false }
 
   return {
-    status: () => {
-      if (state.completed) return RECORDED
-
-      return state.populated ? success({ completed: true, completedAt: null }) : DUE
-    },
+    status: () => (state.completed ? RECORDED : DUE),
     complete: () => {
       state.completed = true
 
       return RECORDED
-    },
-    populate: () => {
-      state.populated = true
     }
   }
 }
@@ -100,18 +69,6 @@ async function mountApp(): Promise<Wrapper> {
   return wrapper
 }
 
-async function chooseFile(wrapper: Wrapper): Promise<void> {
-  const input = wrapper.get('[data-test="file"]')
-
-  Object.defineProperty(input.element, 'files', {
-    value: [new File([DOCUMENT], 'duty-tracker-export.json', { type: 'application/json' })],
-    configurable: true
-  })
-
-  await input.trigger('change')
-  await flushPromises()
-}
-
 async function submit(wrapper: Wrapper): Promise<void> {
   await wrapper.get('form').trigger('submit')
   await flushPromises()
@@ -130,9 +87,6 @@ describe('the first run', () => {
 
     expect(wrapper.text()).toContain('Welcome to Duty Tracker')
     expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
-    expect(wrapper.get('[data-test="path-import"]').text()).toContain(
-      'Import from the Docker version'
-    )
     // No navigation into an app that is not set up yet, and no empty home screen under it.
     expect(wrapper.find('header').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No on-call period yet')
@@ -273,142 +227,6 @@ describe('the first run', () => {
 
     expect(update).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Enter your hourly rate, such as 42.50.')
-  })
-
-  it('shows what an import brought, and stays up until the summary has been read', async () => {
-    const store = storeAnswers()
-    const importer = vi.fn<BridgeHandler>(() => {
-      store.populate()
-
-      return success(IMPORTED)
-    })
-    const complete = vi.fn<BridgeHandler>(store.complete)
-
-    installMockBridge({
-      'setup:status': store.status,
-      'setup:complete': complete,
-      'migration:import': importer,
-      ...APP_READS
-    })
-
-    const wrapper = await mountApp()
-
-    await wrapper.get('[data-test="choose-import"]').trigger('click')
-    await flushPromises()
-    await chooseFile(wrapper)
-    await wrapper.get('[data-test="import"]').trigger('click')
-    await flushPromises()
-
-    // The file's text is the payload: the renderer has no path and no filesystem.
-    expect(importer).toHaveBeenCalledWith({ document: DOCUMENT })
-    expect(wrapper.get('[data-test="counts"]').text()).toContain('75')
-    expect(wrapper.get('[data-test="counts"]').text()).toContain('On-call periods')
-    expect(wrapper.get('[data-test="review"]').text()).toContain('Good Friday')
-    expect(wrapper.get('[data-test="review"]').text()).toContain('Good Friday is not a CAO holiday')
-
-    // The import made the store count as set up, but the wizard stays anyway: the summary is the point
-    // of the step, and the record is written when the person presses Continue.
-    expect(complete).not.toHaveBeenCalled()
-    expect(wrapper.find('header').exists()).toBe(false)
-
-    await wrapper.get('[data-test="finish-import"]').trigger('click')
-    await flushPromises()
-
-    expect(complete).toHaveBeenCalledOnce()
-    expect(wrapper.get('header').text()).toContain('Duty Tracker')
-  })
-
-  it('says where the export comes from, and links the guide, on the import step', async () => {
-    // The import needs a file the person may not have yet, so the step that asks for it is the one
-    // that must point at the instructions: a wizard that only says "choose a file" strands anyone
-    // who arrived from the Docker version without exporting first.
-    installMockBridge({ 'setup:status': () => DUE, ...APP_READS })
-
-    const wrapper = await mountApp()
-
-    await wrapper.get('[data-test="choose-import"]').trigger('click')
-    await flushPromises()
-
-    const guide = wrapper.get('[data-test="migration-guide"]')
-
-    expect(guide.attributes('href')).toBe(MIGRATION_GUIDE_URL)
-    // `target` keeps the link out of the window: hardening sends what a popup would open to the
-    // browser, and `noreferrer` stops the page learning where the app is.
-    expect(guide.attributes('target')).toBe('_blank')
-    expect(guide.attributes('rel')).toContain('noreferrer')
-    expect(guide.text()).toContain('migration guide')
-  })
-
-  it('keeps the import summary up when its completion is refused, and offers Continue again', async () => {
-    // The record is the wizard's own close: a refusal must leave the summary where it is, so the same
-    // button retries rather than showing an app whose first run was never recorded.
-    const store = storeAnswers()
-    const importer = recording(success(IMPORTED))
-    const complete = vi
-      .fn<BridgeHandler>()
-      .mockImplementationOnce(() => failure('INTERNAL', 'the store could not be written'))
-      .mockImplementation(store.complete)
-
-    installMockBridge({
-      'setup:status': store.status,
-      'setup:complete': complete,
-      'migration:import': importer,
-      ...APP_READS
-    })
-
-    const wrapper = await mountApp()
-
-    await wrapper.get('[data-test="choose-import"]').trigger('click')
-    await flushPromises()
-    await chooseFile(wrapper)
-    await wrapper.get('[data-test="import"]').trigger('click')
-    await flushPromises()
-
-    await wrapper.get('[data-test="finish-import"]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('[data-test="counts"]').text()).toContain('75')
-    expect(wrapper.find('header').exists()).toBe(false)
-
-    await wrapper.get('[data-test="finish-import"]').trigger('click')
-    await flushPromises()
-
-    expect(complete).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('header').text()).toContain('Duty Tracker')
-  })
-
-  it('leaves the wizard on its two paths when the import is refused, and says why', async () => {
-    const store = storeAnswers()
-    const complete = vi.fn<BridgeHandler>(store.complete)
-
-    installMockBridge({
-      'setup:status': store.status,
-      'setup:complete': complete,
-      'migration:import': () =>
-        failure('IMPORT_INVALID_DOCUMENT', 'holiday 2 names a period that is not in the file', [
-          { field: 'holidays.1.onCallPeriodId', message: 'No period with that id' }
-        ]),
-      ...APP_READS
-    })
-
-    const wrapper = await mountApp()
-
-    await wrapper.get('[data-test="choose-import"]').trigger('click')
-    await flushPromises()
-    await chooseFile(wrapper)
-    await wrapper.get('[data-test="import"]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('[data-test="refusal"]').text()).toContain(
-      'holiday 2 names a period that is not in the file'
-    )
-    // Nothing was recorded and nothing is populated: the fresh path is still there.
-    expect(complete).not.toHaveBeenCalled()
-
-    await wrapper.get('[data-test="back"]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
   })
 
   it('says so, and offers the read again, when the status cannot be read', async () => {

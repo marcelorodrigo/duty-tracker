@@ -11,7 +11,7 @@ import { FakeRegistrar } from './fake-registrar'
 /**
  * `clock:now` (#500) is the renderer's only clock read. The suite pins the injected clock to an
  * instant at which the business zone's wall clock and UTC disagree on both the day and the hour, so
- * a port that answered the machine's zone instead of Amsterdam could not pass.
+ * a app that answered the machine's zone instead of Amsterdam could not pass.
  */
 describe('the clock operation', () => {
   let temp: TempStore

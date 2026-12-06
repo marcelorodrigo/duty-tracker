@@ -17,18 +17,15 @@ import {
   InvalidCompensationRateError,
   InvalidHourlyRateError,
   InvalidIncidentError,
-  InvalidLegacyExportError,
   InvalidOnCallPeriodError,
   InvalidPaginationError,
   InvalidProfileError,
   InvalidStandbyPercentageError,
-  LegacyImportStoreNotEmptyError,
   OnCallPeriodNotFoundError,
   OnCallPeriodOverlapError,
   ProfileAlreadyExistsError,
   ProfileNotFoundError,
-  ProtectedCompensationRateError,
-  UnknownLegacyExportFormatVersionError
+  ProtectedCompensationRateError
 } from '../../../src/main/domain/errors'
 
 interface Case {
@@ -38,10 +35,9 @@ interface Case {
 }
 
 /**
- * The Java exception set of the final release, one row per class, plus the one class #492 adds (a
- * holiday dated outside its period, which Java stored and never read). A missing row means an
- * exception the port cannot report; a changed message means the golden fixtures and the migration
- * guide quote something the app no longer says.
+ * One row per domain refusal, each with the code and message it reports. A missing row means a refusal
+ * the operation cannot report; a changed message means the golden fixtures quote something the
+ * operation no longer says.
  */
 const CASES: readonly Case[] = [
   {
@@ -130,7 +126,7 @@ const CASES: readonly Case[] = [
     message: 'Holiday not found: 2026-12-05'
   },
   {
-    // #492's one class with no Java counterpart: see the comment on it in `domain/errors.ts`.
+    // #492's refusal for a holiday dated outside its period.
     error: new HolidayDateOutOfPeriodError(
       'Holiday date must fall within the on-call period 2025-12-01 to 2025-12-08'
     ),
@@ -183,36 +179,17 @@ const CASES: readonly Case[] = [
     error: new CalendarFeedParseError('Failed to parse calendar feed: bad VEVENT'),
     code: 'CALENDAR_FEED_PARSE',
     message: 'Failed to parse calendar feed: bad VEVENT'
-  },
-  {
-    // #498's three refusals: the envelope version, a store that already holds history, and a file
-    // that is not the export. Each has its own code so the first-run screen can say which happened.
-    error: new UnknownLegacyExportFormatVersionError(2),
-    code: 'IMPORT_UNKNOWN_FORMAT_VERSION',
-    message:
-      'This file was written with export format version 2, and this app reads version 1. Update the app; if it is current, export the file again from java-1.0.0.'
-  },
-  {
-    error: new LegacyImportStoreNotEmptyError(),
-    code: 'IMPORT_STORE_NOT_EMPTY',
-    message:
-      'This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.'
-  },
-  {
-    error: new InvalidLegacyExportError('The file is empty. Choose the export file the Docker version wrote.'),
-    code: 'IMPORT_INVALID_DOCUMENT',
-    message: 'The file is empty. Choose the export file the Docker version wrote.'
   }
 ]
 
 describe('domain errors', () => {
-  it.each(CASES)('reports $code with the Java message', ({ error, code, message }) => {
+  it.each(CASES)('reports $code with its message', ({ error, code, message }) => {
     expect(error).toBeInstanceOf(AppError)
     expect(error.code).toBe(code)
     expect(error.message).toBe(message)
   })
 
-  it('keeps the protected rate id the Java exception exposed', () => {
+  it('keeps the protected rate id it exposes', () => {
     expect(new ProtectedCompensationRateError(3).compensationRateId).toBe(3)
   })
 

@@ -7,12 +7,11 @@
 /**
  * The complete set of failures an operation may report. A code that is not here cannot be sent.
  *
- * One code per domain error (`src/main/domain/errors.ts` mirrors the Java exception set one for
- * one), plus the two the boundary itself raises: `VALIDATION_FAILED` for a payload its Zod schema
- * rejected, and `INTERNAL` for a bug. The names stay stable because they are the app's contract with
- * its own UI, and `PROFILE_MISSING` is already documented that way. Written as data so the set can
- * be checked at runtime — `errors.test.ts` fails if a domain error has no code or a code has no
- * error.
+ * One code per domain error (`src/main/domain/errors.ts`), plus the two the boundary itself raises:
+ * `VALIDATION_FAILED` for a payload its Zod schema rejected, and `INTERNAL` for a bug. The names stay
+ * stable because they are the contract with the UI, and `PROFILE_MISSING` is already
+ * documented that way. Written as data so the set can be checked at runtime — `errors.test.ts` fails
+ * if a domain error has no code or a code has no error.
  */
 export const ERROR_CODES = [
   'VALIDATION_FAILED',
@@ -41,10 +40,7 @@ export const ERROR_CODES = [
   'INVALID_CALENDAR_FEED_URL',
   'CALENDAR_FEED_AUTHENTICATION',
   'CALENDAR_FEED_FETCH',
-  'CALENDAR_FEED_PARSE',
-  'IMPORT_UNKNOWN_FORMAT_VERSION',
-  'IMPORT_STORE_NOT_EMPTY',
-  'IMPORT_INVALID_DOCUMENT'
+  'CALENDAR_FEED_PARSE'
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]

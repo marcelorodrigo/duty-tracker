@@ -26,7 +26,7 @@ const incident = (
   endDateTime: parseLocalDateTime(end)
 })
 
-/** The error a refused incident answers with, so each case can assert the Java message. */
+/** The error a refused incident answers with, so each case can assert the app message. */
 function refusal(work: () => void): unknown {
   try {
     work()
@@ -41,7 +41,7 @@ const IN_PERIOD = incident('2025-12-01T10:00', '2025-12-01T12:00')
 
 describe('validateIncidentFields', () => {
   it('accepts an incident wholly inside working hours, which is a calculation-time refusal', () => {
-    // The Java log validator never asked about working hours: the incident is a valid row, and the
+    // The app log validator never asked about working hours: the incident is a valid row, and the
     // overtime calculation is what refuses it. `overtime-during-working-hours-is-refused` pins the
     // other half of that rule.
     expect(() => validateIncidentFields(IN_PERIOD, NOW)).not.toThrow()
@@ -69,7 +69,7 @@ describe('validateIncidentFields', () => {
   })
 
   it('accepts a window that ends at the current minute', () => {
-    // Java compared the values, not a rounded minute: an incident ending now is not in the future.
+    // app compared the values, not a rounded minute: an incident ending now is not in the future.
     expect(() =>
       validateIncidentFields(incident('2025-12-01T10:00', '2026-01-05T14:00'), NOW)
     ).not.toThrow()
@@ -96,7 +96,7 @@ describe('validateIncidentFields', () => {
 
 describe('validateIncidentWindow', () => {
   it('accepts a window that sits on either edge of the period', () => {
-    // The period's bounds are inclusive, as the Java validator's two comparisons were.
+    // The period's bounds are inclusive: both comparisons accept the edge.
     expect(() =>
       validateIncidentWindow(
         parseLocalDateTime('2025-12-01T00:00'),

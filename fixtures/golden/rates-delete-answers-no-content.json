@@ -1,5 +1,5 @@
 {
-  "description": "Deleting an allowance slot answers 204 with no body, the way the Java endpoint did, and the row is gone. A port that echoed the deleted row or answered 200 changes this body.",
+  "description": "Deleting an allowance slot answers 204 with no body, and the row is gone. An implementation that echoed the deleted row or answered 200 changes this body.",
   "expected": {
     "body": null,
     "status": 204

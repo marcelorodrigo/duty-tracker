@@ -73,7 +73,7 @@ export type CreateCompensationRateVars = OperationInput<'compensationRates:creat
  *
  * A refusal that names a field (`VALIDATION_FAILED`) belongs to the add form that sent it and is
  * rethrown there. The duplicate the table's unique index answers names no field, so the toast here
- * carries Java's message — the day type and the slot — and the form prints the same sentence beside
+ * carries the operation's message — the day type and the slot — and the form prints the same sentence beside
  * the inputs it is about, which is where a person looks after pressing Add.
  */
 export const useCreateCompensationRate = defineMutation(() => {

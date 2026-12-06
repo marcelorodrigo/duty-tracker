@@ -94,7 +94,7 @@ function request(
 describe('the incident overtime calculation', () => {
   // `overtime-weekday-before-working-hours`: one base and one allowance line per rate row, hours at
   // scale 4 and times at the API's seconds.
-  it('answers the Java OvertimeEntriesResponse for the incident’s segments', () => {
+  it('answers the app OvertimeEntriesResponse for the incident’s segments', () => {
     const calculate = request({ incident: incident(), profile: PROFILE })
 
     expect(calculate({ id: 1 })).toEqual({
@@ -176,10 +176,10 @@ describe('the incident overtime calculation', () => {
   })
 
   /**
-   * Java's `buildContext` fell back to a 09:00–17:00 Monday–Friday week when no profile existed.
-   * The no-profile case is not a preference here: it is the shape the Java build answered with.
+   * Without a profile the calculation uses a 09:00–17:00 Monday–Friday week. The no-profile case is
+   * not a preference here: it is the fallback the app defines.
    */
-  it('falls back to the Java 09:00–17:00 Monday–Friday week without a profile', () => {
+  it('falls back to the app 09:00–17:00 Monday–Friday week without a profile', () => {
     const mondayInsideTheDefaultWindow = request({
       incident: incident({ startDateTime: '2025-12-01T10:00', endDateTime: '2025-12-01T11:00' }),
       profile: undefined
@@ -201,8 +201,8 @@ describe('the incident overtime calculation', () => {
   })
 
   /**
-   * The Java `loadContext` seam: the profile is read once by the caller, the holidays and the
-   * allowance table once by the context, and then any number of incidents is arithmetic only.
+   * Period-constant inputs are read once: the caller reads the profile, the context reads the
+   * holidays and allowance table, and then any number of incidents requires arithmetic only.
    */
   it('calculates a batch from one context load, with no per-incident reads', () => {
     const profileReader = { find: vi.fn(() => PROFILE) }

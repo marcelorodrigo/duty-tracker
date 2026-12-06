@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned (`GoldenOracleTest.FIXED_INSTANT`), as `period-parity` reads it. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The fixed instant used to replay every golden fixture; `period-parity` uses the same value. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 /**
  * The holiday operations' fixtures. Every one of them is a success: the two refusals #492 adds — a
- * date outside the period and a repeated date — are the port's own, and Java answered neither with a
- * body a fixture could record (its unique column turned a repeat into a 500). The IPC suite is where
- * those two are pinned.
+ * date outside the period and a repeated date — are pinned by the IPC suite, not by a fixture.
  */
 const CASES = [
   'holiday-list-keeps-the-stored-set',
@@ -28,7 +26,7 @@ describe('the holiday golden fixtures', () => {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
 
-      await expect(replayFixture(golden, CAPTURE_CLOCK)).resolves.toEqual({
+      await expect(replayFixture(golden, FIXTURE_CLOCK)).resolves.toEqual({
         ok: true,
         data: golden.expected.body
       })

@@ -215,7 +215,7 @@ describe('repositories', () => {
       expect(rows.every((row) => row.percentage === '100.0000')).toBe(true)
     })
 
-    it('orders NULLs where Postgres did: last ascending, first descending', () => {
+    it('orders NULLs where SQLite did: last ascending, first descending', () => {
       const ascending = store.rates.findPage({
         limit: 5,
         offset: 0,

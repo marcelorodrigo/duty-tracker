@@ -16,8 +16,6 @@ import { getIncident } from '../usecase/incident/get'
 import { listIncidents } from '../usecase/incident/list'
 import { logIncident } from '../usecase/incident/log'
 import { updateIncident } from '../usecase/incident/update'
-import { exportLegacyExport } from '../usecase/legacy-export/export'
-import { importLegacyExport } from '../usecase/legacy-export/import'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { calculateDayEntries } from '../usecase/on-call-period/day-entries'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
@@ -109,8 +107,9 @@ export function createHandlers(
     'incidents:log': logIncident(store.periods, store.incidents, clock),
     'incidents:list': listIncidents(store.incidents),
     'incidents:get': getIncident(store.incidents),
-    // Java's `loadContext`: the profile, the period's holidays and the allowance table are read once
-    // here for the one incident, and the batch seam (`loadOvertimeContext`) reads them once per period.
+    // The incident's overtime context: the profile, the period's holidays and the allowance table are
+    // read once here for the one incident, and the batch seam (`loadOvertimeContext`) reads them once
+    // per period.
     'incidents:calculate': calculateIncidentOvertime(
       store.incidents,
       store.profile,
@@ -123,13 +122,9 @@ export function createHandlers(
     'compensationRates:create': createCompensationRate(store.rates),
     'compensationRates:update': updateCompensationRate(store.rates),
     'compensationRates:delete': deleteCompensationRate(store.rates),
-    // The feed is fetched in the main process and parsed by the ported parser; the profile's URL is
-    // the only input, as the Java endpoint had no body.
+    // The feed is fetched in the main process and parsed by the parser; the profile's URL is the only
+    // input, as the endpoint had no body.
     'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed),
-    // The legacy export document: written from the whole state, and read back all-or-nothing. The
-    // export reads the clock for `exportedAt`; the import writes in one transaction inside the store.
-    'migration:export': exportLegacyExport(store.state, clock),
-    'migration:import': importLegacyExport(store.state),
     // The window's half of the updater (#507): main staged and verified the bundle, and the banner
     // asks for the swap. The service writes the detached script and quits, so this returns before
     // the process ends.

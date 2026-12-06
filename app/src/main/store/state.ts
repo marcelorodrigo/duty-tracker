@@ -10,13 +10,10 @@ import type {
 import { openSqliteDatabase } from './sqlite'
 
 /**
- * The five tables as one value, in the order the legacy export writes them, each table in id order.
+ * The five tables as one value, each table in id order.
  *
- * This is the store's whole-state seam: the export document (#498) is exactly this value rendered as
- * text, and an import is exactly it written back. The repositories keep their own narrower reads —
- * a page in the order a screen asked for, one row by id — because those are the shapes the operations
- * answer with; this one exists so the export does not have to compose five calls with five orders and
- * so an import does not have to bypass the schema to keep ids.
+ * This is the store's whole-state seam: `holdsOnlySeed` compares it with what a fresh migration
+ * produces, so a reset and the first-run check share one definition of what the seed is.
  */
 export interface StoreState {
   readonly profile: EngineerProfileRecord | null
@@ -27,27 +24,13 @@ export interface StoreState {
 }
 
 export interface StateRepository {
-  /** Every row of all five tables, read in one transaction so relationships hold across tables. */
-  read(): StoreState
-
   /**
    * Whether the store still holds exactly what the migrations seeded — the reference profile and the
-   * 75-row rate table, with no on-call history. The seed is not user data, so an import may replace
-   * it; anything the user wrote (a period, an edited rate, a different profile) is, so an import may
-   * not. Comparing with a database built from the same migrations keeps that definition honest
-   * without a second copy of the seed in code.
+   * 75-row rate table, with no on-call history. The seed is not user data; anything the user wrote (a
+   * period, an edited rate, a different profile) is. Comparing with a database built from the same
+   * migrations keeps that definition honest without a second copy of the seed in code.
    */
   holdsOnlySeed(): boolean
-
-  /**
-   * Empties all five tables and writes `state` in their place, in one transaction: the import is
-   * all-or-nothing, so a failure halfway leaves the store exactly as it was. Ids are written as
-   * given, which is what keeps holidays and incidents attached to the periods they came with.
-   *
-   * The recorded settings are left alone: an import replaces history, not the fact that the app has
-   * been set up.
-   */
-  replaceAll(state: StoreState): void
 
   /**
    * Puts the store back to what the migrations left — the seed's five tables and no recorded settings
@@ -96,13 +79,7 @@ const ID_ORDER = 'ORDER BY id'
 
 export function createStateRepository(database: Database): StateRepository {
   return {
-    read: () => readState(database),
-
     holdsOnlySeed: () => sameState(readState(database), seededState()),
-
-    replaceAll(state) {
-      database.transaction(() => writeState(database, state))
-    },
 
     resetToSeed() {
       // Read (and migrate) the reference store before the transaction opens: this connection is not
@@ -212,7 +189,7 @@ function writeState(database: Database, state: StoreState): void {
   }
 }
 
-/** One transaction, so the export cannot see a row written between two of the five reads. */
+/** One transaction, so a read cannot see a row written between two of the five reads. */
 function readState(database: Database): StoreState {
   return database.transaction(() => ({
     profile:

@@ -1,5 +1,5 @@
 {
-  "description": "Delete removes the one profile and answers 204 with no body, the way the Java endpoint did. A port that echoes the deleted row, or that keeps the row and answers 200, changes this body.",
+  "description": "Delete removes the one profile and answers 204 with no body. An implementation that echoes the deleted row, or that keeps the row and answers 200, changes this body.",
   "expected": {
     "body": null,
     "status": 204

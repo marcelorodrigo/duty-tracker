@@ -15,7 +15,7 @@ import {
 import { refusal } from '../support/app-error'
 
 /**
- * `PreviewCalendarFeedUseCaseTest`, ported. The clock is Java's test instant, so "now" in Amsterdam
+ * The preview operation uses a fixed clock, so "now" in Amsterdam
  * is 2026-01-15 11:00 and the past year starts 2025-01-15 11:00.
  */
 
@@ -44,7 +44,7 @@ describe('the calendar feed preview use case', () => {
     expect(parse).not.toHaveBeenCalled()
   })
 
-  it('refuses a profile with no feed URL, as Java did for an absent one', async () => {
+  it('refuses a profile with no feed URL, as for an absent one', async () => {
     const feed = { fetch: vi.fn() }
 
     const preview = previewCalendarFeed(profilesWith(null), CLOCK, feed, vi.fn())

@@ -43,11 +43,9 @@ export const localDateString = textFormat(
 )
 
 /**
- * A timestamp as an operation answers with it: `'2025-12-01T14:00:00'`, which is the text the Java
- * API emitted (`LocalDateTime` serialised with its seconds). The store keeps the same value to the
- * minute — `domain/api-timestamp.ts` is the one place that bridges the two — and a fraction survives
- * when the stored value had one, which is how a row imported from the Java export keeps its
- * `…T15:36:37.527185`.
+ * A timestamp as an operation answers with it: `'2025-12-01T14:00:00'`, seconds included. The store
+ * keeps the same value to the minute — `domain/api-timestamp.ts` is the one place that bridges the
+ * two — and a fraction survives when the stored value had one.
  */
 export const apiTimestamp = textFormat(
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?$/,
@@ -55,31 +53,6 @@ export const apiTimestamp = textFormat(
   isExistingWallClock,
   'Expected a date and a time of day that exist'
 )
-
-/**
- * A timestamp as the legacy export writes it: the minute form when the stored value had no
- * sub-minute part (`'2026-01-05T14:00'`), and ISO-8601 with seconds and a fraction when it had one
- * (`'2026-12-01T15:36:37.527185'`). Java's `ExportResponseMapper` chose between the two so nothing
- * is lost, and the importer writes the text back unchanged.
- */
-export const legacyExportTimestamp = textFormat(
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/,
-  'Expected a wall-clock YYYY-MM-DDTHH:MM[:SS[.fff]]',
-  isExistingWallClock,
-  'Expected a date and a time of day that exist'
-)
-
-/**
- * A time as the legacy export writes it: `'09:00'`, or `'09:00:05'` when the stored value had
- * seconds. The importer normalises it to the columns' `'HH:MM:SS'`; the export renders the minute
- * form back, which is why a round trip returns the document unchanged.
- */
-export const legacyExportTime = z
-  .string()
-  .regex(
-    /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/,
-    'Expected HH:mm[:ss[.fff]]'
-  )
 
 /**
  * A string that has the shape and names a value that exists. One issue per field, not two: a

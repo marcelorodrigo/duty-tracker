@@ -30,11 +30,11 @@ function refusal(input: ProfileInput): AppError {
     throw error
   }
 
-  throw new Error(`${JSON.stringify(input)} was accepted, but the Java validator refused it`)
+  throw new Error(`${JSON.stringify(input)} was accepted, but the validator refused it`)
 }
 
 describe('the engineer profile rules', () => {
-  it('applies the Java defaults to a create that omits rate and percentages', () => {
+  it('applies the app defaults to a create that omits rate and percentages', () => {
     expect(resolve(VALID)).toEqual({
       ...DEFAULT_PROFILE_VALUES,
       workingDays: ['MONDAY'],
@@ -45,7 +45,7 @@ describe('the engineer profile rules', () => {
   })
 
   it('keeps the scale the columns keep: two decimals of money, five of a percentage', () => {
-    // `DECIMAL(19,2)` and `NUMERIC(10,5)` rounded these on write in Postgres; a port that stored the
+    // `DECIMAL(19,2)` and `NUMERIC(10,5)` rounded these on write in the database; a app that stored the
     // text verbatim would answer '42.567' and '0.0666666' here.
     expect(
       resolve({
@@ -92,14 +92,14 @@ describe('the engineer profile rules', () => {
       workEndTime: '17:00:00'
     })
 
-    // LocalTime compared seconds, so a window that advances within the minute is legal; comparing
-    // truncated minutes would refuse one Java accepted.
+    // A window that advances within the minute is legal; comparing only whole minutes would refuse
+    // it.
     expect(resolve({ ...VALID, workStartTime: '09:00:00', workEndTime: '09:00:30' })).toMatchObject({
       workStartTime: '09:00:00',
       workEndTime: '09:00:30'
     })
 
-    // 09:00 to 09:00 is not after, and 17:00 to 09:00 is not a night shift: Java refused both.
+    // 09:00 to 09:00 is not after, and 17:00 to 09:00 is not a night shift: app refused both.
     expect(refusal({ ...VALID, workEndTime: '09:00:00' }).message).toBe(
       'workEndTime must be after workStartTime'
     )
@@ -112,8 +112,8 @@ describe('the engineer profile rules', () => {
     })
   })
 
-  it('reports the first fault in the Java validators’ order', () => {
-    // Every field is wrong at once; only the order the Java validators ran can say which one a form
+  it('reports the first fault in the validators’ order', () => {
+    // Every field is wrong at once; only the order the validators run in can say which one a form
     // is told about, so this asserts the sequence rather than a set.
     const allWrong: ProfileInput = {
       workingDays: [],
@@ -164,7 +164,7 @@ describe('the engineer profile rules', () => {
       ]
     })
 
-    // 0.001 itself is allowed: Java's comparison was `< 0.001`, not `<=`.
+    // 0.001 itself is allowed: the lower-bound comparison is `< 0.001`, not `<=`.
     expect(resolve({ ...VALID, standbyWeekdaySaturdayPercentage: '0.001' }).standbyWeekdaySaturdayPercentage).toBe(
       '0.00100'
     )

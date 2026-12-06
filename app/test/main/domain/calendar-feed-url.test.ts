@@ -8,8 +8,8 @@ interface Refusal {
 }
 
 /**
- * `CalendarFeedUrlValidator`'s refusals, message for message: a golden fixture quotes the Java
- * problem detail's `detail`, which was the exception's message, so a reworded one fails parity.
+ * The refusals, message for message: a golden fixture quotes the exact text, so a reworded one fails
+ * the suite.
  */
 const REFUSALS: readonly Refusal[] = [
   { url: '   ', message: 'Calendar feed URL is not configured' },
@@ -51,27 +51,27 @@ function refusal(url: string): AppError {
     throw error
   }
 
-  throw new Error(`${url} was accepted, but the Java validator refused it`)
+  throw new Error(`${url} was accepted, but the validator refused it`)
 }
 
 describe('the calendar feed URL rule', () => {
-  it.each(REFUSALS)('refuses a feed URL with the Java message', ({ url, message }) => {
+  it.each(REFUSALS)('refuses a feed URL with the expected message', ({ url, message }) => {
     const error = refusal(url)
 
     expect(error.code).toBe('INVALID_CALENDAR_FEED_URL')
     expect(error.message).toBe(message)
-    // The field a form points at, which the Java problem detail could not say.
+    // The field a form points at, which the app problem detail could not say.
     expect(error.details).toEqual([{ field: 'calendarFeedUrl', message }])
   })
 
-  it('accepts the incident.io feed the app is built against, host case and port included', () => {
+  it('accepts incident.io feed URLs with a mixed-case host and alternate HTTPS origin', () => {
     expect(() => validateCalendarFeedUrl('https://app.incident.io/feed/abc.ics')).not.toThrow()
     expect(() => validateCalendarFeedUrl('https://APP.Incident.io:8443/feed/abc.ics')).not.toThrow()
   })
 
-  it('refuses a URL without the // authority form, which Java saw as a URI with no host', () => {
+  it('refuses a URL without the // authority form, which app saw as a URI with no host', () => {
     // `new URL` repairs `https:app.incident.io/feed.ics` into a host the rule would accept; the
-    // missing authority is what makes Java answer 'not a valid URL'.
+    // missing authority is what makes app answer 'not a valid URL'.
     expect(refusal('https:app.incident.io/feed.ics').message).toBe(
       'Calendar feed URL is not a valid URL'
     )

@@ -1,9 +1,9 @@
 # app (Electron)
 
-The desktop app that replaces the Spring Boot + PostgreSQL stack. `app/README.md` is the long form
-and this file is the binding summary for work inside `app/`. Reach the section the work needs:
+The Electron app. `app/README.md` is the long form and this file is the binding summary for work
+inside `app/`. Reach the section the work needs:
 
-- porting a calculation → README § *The domain core*, § *The calculations*, § *The golden fixtures*;
+- a calculation → README § *The domain core*, § *The calculations*, § *The golden fixtures*;
 - adding an operation → § *The IPC spine*;
 - proving something by hand → § *Verifying the app by hand* (it can stall from an agent's shell).
 
@@ -14,20 +14,17 @@ Run from `app/`.
 ```bash
 pnpm install         # also fetches the Electron binary; required before typecheck
 pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
-pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
+pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report
 pnpm test:e2e        # Playwright against the packaged app: needs `pnpm package` and a macOS host
-pnpm screenshots     # rewrites the migration guide's images from that bundle (macOS host)
-pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
 pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)
 ```
 
 `pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck because the build
-generates `components.d.ts`, and the parity probe last because it needs a JDK. Run it before every
-commit; the individual scripts remain for a single step while iterating. The test step runs with
-coverage because `pnpm verify` also produces the `coverage/lcov.info` and
-`coverage/sonar-test-execution.xml` that the SonarCloud scan reads (`sonar-project.properties`);
-run `pnpm test` alone for a fast pass.
+generates `components.d.ts`. Run it before every commit; the individual scripts remain for a single
+step while iterating. The test step runs with coverage because `pnpm verify` also produces the
+`coverage/lcov.info` and `coverage/sonar-test-execution.xml` that the SonarCloud scan reads
+(`sonar-project.properties`); run `pnpm test` alone for a fast pass.
 
 ## Rules
 
@@ -39,9 +36,9 @@ run `pnpm test` alone for a fast pass.
   Node core module. `pnpm arch` fails on a violation and `test/main/architecture.test.ts` proves each
   rule bites.
 - Every stored value is `TEXT`: exact decimals at their stored scale, `HH:MM:SS`, `YYYY-MM-DD`,
-  Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`. A row imported from the
-  legacy export keeps its sub-minute part (`YYYY-MM-DDTHH:MM:SS.ffffff`), because the export writes
-  what the Docker version stored and a re-export has to reproduce it.
+  Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`. A stored timestamp keeps a
+  sub-minute part (`YYYY-MM-DDTHH:MM:SS.ffffff`) when it has one, so an edit that did not touch it
+  leaves the stored text alone.
 - `src/main/domain/` is the I/O-free core (money, clock, temporal values, errors). Only
   `domain/clock.ts` reads the clock; ESLint fails `new Date()` and `Date.now()` anywhere else in
   `src/`. The renderer asks for the time through `clock:now` (`nowQuery`/`useNow`), never itself.
@@ -109,26 +106,17 @@ visits every screen and `envelope.test.ts` covers the envelope's two failure pat
 
 Wrong folder = not picked up by the intended project. `test/fixtures/` holds inputs, not test code.
 The store tests under `test/main/store/` open a real `.db` file in a temporary directory
-(`temp-store.ts`), because WAL, the pre-migration copy and surviving a reopen do not exist in
-`:memory:`.
+(`temp-store.ts`), because WAL, a copied file and surviving a reopen do not exist in `:memory:`.
 
-`test/main/golden/` replays the committed parity fixtures from `../../fixtures/golden/` through the
-real store, use cases and operations, so the port's answer is compared with the one the Java build
-produced, and `legacy-export.test.ts` imports `../../fixtures/legacy-export/java-1.0.0.json` and
-re-exports it for a byte comparison. Three smaller suites read outside `app/` as well:
-`test/main/docs/migration-guide.test.ts` reads `docs/migration/docker-to-desktop.md` to keep the
-refusals it quotes equal to the messages the domain throws, `test/main/docs/release-notes.test.ts`
-reads `docs/releases/v<version>.md` to keep the notes a tag would publish equal to the version in
-`package.json` and to keep the install command before the first section, and
-`e2e/screenshots/guide.spec.ts` ("`pnpm screenshots`", below) reads that same export and **writes**
-the guide's images into `../../docs/migration/images/`.
+`test/main/golden/` replays the committed golden fixtures from `../../fixtures/golden/` through the
+real store, use cases and operations, so the app's answer is compared with the recorded response. One
+smaller suite reads outside `app/`: `test/main/docs/release-notes.test.ts` reads
+`docs/releases/v<version>.md` to keep the notes a tag would publish equal to the version in
+`package.json` and to keep the install command before the first section.
 
 Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
 app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and
-`docs/**` so a change to either runs this build. The screenshot pass is the exception the standard
-cannot cover: it needs a packaged bundle and a macOS host, so it never runs in CI and no filter can
-make a fixture change re-run it. Running `pnpm screenshots` is part of editing the guide, which is
-what #511's images are.
+`docs/**` so a change to either runs this build.
 
 `e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which

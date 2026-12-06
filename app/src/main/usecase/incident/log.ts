@@ -26,13 +26,13 @@ export interface IncidentLogger {
 }
 
 /**
- * `LogIncidentUseCase` (#493) and its validator, in the order Java ran them: the period id, the
+ * `logIncident` (#493) checks, in order: the period id, the
  * incident's own values, the period lookup, the window inside it, then the overlap question.
  *
  * The order is what a refusal answers with. A blank name on a missing period is `name is required`,
  * not "Period not found", and a window outside its period is refused before any overlap query runs.
- * A missing period is Java's `InvalidIncidentException("Period not found")` — a 400, not the 404 the
- * period's own operations answer — and the port keeps it: this fixture is captured from that build.
+ * A missing period is an `INVALID_INCIDENT` refusal, not the missing-period refusal used by the
+ * period's own operations.
  *
  * `createdAt` is the business clock's, read once so the value the validator compared and the value
  * the row keeps are the same minute.

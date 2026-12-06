@@ -1,13 +1,12 @@
 import { InvalidPaginationError } from '../domain/errors'
 
 /**
- * `PaginationSupport` and `PaginationRequest`, ported: the query the window sends in (`page`, `size`
+ * The query the window sends (`page`, `size`
  * and a free-text `sort`) becomes the framework-neutral page the store is asked for.
  *
- * The numeric bounds are checked here as they were there — defensively, because the Java binding
- * (@Min/@Max) already rejected them at the edge, and a port that skips the check would page from a
- * negative offset. The sort whitelist is checked here and nowhere else, so an unknown field fails
- * with the Java message instead of being silently ignored.
+ * The numeric bounds are checked here defensively, so invalid values cannot page from a negative
+ * offset. The sort whitelist is checked here and nowhere else, so an unknown field fails explicitly
+ * instead of being silently ignored.
  */
 
 export const DEFAULT_PAGE = 0
@@ -39,7 +38,7 @@ export interface Pager<Row> {
   count(): number
 }
 
-/** One page of rows, plus the arithmetic Spring Data's `Page` answered around it. */
+/** One page of rows, plus the computed pagination metadata. */
 export interface PagedRows<Row> {
   readonly rows: readonly Row[]
   readonly page: number
@@ -50,7 +49,7 @@ export interface PagedRows<Row> {
 
 /**
  * The page itself: how many rows there are, and the slice the request asks for. `totalPages` is
- * `Page.getTotalPages()`, which is 0 for an empty table rather than 1. The two paginated lists differ
+ * `totalPages` is 0 for an empty table rather than 1. The two paginated lists differ
  * in what they do with the rows (one attaches holidays, the other maps responses); the offset
  * arithmetic and the page envelope are the same, so they live here once.
  */
@@ -71,9 +70,9 @@ export function readPage<Row>(pager: Pager<Row>, request: PageRequest): PagedRow
 }
 
 export interface PaginationRules {
-  /** Exactly the fields the Java controller put in its whitelist; nothing else may be sorted on. */
+  /** Exactly the fields a query may sort on; nothing else is accepted. */
   readonly sortableFields: readonly string[]
-  /** Applied when the query names no sort at all, as `PaginationSupport` did. */
+  /** Applied when the query names no sort at all. */
   readonly defaultSort: readonly SortOrder[]
 }
 
@@ -108,7 +107,7 @@ export function toPageRequest(query: PageQuery, rules: PaginationRules): PageReq
 }
 
 /**
- * `PaginationSupport.withIdTieBreaker`: a page sorted on a column with ties has no defined order
+ * A page sorted on a column with ties has no defined order
  * without one, so `id ASC` is appended unless the query already sorts by id. Two periods of the
  * same length must not swap places between two requests for the same page.
  */
@@ -120,12 +119,12 @@ export function withIdTieBreaker(request: PageRequest): PageRequest {
   return { ...request, sorts: [...request.sorts, { field: 'id', direction: 'ASC' }] }
 }
 
-/** `PaginationSupport.parseSort`: `field`, `-field`, `field,asc|desc`, `;`-separated. */
+/** Parses `field`, `-field`, `field,asc|desc` and semicolon-separated sort specifications. */
 function parseSort(sort: string, sortableFields: readonly string[]): SortOrder[] {
   const orders: SortOrder[] = []
 
-  // `split(';', -1)` in Java kept a trailing empty spec, and the empty spec is an error rather than
-  // a spec that is quietly dropped — so `sort=id;` is refused, not read as `id`.
+  // Keep a trailing empty spec: it is an error rather than a spec that is quietly dropped, so
+  // `sort=id;` is refused, not read as `id`.
   for (const spec of sort.split(';')) {
     const token = spec.trim()
 
@@ -146,8 +145,8 @@ function parseSortToken(token: string, sortableFields: readonly string[]): SortO
   let field = token
 
   if (token.startsWith('-')) {
-    // Checked before the comma, as Java did: `-field,desc` is the field `field,desc`, which is not
-    // in the whitelist.
+    // Checked before the comma: `-field,desc` is the field `field,desc`, which is not in the
+    // whitelist.
     direction = 'DESC'
     field = token.slice(1).trim()
   } else if (token.includes(',')) {
@@ -182,7 +181,7 @@ function parseDirection(raw: string): SortDirection {
   return direction === 'desc' ? 'DESC' : 'ASC'
 }
 
-/** The whitelist as the message spells it: Java's sorted `List.toString()`, brackets and all. */
+/** Formats the whitelist as the message spells it: sorted, with brackets. */
 function allowedFields(sortableFields: readonly string[]): string {
   return `[${[...sortableFields].sort().join(', ')}]`
 }

@@ -13,7 +13,7 @@ import {
 import { refusal } from '../support/app-error'
 
 /**
- * `HttpCalendarFeedGatewayTest`, ported. `fetch` is the seam, so every case answers a `Response` the
+ * `HttpCalendarFeedGatewayTest`, implemented. `fetch` is the seam, so every case answers a `Response` the
  * way the upstream would instead of standing up a server.
  */
 
@@ -70,8 +70,8 @@ describe('the calendar feed gateway', () => {
   })
 
   it('never follows a redirect, and reports it as a fetch failure', async () => {
-    // A redirect is refused outright: a feed URL that answered `302` was Java's fetch failure, and
-    // not following one is also what keeps a redirect to a private address from being requested.
+    // A redirect is refused outright, and not following one is also what keeps a redirect to a
+    // private address from being requested.
     const { feed, calls } = gateway(
       new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/feed.ics' } })
     )
@@ -90,7 +90,7 @@ describe('the calendar feed gateway', () => {
 
     expect(error).toBeInstanceOf(CalendarFeedAuthenticationError)
     expect(error.code).toBe('CALENDAR_FEED_AUTHENTICATION')
-    // Java's message for this failure, which a screen shows verbatim.
+    // This message is shown verbatim on the screen.
     expect(error.message).toBe(
       'The calendar feed URL was rejected by the upstream server. Please check the URL in your profile.'
     )

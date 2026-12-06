@@ -28,7 +28,7 @@ appear lazily, on the first resolved term or accepted decision.
 │   │   └── 0002-<title>.md   (illustrative filename, not a real file)
 │   └── agents/          ← the files in this directory
 ├── doc/                 ← pre-existing compensation/spec prose (see above)
-├── fixtures/            ← artefacts outliving the build (the goldens, the legacy export document)
+├── fixtures/            ← artefacts outliving the build (the goldens)
 └── app/                 ← the one application (`app/AGENTS.md`)
 ```
 

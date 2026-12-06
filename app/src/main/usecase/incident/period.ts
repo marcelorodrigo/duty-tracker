@@ -4,9 +4,9 @@ import { parseLocalDateTime } from '../../domain/local-date-time'
 /**
  * The period an incident is logged against or updated in, as the store answers it: the wall-clock
  * text of its range, not a parsed value. The use case parses, so no repository ever has to know what
- * a `LocalDateTime` is.
+ * date-time values are.
  *
- * The two incident use cases that need a period share this port rather than each declaring its own,
+ * The two incident operations that need a period share this interface rather than declaring their own,
  * so `store.periods` satisfies one shape and the parse happens in one place.
  */
 export interface IncidentPeriodFinder {

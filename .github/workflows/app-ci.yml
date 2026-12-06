@@ -6,26 +6,24 @@ on:
       - master
     paths:
       - 'app/**'
-      # The golden suite reads the parity fixtures, which live at the root because they outlive the
+      # The golden suite reads the golden fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/` reads two artefacts from here: the migration guide, whose quoted refusals are
-      # pinned against the errors the domain throws, and the release notes, which are checked against
-      # the version in `package.json` and the install command a user acts on. A docs change has to run
-      # this build too.
+      # `test/main/docs/` reads the release notes, which are checked against the version in
+      # `package.json` and the install command a user acts on. A docs change has to run this build
+      # too.
       - 'docs/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
       - 'app/**'
-      # The golden suite reads the parity fixtures, which live at the root because they outlive the
+      # The golden suite reads the golden fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/` reads two artefacts from here: the migration guide, whose quoted refusals are
-      # pinned against the errors the domain throws, and the release notes, which are checked against
-      # the version in `package.json` and the install command a user acts on. A docs change has to run
-      # this build too.
+      # `test/main/docs/` reads the release notes, which are checked against the version in
+      # `package.json` and the install command a user acts on. A docs change has to run this build
+      # too.
       - 'docs/**'
       - '.github/workflows/app-ci.yml'
 
@@ -53,8 +51,7 @@ jobs:
         working-directory: app
         run: pnpm install --frozen-lockfile
 
-      # One command for the gate: `pnpm verify` is the same sequence a local run uses. The parity
-      # probe in it needs a JDK, so here it reports that it skipped.
+      # One command for the gate: `pnpm verify` is the same sequence a local run uses.
       - name: Verify
         working-directory: app
         run: pnpm verify

@@ -450,7 +450,7 @@ describe('useCalendarFeed', () => {
   })
 })
 
-describe('useEarnings and useOnCallPeriodReport', () => {
+describe('period earnings and report composables', () => {
   it('reads the earnings of a period', async () => {
     installMockBridge({ 'onCallPeriods:getEarnings': () => success(EARNINGS) })
 

@@ -19,11 +19,11 @@ export interface RateCreator {
 }
 
 /**
- * `CreateCompensationRateUseCase` (#490), which is its own validator plus the unique column's
+ * `createCompensationRate` (#490) validates the input and relies on the unique column as a
  * backstop.
  *
- * The payload's rules run first (`domain/compensation-rate.ts`), then the duplicate lookup the Java
- * validator ran — compared as `LocalTime` values, so a request's `'18:00'` collides with the column's
+ * The payload's rules run first (`domain/compensation-rate.ts`), then the duplicate lookup compares
+ * time values, so a request's `'18:00'` collides with the column's
  * `'18:00:00'`. The insert is guarded as well: the table's `UNIQUE` index folds NULLs so it refuses
  * exactly the rows the lookup does, and a collision that got past the lookup (a second window
  * creating at the same time) has to answer the same refusal rather than escape as `INTERNAL` with a

@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { parseManifest, verifyManifestSignature } from '../../../src/main/updater/manifest'
 
 /**
- * The release script and the app verify the same four fields (#507). Running the script and reading
- * its output with the app's verifier is the only test that catches the two sides drifting.
+ * The release script and manifest verifier check the same four fields (#507). Running the script and
+ * verifying its output catches the two sides drifting.
  */
 const script = fileURLToPath(new URL('../../../scripts/sign-manifest.mjs', import.meta.url))
 const directories: string[] = []

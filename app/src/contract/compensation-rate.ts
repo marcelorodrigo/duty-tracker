@@ -2,20 +2,16 @@ import { z } from 'zod'
 import { decimalString } from './values'
 
 /**
- * The compensation-rate table as the window sees it: the Java `CompensationRateResponse` and its
- * `CompensationRateTableResponse`, field for field, so a golden fixture compares against the same
- * shape the port answers with.
+ * The compensation-rate table shape shared by the main process, preload, and renderer.
  *
- * Two spellings are the port's own, both recorded in `fixtures/golden/README.md`:
+ * The API and store use two spellings for times:
  *
- * - a slot boundary is `HH:mm`. The store keeps `HH:MM:SS` (every time column does) and the Java API
- *   wrote the seconds; the port answers the minute form the settings screen edits, so a slot travels
- *   in and out unchanged. A stored slot with a non-zero second would not fit this form, which is why
- *   the import (#498) has to normalise the export's times rather than drop the digits here.
+ * - a slot boundary is `HH:mm`; the store keeps `HH:MM:SS`, and the settings screen edits whole
+ *   minutes. Stored slots with non-zero seconds cannot be represented by this boundary shape.
  * - a percentage is the exact decimal its column keeps (`50.0000`), never a number.
  */
 
-/** The `RateCategory` names, the same strings the Java enum serialised and the column holds. */
+/** Rate category values stored in the database. */
 export const RATE_CATEGORIES = [
   'ONCALL_WEEKDAY_SATURDAY',
   'ONCALL_SUNDAY_HOLIDAY',
@@ -48,10 +44,10 @@ export const compensationRateSchema = z.object({
 
 export type CompensationRate = z.infer<typeof compensationRateSchema>
 
-/** `CompensationRateTableResponse`: one page of rates plus the arithmetic that produced it. */
+/** One page of rates plus its pagination metadata. */
 export const compensationRateListSchema = z.object({
   content: z.array(compensationRateSchema),
-  /** Zero-based, as Spring Data and the Java `PageResult` have it. */
+  /** Zero-based page number. */
   page: z.int().min(0),
   size: z.int().min(1),
   totalElements: z.int().min(0),
@@ -62,13 +58,11 @@ export const compensationRateListSchema = z.object({
 export type CompensationRateList = z.infer<typeof compensationRateListSchema>
 
 /**
- * What `compensationRates:create` accepts: the Java `CreateCompensationRateRequest`. The category is
- * not a field because the Java use case hardcoded `OVERTIME_ALLOWANCE` — a create is always a slot.
+ * Input accepted by `compensationRates:create`. The category is not a field because a create always
+ * adds an `OVERTIME_ALLOWANCE` slot.
  *
- * `overtimeDayType` and the two times are nullable because the Java record let them be null and its
- * validator, not the binding, refused them (`domain/compensation-rate.ts` keeps the order and the
- * messages). The label and the percentage are required: Java let them reach the NOT NULL columns,
- * which is a database error, not a rule.
+ * `overtimeDayType` and the two times are nullable in the boundary schema so the domain validator can
+ * report field-specific refusals. The label and percentage are required here.
  */
 export const compensationRateInputSchema = z.object({
   overtimeDayType: z.enum(OVERTIME_DAY_TYPES).nullish(),
@@ -81,9 +75,8 @@ export const compensationRateInputSchema = z.object({
 export type CompensationRateInput = z.infer<typeof compensationRateInputSchema>
 
 /**
- * What `compensationRates:update` accepts: the Java `UpdateCompensationRateRequest` plus the id the
- * path carried. Only these two values are editable — the category, day type and window are what the
- * row is.
+ * Input accepted by `compensationRates:update`, including the id from the path. Only the label and
+ * percentage are editable; category, day type, and time window identify the slot.
  */
 export const compensationRateEditSchema = z.object({
   id: z.int(),

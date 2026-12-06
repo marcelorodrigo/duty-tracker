@@ -17,13 +17,10 @@ import {
 } from './money'
 
 /**
- * The profile's rules: `CreateEngineerProfileValidator` and `UpdateEngineerProfileValidator`, which
- * checked the same six fields in the same order, plus the defaults and the column scales both use
- * cases applied after them.
+ * Validates profile input and resolves omitted values to the defaults or existing values.
  *
- * The two validators differed in one line only — create also refused a profile that already existed,
- * which needs the store and therefore stays in `usecase/profile/create.ts`, after these checks, in
- * the position Java ran it.
+ * Profile creation also checks whether a profile already exists; that store-backed check belongs in
+ * `usecase/profile/create.ts` after these field checks.
  */
 
 /** The editable values of a profile, exactly as the boundary parsed them. */
@@ -37,7 +34,7 @@ export interface ProfileInput {
   readonly calendarFeedUrl?: string | null
 }
 
-/** What a validated payload carries: the fields Java demanded are present, the rest may be absent. */
+/** Fields that are present after profile input validation. */
 export interface ValidatedProfileInput {
   readonly workingDays: readonly DayOfWeek[]
   /** `'HH:MM:SS'`, whatever form the payload used. */
@@ -61,8 +58,7 @@ export interface ProfileValues {
 }
 
 /**
- * The two use cases' defaults, as the columns read them back: `BigDecimal.ONE` written to
- * `DECIMAL(19,2)` and `new BigDecimal("0.067")` / `"0.084"` written to `NUMERIC(10,5)`.
+ * Default hourly rate and standby percentages, in their stored decimal scales.
  */
 export const DEFAULT_PROFILE_VALUES = {
   hourlyRate: '1.00',
@@ -75,8 +71,8 @@ const MINIMUM_HOURLY_RATE = new Decimal(1)
 const MINIMUM_STANDBY_PERCENTAGE = new Decimal('0.001')
 
 /**
- * The Java validators, in their order. A payload with several faults reports the first one they
- * would have reached, which is what makes the field a caller sees predictable. The failure carries
+ * Validates fields in a fixed order. A payload with several faults reports the first one reached,
+ * which makes the field a caller sees predictable. The failure carries
  * the input's name (`details`), the addition that lets a form point at it.
  */
 export function validateProfileInput(input: ProfileInput): ValidatedProfileInput {
@@ -93,8 +89,8 @@ export function validateProfileInput(input: ProfileInput): ValidatedProfileInput
     start === null ||
     end === undefined ||
     end === null ||
-    // `workEndTime.isAfter(workStartTime)`, at LocalTime's precision: a window that advances by
-    // seconds is legal, and comparing to the minute would refuse one Java accepted.
+    // At time-of-day precision, a window that advances by
+    // seconds is legal; comparing only to the minute would reject it.
     compareLocalTimes(parseLocalTime(end), parseLocalTime(start)) <= 0
   ) {
     throw new InvalidProfileError('workEndTime must be after workStartTime', 'workEndTime')
@@ -114,8 +110,7 @@ export function validateProfileInput(input: ProfileInput): ValidatedProfileInput
     'standbyWeekdaySundayHolidayPercentage'
   )
 
-  // The Java validators looked at the value the request carried, and only when it was not blank;
-  // trimming and clearing happened in the use case afterwards (`resolveProfileValues`).
+  // Validate non-blank URLs after trimming; `resolveProfileValues` trims and clears the stored value.
   const calendarFeedUrl = input.calendarFeedUrl
 
   if (calendarFeedUrl !== null && calendarFeedUrl !== undefined && calendarFeedUrl.trim() !== '') {
@@ -134,7 +129,7 @@ export function validateProfileInput(input: ProfileInput): ValidatedProfileInput
 }
 
 /**
- * The values to store: a validated payload over the Java defaults, or over the row an update is
+ * The values to store: a validated payload over the defaults, or over the row an update is
  * replacing for the three fields a request may omit.
  */
 export function resolveProfileValues(
@@ -190,12 +185,12 @@ function resolveCalendarFeedUrl(
   return trimmed === '' ? null : trimmed
 }
 
-/** `DECIMAL(19,2)` on write: a value with more decimals is rounded the way Postgres rounded it. */
+/** Rounds a stored hourly rate to two decimal places. */
 function storedMoney(text: string): string {
   return formatDecimal(roundMoney(fromStoredDecimal(text)), MONEY_SCALE)
 }
 
-/** `NUMERIC(10,5)` on write, the same rule for the two standby percentages. */
+/** Rounds a standby percentage to five decimal places. */
 function storedPercentage(text: string): string {
   return formatDecimal(roundPercentage(fromStoredDecimal(text)), PERCENTAGE_SCALE)
 }

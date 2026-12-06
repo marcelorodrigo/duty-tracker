@@ -6,7 +6,7 @@ import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
 import { fetchOnCallPeriodsPage } from '~/queries/onCallPeriods'
 import { periodStatus, type PeriodStatus } from '~/utils/dates'
 
-/** The two orders the past list offers, as the operation's Java pagination syntax. */
+/** The two orders the past list offers, as the operation's app pagination syntax. */
 export type OnCallPeriodSort = 'newest' | 'oldest'
 
 const SORT_PARAMETER: Record<OnCallPeriodSort, string> = {

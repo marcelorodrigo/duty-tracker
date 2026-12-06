@@ -71,7 +71,7 @@ describe('local dates', () => {
     expect(dayOfWeek(parseLocalDate(day))).toBe(expected)
   })
 
-  it('compares dates the way LocalDate.compareTo does', () => {
+  it('orders calendar dates chronologically', () => {
     const earlier = parseLocalDate('2026-03-28')
     const later = parseLocalDate('2026-03-29')
 
@@ -80,7 +80,7 @@ describe('local dates', () => {
     expect(compareLocalDates(later, parseLocalDate('2026-03-29'))).toBe(0)
   })
 
-  it('knows the leap-year rule the Java calendar uses', () => {
+  it('knows the leap-year rule the app calendar uses', () => {
     expect([2026, 2028, 2000, 1900].map(isLeapYear)).toEqual([false, true, true, false])
   })
 })
@@ -100,15 +100,15 @@ describe('local times', () => {
     expect(() => parseLocalTime('09:00:00.1234567890')).toThrow(RangeError)
   })
 
-  it('keeps the Java helpers the standby calculation depends on', () => {
+  it('keeps the app helpers the standby calculation depends on', () => {
     expect(minutesOfDay(parseLocalTime('17:20:00'))).toBe(17 * 60 + 20)
     expect(hoursAsDouble(parseLocalTime('09:00:00'))).toBe(9)
     expect(hoursAsDouble(parseLocalTime('09:30:00'))).toBe(9.5)
-    // `hour + minute / 60.0`, the exact double Java produced.
+    // `hour + minute / 60.0`, the exact double app produced.
     expect(hoursAsDouble(parseLocalTime('17:20:00'))).toBe(17 + 20 / 60)
   })
 
-  it('compares fractional seconds by value, at the nanosecond precision Java compares them', () => {
+  it('compares fractional seconds by value, at the nanosecond precision app compares them', () => {
     expect(compareLocalTimes(parseLocalTime('09:00:00.5'), parseLocalTime('09:00:00.50'))).toBe(0)
     expect(compareLocalTimes(parseLocalTime('09:00:00'), parseLocalTime('09:00:00.0'))).toBe(0)
     expect(compareLocalTimes(parseLocalTime('09:00:00.500'), parseLocalTime('09:00:00.5'))).toBe(0)

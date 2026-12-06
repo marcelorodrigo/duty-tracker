@@ -2,14 +2,11 @@ import { z } from 'zod'
 import { apiTimestamp, decimalString, localDateString } from './values'
 
 /**
- * The compensation calculations as the window sees them: the Java `OnCallDayEntriesResponse` with
- * its `OnCallDayEntryResponse`, and the `EarningsResponse` with its two line kinds, field for field.
- * A golden fixture compares against these shapes, so a field the Java record did not have cannot
- * appear here.
+ * Contract shapes for daily standby entries, earnings lines, and period totals.
  *
  * Every decimal is the stored text at its own scale — hours at `NUMERIC(10,4)` (`'15.0000'`), money
  * at two decimals (`'16.08'`) — because the fixtures compare the strings and a float would print
- * `15` where Java printed `15.0000`.
+ * `15` instead of `15.0000`.
  */
 
 /** `StandbyRateType`: which of the profile's two standby percentages a day earns. */
@@ -17,7 +14,7 @@ export const standbyRateTypeSchema = z.enum(['WEEKDAY_SATURDAY', 'SUNDAY_HOLIDAY
 
 export type StandbyRateType = z.infer<typeof standbyRateTypeSchema>
 
-/** `OnCallDayEntryResponse`: one date of a period, priced by the hours it is claimable for. */
+/** One date of a period, with its claimable standby hours. */
 export const onCallDayEntrySchema = z.object({
   /** `'YYYY-MM-DD'`. */
   date: localDateString,
@@ -32,7 +29,7 @@ export const onCallDayEntrySchema = z.object({
 
 export type OnCallDayEntry = z.infer<typeof onCallDayEntrySchema>
 
-/** `OnCallDayEntriesResponse`: every date of the period, in date order. */
+/** Every date of the period, in date order. */
 export const onCallDayEntriesSchema = z.object({
   periodId: z.int(),
   entries: z.array(onCallDayEntrySchema)
@@ -40,7 +37,7 @@ export const onCallDayEntriesSchema = z.object({
 
 export type OnCallDayEntries = z.infer<typeof onCallDayEntriesSchema>
 
-/** `StandbyEarningLineResponse`: one day's hours priced at one of the two standby percentages. */
+/** One day's hours priced at one of the two standby percentages. */
 export const standbyEarningLineSchema = z.object({
   /** `'YYYY-MM-DD'`. */
   date: localDateString,
@@ -58,13 +55,13 @@ export const standbyEarningLineSchema = z.object({
 export type StandbyEarningLine = z.infer<typeof standbyEarningLineSchema>
 
 /**
- * `IncidentEarningLineResponse`: one incident's overtime, priced. An incident wholly inside working
+ * One incident's overtime, priced. An incident wholly inside working
  * hours earns nothing and is absent, because the calculation refuses it rather than pricing zero.
  */
 export const incidentEarningLineSchema = z.object({
   incidentId: z.int(),
   incidentName: z.string(),
-  /** `'2h overtime + 2h 50% allowance'`, built the way Java built it. */
+  /** Summary of the overtime and allowance hours, such as `'2h overtime + 2h 50% allowance'`. */
   hoursSummary: z.string(),
   /** Money at scale 2: `'30.00'`. */
   subtotal: decimalString
@@ -72,10 +69,10 @@ export const incidentEarningLineSchema = z.object({
 
 export type IncidentEarningLine = z.infer<typeof incidentEarningLineSchema>
 
-/** `EarningsResponse`: the money view of one period. */
+/** Earnings totals for one period. */
 export const earningsSchema = z.object({
   periodId: z.int(),
-  /** `'YYYY-MM-DDTHH:MM:SS'`: the Java API's text, formatted from the store's minute. */
+  /** `'YYYY-MM-DDTHH:MM:SS'`: formatted from the store's minute-precision value. */
   periodStart: apiTimestamp,
   periodEnd: apiTimestamp,
   standbyLines: z.array(standbyEarningLineSchema),

@@ -12,13 +12,12 @@ import type { PeriodId } from './inputs'
 import type { HolidayRow, PeriodRow } from './response'
 
 /**
- * `CalculateOnCallDayEntriesUseCase` (#494): the day entries of one period, and the money view's
+ * `calculateDayEntries` (#494): the day entries of one period, and the money view's
  * shared first half. The rules live in `domain/standby-hours.ts`; this module reads the three rows
  * they need and formats the result.
  *
- * The profile is required. Java's overtime calculation fell back to a default 09:00–17:00 Monday–
- * Friday week when no profile existed, but the day-entry calculation did not: it threw
- * `ProfileNotFoundException("EngineerProfile not found")`, and the earnings calculation threw too.
+ * The profile is required. Incident overtime has default work hours when no profile exists, but this
+ * calculation and earnings both refuse the missing profile.
  */
 
 /** The one profile row the calculations read; `store.profile` satisfies it. */
@@ -63,7 +62,7 @@ export function toDayEntryResponse(entry: StandbyDayEntry): OnCallDayEntry {
   }
 }
 
-/** `CalculateOnCallDayEntriesUseCase`: the period's entries, or a refusal naming what is missing. */
+/** Returns the period's entries, or a refusal naming what is missing. */
 export function calculateDayEntries(
   periods: PeriodFinder,
   holidays: { findByPeriodId(periodId: number): readonly HolidayRow[] },

@@ -48,9 +48,9 @@ The user can remove an incident from its on-call period.
 
 ## 3. Public holidays
 
-### 3.1 Auto-detection
+### 3.1 Entered by the engineer
 
-The system automatically detects Dutch public holidays using the Jollyday library. These holidays affect both standby rates and overtime allowance percentages.
+The engineer adds each holiday to an on-call period; an empty list is valid. These holidays affect both standby rates and overtime allowance percentages. The application does not suggest holidays automatically.
 
 ---
 
@@ -74,9 +74,9 @@ The user can change any field of their profile at any time.
 The profile determines two things for report generation:
 
 - **Working hours** — incident work that falls within the user's normal working hours is not claimable as overtime. The profile's work start/end times define this boundary.
-- **Compensation rates** — the employee type determines which set of compensation rates applies when calculating overtime allowances.
+- **Compensation rates** — the compensation table supplies the allowance percentage for each day type and time slot used when calculating overtime allowances.
 
-If no profile exists, the system uses sensible defaults for working hours and generates only base overtime entries (without allowance percentages).
+If no profile exists, the system uses default working hours and still prices the incident from the compensation table.
 
 ---
 

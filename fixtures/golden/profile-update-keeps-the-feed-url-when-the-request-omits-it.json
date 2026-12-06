@@ -1,5 +1,5 @@
 {
-  "description": "A feed URL the request omits keeps what the row already has, which is the Java use case's fallback for a value a form left alone. A port that treated an absent URL as null, and so silently cleared the feed, changes this body.",
+  "description": "A feed URL the request omits keeps what the row already has, which is the use case's fallback for a value a form left alone. An implementation that treated an absent URL as null, and so silently cleared the feed, changes this body.",
   "expected": {
     "body": {
       "calendarFeedUrl": "https://app.incident.io/feed/rotation.ics",

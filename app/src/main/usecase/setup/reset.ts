@@ -12,7 +12,7 @@ export interface SeedRestore extends SeedState {
  * again and both of its paths work on a store that has been used before.
  *
  * There is no undo, so the only caller is the reset the data screen asks for behind a confirmation.
- * It is also the path a suite walks to prove the wizard without deleting the app's database file.
+ * It is also the path a suite walks to prove the wizard without deleting the database file.
  */
 export function resetSetup(setup: SetupReader, state: SeedRestore) {
   return (): SetupStatus => {

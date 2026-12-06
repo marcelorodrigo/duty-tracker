@@ -22,17 +22,17 @@ import type { IncidentId } from './inputs'
 import type { IncidentRow } from './response'
 
 /**
- * `CalculateOvertimeEntriesUseCase` and its validator (#495): an incident's overtime segments, priced
+ * `calculateIncidentOvertime` (#495): an incident's overtime segments, priced
  * by the allowance table. The rules live in `domain/overtime.ts`; this module is the reads, the two
  * refusals and the response mapping.
  *
- * The calculation worked without a profile in Java — `buildContext` fell back to a 09:00–17:00
- * Monday–Friday week — while the earnings calculation refused a missing profile. The port keeps both
- * behaviours, because a fixture captured each: `overtime-during-working-hours-is-refused` has a
+ * Without a profile, the calculation uses a 09:00–17:00 Monday–Friday week, while the earnings
+ * calculation refuses a missing profile. These operations keep both behaviours: the fixture
+ * `overtime-during-working-hours-is-refused` has a
  * profile, and `overtime-without-a-profile` has none and still prices an incident.
  */
 
-/** Java's `DEFAULT_WORK_START`, `DEFAULT_WORK_END` and `DEFAULT_WORKING_DAYS`, verbatim. */
+/** Default work window and days used when no profile exists. */
 const DEFAULT_WORK_START = localTime(9, 0)
 const DEFAULT_WORK_END = localTime(17, 0)
 const DEFAULT_WORKING_DAYS = [
@@ -54,7 +54,7 @@ export interface CalculationRateReader {
 }
 
 /**
- * Java's `loadContext(profile, periodId)`: the period-constant inputs — the profile's window and
+ * The period-constant inputs — the profile's window and
  * working days, the period's holiday dates and the allowance table — read once so a batch caller can
  * calculate every incident of the period without repeating a query per incident.
  */
@@ -68,13 +68,12 @@ export function loadOvertimeContext(
 }
 
 /**
- * Java's private `buildContext(profileOpt, holidayDates, allowanceRates)`: the same context from
+ * Builds the same context from
  * holiday rows the caller already read, which is earnings' case — it reads them once for the standby
  * lines and hands the same rows over, rather than asking the store for them twice.
  *
- * The allowance table is read whole and narrowed to the incident's day type in the domain, unlike
- * Java's single-incident path which asked for one day type. It is one query either way, and it is the
- * same query {@link loadOvertimeContext} makes for a batch.
+ * The allowance table is read whole and narrowed to the incident's day type in the domain. It is one
+ * query either way, and it is the same query {@link loadOvertimeContext} makes for a batch.
  */
 export function buildOvertimeContext(
   profile: ProfileRow | undefined,
@@ -101,7 +100,7 @@ export function buildOvertimeContext(
 }
 
 /**
- * Java's `calculate(incident, context)`: one incident against a context already loaded for its
+ * Calculates one incident against a context already loaded for its
  * period. The domain refuses an incident wholly inside working hours, and that refusal is the
  * caller's to handle — earnings and the report skip it, the standalone operation answers with it.
  */
@@ -179,8 +178,8 @@ export function toOvertimeEntriesResponse(
 }
 
 /**
- * `CalculateOvertimeEntriesUseCase.execute` and `CalculateOvertimeEntriesValidator`: the id has to be
- * positive before the row is looked for, a missing row is `INCIDENT_MISSING`, and then the
+ * The operation checks for a positive id before looking for the row, returns `INCIDENT_MISSING` when
+ * it is absent, and then reads the
  * period-constant inputs are read for the incident's own period.
  */
 export function calculateIncidentOvertime(

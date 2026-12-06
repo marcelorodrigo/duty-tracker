@@ -1,5 +1,5 @@
 {
-  "description": "Reading an id that is not a positive number is a 400 whose message names the id rule, not a lookup: the Java get validator checked the id before the repository was asked. A port that answers INCIDENT_MISSING for it changes this response.",
+  "description": "Reading an id that is not a positive number is a 400 whose message names the id rule, not a lookup: the get validator checks the id before the repository is asked. Answering INCIDENT_MISSING for it changes this response.",
   "expected": {
     "body": {
       "detail": "Incident id must be a positive number",

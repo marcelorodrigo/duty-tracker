@@ -13,19 +13,11 @@ One application and three directories that outlive it:
   pinned by the root `.nvmrc`). **The only place a build runs.** There is no root `package.json`.
 - `doc/` — the compensation rules (standby hours, overtime, allowance percentages, edge cases). They
   bind the code, not the other way round. Change calculation behaviour only against these docs.
-- `fixtures/` — artefacts that outlive a build. `fixtures/legacy-export/` holds the real export
-  document the importer is built against; `fixtures/golden/` holds the parity fixtures that decide
-  whether the port is correct. The app's golden suite reads both, so `app-ci.yml` runs on
+- `fixtures/` — artefacts that outlive a build. `fixtures/golden/` holds the golden fixtures that
+  decide whether the app is correct; the golden suite reads them, so `app-ci.yml` runs on
   `fixtures/**`.
-- `docs/` — long-form prose: the migration guide (`docs/migration/`), the release notes
-  (`docs/releases/`), and the agent skills' own docs (`docs/agents/`). `app/` reads the migration
-  guide in one test, so `app-ci.yml` runs on `docs/**` too.
-
-**The Java/Spring + Nuxt/Docker line is frozen at the `java-1.0.0` tag.** Its source, its
-`docker-compose.release.yml`, its images and its release notes are fetched from that tag — never from
-`master`, where none of them exist any more. `git show java-1.0.0:<path>` is how to read a file the
-port reproduced; the goldens and `app/scripts/parity/RoundingProbe.java` are how to prove it.
-`docs/releases/README.md` says why a published tag is immutable.
+- `docs/` — long-form prose: the release notes (`docs/releases/`) and the agent skills' own docs
+  (`docs/agents/`). `app-ci.yml` runs on `docs/**` because a test reads the release notes.
 
 Always `cd app` first. Nothing builds from the repo root.
 
@@ -56,7 +48,7 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   `ubuntu-26.04`, then a SonarCloud scan; `e2e` runs `pnpm package` → `pnpm test:e2e` on `macos-26`,
   because the smoke test drives a signed bundle. It is path-filtered on `app/**`, `fixtures/**`,
   `docs/**` and itself — the two extra paths because the golden suite reads the fixtures and one test
-  reads the migration guide. Only a change under `app/` triggers the scan, so a fixtures-only fix
+  reads the release notes. Only a change under `app/` triggers the scan, so a fixtures-only fix
   still runs the goldens without re-analysing unchanged sources.
 - `app-release.yml`: on a `v*` tag, on an arm64 macOS runner — `pnpm verify`, `pnpm package`, a check
   that the ad-hoc signature carries `disable-library-validation` and no hardened runtime, then
@@ -80,7 +72,7 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   `gh pr close <n> && gh pr reopen <n>` rather than pushing an empty commit. `gh` prints its
   `event listen` hints on stderr, so redirect stderr only when you need it.
 - Review enforces `CODING_STANDARDS.md`: the judgement calls no check can decide (test placement,
-  reading outside `app/`, reproducing Java's numbers, what a release document may claim). Mechanical
+  reading outside `app/`, exact decimal arithmetic, what a release document may claim). Mechanical
   rules live in the linters, not there.
 
 ---
@@ -105,6 +97,5 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, plus the binding
 ### Skills in `.agents/skills/`
 
 `nuxt-ui`, `tailwindcss`, `vitest` and `vue-best-practices` are vendored from their upstream
-repositories (`skills-lock.json`); they apply to the renderer. The Java/Spring skills that once sat
-here moved to the user's agent config in #518 — this repository carries none, and nothing in it
-consumes them.
+repositories (`skills-lock.json`); they apply to the renderer. This repository carries no other
+skills.

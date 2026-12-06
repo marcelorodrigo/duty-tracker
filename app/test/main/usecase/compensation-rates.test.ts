@@ -70,7 +70,7 @@ describe('the compensation-rate use cases', () => {
   })
 
   describe('update', () => {
-    it('refuses a negative percentage before looking the row up, as the Java validator ordered it', () => {
+    it('refuses a negative percentage before looking the row up, in the validator’s order', () => {
       let lookedUp = false
       const update = updateCompensationRate({
         findById: () => {

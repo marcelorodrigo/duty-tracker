@@ -79,7 +79,7 @@ describe('buildPivotRows', () => {
   })
 
   it('keeps a slot that has only some of its day types, with the rest empty', () => {
-    // A table imported from the Java export can be missing rows; hiding a half-filled slot would
+    // A stored table can be missing rows; hiding a half-filled slot would
     // hide exactly the cell the screen's add form exists to fill.
     const rows = buildPivotRows([slot(4, 'WEEKDAY', '18:00', '20:00', '35.0000')])
 

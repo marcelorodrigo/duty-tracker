@@ -9,9 +9,9 @@ export interface IncidentFinder {
 }
 
 /**
- * `GetIncidentUseCase` (#493) and `GetIncidentValidator`: the id has to be positive before the row is
+ * `getIncident` (#493) requires a positive id before the row is
  * looked for, so an id of `0` is a 400 naming the rule rather than a 404 saying it is missing — the
- * Java validator answered it that way, and a fixture records it.
+ * looked for; this is the `INVALID_INCIDENT` refusal recorded by the fixture.
  */
 export function getIncident(incidents: IncidentFinder) {
   return (input: IncidentId): Incident => {

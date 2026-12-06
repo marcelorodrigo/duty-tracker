@@ -48,7 +48,7 @@ describe('the holiday use cases', () => {
 
   describe('replaceHolidays', () => {
     it('writes the whole set against the period it looked up, and answers it as submitted', () => {
-      // Java's `saveAll` echoed the request's order, and this body is that echo; the read is the
+      // The replace echoes the request's order, and this body is that echo; the read is the
       // operation that answers date order.
       const replaceForPeriod = vi.fn()
       const replace = replaceHolidays(periods(), { replaceForPeriod })

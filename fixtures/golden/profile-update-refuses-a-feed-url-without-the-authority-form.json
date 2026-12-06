@@ -1,5 +1,5 @@
 {
-  "description": "A URL that names the https scheme without the // authority form has no host for the rule to check, and Java refused it as 'not a valid URL'. A port that lets its URL parser repair the missing slashes accepts 'https:app.incident.io/feed.ics' and changes this body.",
+  "description": "A URL that names the https scheme without the // authority form has no host for the rule to check, and it was refused as 'not a valid URL'. An implementation that lets its URL parser repair the missing slashes accepts 'https:app.incident.io/feed.ics' and changes this body.",
   "expected": {
     "body": {
       "detail": "Calendar feed URL is not a valid URL",

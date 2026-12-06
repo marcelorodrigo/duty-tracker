@@ -9,8 +9,7 @@ import { fromStoredDecimal } from './money'
 import { claimableOvertimeHours } from './overtime-hours'
 
 /**
- * The overtime segment calculation, ported from `CalculateOvertimeEntriesUseCase` statement for
- * statement (#495's subject; #494 needs it because an earnings line prices an incident's overtime).
+ * Splits incident ranges into overtime segments and applies the matching allowance rates (#495).
  *
  * An incident is first cut into the parts outside the profile's work window — the whole incident on a
  * non-working day — and then each part is cut again at the allowance slots and at midnight. Every
@@ -24,7 +23,7 @@ import { claimableOvertimeHours } from './overtime-hours'
  * line is there.
  */
 
-/** The minutes in one wall-clock day. Java's `24 * 60`, and the midnight split's divisor. */
+/** The minutes in one wall-clock day, and the midnight split's divisor. */
 const MINUTES_PER_DAY = 24 * 60
 
 /** The incident's range, parsed. Only the wall-clock values matter; the zone never enters. */
@@ -44,8 +43,8 @@ export interface AllowanceRateSlot {
 }
 
 /**
- * The period-constant inputs Java's `OvertimeCalculationContext` held: what the profile says, the
- * period's holidays, and the allowance table. Batch callers load this once per period.
+ * Inputs shared by every incident in a period: the profile's work window, the period's holidays, and
+ * the allowance table. Batch callers load this once per period.
  */
 export interface OvertimeContext {
   readonly workStart: LocalTime
@@ -57,7 +56,7 @@ export interface OvertimeContext {
   readonly allowanceRates: readonly AllowanceRateSlot[]
 }
 
-/** One row of Java's `OvertimeEntry`; the base line and its allowance line are two entries. */
+/** One overtime output line; a base line and its allowance line are separate entries. */
 export interface OvertimeEntry {
   readonly date: LocalDate
   readonly timeFrom: LocalTime
@@ -83,12 +82,11 @@ export function overtimeDayType(date: LocalDate, holidayDates: ReadonlySet<strin
 }
 
 /**
- * `CalculateOvertimeEntriesUseCase.calculate`, with the incident id left to the caller: the entries
+ * `calculateOvertimeEntries`, with the incident id left to the caller: the entries
  * carry a date and times, and the response adds the id every row shares.
  *
- * An incident wholly inside the work window has no segments, and that is Java's
- * `IncidentDuringWorkingHoursException` — the refusal is the calculation's, not the row's, which is
- * why logging such an incident succeeds.
+ * An incident wholly inside the work window has no overtime segments and is refused by the
+ * calculation; logging the incident itself remains valid.
  */
 export function calculateOvertimeEntries(
   incident: OvertimeIncidentWindow,

@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * The release notes are the page a stranger lands on before they install anything (#513), so three
- * things about them are mechanical enough to check, and all three cost a user something when they are
- * wrong: the notes for the version in `app/package.json` have to exist, the install command has to
- * come before every section, and the migration, rollback and uninstall paths have to be in the part
- * of the page the reader reaches.
+ * The release notes are the page a stranger lands on before they install anything (#513), so two
+ * things about them are mechanical enough to check, and both cost a user something when they are
+ * wrong: the notes for the version in `app/package.json` have to exist, and the install command has
+ * to come before every section.
  *
  * The tag is the version: `app-release.yml` refuses a tag that disagrees with `package.json`, and the
  * updater compares `app.getVersion()` with the manifest, so `0.0.1` and `v0.0.1.md` are the same
@@ -16,9 +15,9 @@ import { describe, expect, it } from 'vitest'
  * behind — the workflow then falls back to GitHub's generated commit log, which is exactly what #513
  * says the notes must not lead with.
  *
- * Reading `docs/` from `app/` is the same exception `test/main/docs/migration-guide.test.ts` takes:
- * the notes outlive this build (they are the GitHub Release body), `app/AGENTS.md` records the read
- * and `app-ci.yml` filters `docs/**` so editing them runs this suite.
+ * Reading `docs/` from `app/` is deliberate: the notes outlive this build (they are the GitHub
+ * Release body), `app/AGENTS.md` records the read and `app-ci.yml` filters `docs/**` so editing them
+ * runs this suite.
  */
 const releases = fileURLToPath(new URL('../../../../docs/releases/', import.meta.url))
 const appRoot = fileURLToPath(new URL('../../../', import.meta.url))
@@ -93,26 +92,6 @@ describe(`docs/releases/v${version}.md`, () => {
 
   it('leads with the install command, before any section a changelog could start', () => {
     expect(installOffset(file, notes)).toBeGreaterThan(-1)
-  })
-
-  it('sends the reader to the migration guide before they install', () => {
-    const guide = notes.indexOf(
-      `https://github.com/marcelorodrigo/duty-tracker/blob/v${version}/docs/migration/docker-to-desktop.md`
-    )
-
-    expect(guide, 'the notes do not link the migration guide at this version').toBeGreaterThan(-1)
-    expect(guide, 'the migration guide link sits below a section').toBeLessThan(firstSection(notes))
-    // A guide pinned to the tag is only right if the tag carries it; a link to a branch would drift.
-    expect(notes).not.toContain('/blob/master/docs/migration/docker-to-desktop.md')
-  })
-
-  it('tells the reader how to go back to the Docker version', () => {
-    const rollback = section(file, notes, 'If you need to go back')
-
-    // #513: the rollback story is the export file plus the tagged Docker release, and both are
-    // named here because neither is discoverable from the app.
-    expect(rollback).toContain('java-1.0.0')
-    expect(rollback).toContain('duty-tracker-export.json')
   })
 
   it('tells the reader how to uninstall, data or no data', () => {

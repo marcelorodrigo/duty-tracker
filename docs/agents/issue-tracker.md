@@ -28,7 +28,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 ## This repo
 
 - Project: `marcelorodrigo/duty-tracker`. `gh repo view` prints it from the repo root; if it ever resolves to a different repo (a fork's upstream), confirm the target before the first write of the session.
-- Beyond the triage roles (see `triage-labels.md`), the existing label vocabulary is `severity:{critical,high,medium,low}`, `area:*` (e.g. `area:usecase`, `area:components`, `area:desktop`), `epic`, and `migration`. Reuse them rather than inventing new labels.
+- Beyond the triage roles (see `triage-labels.md`), the existing label vocabulary is `severity:{critical,high,medium,low}`, `area:*` (e.g. `area:usecase`, `area:components`, `area:desktop`), and `epic`. Reuse them rather than inventing new labels.
 - Epics are ordinary issues labelled `epic`; child tickets point at them with `Part of #<epic>` or a native sub-issue link.
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the **first write of any kind** in a session (create, edit, comment, label, close, sub-issue or dependency link — not just `gh issue create`), check the target with `gh repo view --json nameWithOwner`, and either confirm it with the user if it is not their repo or pass the intended repository explicitly (`--repo <owner>/<name>`).

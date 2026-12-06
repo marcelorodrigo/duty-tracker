@@ -9,7 +9,7 @@ import { calendarOrder, parseWorkingDays, storeWorkingDays } from '../../domain/
  */
 export interface ProfileRow {
   readonly id: number
-  /** Comma-separated `DayOfWeek` names in alphabetical order, as the Java converter stored them. */
+  /** Comma-separated `DayOfWeek` names in alphabetical order, as the app converter stored them. */
   readonly workingDays: string
   readonly workStartTime: string
   readonly workEndTime: string
@@ -43,7 +43,7 @@ export function toProfileValues(row: ProfileRow): ProfileValues {
   }
 }
 
-/** `ProfileValues` in the store's column names, with the days written the way Java wrote them. */
+/** `ProfileValues` in the store's column names, with the days written the way app wrote them. */
 export function toProfileColumns(values: ProfileValues): ProfileColumns {
   return {
     workingDays: storeWorkingDays(values.workingDays),
@@ -58,7 +58,7 @@ export function toProfileColumns(values: ProfileValues): ProfileColumns {
 
 /**
  * `EngineerProfileResponse`, field for field. The days leave the alphabetical column as the calendar
- * order Java answered in, and the decimals leave at the scale the columns keep.
+ * order app answered in, and the decimals leave at the scale the columns keep.
  */
 export function toProfileResponse(row: ProfileRow): EngineerProfile {
   return {

@@ -1,5 +1,5 @@
 {
-  "description": "A create that omits the rate and both standby percentages gets the Java defaults (1, 0.067, 0.084 — the port answers them at the columns' scale), and its working days come back in calendar order however the set was written: a port that defaulted to a different value, stored the request's order, or answered the column's alphabetical order changes this body.",
+  "description": "A create that omits the rate and both standby percentages gets the defaults (1, 0.067, 0.084 \u2014 the app answers them at the columns' scale), and its working days come back in calendar order however the set was written: an implementation that defaulted to a different value, stored the request's order, or answered the column's alphabetical order changes this body.",
   "expected": {
     "body": {
       "calendarFeedUrl": null,

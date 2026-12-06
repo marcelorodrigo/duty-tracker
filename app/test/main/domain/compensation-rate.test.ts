@@ -32,7 +32,7 @@ function refusal(run: () => unknown): AppError {
     throw error
   }
 
-  throw new Error('the rule accepted a payload the Java validator refused')
+  throw new Error('the rule accepted a payload the validator refused')
 }
 
 describe('the compensation-rate rules', () => {
@@ -40,7 +40,7 @@ describe('the compensation-rate rules', () => {
     expect(validateRateInput(VALID)).toEqual({ ...VALID, percentage: '62.5000' })
   })
 
-  it('refuses a missing overtimeDayType first, with the Java message', () => {
+  it('refuses a missing overtimeDayType first, with the app message', () => {
     const error = refusal(() => validateRateInput({ ...VALID, overtimeDayType: null }))
 
     expect(error.code).toBe('INVALID_COMPENSATION_RATE')
@@ -53,7 +53,7 @@ describe('the compensation-rate rules', () => {
   it('refuses a payload without both slot boundaries', () => {
     const error = refusal(() => validateRateInput({ ...VALID, timeTo: null }))
 
-    // One rule for the pair, as the Java validator wrote it: the message names both fields.
+    // One rule for the pair: the message names both fields.
     expect(error.message).toBe('timeFrom and timeTo are required')
     expect(error.details).toEqual([
       { field: 'timeFrom', message: 'timeFrom and timeTo are required' }
@@ -67,7 +67,7 @@ describe('the compensation-rate rules', () => {
   })
 
   it('refuses a percentage the column could not hold, measured after rounding', () => {
-    // NUMERIC(10,4) holds ten digits, so 999999.9999 fits and a million does not. Postgres refused
+    // NUMERIC(10,4) holds ten digits, so 999999.9999 fits and a million does not. the database refused
     // the wider value with a data exception the API answered as a 500; the rule is a field rule here.
     expect(ratePercentage('999999.9999')).toBe('999999.9999')
 
@@ -99,14 +99,14 @@ describe('the compensation-rate rules', () => {
   it('compares slots as times, not as text', () => {
     const stored = { timeFrom: '18:00:00', timeTo: '19:00:00' }
 
-    // The request's '18:00' is the column's '18:00:00' in Java's LocalTime; a text comparison would
+    // The request's '18:00' and column's '18:00:00' represent the same time; a text comparison would
     // accept the duplicate and leave the unique index to refuse it.
     expect(isSameSlot(stored, '18:00', '19:00')).toBe(true)
     expect(isSameSlot(stored, '18:30', '19:00')).toBe(false)
     expect(isSameSlot({ timeFrom: null, timeTo: null }, '18:00', '19:00')).toBe(false)
   })
 
-  it('writes the duplicate message the Java exception carried', () => {
+  it('writes the duplicate message the app exception carried', () => {
     expect(duplicateRateError('WEEKDAY', '18:00', '19:00').message).toBe(
       'An OVERTIME_ALLOWANCE rate already exists for overtimeDayType=WEEKDAY timeFrom=18:00 timeTo=19:00'
     )

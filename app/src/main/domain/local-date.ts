@@ -1,12 +1,12 @@
 import type { DayOfWeek } from '../../contract/profile'
 
 /**
- * `java.time.LocalDate`, as the `'YYYY-MM-DD'` text a column holds and nothing else.
+ * A date value, as the `'YYYY-MM-DD'` text a column holds and nothing else.
  *
  * A local date is a calendar day, not an instant. `addDays` walks the civil calendar with integer
  * arithmetic, so it cannot land on the wrong side of midnight because the machine's time zone moved
- * and it does not care that Europe/Amsterdam has one 23-hour and one 25-hour day a year. Java's
- * `LocalDate` behaves the same way, which is exactly what the standby-hours calculation relies on:
+ * and it does not care that Europe/Amsterdam has one 23-hour and one 25-hour day a year. These date
+ * values behave the same way, which is exactly what the standby-hours calculation relies on:
  * a compensation day is 24 wall-clock hours even when the civil day is not (#488).
  */
 export interface LocalDate {
@@ -54,19 +54,19 @@ export function formatLocalDate(date: LocalDate): string {
 }
 
 /**
- * `LocalDate.plusDays`: calendar days, never 24-hour steps. Adding one day to the spring-forward
+ * `addDays`: calendar days, never 24-hour steps. Adding one day to the spring-forward
  * Sunday still gives the next date, and the day it yields is still a whole compensation day.
  */
 export function addDays(date: LocalDate, days: number): LocalDate {
   return civilFromDays(daysFromCivil(date) + days)
 }
 
-/** `ChronoUnit.DAYS.between`: whole calendar days, unaffected by daylight saving. */
+/** Whole calendar days, unaffected by daylight saving. */
 export function daysBetween(from: LocalDate, to: LocalDate): number {
   return daysFromCivil(to) - daysFromCivil(from)
 }
 
-/** `LocalDate.compareTo`: negative, zero or positive, like the Java method. */
+/** Compares calendar dates, returning a negative, zero or positive number. */
 export function compareLocalDates(left: LocalDate, right: LocalDate): number {
   return left.year - right.year || left.month - right.month || left.day - right.day
 }
@@ -75,7 +75,7 @@ export function isSameLocalDate(left: LocalDate, right: LocalDate): boolean {
   return compareLocalDates(left, right) === 0
 }
 
-/** `LocalDate.getDayOfWeek().name()`, as the contract's day names. */
+/** Returns the contract's day name for a date. */
 export function dayOfWeek(date: LocalDate): DayOfWeek {
   // 1970-01-01 was a Thursday, which is index 3 when Monday is 0.
   const index = (((daysFromCivil(date) + 3) % 7) + 7) % 7

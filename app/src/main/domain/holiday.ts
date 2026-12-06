@@ -8,8 +8,8 @@ import {
 } from './local-date'
 
 /**
- * What a screen may submit as a period's holiday set: the two values `HolidayResponse` carries, in
- * the text the store keeps (`'YYYY-MM-DD'`). The boundary has already checked the shape and that the
+ * What a screen may submit as a period's holiday set: a date and name, with the date in the store's
+ * text format (`'YYYY-MM-DD'`). The boundary has already checked the shape and that the
  * day exists; these are the rules that need the period to decide.
  */
 export interface HolidayInput {
@@ -24,15 +24,15 @@ export interface HolidayRange {
 }
 
 /**
- * `UpdateHolidaysValidator`'s rules, ported as far as it had any — it had none — and then the two
- * the desktop app needs because its screen edits the list rather than one row.
+ * Validates a complete holiday set. The range and duplicate checks apply to the list because the
+ * screen edits the set rather than one row at a time.
  *
- * The range is inclusive at both ends, as `HolidayGateway.deleteOutOfRange` is: a period runs from
+ * The range is inclusive at both ends: a period runs from
  * one handover to the next, so its end date is half inside it, and the handover fixture stores a
  * holiday on exactly that day. Comparing timestamps instead of dates would refuse it.
  *
- * Both refusals carry field paths (`holidays.<index>.date`), which the Java problem detail could not
- * say: the screen shows the message on the row that has to change.
+ * Both refusals carry field paths (`holidays.<index>.date`) so the screen can show each message on
+ * the row that has to change.
  *
  * The order is deliberate. A date outside the range is wrong wherever it sits, while a repeat is
  * only wrong once the first row is a holiday the period can hold; and one `Result` carries one code,

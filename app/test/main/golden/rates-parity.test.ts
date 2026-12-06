@@ -3,24 +3,23 @@ import type { ErrorCode } from '../../../src/contract/result'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the other golden suites replay with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface Case {
   readonly fixture: string
   /** The code the envelope has to carry when the fixture records a refusal; absent for a 2xx. */
   readonly code?: ErrorCode
   /**
-   * The input a refusal names, where the port adds that detail: the Java problem detail carried only
-   * `detail`, so the field is the port's addition and the capture has no field to compare.
+    * The input a refusal names when the operation includes that detail. The fixture records only
+    * `detail`, so there is no field to compare.
    */
   readonly field?: string
 }
 
 /**
- * Every compensation-rate fixture, one line each. The Java API answered a status and a problem
- * detail; the port answers the same message under a code, and this table is where that translation is
- * written down.
+ * Every compensation-rate fixture, one line each. The fixture stores a status and problem detail;
+ * the operation returns the same message under an error code, and this table records that mapping.
  */
 const CASES: readonly Case[] = [
   { fixture: 'rates-create-a-new-allowance-slot' },
@@ -60,29 +59,29 @@ interface GoldenRateBody {
 }
 
 /**
- * The rate body the Java capture wrote, in the text the port answers with.
+ * The rate body from the fixture, normalized to the text the operation returns.
  *
- * Two spelling bridges, both deliberate and both the port's decision:
+ * Two deliberate formatting differences:
  *
- * - a percentage leaves the Java build at the request's own scale on a create or update (`62.5`,
- *   because the use case answered the value it saved) and at the column's on a read (`50.0000`). The
- *   port answers `NUMERIC(10,4)` every time, so the fixture's numbers are restored to scale 4 before
- *   the two are compared. The value is what the fixture proves; the scale is the port's promise.
- * - a slot leaves the Java API as `LocalTime` with seconds (`'00:00:00'`) and the port as the
+ * - a percentage fixture carries the request's own scale on a create or update (`62.5`) and the
+ *   column's on a read (`50.0000`). The contract returns each value at scale 4, so the fixture's
+ *   numbers are restored to scale 4 before the two are compared. The value is what the fixture
+ *   proves; the scale is part of the contract.
+ * - a slot fixture carries a time with seconds (`'00:00:00'`) and the operation returns the
  *   boundary's `'HH:mm'`, because the settings screen edits minutes. The stored value and its order
  *   are what the fixture proves.
  */
-function atPortForm(body: unknown): unknown {
+function toAppForm(body: unknown): unknown {
   const page = body as { readonly content?: readonly GoldenRateBody[] }
 
   if (Array.isArray(page.content)) {
-    return { ...page, content: page.content.map(rateAtPortForm) }
+    return { ...page, content: page.content.map(rateToAppForm) }
   }
 
-  return rateAtPortForm(body as GoldenRateBody)
+  return rateToAppForm(body as GoldenRateBody)
 }
 
-function rateAtPortForm(rate: GoldenRateBody): unknown {
+function rateToAppForm(rate: GoldenRateBody): unknown {
   return {
     ...rate,
     timeFrom: rate.timeFrom === null ? null : minutes(rate.timeFrom),
@@ -105,11 +104,11 @@ describe('the compensation-rate golden fixtures', () => {
   for (const { fixture, code, field } of CASES) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
       if (golden.expected.status < 400) {
         // A 204 has no body; the envelope says the operation answered nothing, as `z.void()` does.
-        const data = golden.expected.body === null ? undefined : atPortForm(golden.expected.body)
+        const data = golden.expected.body === null ? undefined : toAppForm(golden.expected.body)
 
         expect(result).toEqual({ ok: true, data })
 

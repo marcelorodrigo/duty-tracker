@@ -1,15 +1,14 @@
 -- 001-schema.sql
--- The Java schema (`V1__create_schema.sql`) plus its `V3` column, ported to SQLite.
+-- Tables and constraints for the profile, compensation rates, on-call periods, holidays, and incidents.
 --
--- Every value Postgres typed as DECIMAL, NUMERIC, DATE, TIME or TIMESTAMP is TEXT in this database,
--- in one agreed format: money and percentages as exact decimals at their stored scale ('0.06700'),
+-- Every value is stored as TEXT in one agreed format: money and percentages as exact decimals at their
+-- stored scale ('0.06700'),
 -- times 'HH:MM:SS', dates 'YYYY-MM-DD', timestamps Europe/Amsterdam wall-clock 'YYYY-MM-DDTHH:MM'.
 -- There is no REAL column and no datetime column, so nothing can round a percentage or shift an
 -- instant by the machine's time zone.
 --
--- `created_at` has no DEFAULT. The Java column defaulted to now(), which in Postgres was the
--- server's clock in the business time zone; SQLite's now() is UTC, so a DEFAULT here would store
--- a different instant than the column means. The caller writes the clock's value instead.
+-- `created_at` has no DEFAULT because SQLite's `now()` is UTC while this column represents
+-- Europe/Amsterdam wall-clock time. Callers write the value from the business clock.
 
 CREATE TABLE engineer_profile (
     id                           INTEGER PRIMARY KEY,
@@ -34,10 +33,9 @@ CREATE TABLE compensation_rate (
     percentage        TEXT NOT NULL
 );
 
--- The Java table had `UNIQUE NULLS NOT DISTINCT (rate_category, overtime_day_type, time_from,
--- time_to)`. SQLite compares NULLs as distinct, so a plain unique index would accept a second copy
--- of a base rate (both rows NULL in the time columns). Folding NULL to '' reproduces the Postgres
--- behaviour, and '' is not a legal value for any of these columns, so it cannot collide with one.
+-- SQLite treats NULLs as distinct in unique indexes, so a plain index would accept duplicate base
+-- rates (both time columns are NULL). Folding NULL to '' makes those rows conflict; '' is not a valid
+-- value for any indexed column.
 CREATE UNIQUE INDEX uq_compensation_rate ON compensation_rate (
     rate_category,
     COALESCE(overtime_day_type, ''),

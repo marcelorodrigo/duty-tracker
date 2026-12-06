@@ -8,25 +8,23 @@ import { toHolidayResponse } from './response'
 
 export interface HolidayReplacer {
   /**
-   * `HolidayGateway.deleteByOnCallPeriodId` followed by `saveAll`, in one transaction:
+   * Deletes the period's holidays and writes the new set in one transaction:
    * `store.holidays.replaceForPeriod` is where the two halves land together or not at all.
    */
   replaceForPeriod(periodId: number, holidays: readonly HolidayInput[]): void
 }
 
 /**
- * `UpdateHolidaysUseCase` (#492): the period has to exist, the set has to be one the period can
- * hold, and then the stored set is replaced whole.
+ * Replaces a period's holidays (#492): the period has to exist, the set has to be one the period
+ * can hold, and then the stored set is replaced whole.
  *
- * Order matters twice. The existence check runs first, exactly as Java ordered it (its validator
- * was empty and the use case looked the period up before the delete), and the field rules run
- * before the transaction, so a refused set never opens one: the previous holidays are not deleted
- * and re-inserted, they are simply left alone.
+ * Order matters twice. The existence check runs first, before the field rules, and the field rules
+ * run before the transaction, so a refused set never opens one: the previous holidays are not
+ * deleted and re-inserted, they are simply left alone.
  *
- * The answer is the submitted set in the request's own order, which is what Java's `saveAll`
- * echoed back. The read is the operation that answers date order, so the two differ on purpose and
- * as the Java API did; `holiday-replace-writes-the-new-set` submits its dates out of order to keep
- * that visible.
+ * The answer is the submitted set in the request's own order. The read is the operation that
+ * answers date order, so the two differ on purpose; `holiday-replace-writes-the-new-set` submits its
+ * dates out of order to keep that visible.
  */
 export function replaceHolidays(periods: PeriodFinder, holidays: HolidayReplacer) {
   return (input: HolidaySet): Holiday[] => {

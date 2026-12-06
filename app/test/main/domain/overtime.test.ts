@@ -199,7 +199,7 @@ describe('the overtime segment calculation', () => {
     ])
   })
 
-  // An incident wholly inside the work window: no segments, and Java's own refusal.
+  // An incident wholly inside the work window has no segments and is refused.
   it('refuses an incident that falls entirely inside working hours', () => {
     expect(() =>
       calculateOvertimeEntries(incident('2025-12-01T10:00', '2025-12-01T12:00'), context())

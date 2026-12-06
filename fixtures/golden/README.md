@@ -1,27 +1,19 @@
 # Golden fixtures
 
-The parity oracle for the desktop port. The Java tree is gone (#512), so there is no other source
-of truth for the compensation rules: every rule the port must reproduce is captured here as input
-plus the exact response the Java build produced, and the port replays the ones its operations cover
+The golden oracle for the app's compensation rules: every rule is captured here as input plus the
+exact expected response, and the app replays the ones its operations cover
 (`app/test/main/golden/`).
 
-The goldens describe the code of the final Java release, which is unchanged since the `java-1.0.0`
-tag (`git diff java-1.0.0 fb009a4 -- backend/src/main` is empty). That tag is what users' history was
-computed with, so these responses are what that build emitted.
+These values are frozen. They are the reference behaviour the app has to match; a fixture that no
+longer matches is a bug in the app, not a file to update by hand.
 
-The harness that captured them, `GoldenOracleTest`, replayed each fixture against the real HTTP API on
-a real PostgreSQL. It postdates the tag, so it never existed on it; the last commit that carried the
-harness and the tree is `fb009a4`, the one before #512 deleted them, and it is where to read both:
-`git show fb009a4:backend/src/test/java/com/github/marcelorodrigo/dutytracker/golden/GoldenOracleTest.java`.
-
-Where `doc/` and the build disagree, a fixture records what the build does. The oracle is what users'
-history was computed with, so the port has to reproduce the responses here, not the prose; the known
-disagreements are listed at the end.
+A fixture records what the app does, not only what `doc/` says. The known disagreements between the
+prose and the behaviour are listed at the end; the fixtures win there.
 
 ## What a fixture is
 
 One file per case, self-contained: the state to seed, the request to make, and the response the
-build produced.
+operation produces.
 
 ```json
 {
@@ -41,46 +33,46 @@ build produced.
 }
 ```
 
-- `given` is seeded through the public API in a fixed order — the profile (`POST /api/v1/profile`),
-  then each period (`POST /api/v1/oncall-periods`), its holidays (`PUT …/{id}/holidays`) and its
-  incidents (`POST /api/v1/incidents`). Incidents take their `onCallPeriodId` from the period they sit
-  under, so ids are implied by position and are always 1, 2, 3… — the harness truncates the user
-  tables and restarts their identities before every fixture. `"profile": null` says the fixture starts
-  with no profile at all (a create, or the read's refusal); every other fixture states the profile it
-  starts from, so none inherits the one before it.
+`request` is the fixture's replay key, not an HTTP call the app makes: the golden harness maps it to
+the operation and payload a window would send.
+
+- `given` is seeded through the operations in a fixed order — the profile (`profile:create`), then each
+  period (`onCallPeriods:create`), its holidays (`onCallPeriods:replaceHolidays`) and its incidents
+  (`incidents:log`). Incidents take their `onCallPeriodId` from the period they sit under, so ids are
+  implied by position and are always 1, 2, 3… — the suite truncates the user tables and restarts
+  their identities before every fixture. `"profile": null` says the fixture starts with no profile at
+  all (a create, or the read's refusal); every other fixture states the profile it starts from, so
+  none inherits the one before it.
 - The compensation-rate table is reference data, not part of `given`: a rate fixture starts from the
-  75 rows the migrations seed, and the harness restores them — rows and id sequence — after every
+  75 rows the migrations seed, and the suite restores them — rows and id sequence — after every
   fixture, because a rate fixture creates, edits and deletes rows in that table.
-- `expected` is written by the capture, never by hand. Numbers keep the scale the build emitted
-  (`15.0000`, `0.06700`), so a port that calculates with floats fails on `15.0` even though the
-  values are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the
-  same bytes. For the profile's create and update, the scale the build emitted is the *request's* own
-  (`15.5`, `0.071`), because those use cases answered the value before the column rounded it; the
-  port answers the column's scale, and `app/test/main/golden/profile-parity.test.ts` says where and
-  why it restores it before comparing. The rate fixtures have the same bridge at `NUMERIC(10,4)`, plus
-  a spelling one: a slot boundary is the Java API's `'00:00:00'` and the port's `'00:00'`, and
-  `rates-parity.test.ts` records both. `overtime-parity.test.ts` has the same bridge for the hours
-  and the allowance percentage, which the capture wrote as JSON numbers and the port answers at
-  scale 4; `report-parity.test.ts` restores the same three: the grouped hours and the allowance
-  percentage at scale 4, and the standby hours it also carries.
-- An incident update answers `createdAt: null` in the capture. That is a bug of that build, not a
-  rule: its mapper dropped the audit field, the merge handed the null back, and the column — not
-  updatable — kept the row's value. The port answers the row as stored, and
-  `app/test/main/golden/incident-parity.test.ts` records the bridge, as it does for the profile's and
-  the rate table's decimal scales.
-- Fixtures are dated in a past week (December 2025) and the harness pins the clock, so nothing here
-  depends on when the suite runs. The pinned instant is a whole minute, because the port keeps
-  timestamps to the minute (`app/src/main/domain/clock.ts`) while the Java API wrote seconds: a
-  fixture whose `createdAt` carried seconds would disagree with the port for a reason that has
-  nothing to do with the rule under test. `@CreatedDate` is Spring Data auditing, which reads its own
-  clock rather than the injected one, so the harness pins that too — otherwise `createdAt` would be
-  the moment the suite ran.
+- `expected` is frozen, never edited by hand. Numbers keep a fixed scale (`15.0000`,
+  `0.06700`), so an implementation that calculates with floats fails on `15.0` even though the values
+  are equal, and the file's keys are sorted so regenerating an unchanged build rewrites the same
+  bytes. For the profile's create and update, the scale in the file is the *request's* own (`15.5`,
+  `0.071`); the app answers the column's scale, and
+  `app/test/main/golden/profile-parity.test.ts` says where and why it restores it before comparing.
+  The rate fixtures have the same bridge at `NUMERIC(10,4)`, plus a spelling one: a slot boundary is
+  `'00:00:00'` in the fixture and `'00:00'` in the app, and `rates-parity.test.ts` records both.
+  `overtime-parity.test.ts` has the same bridge for the hours and the allowance percentage, which the
+  fixture wrote as JSON numbers and the app answers at scale 4; `report-parity.test.ts` restores the
+  same three: the grouped hours and the allowance percentage at scale 4, and the standby hours it also
+  carries.
+- An incident update's fixture carries `createdAt: null`. The column is not updatable and the app
+  answers the row as stored, so `app/test/main/golden/incident-parity.test.ts` bridges that null to
+  the stored stamp, as it does for the profile's and the rate table's decimal scales.
+- Fixtures are dated in a past week (December 2025) and the suite pins the clock, so nothing here
+  depends on when the suite runs. The pinned instant is a whole minute, because the app keeps
+  timestamps to the minute (`app/src/main/domain/clock.ts`) and the fixtures were written at that
+  precision: a fixture whose `createdAt` carried seconds would disagree with the app for a reason that
+  has nothing to do with the rule under test. The clock is pinned, so `createdAt` is the fixed
+  instant rather than the moment the suite ran.
 
 ## Reference data a fixture relies on but does not contain
 
-The overtime allowance table is Flyway seed data, not part of a fixture, and the earnings fixtures
-also use two constants from the domain. All of it is small enough to state here, so a fixture can be
-recomputed from this directory alone now that the Java tree is deleted:
+The overtime allowance table is seed data, not part of a fixture, and the earnings fixtures also use
+two constants from the domain. All of it is small enough to state here, so a fixture can be recomputed
+from this directory alone:
 
 | Input | Value |
 |---|---|
@@ -98,9 +90,9 @@ proves: a standby line is `hours × hourlyRate × 160 × percentage ÷ 100` roun
 an incident line is the `100%` base hours plus every allowance row's hours, each of those entries
 divided at scale 2 with `HALF_UP` before they are added into the subtotal.
 
-The rate fixtures read this table through the API and may write it; the harness restores the seed —
-rows and id sequence — after every fixture, so a create, an edit or a delete cannot leak into the
-next one.
+The rate fixtures exercise this table through the rate operations and may write it; the suite restores
+the seed — rows and id sequence — after every fixture, so a create, an edit or a delete cannot leak
+into the next one.
 
 ## What is covered
 
@@ -121,7 +113,7 @@ next one.
 | `overtime-uses-the-profile-work-window` | Overtime is what falls outside the profile's own working hours, and a 0% row emits no allowance line |
 | `overtime-crosses-midnight` | Split at midnight, and the rate follows the day the incident started — 50%, not the Sunday 100%, after midnight |
 | `overtime-on-a-holiday` | A holiday makes an incident inside the working window a full Sunday/Holiday 100% block, not a 409 |
-| `overtime-without-a-profile` | No profile falls back to the Java 09:00–17:00 Monday–Friday week and still prices the incident |
+| `overtime-without-a-profile` | No profile falls back to the default 09:00–17:00 Monday–Friday week and still prices the incident |
 | `overtime-during-working-hours-is-refused` | An incident entirely inside working hours is a 409 problem detail |
 | `report-full-week-with-holiday-and-incidents` | Full report: standby lines, holidays, grouped overtime across 35%, 100% and midnight-crossing slots |
 | `report-merges-overtime-lines-of-the-same-slot` | Two incidents in one slot merge into one line listing both ids |
@@ -133,17 +125,17 @@ next one.
 | `period-list-second-page-sorted-by-end-date` | An explicit `sort=endDateTime,asc` on page 1, so the page offset and the direction both have to be read |
 | `period-detail-with-holidays` | The detail body: holidays in date order, `createdAt`, and no incidents |
 | `holiday-list-keeps-the-stored-set` | The holiday read: a bare array of date and name in date order, including the holiday that removes Tuesday's 15-hour cap |
-| `holiday-replace-writes-the-new-set` | A replace drops the previous set, answers only the new one, and keeps the request's own order (`saveAll`'s echo) |
+| `holiday-replace-writes-the-new-set` | A replace drops the previous set, answers only the new one, and keeps the request's own order |
 | `holiday-replace-clears-the-set` | An empty set is a value: it clears the period's holidays rather than changing nothing |
 | `period-list-unknown-sort-field-is-refused` | A sort field outside the whitelist is a 400 whose `detail` names the allowed fields, not a default page |
 | `period-create-overlap-is-refused` | An overlap of one hour is refused; the check is on the interval, not the dates |
-| `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated `Duration.toHours()` |
+| `period-create-shorter-than-an-hour-is-refused` | 59 minutes is refused while 60 is accepted, so the rule is the truncated hour count |
 | `period-create-ending-before-it-starts-is-refused` | The ordering check answers before the length check, with its own message |
 | `incident-list-default-page` | The incident list's default: every period's incidents, earliest start first, and a working-hours incident among them |
 | `incident-list-for-a-period` | `onCallPeriodId` narrows both the page and its totals; an explicit `sort=startDateTime,desc` is applied |
 | `incident-list-second-page-sorted-by-start-date` | The page offset is read from the request while the totals still describe all three incidents |
-| `incident-list-sorted-by-name` | `sort=name`: the whitelist's text column, ordered as Postgres ordered it (upper case before lower) |
-| `incident-list-unknown-sort-field-is-refused` | The incident controller's own sort whitelist, in the message that names it |
+| `incident-list-sorted-by-name` | `sort=name`: the whitelist's text column, ordered upper case before lower |
+| `incident-list-unknown-sort-field-is-refused` | The incident list's own sort whitelist, in the message that names it |
 | `incident-detail` | The incident body's six fields, seconds and all, including the period it belongs to |
 | `incident-detail-refuses-a-non-positive-id` | An id of `0` is a 400 naming the id rule, before any lookup |
 | `incident-detail-reports-a-missing-incident` | Reading an id that is not there is a 404 naming it |
@@ -158,10 +150,10 @@ next one.
 | `incident-update-refuses-an-overlap` | Moving an incident onto another in the same period is a 409: the row under update is excluded, not the query |
 | `incident-delete-answers-no-content` | Delete is a 204 with no body |
 | `incident-delete-refuses-a-missing-incident` | A repeated incident delete is a 404 naming the id, not the period delete's quiet 204 |
-| `profile-create-applies-the-java-defaults` | A create's Java defaults (1, 0.067, 0.084), the set of days collapsing a duplicate and answering in calendar order |
+| `profile-create-applies-the-defaults` | A create's defaults (1, 0.067, 0.084), the set of days collapsing a duplicate and answering in calendar order |
 | `profile-create-is-refused-when-one-exists` | A second profile is a 409, after the field rules have passed |
 | `profile-get-lists-working-days-in-calendar-order` | The read: calendar order, not the column's alphabetical order, and the stored scale |
-| `profile-get-reports-a-missing-profile` | Reading with no row is a 404 with the Java message, not an empty body |
+| `profile-get-reports-a-missing-profile` | Reading with no row is a 404 with its message, not an empty body |
 | `profile-update-applies-the-new-values` | An update writes every field, answers calendar order, and keeps the request's values |
 | `profile-update-clears-the-feed-url-when-it-is-blank` | A blank feed URL is a value: it clears the stored one, where an omitted one keeps it |
 | `profile-update-accepts-a-window-that-advances-by-seconds` | The work window is compared at LocalTime precision: advancing by 30 seconds is after |
@@ -176,7 +168,7 @@ next one.
 | `rates-list-default-page` | The rate table's default page: id order, the three base rates first, `totalElements` 75 and `totalPages` 4, percentages at `NUMERIC(10,4)` |
 | `rates-list-last-page` | The offset: page 3 holds the last fifteen rows, and the totals still describe the table |
 | `rates-list-sorted-by-percentage-desc` | `percentage` ordered as a number (`'75.0000'` must not outrank `'100.0000'`), with the query's own `id` order among equals |
-| `rates-list-sorted-by-time-from` | Postgres' NULL placement: the three base rates come last in an ascending `time_from` sort |
+| `rates-list-sorted-by-time-from` | The NULL placement: the three base rates come last in an ascending `time_from` sort |
 | `rates-list-unknown-sort-field-is-refused` | A sort field outside the whitelist is a 400 naming the allowed fields |
 | `rates-create-a-new-allowance-slot` | A create is always `OVERTIME_ALLOWANCE`, id 76 after the seed, and the request's own scale is echoed |
 | `rates-create-refuses-a-duplicate-slot` | The duplicate lookup compares `LocalTime` values: `'18:00'` collides with the stored `'18:00:00'` |
@@ -186,41 +178,27 @@ next one.
 | `rates-delete-answers-no-content` | Delete is a 204 with no body |
 | `rates-delete-refuses-a-protected-rate` | Only `OVERTIME_ALLOWANCE` rows may be deleted; a base rate is a 409 naming it |
 
-## Regenerating
+## Changing a fixture
 
-There is nothing to regenerate from `master`: #512 deleted the harness with the tree it drives.
-Regenerating means checking out `fb009a4` — the last commit that carried the Java tree — building it
-there, and running the oracle. It is a deliberate act: a changed number means the frozen Java
-behaviour would have had to change, which cannot happen.
+A fixture's `expected` is frozen reference behaviour, not a snapshot of the current app. When a golden
+test disagrees, the app is what changed; fix the app, not the file. Editing a value here silently
+redefines correct behaviour, and nothing else checks it.
 
-```bash
-git worktree add /tmp/duty-tracker-java fb009a4
-cd /tmp/duty-tracker-java/backend
-./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true
-```
+The one exception is a fixture whose rule is deliberately changed by a documented decision. That is a
+review-visible change to this directory, and it needs the same scrutiny as the rule itself.
 
-It seeds each fixture, calls the API and rewrites `expected` (and the rest of the file, in the
-canonical layout above). Running it against an unchanged build produces no diff, so any diff is a
-different Java build than the one these fixtures describe. Review it before committing.
-
-Without `-Dgolden.update=true` the same test only compares, and a mismatch fails with the JSON path
-that differs:
+The suite seeds each fixture, calls the operation and compares `expected`. A mismatch fails with the
+JSON path that differs:
 
 ```
-standby-full-week-mon-to-fri no longer matches this build: A Monday 14:00 to Monday 14:00 week …
-expected.body.entries[1].hours: golden value 15.0000 but the build produced 24.0000
+standby-full-week-mon-to-fri no longer matches this fixture: A Monday 14:00 to Monday 14:00 week …
+expected.body.entries[1].hours: golden value 15.0000 but the app produced 24.0000
 ```
-
-The test needs Docker (Testcontainers PostgreSQL). Where Docker is unavailable it is skipped rather
-than failed — so verify a regeneration by running it again without the flag, not by the absence of an
-error. It ran in `backend-ci.yml` on every change under `backend/**` or `fixtures/**`, until #512
-deleted that workflow with the tree it built.
 
 ## Known disagreements between `doc/` and the build
 
-Captured as the build behaves; the port must match these, and neither is a reason to change the
+Captured as the app behaves; the app must match these, and neither is a reason to change the
 fixtures:
-
 - **Sunday as a working day.** `doc/on-call-compensation.md` says a Sunday is always a 24-hour
   Sunday/Holiday day. The build caps any day in the profile's `workingDays` at 15 hours even when it
   is a Sunday, so a weekend-only profile gets 15 capped hours on Sunday (see

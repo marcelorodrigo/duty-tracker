@@ -14,7 +14,7 @@ import { toggleWorkingDay } from '~/utils/working-days'
  * has to ask for. The operation keeps every value this request omits, so the standby percentages and
  * the feed URL stay as the seed wrote them, and the 75-row rate table the app ships with is not
  * something the screen offers to write. The work window is the exception: `profile:update` validates
- * the payload as `UpdateEngineerProfileValidator` did, which refused a missing
+ * the payload before merging it, which refuses a missing
  * `workStartTime`/`workEndTime` — the merge that keeps omitted values happens after the rules. So the
  * stored window travels with the request, unchanged and unedited.
  *

@@ -15,12 +15,12 @@ import {
 } from './response'
 
 /**
- * Exactly the whitelist the Java controller declared: `OnCallPeriodController.SORTABLE_FIELDS`. A
+ * The sortable-field whitelist. A field
  * field that is not here is refused by `pagination.ts`, never silently dropped.
  */
 export const SORTABLE_FIELDS = ['id', 'startDateTime', 'endDateTime', 'createdAt'] as const
 
-/** `OnCallPeriodController.DEFAULT_SORT`: newest period first. */
+/** The default order is newest period first. */
 export const DEFAULT_SORT: readonly SortOrder[] = [{ field: 'startDateTime', direction: 'DESC' }]
 
 export interface PageHolidayReader {
@@ -28,11 +28,10 @@ export interface PageHolidayReader {
 }
 
 /**
- * `ListOnCallPeriodsUseCase` (#491), which the Java controller wrapped in
- * `withIdTieBreaker` before calling.
+ * `listOnCallPeriods` (#491) applies `withIdTieBreaker` to its request.
  *
  * The holidays of the whole page arrive in one query and are grouped here, rather than one query per
- * period: the Java case did the same (`findByOnCallPeriodIds`), and a page of twenty periods should
+ * period: a page of twenty periods should
  * not cost twenty round trips.
  */
 export function listOnCallPeriods(periods: Pager<PeriodRow>, holidays: PageHolidayReader) {

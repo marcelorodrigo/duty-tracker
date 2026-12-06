@@ -1,10 +1,9 @@
 /**
- * `java.time.LocalTime`, as the `'HH:MM:SS'` text a column holds and nothing else.
+ * A time-of-day value, as the `'HH:MM:SS'` text a column holds and nothing else.
  *
  * Wall-clock time of day: no offset, no zone, no instant. A time is what the stored string says, so
- * parsing it can never shift it by an hour across a daylight-saving boundary. `fraction` keeps the
- * digits after the second exactly as written, because a timestamp imported from the Java export can
- * carry microseconds (`2026-12-01T15:36:37.527185`) and re-exporting it must not round them away.
+ * parsing it can never shift it by an hour across a daylight-saving boundary. `fraction` keeps any
+ * digits after the second exactly as written, up to nanosecond precision.
  */
 export interface LocalTime {
   readonly hour: number
@@ -14,7 +13,7 @@ export interface LocalTime {
   readonly fraction: string
 }
 
-/** Java's `LocalTime` holds nanoseconds, so a fraction never has more than nine digits. */
+/** A fraction has at most nine digits, the precision represented by this value object. */
 const NANOSECOND_DIGITS = 9
 
 /** Builds a time of day, rejecting `24:00` and `09:60` rather than normalising them. */
@@ -35,7 +34,7 @@ export function localTime(
   return { hour, minute, second, fraction }
 }
 
-/** Parses `'HH:MM'`, `'HH:MM:SS'`, or `'HH:MM:SS.fffffffff'` — the three forms the store and the export use. */
+/** Parses `'HH:MM'`, `'HH:MM:SS'`, or `'HH:MM:SS.fffffffff'`. */
 export function parseLocalTime(text: string): LocalTime {
   const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/.exec(text)
 
@@ -47,8 +46,8 @@ export function parseLocalTime(text: string): LocalTime {
 }
 
 /**
- * `LocalTime.toString()`: `'HH:MM'` when the value has no seconds, `'HH:MM:SS.fff'` when it has.
- * `withSeconds` always writes the seconds, which is the form the time columns store.
+ * Formats as `'HH:MM'` when there are no seconds, or `'HH:MM:SS.fff'` when there are.
+ * `withSeconds` always writes seconds, which is the form the time columns store.
  */
 export function formatLocalTime(time: LocalTime, options: { withSeconds?: boolean } = {}): string {
   const base = `${pad(time.hour)}:${pad(time.minute)}`
@@ -60,24 +59,23 @@ export function formatLocalTime(time: LocalTime, options: { withSeconds?: boolea
   return `${base}:${pad(time.second)}${time.fraction === '' ? '' : `.${time.fraction}`}`
 }
 
-/** `LocalTime.toSecondOfDay` without the seconds part: what the Java overtime split compares. */
+/** The minute of the day, ignoring seconds. */
 export function minutesOfDay(time: LocalTime): number {
   return time.hour * 60 + time.minute
 }
 
 /**
- * The Java helper `CalculateOnCallDayEntriesUseCase.toHours`, kept as the same `double` expression
- * (`hour + minute / 60.0`) so the standby-hours path rounds identically. Seconds are ignored, as
- * they were in Java.
+ * Converts to decimal hours using the same `hour + minute / 60.0` expression as the standby-hours
+ * calculation. Seconds are ignored.
  */
 export function hoursAsDouble(time: LocalTime): number {
   return time.hour + time.minute / 60.0
 }
 
 /**
- * `LocalTime.compareTo`. The fraction is compared at the precision Java compares it — nanoseconds —
- * because Java stores seconds and nanos, so `.5`, `.50` and `.500000000` are one value. The digits
- * are kept as written for formatting, so they are padded here instead of normalised.
+ * Compares times by their components. Fractions compare at nanosecond precision, so `.5`, `.50` and
+ * `.500000000` are one value. The digits are kept as written for formatting, so they are padded here
+ * instead of normalised.
  */
 export function compareLocalTimes(left: LocalTime, right: LocalTime): number {
   return (

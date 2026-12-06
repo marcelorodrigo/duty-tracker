@@ -48,19 +48,19 @@ describe('the profile operations', () => {
   })
 
   describe('create', () => {
-    it('applies the Java defaults and answers the days in calendar order', async () => {
+    it('applies the app defaults and answers the days in calendar order', async () => {
       removeSeededProfile()
 
       await expect(
         invoke('profile:create', {
-          // A set in the Java request: the duplicate collapses and the order carries no meaning.
+          // A set in the app request: the duplicate collapses and the order carries no meaning.
           workingDays: ['FRIDAY', 'MONDAY', 'FRIDAY'],
           workStartTime: '09:00:00',
           workEndTime: '17:00:00'
         })
       ).resolves.toEqual({ ok: true, data: PROFILE })
 
-      // The column keeps the alphabetical CSV the Java converter wrote, the response the calendar
+      // The column keeps the alphabetical CSV the app converter wrote, the response the calendar
       // order its use case sorted — one row, two orders, both on purpose.
       expect(store.profile.find()).toEqual({
         id: 1,
@@ -163,7 +163,7 @@ describe('the profile operations', () => {
       })
     })
 
-    it('refuses a standby percentage below the Java floor, naming both the field and its message', async () => {
+    it('refuses a standby percentage below the app floor, naming both the field and its message', async () => {
       await expect(
         invoke('profile:create', {
           workingDays: ['MONDAY'],
@@ -328,7 +328,7 @@ describe('the profile operations', () => {
     })
 
     it('refuses an invalid field before it looks for the row', async () => {
-      // Java validated the request, then looked the profile up: an invalid payload on an empty
+      // app validated the request, then looked the profile up: an invalid payload on an empty
       // store answers the field, not PROFILE_MISSING.
       removeSeededProfile()
 
@@ -363,7 +363,7 @@ describe('the profile operations', () => {
   })
 
   describe('delete', () => {
-    it('removes the row and answers nothing, the way the Java endpoint answered 204', async () => {
+    it('removes the row and answers nothing, the way a delete does', async () => {
       await expect(invoke('profile:delete')).resolves.toEqual({ ok: true, data: undefined })
       expect(store.profile.find()).toBeUndefined()
     })

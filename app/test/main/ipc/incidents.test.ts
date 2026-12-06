@@ -166,9 +166,8 @@ describe('the incidents operations', () => {
     })
 
     it('refuses a payload with no name at the boundary, naming the field', async () => {
-      // Java's record let the name be absent, so its validator answered `name is required`; the
-      // contract makes it a required field, and a screen always sends one. A blank name still gets
-      // the domain's Java message.
+      // A missing name is reported against the required field. The contract makes it required, and a
+      // screen always sends one; a blank name still gets the domain's validation message.
       await invoke('onCallPeriods:create', PERIOD)
 
       const result = await invoke('incidents:log', {
@@ -183,7 +182,7 @@ describe('the incidents operations', () => {
       })
     })
 
-    it('reports a period that is not there with the Java message', async () => {
+    it('reports a period that is not there with the app message', async () => {
       await expect(invoke('incidents:log', { onCallPeriodId: 1, ...FAILOVER })).resolves.toEqual({
         ok: false,
         error: { code: 'INVALID_INCIDENT', message: 'Period not found' }
@@ -227,7 +226,7 @@ describe('the incidents operations', () => {
       })
     })
 
-    it('pages every incident, earliest first, with the Java envelope', async () => {
+    it('pages every incident, earliest first, with the app envelope', async () => {
       const result = await invoke('incidents:list', {})
 
       expect(result).toEqual({
@@ -262,7 +261,7 @@ describe('the incidents operations', () => {
       })
     })
 
-    it('refuses a sort field outside the Java whitelist', async () => {
+    it('refuses a sort field outside the app whitelist', async () => {
       await expect(invoke('incidents:list', { sort: 'start_date_time' })).resolves.toEqual({
         ok: false,
         error: {
@@ -433,9 +432,9 @@ describe('the incidents operations', () => {
       expect(store.incidents.findById(1)).toBeUndefined()
     })
 
-    it('reports a missing incident, as the Java validator did', async () => {
-      // The period's delete repeats quietly (#491); the incident's does not, because the Java
-      // delete validator looked the row up first and answered 404.
+    it('reports a missing incident, after the field rules', async () => {
+      // The period's delete repeats quietly (#491); the incident's does not, because the
+      // incident validator looks the row up first and answers 404.
       await expect(invoke('incidents:delete', { id: 99 })).resolves.toEqual({
         ok: false,
         error: { code: 'INCIDENT_MISSING', message: 'Incident not found: 99' }

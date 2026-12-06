@@ -18,9 +18,9 @@ export interface PeriodCreator {
 }
 
 /**
- * `CreateOnCallPeriodUseCase` (#491): validate the range, refuse an overlap, then stamp and store it.
+ * `createOnCallPeriod` (#491): validate the range, refuse an overlap, then stamp and store it.
  *
- * The response carries an empty holiday list, exactly as Java answered — a period that has just been
+ * The response carries an empty holiday list — a period that has just been
  * created has no holidays, and the screen learns that without a second call.
  */
 export function createOnCallPeriod(periods: PeriodCreator, clock: Clock) {
@@ -38,7 +38,7 @@ export function createOnCallPeriod(periods: PeriodCreator, clock: Clock) {
       startDateTime: formatLocalDateTime(start),
       endDateTime: formatLocalDateTime(end),
       // The business clock, never the machine's: the row is stamped with the time the app means
-      // (`domain/clock.ts`), which is the same clock the Java build injected.
+      // (`domain/clock.ts`), supplied at the composition root.
       createdAt: formatLocalDateTime(clock.now())
     })
 

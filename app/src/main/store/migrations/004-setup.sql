@@ -6,8 +6,8 @@
 -- "the wizard has run" and the data it wrote survive or are lost together, and so that resetting the
 -- store can clear it in the same transaction.
 --
--- The five Java tables are untouched: this table is the app's own bookkeeping, and neither the legacy
--- export nor its import reads or writes it.
+-- This table is the app's own bookkeeping; setup state is stored separately from profile and work
+-- history.
 
 CREATE TABLE app_setting (
     key   TEXT PRIMARY KEY,

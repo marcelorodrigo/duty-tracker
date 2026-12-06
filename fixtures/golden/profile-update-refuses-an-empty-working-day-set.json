@@ -1,5 +1,5 @@
 {
-  "description": "An empty working-day set is refused before any other rule, with the Java validator's message. A port that stored the profile with no working days, and so made every day a non-working day for the standby rates, changes this body.",
+  "description": "An empty working-day set is refused before any other rule, with the validator's message. An implementation that stored the profile with no working days, and so made every day a non-working day for the standby rates, changes this body.",
   "expected": {
     "body": {
       "detail": "At least one working day must be specified",

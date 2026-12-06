@@ -4,11 +4,11 @@ import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
 /**
- * The instant the Java capture pinned (`GoldenOracleTest.FIXED_INSTANT`), read as an instant: what
+ * The instant every golden fixture is replayed with, read as an instant: what
  * Amsterdam's clock said then is what both builds stamp a new row with, and the fixture's `createdAt`
  * is that value.
  */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface Case {
   readonly fixture: string
@@ -17,8 +17,8 @@ interface Case {
 }
 
 /**
- * Every period fixture, one line each, with the code a refusal becomes over IPC. The Java API
- * answered a status and a problem detail; the port answers the same message under a code, and the
+ * Every period fixture, one line each, with the code a refusal becomes over IPC. The fixtures record
+ * a status and a problem detail; the app answers the same message under a code, and the
  * table is where that translation is written down.
  */
 const CASES: readonly Case[] = [
@@ -41,7 +41,7 @@ describe('the on-call period golden fixtures', () => {
   for (const { fixture, code } of CASES) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
       if (golden.expected.status < 400) {
         expect(result).toEqual({ ok: true, data: golden.expected.body })
@@ -53,7 +53,7 @@ describe('the on-call period golden fixtures', () => {
         throw new Error(`${fixture} recorded a refusal, but the operation answered ${JSON.stringify(result.data)}`)
       }
 
-      // The problem detail's `detail` is the Java exception's message; the envelope carries the same
+      // The problem detail's `detail` is the app exception's message; the envelope carries the same
       // text, which is what makes the message shape comparable at all.
       expect(result.error).toEqual({
         code,

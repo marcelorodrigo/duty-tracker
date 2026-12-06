@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   apiTimestamp,
-  legacyExportTime,
-  legacyExportTimestamp,
   localDateString,
   wallClockTimestamp
 } from '../../../src/contract/values'
@@ -53,7 +51,7 @@ describe('localDateString', () => {
 })
 
 describe('apiTimestamp', () => {
-  it('accepts the seconds the Java API wrote, and a fraction a stored value kept', () => {
+  it('accepts a timestamp with seconds, and a fraction a stored value kept', () => {
     expect(accepted(apiTimestamp, '2025-12-01T14:00:00')).toBe(true)
     expect(accepted(apiTimestamp, '2026-12-01T15:36:37.527185')).toBe(true)
   })
@@ -62,32 +60,5 @@ describe('apiTimestamp', () => {
     expect(accepted(apiTimestamp, '2025-12-01T14:00')).toBe(false)
     expect(accepted(apiTimestamp, '2026-02-30T10:00:00')).toBe(false)
     expect(accepted(apiTimestamp, '2025-12-01T25:00:00')).toBe(false)
-  })
-})
-
-describe('legacyExportTimestamp', () => {
-  it('accepts both forms the Java export wrote: the minute, and ISO with a fraction', () => {
-    expect(accepted(legacyExportTimestamp, '2026-01-05T14:00')).toBe(true)
-    expect(accepted(legacyExportTimestamp, '2026-12-01T15:36:37')).toBe(true)
-    expect(accepted(legacyExportTimestamp, '2026-12-01T15:36:37.527185')).toBe(true)
-  })
-
-  it('refuses the API spelling without seconds, and a day the calendar does not have', () => {
-    expect(accepted(legacyExportTimestamp, '2026-12-01T15:36:37.')).toBe(false)
-    expect(accepted(legacyExportTimestamp, '2026-02-30T10:00')).toBe(false)
-    expect(accepted(legacyExportTimestamp, '2026-12-01T25:00')).toBe(false)
-  })
-})
-
-describe('legacyExportTime', () => {
-  it('accepts the export’s minute form and a whole time with seconds', () => {
-    expect(accepted(legacyExportTime, '09:00')).toBe(true)
-    expect(accepted(legacyExportTime, '23:59:59')).toBe(true)
-  })
-
-  it('refuses an hour, minute or second the clock does not show', () => {
-    expect(accepted(legacyExportTime, '24:00')).toBe(false)
-    expect(accepted(legacyExportTime, '09:60')).toBe(false)
-    expect(accepted(legacyExportTime, '09:00:60')).toBe(false)
   })
 })

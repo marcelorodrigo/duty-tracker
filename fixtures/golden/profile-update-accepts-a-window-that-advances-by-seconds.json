@@ -1,5 +1,5 @@
 {
-  "description": "A work window that advances within one minute is legal: the Java validator compared LocalTime, seconds included, so 09:00:00 to 09:00:30 is after while 09:00:00 to 09:00:00 is not. A port that compares the truncated minute refuses a window this body accepts.",
+  "description": "A work window that advances within one minute is legal: the validator compared LocalTime, seconds included, so 09:00:00 to 09:00:30 is after while 09:00:00 to 09:00:00 is not. An implementation that compares the truncated minute refuses a window this body accepts.",
   "expected": {
     "body": {
       "calendarFeedUrl": null,

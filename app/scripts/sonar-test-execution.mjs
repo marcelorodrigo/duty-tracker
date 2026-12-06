@@ -2,7 +2,7 @@
 // Converts Vitest's JSON reporter output into SonarQube's generic test execution format.
 //
 // SonarJS only understands `sonar.javascript.lcov.reportPaths` for coverage: it has no JUnit or
-// test-execution property of its own (unlike Java, which uses `sonar.junit.reportPaths`). The
+// test-execution property of its own. The
 // language-agnostic `sonar.testExecutionReportPaths` is the only route that imports test counts and
 // statuses for JavaScript/TypeScript.
 //

@@ -1,5 +1,5 @@
 {
-  "description": "A replace writes the submitted set and nothing of the previous one, answering it in the request's own order as Java's saveAll did. A port that inserts without deleting answers the old holiday too, one that sorts the answer changes this order, and one that deletes before validating leaves the period with none.",
+  "description": "A replace writes the submitted set and nothing of the previous one, answering it in the request's own order. An implementation that inserts without deleting answers the old holiday too, one that sorts the answer changes this order, and one that deletes before validating leaves the period with none.",
   "expected": {
     "body": [
       {

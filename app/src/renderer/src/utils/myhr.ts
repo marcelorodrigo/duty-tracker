@@ -17,7 +17,7 @@ import { plainDecimal } from './decimal'
  * - **A standby option is named as MyHR names it** (`doc/hr-submission-guide.md`). That is the one
  *   cell the reader has to match against a dropdown, so it is the form's spelling — a hyphen, and the
  *   slash — not the en dash the seed's compensation label carries.
- * - **An allowance line says `<n>% allowance`**, the sentence the ported screen already prints. MyHR
+ * - **An allowance line says `<n>% allowance`**, the sentence the implemented screen already prints. MyHR
  *   offers two option names for an allowance bracket (`Extra Hours <n>%` and `Hours overtime all
  *   <n>%`) and the report does not know which one a reader's form shows, so the sheet names the
  *   bracket and lets them pick rather than inventing one of the two.

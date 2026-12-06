@@ -6,7 +6,7 @@ import type { EngineerProfile } from '../../src/contract/profile'
  * them behind should fail every one of them.
  *
  * The days are the calendar order `profile:get` answers in, not the alphabetical order the column
- * stores ('FRIDAY,MONDAY,…'): the Java response sorted by `DayOfWeek.getValue()`, so a port that
+ * stores ('FRIDAY,MONDAY,…'): the app response sorted by `DayOfWeek.getValue()`, so a app that
  * echoed the column would be visibly different in the window.
  */
 export const SEEDED_PROFILE: EngineerProfile = {
