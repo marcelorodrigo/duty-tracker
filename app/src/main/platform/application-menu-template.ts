@@ -10,6 +10,8 @@ export interface ApplicationMenuContext {
   readonly isPackaged: boolean
   checkForUpdates(): void
   openHelp(): void
+  /** The migration guide (#511), from Help; the first-run wizard links the same address. */
+  openMigrationGuide(): void
 }
 
 /** The Edit and Window menus are Electron's own roles, so Quit, copy/paste and Minimize stay native. */
@@ -56,7 +58,10 @@ export function applicationMenuTemplate(
     { role: 'windowMenu' },
     {
       role: 'help',
-      submenu: [{ label: 'Duty Tracker on GitHub', click: () => context.openHelp() }]
+      submenu: [
+        { label: 'Migration Guide', click: () => context.openMigrationGuide() },
+        { label: 'Duty Tracker on GitHub', click: () => context.openHelp() }
+      ]
     }
   ]
 }

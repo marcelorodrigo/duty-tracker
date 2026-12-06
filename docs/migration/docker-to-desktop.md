@@ -7,15 +7,16 @@ app replaces it. This guide moves your history from one to the other:
 2. Export that history to one JSON file.
 3. Import the file into the desktop app.
 
-> **Status.** The Docker side of this guide is final. The desktop app is not published yet. The
-> import section describes the importer specified in
-> [#498](https://github.com/marcelorodrigo/duty-tracker/issues/498); its exact menus and messages are
-> confirmed against the shipped app in
-> [#511](https://github.com/marcelorodrigo/duty-tracker/issues/511). Until the app is available, do
-> steps 1 and 2 and keep the file.
+> **Status.** The Docker side of this guide is final. The desktop app is not published yet; the first
+> `v*` release is [#513](https://github.com/marcelorodrigo/duty-tracker/issues/513). The desktop side
+> describes the build in this repository as it behaves today, including the wording of every screen it
+> names. Until the app is available, do steps 1 and 2 and keep the file.
 
 Do not delete the Docker volume until the import has succeeded and you have compared the numbers.
 The export file is your copy of the history if the volume is lost.
+
+The app links this guide itself: **Help → Migration Guide** in the menu bar, and a **migration guide**
+link on the wizard's import step.
 
 ## Before you start
 
@@ -133,36 +134,61 @@ a hand edit can make an otherwise good history fail.
 
 ## Step 3: Import into the desktop app
 
-The desktop app is not published yet. The importer is specified in
-[#498](https://github.com/marcelorodrigo/duty-tracker/issues/498) and the first-run flow in
-[#504](https://github.com/marcelorodrigo/duty-tracker/issues/504). Exact menu paths, messages and
-file locations are added when the app ships, tracked in
-[#511](https://github.com/marcelorodrigo/duty-tracker/issues/511).
+The importer is specified in [#498](https://github.com/marcelorodrigo/duty-tracker/issues/498) and the
+first-run flow in [#504](https://github.com/marcelorodrigo/duty-tracker/issues/504). The screens below
+are from this build, importing this repository's copy of the `java-1.0.0` export — your file will have
+its own name, dates and counts.
 
-1. Install and open the desktop app. On first run, choose the import option instead of setting up a
-   new profile.
-2. Select `duty-tracker-export.json`.
-3. The app validates the whole file, then writes the profile, rate table, periods, holidays and
-   incidents in one transaction.
-4. The result shows what was imported and lists holidays for review (see below).
-5. Open a recent period and compare its report with the report in the Docker app. Check the standby
+![The first-run wizard: Start from scratch, or Import from the Docker version](images/import-wizard.png)
+
+1. Install and open the app. The first run shows **Welcome to Duty Tracker**. Choose **Import from the
+   Docker version**, then **Import a file**. (The other card, **Start from scratch**, sets up a profile
+   without history.)
+2. Press **Choose file** and pick `duty-tracker-export.json`. The file's name appears beside the
+   button and **Import** becomes clickable.
+3. Press **Import**. The app validates the whole document, then writes the profile, rate table,
+   periods, holidays and incidents in one transaction.
+
+![The import step, with the export file chosen](images/import-step.png)
+
+4. **What arrived** lists the export's timestamp and one count per table: export written, profile,
+   compensation rates, on-call periods, holidays, incidents. **Holidays to review** lists the stored
+   dates the removed suggester should not have proposed (see below); when it reads *Holidays to
+   review (0)*, every stored holiday is one the CAO has.
+5. Press **Continue**. The wizard closes and the home screen lists the imported periods.
+6. Open a recent period and compare its report with the report in the Docker app. Check the standby
    lines, overtime lines, allowance percentages, holidays and totals.
-6. When the numbers match, the migration is done. Keep the export file. You can stop the Docker
-   stack, and you can delete the volume after you are sure.
 
-The app refuses the import in these cases:
+![What the import reports: one count per table, and the holidays to review](images/import-result.png)
 
-- **Unknown `formatVersion`.** The desktop app reads `formatVersion` 1. Any other value is refused
-  and nothing is written. If the file is newer than the app, update the app. If the app is current,
-  export again from `java-1.0.0` and do not edit the file.
-- **Non-empty store.** The app imports only into an empty store. If the app already contains data, it
-  refuses the file and leaves its data untouched. The importer preserves ids, so it cannot merge two
-  histories.
-- **Invalid document.** The importer validates the entire document before writing. A truncated,
-  corrupted or hand-edited file is refused, and the store stays as it was.
+When the numbers match, the migration is done. Keep the export file. You can stop the Docker stack,
+and you can delete the volume after you are sure.
+
+![The home screen after the import, with the imported periods](images/import-home.png)
+
+The import stays reachable afterwards: **Settings → Data** shows the same panel under **Import from
+the Docker version**, with **Start over** below it. The app already holds history by then, so the
+import refuses the file until you reset (see [What if the import fails](#what-if-the-import-fails)).
+
+![Settings → Data: the same import panel, with Start over below it](images/settings-data.png)
 
 An import is all-or-nothing. A failure anywhere leaves the store unchanged, so you can fix the cause
 and try the same file again. You do not get a partial history.
+
+### What the app refuses, and what it says
+
+The panel shows a red **Nothing was imported** alert with one of these messages, and writes nothing.
+
+| What the file or the app is | The message under **Nothing was imported** |
+|---|---|
+| Empty | *The file is empty. Choose the export file the Docker version wrote.* |
+| Written by a newer export format | *This file was written with export format version N, and this app reads version 1. Update the app; if it is current, export the file again from java-1.0.0.* |
+| Not JSON at all | *This is not a Duty Tracker export: the file is not valid JSON. Export it again from java-1.0.0 and do not edit it.* |
+| JSON, but not an object (an array, a bare string) | *This is not a Duty Tracker export: the document is not a JSON object.* |
+| JSON, but no `formatVersion` | *This is not a Duty Tracker export: it does not carry a formatVersion.* |
+| The wrong shape, or hand-edited tables | *This is not a valid Duty Tracker export: the document does not have the shape the importer reads. Export it again from java-1.0.0 and do not edit it.* |
+| Rows that do not fit together: a duplicated id, a holiday or incident pointing at a period that is not in the file, the same holiday date twice in a period, a rate slot out of place | *This is not a valid Duty Tracker export: its tables do not fit together. Export it again from java-1.0.0 and do not edit it.* |
+| Imported into an app that already has history | *This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.* |
 
 ## Installing and updating the app
 
@@ -232,16 +258,18 @@ Fix the cause and try again.
 
 | What you see | Likely cause | What to do |
 |---|---|---|
-| The app refuses the format version | `formatVersion` is not 1, or the app is older than the file | Update the app. If it is current, export again from `java-1.0.0` and do not edit the file. |
-| The app says the store already has data | The store is not empty | The importer preserves ids, so it only imports into an empty store. Do not delete app data until you know what it contains. Open an issue with the details below. |
-| The import stops and nothing changes | The document is invalid, truncated or edited | Export again from `java-1.0.0`. Do not hand-edit the JSON. |
-| Holidays appear in the result | The old suggester added dates the CAO does not treat as holidays | Review them as described above. This is not an import failure. |
+| *This file was written with export format version N, and this app reads version 1.* | `formatVersion` is not 1, or the app is older than the file | Update the app. If it is current, export again from `java-1.0.0` and do not edit the file. |
+| *This app already contains data, and the import only writes into an empty store…* | The app is not empty: it is set up, or something was created in it | The importer preserves ids, so it only imports into an empty store. Open **Settings → Data**, press **Reset this app…**, confirm, and import again. Do not reset until you know what the app holds: the reset cannot be undone. |
+| *This is not valid JSON* / *is not a JSON object* / *does not carry a formatVersion* / *does not have the shape the importer reads* / *its tables do not fit together* / *The file is empty* | The document is empty, invalid, truncated or hand-edited | Export again from `java-1.0.0`. Do not hand-edit the JSON. |
+| **Holidays to review** lists dates | The old suggester added dates the CAO does not treat as holidays | Review them as described above. This is not an import failure. |
+| A period's holidays are missing, or a new period suggests none | The app has no holiday calendar: the suggester was removed, so holidays are entered per period. An imported period carries only the holidays the export held | Add the dates yourself on the period. A missed holiday understates pay for that day — see [Holiday suggestions are removed](#holiday-suggestions-are-removed-and-holidays-are-entered-per-period). |
 | No `duty-tracker-export.json` appears | The Docker backend was not ready, or the export failed | Check <http://localhost:3000> shows your data, then run the export command again. |
+| macOS refuses to open the app after you downloaded the `.zip` in a browser | macOS quarantines what a browser downloads, and this build is ad-hoc signed, so Gatekeeper asks before it will run it | Use the one-liner in [Installing and updating the app](#installing-and-updating-the-app): it is the supported path, and a `curl` download carries no quarantine mark, so a first launch shows no dialog at all. A browser download can still be opened once through **Open Anyway** in the dialog, or from **System Settings → Privacy & Security**. |
 
 When you open an issue, include:
 
 - the exact error message or code, and a screenshot if the app shows one;
-- the desktop app version (About) and your operating system version;
+- the desktop app version (**Duty Tracker → About Duty Tracker**) and your operating system version;
 - whether the store was empty or already had data;
 - the command or screen you used;
 - the export file, if you are willing to share it. It contains your profile, rate table, periods,

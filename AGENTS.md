@@ -12,7 +12,7 @@ Monorepo with three independent sub-projects and no shared tooling:
 
 - `backend/` — Spring Boot 4.1.2 / Java 25 / Maven. **The only place `./mvnw` exists** (there is no root POM).
 - `frontend/` — Nuxt 4.6 SPA (`ssr: false`) / Vue 3 / pnpm 11.6.0 / Node 26 (root `.nvmrc`).
-- `app/` — the Electron desktop app (Electron 45 / Vue 3 / electron-vite / pnpm 11.6.0 / Node 26) that replaces the two above; see `app/README.md`. It reads `fixtures/golden/` and nothing else outside itself, and nothing else reads it.
+- `app/` — the Electron desktop app (Electron 45 / Vue 3 / electron-vite / pnpm 11.6.0 / Node 26) that replaces the two above; see `app/README.md`. It reads `fixtures/golden/`, the legacy export and the migration guide from outside itself, and writes that guide's images; nothing else reads it.
 - `fixtures/` — artefacts that outlive a sub-project. `fixtures/legacy-export/` holds the real export document the desktop port's importer is built against; `fixtures/golden/` holds the parity fixtures that decide whether the port is correct. Backend tests read both and the app's golden suite reads `fixtures/golden/`, so these are the paths a build depends on outside its own sub-project.
 
 Always `cd` into the sub-project first. Nothing builds from the repo root.

@@ -9,6 +9,9 @@ on:
       # The golden suite reads the parity fixtures, which live at the root because they outlive the
       # Java tree (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
+      # `test/main/docs/migration-guide.test.ts` pins the messages the migration guide quotes against
+      # the errors the domain throws, so a guide edit has to run this build too.
+      - 'docs/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened]
@@ -17,6 +20,9 @@ on:
       # The golden suite reads the parity fixtures, which live at the root because they outlive the
       # Java tree (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
+      # `test/main/docs/migration-guide.test.ts` pins the messages the migration guide quotes against
+      # the errors the domain throws, so a guide edit has to run this build too.
+      - 'docs/**'
       - '.github/workflows/app-ci.yml'
 
 jobs:

@@ -33,7 +33,8 @@
     "parity": "node scripts/parity.mjs",
     "updater:keygen": "node scripts/updater-keygen.mjs",
     "updater:sign": "node scripts/sign-manifest.mjs",
-    "icons:tray": "node scripts/make-tray-icons.mjs"
+    "icons:tray": "node scripts/make-tray-icons.mjs",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.163",
