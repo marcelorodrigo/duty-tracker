@@ -870,6 +870,21 @@ The app updates itself without an Apple Developer ID (#507, #473). It checks
   is executing from, so `restart` writes a small detached shell script that waits for the pid to
   disappear, moves the old bundle to `.updating`, moves the staged one into place, restores the old
   one if that fails, and relaunches with `open`.
+- **App Management does not prompt for that swap.** Measured on macOS 27.2.1 (Apple silicon, #510)
+  with two builds of this app sharing one bundle identifier, the older installed in `~/Applications`
+  and started by LaunchServices. The older build wrote the swap script, spawned it detached and
+  quit; the script moved the bundles and `open`ed the new one. It finished about a second after the
+  old process exited, no *App Management* prompt appeared, and the unified log records no
+  `kTCCServiceSystemPolicyAppBundles` request for the bundle. The bundle in place afterwards carries
+  no `com.apple.quarantine` attribute (only `com.apple.provenance`), passes
+  `codesign --verify --deep --strict`, and the relaunched app opens its store. The design explains
+  that result rather than the log proving it: the folder belongs to the account, and the script is
+  started by the app being replaced, not by an unrelated process. Window and tray state needed no
+  restoring: the app stores no window geometry, so a relaunched app shows no window, exactly like a
+  normal launch, and the tray is recreated with the same fixed identifier, which macOS uses as the
+  status item's autosave name. A macOS version that does prompt stays the one case the app cannot
+  handle — nothing in it detects a blocked swap — so the recovery there is the one-liner in
+  *Installing, updating and uninstalling*; the data folder is untouched by either path.
 - **A read-only install disables the updater with an explanation.** `updateEligibility` refuses a
   development build, a platform the updater does not handle yet, and a bundle in a folder the
   account cannot write to — and the last one names the folder and says to move the app to

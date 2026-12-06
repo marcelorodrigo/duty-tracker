@@ -164,6 +164,31 @@ The app refuses the import in these cases:
 An import is all-or-nothing. A failure anywhere leaves the store unchanged, so you can fix the cause
 and try the same file again. You do not get a partial history.
 
+## Installing and updating the app
+
+The app is not published yet; the first `v*` release is #513. When it ships, installation is one
+command, which puts the app in `~/Applications` and launches it (#508):
+
+```bash
+curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
+```
+
+From then on the app updates itself: it checks for a release, verifies it, and offers **Restart to
+update**; quitting replaces the bundle and starts the new version. The swap was measured on macOS
+27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App Management*
+prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS version
+could be tested.
+
+Your history is not part of an update. It lives in
+`~/Library/Application Support/Duty Tracker/duty-tracker.db`, and neither the app's swap nor the
+installer touches it.
+
+If an update does not take effect — the app comes back on the old version, or it does not come back
+at all — run the one-liner again. A swap that fails puts the old bundle back, so the app is still
+there to install over, and re-running the installer is always enough to move forward. If a macOS
+version blocks the in-app swap with an *App Management* prompt, the same command is the way past it;
+the app itself does not detect that case.
+
 ## What changes in the desktop app
 
 | Change | What it means |
