@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
  * of the page the reader reaches.
  *
  * The tag is the version: `app-release.yml` refuses a tag that disagrees with `package.json`, and the
- * updater compares `app.getVersion()` with the manifest, so `1.0.0` and `v1.0.0.md` are the same
+ * updater compares `app.getVersion()` with the manifest, so `0.0.1` and `v0.0.1.md` are the same
  * release. Without this suite a version bump is one line and the notes can silently be a release
  * behind — the workflow then falls back to GitHub's generated commit log, which is exactly what #513
  * says the notes must not lead with.

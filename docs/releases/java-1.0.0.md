@@ -73,7 +73,7 @@ Invoke-WebRequest http://localhost:8080/api/v1/export -OutFile duty-tracker-expo
 
 ## What's next
 
-The desktop app ships as v1.0 for macOS, then Windows and Linux. Its release notes will lead with
+The desktop app ships as v0.0.1 for macOS, then Windows and Linux. Its release notes will lead with
 how to migrate an export like yours. This release and this tag stay published and are never deleted,
 so the Docker version remains available if you kept its volume.
 
