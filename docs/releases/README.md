@@ -4,7 +4,7 @@ One release line is live and one is frozen:
 
 | Tag | What it is | Where it is built |
 |---|---|---|
-| `v<semver>` (e.g. `v1.0.0`) | the Electron desktop application | `.github/workflows/app-release.yml` |
+| `v<semver>` (e.g. `v0.0.1`) | the Electron desktop application | `.github/workflows/app-release.yml` |
 | `java-<semver>` | the Spring Boot + Docker application, frozen at `java-1.0.0` | was `.github/workflows/release.yml`; deleted with the tree in #512 |
 
 ## One rule that outranks the rest
@@ -34,7 +34,7 @@ is linked to from `docs/migration/docker-to-desktop.md`.
 1. The secrets the workflow reads are set — `gh secret list` shows `DUTY_TRACKER_SIGNING_KEY` — and the
    private half still matches `app/src/main/updater/public-key.ts`: the workflow fails in seconds
    without the key, and a rotated key is a new trust anchor, not a re-sign (see the last step).
-2. `app/package.json` version equals the tag's number (`v1.0.0` → `1.0.0`); the workflow refuses a
+2. `app/package.json` version equals the tag's number (`v0.0.1` → `0.0.1`); the workflow refuses a
    mismatch, because `app.getVersion()` answers from that field and the updater compares it with the
    manifest.
 3. `docs/releases/<tag>.md` exists; a test in `app/test/main/docs/` fails without it, so the notes are
@@ -61,10 +61,10 @@ is linked to from `docs/migration/docker-to-desktop.md`.
    ```
    Then create a period, quit, and relaunch: the data is still there, and **About Duty Tracker** names
    the version the tag published.
-7. Prove the updater, which one tag cannot do. Push a patch release — `1.0.1` in `app/package.json`,
-   `docs/releases/v1.0.1.md`, tag `v1.0.1` — and watch the v1.0.0 app installed in step 6 find it:
+7. Prove the updater, which one tag cannot do. Push a patch release — `0.0.2` in `app/package.json`,
+   `docs/releases/v0.0.2.md`, tag `v0.0.2` — and watch the v0.0.1 app installed in step 6 find it:
    **Check for Updates…** offers **Restart to update**, the swap puts the bundle back on failure, and
-   the relaunched app reports `1.0.1` with its history intact. Until this has run once, no release
+   the relaunched app reports `0.0.2` with its history intact. Until this has run once, no release
    note may claim the updater is verified — only that it is built to do it.
    Then rehearse the failure, on a throwaway install: check for updates and wait for the banner, delete
    the staged copy the app unpacked

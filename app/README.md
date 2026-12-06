@@ -77,7 +77,7 @@ pnpm build && npx electron .
 
 The install path #508 builds is one command, which puts the latest release in `~/Applications` and
 launches it. It is the supported path from
-[v1.0.0](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0), the first `v*` release.
+[v0.0.1](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v0.0.1), the first `v*` release.
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh

@@ -8,7 +8,7 @@ app replaces it. This guide moves your history from one to the other:
 3. Import the file into the desktop app.
 
 > **Status.** The Docker side of this guide is final. The desktop app is
-> [Duty Tracker 1.0.0 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0),
+> [Duty Tracker 0.0.1 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v0.0.1),
 > installed with one command (see *Installing and updating the app*). The desktop side describes the
 > build in this repository as it behaves today, including the wording of every screen it names. Do
 > steps 1 and 2 before you install, and keep the file.
@@ -195,7 +195,7 @@ The panel shows a red **Nothing was imported** alert with one of these messages,
 ## Installing and updating the app
 
 Installation is one command, which installs the latest release into `~/Applications` and launches it
-(#508). `v1.0.0` is the first release it has:
+(#508). `v0.0.1` is the first release it has:
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
