@@ -166,29 +166,28 @@ and try the same file again. You do not get a partial history.
 
 ## Installing and updating the app
 
-The app is not published yet; the first `v*` release is #513. When it is, installation is one
-command, which puts the app in `~/Applications` and launches it:
+The app is not published yet; the first `v*` release is #513. When it ships, installation is one
+command, which puts the app in `~/Applications` and launches it (#508):
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
 ```
 
-It needs no `sudo` and shows no Gatekeeper dialog, because the folder belongs to your account and a
-`curl` download is not quarantined. Re-running the command replaces the installed copy in place; it
-never creates a second one.
+From then on the app updates itself: it checks for a release, verifies it, and offers **Restart to
+update**; quitting replaces the bundle and starts the new version. The swap was measured on macOS
+27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App Management*
+prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS version
+could be tested.
 
-After that the app updates itself. It checks on launch and once every 24 hours, downloads the
-release, verifies it against a signed manifest, and offers **Restart to update**. Quitting replaces
-the bundle and starts the new version. On macOS 27.2.1 this was verified end to end (#510): the
-replacement raised no *App Management* prompt, the new bundle launched, and macOS added no
-quarantine attribute to it. Your history lives in
-`~/Library/Application Support/Duty Tracker/duty-tracker.db` and no update touches it.
+Your history is not part of an update. It lives in
+`~/Library/Application Support/Duty Tracker/duty-tracker.db`, and neither the app's swap nor the
+installer touches it.
 
-If an update does not take effect — the app does not come back, or About still shows the old version
-— quit the app and run the one-liner again. That is the designed fallback: a swap that fails puts the
-old bundle back, so you are never left without a launchable app, and the installer is always enough
-to move forward. Only macOS 27.2.1 was available for the check above; on an older macOS that does
-prompt, this is the command that finishes the update.
+If an update does not take effect — the app comes back on the old version, or it does not come back
+at all — run the one-liner again. A swap that fails puts the old bundle back, so the app is still
+there to install over, and re-running the installer is always enough to move forward. If a macOS
+version blocks the in-app swap with an *App Management* prompt, the same command is the way past it;
+the app itself does not detect that case.
 
 ## What changes in the desktop app
 
