@@ -3,10 +3,11 @@
  * uses each: the Help menu links both, the first-run wizard links the guide, and two spellings of one
  * address is how a link rots on one screen and not the other.
  *
- * They point at `master`, not at a tag: the guide is documentation about the app that is running, so
- * it is corrected in place, and a tag's copy would describe whatever the app was two releases ago.
- * Nothing else in `src/` names a GitHub URL — the updater's manifest URL is a file it verifies, not
- * documentation, and lives with the updater.
+ * Both point at `master`, which is a trade the app cannot avoid. A tag's copy would be the guide as it
+ * read when that build shipped, but a released app cannot name its own tag without guessing at the
+ * version string, and a correction to a published tag is not a correction. The cost is that an older
+ * app links a guide describing the current one, so the guide stays additive: it describes screens that
+ * still exist, and a change to one of them is a change to the guide in the same pull request.
  */
 /** The project itself, for a user who wants to read the source or open an issue. */
 export const REPOSITORY_URL = 'https://github.com/marcelorodrigo/duty-tracker'

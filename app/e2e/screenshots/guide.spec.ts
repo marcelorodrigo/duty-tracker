@@ -1,4 +1,5 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures'
@@ -8,7 +9,7 @@ import { expect, test } from '../support/fixtures'
  * screenshots`.
  *
  * They are taken from the packaged bundle on a throwaway user-data directory, and the import is a
- * real one: the file is `fixtures/legacy-export/java-1.0.0.json`, the same export the parity suite
+ * real one: the content is `fixtures/legacy-export/java-1.0.0.json`, the same export the parity suite
  * and the byte comparison use. A screenshot pass that stubbed the store would document a screen that
  * cannot occur, so nothing here is mocked — the counts in `import-result.png` are the counts the
  * golden export carries.
@@ -16,7 +17,23 @@ import { expect, test } from '../support/fixtures'
 
 const APP_ROOT = join(__dirname, '../..')
 const IMAGES = join(APP_ROOT, '../docs/migration/images')
-const EXPORT = join(APP_ROOT, '../fixtures/legacy-export/java-1.0.0.json')
+const FIXTURE = join(APP_ROOT, '../fixtures/legacy-export/java-1.0.0.json')
+
+/**
+ * The fixture under the name the guide tells a reader their file has.
+ *
+ * The panel prints the chosen file's name, so importing the fixture directly would put
+ * `java-1.0.0.json` in an image whose caption tells the reader to pick `duty-tracker-export.json` —
+ * the one detail of a screenshot that is checked against the text beside it.
+ */
+async function exportNamedAsTheGuideDoes(): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'duty-tracker-screenshots-'))
+  const file = join(directory, 'duty-tracker-export.json')
+
+  await writeFile(file, await readFile(FIXTURE))
+
+  return file
+}
 
 /**
  * Takes one image for the guide.
@@ -45,8 +62,8 @@ test('records the wizard and the import for the migration guide', async ({ page 
     // The OS chooser a person sees is native and cannot be screenshotted from here; the panel's own
     // state after picking is what the guide has to describe, so the step is captured with the file
     // chosen and the Import button live.
-    await page.getByTestId('file').setInputFiles(EXPORT)
-    await expect(page.getByTestId('file-name')).toContainText('java-1.0.0.json')
+    await page.getByTestId('file').setInputFiles(await exportNamedAsTheGuideDoes())
+    await expect(page.getByTestId('file-name')).toContainText('duty-tracker-export.json')
     await expect(page.getByTestId('import')).toBeEnabled()
 
     await capture(page, 'import-step.png')

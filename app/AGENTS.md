@@ -106,13 +106,21 @@ The store tests under `test/main/store/` open a real `.db` file in a temporary d
 (`temp-store.ts`), because WAL, the pre-migration copy and surviving a reopen do not exist in
 `:memory:`.
 
-`test/main/golden/` is the one suite that reads outside `app/`: it replays the committed parity
-fixtures from `../../fixtures/golden/` through the real store, use cases and operations, so the
-port's answer is compared with the one the Java build produced, and
-`legacy-export.test.ts` imports `../../fixtures/legacy-export/java-1.0.0.json` and re-exports it for
-a byte comparison. The read is legitimate because the fixtures outlive the Java tree
-(`CODING_STANDARDS.md`, "What a sub-project may read from outside itself"), and `app-ci.yml` is
-path-filtered on `fixtures/**` so a fixture change runs this suite.
+`test/main/golden/` replays the committed parity fixtures from `../../fixtures/golden/` through the
+real store, use cases and operations, so the port's answer is compared with the one the Java build
+produced, and `legacy-export.test.ts` imports `../../fixtures/legacy-export/java-1.0.0.json` and
+re-exports it for a byte comparison. Two smaller suites read outside `app/` as well:
+`test/main/docs/migration-guide.test.ts` reads `docs/migration/docker-to-desktop.md` to keep the
+refusals it quotes equal to the messages the domain throws, and `e2e/screenshots/guide.spec.ts`
+("`pnpm screenshots`", below) reads that same export and **writes** the guide's images into
+`../../docs/migration/images/`.
+
+Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What a
+sub-project may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and
+`docs/**` so a change to either runs this build. The screenshot pass is the exception the standard
+cannot cover: it needs a packaged bundle and a macOS host, so it never runs in CI and no filter can
+make a fixture change re-run it. Running `pnpm screenshots` is part of editing the guide, which is
+what #511's images are.
 
 `e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
