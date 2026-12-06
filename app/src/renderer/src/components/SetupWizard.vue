@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { LegacyImportResult } from '../../../contract/legacy-export'
+import { MIGRATION_GUIDE_URL } from '../../../contract/links'
 import AppLogo from '~/components/AppLogo.vue'
 import FreshSetupStep from '~/components/FreshSetupStep.vue'
 import LegacyImportPanel from '~/components/LegacyImportPanel.vue'
@@ -140,11 +141,21 @@ function recordImport(result: LegacyImportResult): void {
         <h1 class="text-highlighted text-2xl font-semibold">
           Import from the Docker version
         </h1>
+        <!-- The file comes from a version of the app this one replaces, so the step that asks for it
+             is the one that has to say how to get it (#511). -->
         <p class="text-muted mt-2 text-sm">
-          Export your data from the Docker app first. The file is validated whole: a truncated or edited
-          document is refused and nothing is written.
+          Export your data from the Docker app first — the
+          <a
+            data-test="migration-guide"
+            class="text-primary underline"
+            :href="MIGRATION_GUIDE_URL"
+            target="_blank"
+            rel="noreferrer"
+          >migration guide</a>
+          walks through it, from starting the final Docker version to comparing the numbers afterwards.
         </p>
         <p class="text-muted mt-1 mb-4 text-xs">
+          The file is validated whole: a truncated or edited document is refused and nothing is written.
           A refused file leaves the app as it was. Go back to set it up from scratch instead.
         </p>
 

@@ -30,6 +30,7 @@ pnpm install         # also fetches the Electron binary (~120 MB)
 pnpm dev             # window over app://, HMR from the Vite dev server
 pnpm verify          # the gate: lint → arch → build → typecheck → test --run → parity
 pnpm test:e2e        # Playwright against the packaged app; needs `pnpm package` first (macOS)
+pnpm screenshots     # rewrites the migration guide's images from the packaged app (macOS)
 pnpm build           # out/{main,preload,renderer}; also generates components.d.ts
 pnpm typecheck       # main + preload (tsc) and renderer (vue-tsc)
 pnpm lint            # eslint, including the "no Node in the renderer" rule
@@ -59,6 +60,12 @@ workflow publishes with `gh`, not with electron-builder's own publishers.
 directory and walks the first run — the wizard, a period, an incident and the earnings total — so a
 bundle that cannot open, migrate or write is caught before the release workflow publishes it. Set
 `DUTY_TRACKER_E2E_APP` to drive another bundle; `e2e/` holds the spec and its fixtures.
+
+`pnpm screenshots` is the same bundle for a different purpose (#511): it imports
+`fixtures/legacy-export/java-1.0.0.json` through the first run and writes the five images the
+migration guide shows into `../docs/migration/images/`. It is a separate Playwright config
+(`playwright.screenshots.config.ts`) so that a documentation pass never runs as a side effect of
+`pnpm test:e2e` or of CI, and it changes the guide's images only when a person asks it to.
 
 To open the built bundle the way `pnpm dev` opens the dev one:
 
@@ -840,7 +847,11 @@ The tray (#506) is why this is a desktop app and not a browser tab. It lives ent
 - **The menu bar.** The application menu keeps the macOS shape (app, Edit, View, Window, Help) with
   About naming `app.getVersion()` through the native About panel, Check for Updates beside it, and
   Reload/Developer Tools only in an unpackaged build. `pnpm dev` shows them; a packaged build does
-  not.
+  not. Help carries the two addresses the app sends a browser to — **Migration Guide** and **Duty
+  Tracker on GitHub** (#511) — from `src/contract/links.ts`, because the wizard's import step links
+  the same guide and two spellings of one address is how a link rots on one screen and not the other.
+  About stays the version-only native panel: a menu item can be clicked and the panel's credits
+  cannot, so the links live beside it rather than inside it.
 - **Closing is not quitting.** While a tray exists, `window-all-closed` leaves the app running and
   the tray brings the window back — creating it again if it was closed. A platform whose status bar
   refused the icon still starts, and then closing the last window quits as it always did.
@@ -1012,6 +1023,9 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   `setup:complete`; the wizard is not a route, so a completed app cannot navigate back to it. The gate
   keeps the wizard up after an import lands — the store already counts as set up then — until the
   summary has been read and Continue says so.
+  The wizard's import step links the migration guide (#511) — the file it asks for comes from a
+  version of the app this one replaces, so the step that requires the export has to say how to get it
+  — and `src/contract/links.ts` holds that address once, for the Help menu too.
   `/settings/data` is where the import stays: the same panel, the store rule stated beside it (an import
   writes only into an app that holds no history), and *Start over*, the reset behind a confirmation that
   names everything it deletes. That reset is also the path a suite walks to see the wizard again without

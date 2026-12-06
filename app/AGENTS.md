@@ -16,6 +16,7 @@ pnpm install         # also fetches the Electron binary; required before typeche
 pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
 pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report → parity
 pnpm test:e2e        # Playwright against the packaged app: needs `pnpm package` and a macOS host
+pnpm screenshots     # rewrites the migration guide's images from that bundle (macOS host)
 pnpm parity          # Java↔TypeScript decimal probe; skips without a JDK
 pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
 pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)

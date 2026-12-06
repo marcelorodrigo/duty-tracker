@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { applicationMenuTemplate } from '../../../src/main/platform/application-menu-template'
 
 function context(isPackaged = true) {
-  return { isPackaged, checkForUpdates: vi.fn(), openHelp: vi.fn() }
+  return { isPackaged, checkForUpdates: vi.fn(), openHelp: vi.fn(), openMigrationGuide: vi.fn() }
 }
 
 function submenu(item: MenuItemConstructorOptions): MenuItemConstructorOptions[] {
@@ -63,9 +63,28 @@ describe('the application menu', () => {
   it('opens the repository from Help', () => {
     const handlers = context()
     const help = submenu(applicationMenuTemplate(handlers)[4] ?? {})
-    const link = help[0]
+    const link = help.find((item) => item.label === 'Duty Tracker on GitHub')
 
     link?.click?.({} as never, undefined, {} as never)
     expect(handlers.openHelp).toHaveBeenCalledOnce()
+  })
+
+  // The guide is the app's documentation (#511), so Help is where a user looks for it, and it sits
+  // above the repository link because the guide answers a user's question and the repository is for
+  // someone who already knows the project.
+  it('offers the migration guide from Help, above the repository', () => {
+    const handlers = context()
+    const help = submenu(applicationMenuTemplate(handlers)[4] ?? {})
+
+    expect(help.map((item) => item.label)).toEqual([
+      'Migration Guide',
+      'Duty Tracker on GitHub'
+    ])
+
+    const guide = help[0]
+
+    guide?.click?.({} as never, undefined, {} as never)
+    expect(handlers.openMigrationGuide).toHaveBeenCalledOnce()
+    expect(handlers.openHelp).not.toHaveBeenCalled()
   })
 })

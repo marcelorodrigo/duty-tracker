@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
 import type { LegacyImportResult } from '../../src/contract/legacy-export'
+import { MIGRATION_GUIDE_URL } from '../../src/contract/links'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PROFILE } from './support/data'
@@ -315,6 +316,27 @@ describe('the first run', () => {
 
     expect(complete).toHaveBeenCalledOnce()
     expect(wrapper.get('header').text()).toContain('Duty Tracker')
+  })
+
+  it('says where the export comes from, and links the guide, on the import step', async () => {
+    // The import needs a file the person may not have yet, so the step that asks for it is the one
+    // that must point at the instructions: a wizard that only says "choose a file" strands anyone
+    // who arrived from the Docker version without exporting first.
+    installMockBridge({ 'setup:status': () => DUE, ...APP_READS })
+
+    const wrapper = await mountApp()
+
+    await wrapper.get('[data-test="choose-import"]').trigger('click')
+    await flushPromises()
+
+    const guide = wrapper.get('[data-test="migration-guide"]')
+
+    expect(guide.attributes('href')).toBe(MIGRATION_GUIDE_URL)
+    // `target` keeps the link out of the window: hardening sends what a popup would open to the
+    // browser, and `noreferrer` stops the page learning where the app is.
+    expect(guide.attributes('target')).toBe('_blank')
+    expect(guide.attributes('rel')).toContain('noreferrer')
+    expect(guide.text()).toContain('migration guide')
   })
 
   it('keeps the import summary up when its completion is refused, and offers Continue again', async () => {

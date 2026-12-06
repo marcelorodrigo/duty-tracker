@@ -1,0 +1,80 @@
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Page } from '@playwright/test'
+import { expect, test } from '../support/fixtures'
+
+/**
+ * The screenshots the migration guide shows (#511), regenerated with `pnpm package && pnpm
+ * screenshots`.
+ *
+ * They are taken from the packaged bundle on a throwaway user-data directory, and the import is a
+ * real one: the file is `fixtures/legacy-export/java-1.0.0.json`, the same export the parity suite
+ * and the byte comparison use. A screenshot pass that stubbed the store would document a screen that
+ * cannot occur, so nothing here is mocked — the counts in `import-result.png` are the counts the
+ * golden export carries.
+ */
+
+const APP_ROOT = join(__dirname, '../..')
+const IMAGES = join(APP_ROOT, '../docs/migration/images')
+const EXPORT = join(APP_ROOT, '../fixtures/legacy-export/java-1.0.0.json')
+
+/**
+ * Takes one image for the guide.
+ *
+ * `animations: 'disabled'` is what makes the tabbed screens usable: the settings tabs animate their
+ * colour over ~150ms, and a frame taken inside that window shows the old tab still highlighted beside
+ * the new one. Playwright fast-forwards every transition to its end state first, so the image is the
+ * screen at rest rather than mid-fade.
+ */
+async function capture(page: Page, file: string, fullPage = false): Promise<void> {
+  await page.screenshot({ path: join(IMAGES, file), fullPage, animations: 'disabled' })
+}
+
+test('records the wizard and the import for the migration guide', async ({ page }) => {
+  await mkdir(IMAGES, { recursive: true })
+
+  await test.step('the wizard offers the two paths', async () => {
+    await expect(page.getByRole('heading', { name: 'Welcome to Duty Tracker' })).toBeVisible()
+    await capture(page, 'import-wizard.png')
+  })
+
+  await test.step('the import step names the file and links the guide', async () => {
+    await page.getByTestId('choose-import').click()
+    await expect(page.getByTestId('migration-guide')).toBeVisible()
+
+    // The OS chooser a person sees is native and cannot be screenshotted from here; the panel's own
+    // state after picking is what the guide has to describe, so the step is captured with the file
+    // chosen and the Import button live.
+    await page.getByTestId('file').setInputFiles(EXPORT)
+    await expect(page.getByTestId('file-name')).toContainText('java-1.0.0.json')
+    await expect(page.getByTestId('import')).toBeEnabled()
+
+    await capture(page, 'import-step.png')
+  })
+
+  await test.step('the import reports what arrived and what to review', async () => {
+    await page.getByTestId('import').click()
+    await expect(page.getByTestId('counts')).toBeVisible()
+
+    // Taller than the window: the counts and the holidays-to-review table are one screen in the
+    // guide, so the whole page is captured.
+    await capture(page, 'import-result.png', true)
+  })
+
+  await test.step('the app opens on the imported history', async () => {
+    await page.getByTestId('finish-import').click()
+    await expect(page.getByRole('link', { name: 'New on-call' })).toBeVisible()
+
+    await capture(page, 'import-home.png')
+  })
+
+  await test.step('the import stays reachable from Settings', async () => {
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await page.getByRole('link', { name: 'Data' }).click()
+    await expect(page.getByRole('heading', { name: 'Import from the Docker version' })).toBeVisible()
+    // The screenshot is of a tabbed screen, so the tab state is part of what it documents.
+    await expect(page.locator('nav[aria-label="Settings"] a').last()).toHaveClass(/router-link-active/)
+
+    await capture(page, 'settings-data.png', true)
+  })
+})
