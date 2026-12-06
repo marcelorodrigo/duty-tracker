@@ -879,9 +879,9 @@ The app updates itself without an Apple Developer ID (#507, #473). It checks
   no `com.apple.quarantine` attribute (only `com.apple.provenance`), passes
   `codesign --verify --deep --strict`, and the relaunched app opens its store. The design explains
   that result rather than the log proving it: the folder belongs to the account, and the script is
-  started by the app being replaced, not by an unrelated process. Of window and tray state, only the
-  tray has any: the app stores no window geometry, so a relaunched app shows no window, exactly like
-  a normal launch, and the tray is recreated with the same fixed identifier, which macOS uses as the
+  started by the app being replaced, not by an unrelated process. Window and tray state needed no
+  restoring: the app stores no window geometry, so a relaunched app shows no window, exactly like a
+  normal launch, and the tray is recreated with the same fixed identifier, which macOS uses as the
   status item's autosave name. A macOS version that does prompt stays the one case the app cannot
   handle — nothing in it detects a blocked swap — so the recovery there is the one-liner in
   *Installing, updating and uninstalling*; the data folder is untouched by either path.
