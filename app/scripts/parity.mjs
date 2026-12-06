@@ -8,8 +8,9 @@
 // carry (none of which is inexactly representable in binary).
 //
 // Run with `pnpm parity` from `app/`. A machine without a JDK reports that it skipped instead of
-// failing, the way the backend's Dockerless tests do: the probe is a claim about Java, so without
-// Java there is nothing to prove.
+// failing, the way the Java build's Dockerless tests did: the probe is a claim about Java, so
+// without Java there is nothing to prove. The probe carries its own copy of the expression, which is
+// why it outlived the tree that expression came from (#512).
 
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
