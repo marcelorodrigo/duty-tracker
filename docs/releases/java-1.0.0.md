@@ -7,6 +7,12 @@ Duty Tracker is becoming one desktop application: no Docker, no database server,
 install once. The compensation rules do not change. The reasoning, the measured evidence and the
 rejected alternatives are in [the decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473).
 
+## Superseded, not withdrawn
+
+The desktop app is published. [Duty Tracker 0.0.1 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v0.0.1)
+is the first `v*` release, and it imports the export this version writes. This release stays published
+and is never deleted, because it is the export path: export here, then install the app.
+
 ## Do this first
 
 1. Start this version (below) on top of your existing data.
@@ -73,10 +79,11 @@ Invoke-WebRequest http://localhost:8080/api/v1/export -OutFile duty-tracker-expo
 
 ## What's next
 
-The desktop app ships as v0.0.1 for macOS, then Windows and Linux. Its release notes will lead with
-how to migrate an export like yours. This release and this tag stay published and are never deleted,
-so the Docker version remains available if you kept its volume.
+The desktop app ships as v0.0.1 for macOS, then Windows and Linux. Its release notes lead with how to
+migrate an export like yours. This release and this tag stay published and are never deleted, so the
+Docker version remains available if you kept its volume.
 
-- [Desktop app releases](https://github.com/marcelorodrigo/duty-tracker/releases) — not published yet
+- [Duty Tracker 0.0.1 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v0.0.1)
+  — the desktop app, and where an export like yours goes next
 - [Decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473)
 - [Release plan and epics](https://github.com/marcelorodrigo/duty-tracker/issues/479)
