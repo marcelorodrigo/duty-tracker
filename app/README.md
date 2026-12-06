@@ -597,8 +597,8 @@ incident still name their period after the trip.
 standby-path `double` it emits with `money.ts`'s rounding, and fails on the first disagreement —
 12,959 values today, every handover hour and minute plus every within-day elapsed time. The golden
 fixtures cannot cover this: none of them produces a value that is inexactly representable in binary.
-The probe skips rather than fails when no JDK is on `PATH`, the way the backend's Dockerless tests
-skip, because without Java there is nothing to prove.
+The probe skips rather than fails when no JDK is on `PATH`, the way the Java build's Dockerless tests
+skipped, because without Java there is nothing to prove.
 
 ### The golden fixtures
 
@@ -943,7 +943,8 @@ The renderer kept the Nuxt frontend's architecture and lost the framework. What 
   `call(() => api().profile.get())` instead of a `$fetch` to the Spring backend. Pinia Colada owns
   caching and invalidation; the optimistic writes and the generation guard are the frontend's, now
   in `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one),
-  and `state-management.md` in `frontend/docs/` still describes the layering convention.
+  and the layering convention is the one `state-management.md` described in the Nuxt project before
+  #512 (`git show java-1.0.0:frontend/docs/state-management.md`).
 - **The period screens (#500).** `useOnCallPeriods` pages the list through `useInfiniteList` and
   splits it with `clock:now` into the period in progress (or the next handover), the scheduled ones
   and the ended ones; the past screen re-asks from page 0 when its order changes and keeps loading

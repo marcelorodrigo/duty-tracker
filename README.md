@@ -1,25 +1,15 @@
 # Duty Tracker
 
-> **This is the final version of the Java/Docker stack.** Duty Tracker is moving to a single desktop
-> application; this release exists so you can export your data before you switch. See
-> [the release notes](./docs/releases/java-1.0.0.md) and [the decision record](https://github.com/marcelorodrigo/duty-tracker/issues/473).
+> **Duty Tracker is a macOS desktop app.** The Java/Spring + Nuxt/Docker version ended at
+> [`java-1.0.0`](docs/releases/java-1.0.0.md); if you are still running it, your data moves across
+> with one export file — see [the migration guide](docs/migration/docker-to-desktop.md).
 
-**Backend** &nbsp;
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-backend&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-backend)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-backend&metric=coverage)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-backend)
-[![Tech Debt](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-backend&metric=sqale_index)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-backend)
-
-**Frontend** &nbsp;
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-frontend&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-frontend)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-frontend&metric=coverage)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-frontend)
-[![Tech Debt](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-frontend&metric=sqale_index)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-frontend)
-
-**Desktop app** &nbsp;
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-app&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-app)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-app&metric=coverage)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-app)
 [![Tech Debt](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-app&metric=sqale_index)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-app)
 
-A local tool for engineers to track on-call shifts and incident work during their duty period, and generate a ready-to-submit report for HR compensation registration.
+A local tool for engineers to track on-call shifts and incident work during their duty period, and
+generate a ready-to-submit report for HR compensation registration.
 
 ---
 
@@ -39,6 +29,8 @@ This is tedious, error-prone, and easy to forget details of after a busy on-call
 ## The Solution
 
 Duty Tracker runs on your machine throughout your on-call period. You log shifts and incidents as they happen. When the period ends, you get a clear report that tells you exactly what to enter in the HR system: no guesswork, no retroactive reconstruction from memory.
+
+Everything is local: one SQLite file under `~/Library/Application Support/Duty Tracker/`, no server, no account, no telemetry. The app's only network traffic is the one you ask for (a calendar feed preview) and its own update check — at launch and every 24 hours — which verifies the manifest's ed25519 signature before it swaps its own bundle.
 
 ---
 
@@ -85,41 +77,61 @@ This tool does **not** submit anything to the HR system on your behalf. The subm
 
 ---
 
-## Running, exporting, migrating
+## Install
 
-The released images are published, so nothing is built:
-
-```bash
-docker compose -f docker-compose.release.yml up -d    # http://localhost:3000
-```
-
-Export everything this tool knows as one versioned JSON document:
+macOS on Apple Silicon. One command, into `~/Applications`, no administrator prompt:
 
 ```bash
-curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
-  http://localhost:8080/api/v1/export -o duty-tracker-export.json
+curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
 ```
 
-Keep that file: it is what the [desktop app](https://github.com/marcelorodrigo/duty-tracker/releases)
-imports (not published yet), and it is your backup if you need to import again. Your rollback to this
-version is the Docker volume, so do not delete it. The full walkthrough, including which Docker volume
-holds your data, is in
-[`docs/migration/docker-to-desktop.md`](./docs/migration/docker-to-desktop.md).
+The same command is the way back if the app reports a failed update: it replaces the installed copy
+and keeps your data. To uninstall, delete `~/Applications/Duty Tracker.app` — and
+`~/Library/Application Support/Duty Tracker` too, only if the data should go with it.
 
-For development, `docker-compose.yml` still builds the stack from source (`./run.sh` for a clean
-build, `./feed.sh` to seed sample data).
+Windows and Linux builds are not released yet (#514, #515).
+
+## Migrating from the Docker version
+
+The `java-1.0.0` release is the last one that can export; the desktop app imports that export once,
+on first run. [The migration guide](docs/migration/docker-to-desktop.md) walks through exporting,
+importing, what the wizard refuses and why, and how to go back to the Docker version if you need to.
+The export file is also a portable backup: importing it again into an empty app restores everything.
+
+## Develop
+
+Node 26 (the root `.nvmrc`) and pnpm 11.6.0. Everything happens inside `app/`; there is no root
+`package.json` and nothing builds from the repo root.
+
+```bash
+cd app
+pnpm install    # also fetches the Electron binary
+pnpm dev        # window over app:// with HMR
+pnpm verify     # the gate CI runs; `app/AGENTS.md` lists the steps
+```
+
+`app/AGENTS.md` is the binding summary of the layout, the layer rules and the test wiring;
+[`app/README.md`](./app/README.md) is the long form — the domain core, the calculations, the golden
+fixtures, and how to verify the app by hand. `pnpm verify` is what a commit has to leave green, and
+`pnpm package` (macOS) produces the bundle `pnpm test:e2e` drives.
+
+## Release
+
+`docs/releases/README.md` is the checklist. `v*` tags are the desktop line and are built by
+`app-release.yml`; `app/package.json`'s version has to equal the tag. A published tag is immutable —
+a correction is a new tag or an edited release body, never a re-pointed tag.
+
+`fixtures/` and `docs/` are read by the app's tests, so they live at the repo root rather than inside
+`app/`; `doc/` is the compensation rules, which bind the code.
 
 ---
 
 ## Documentation
 
-For detailed information about compensation rules, edge cases, and the MyHR submission process, see the [`doc/`](./doc/) folder:
-
-- **[`overview.md`](./doc/overview.md)** — Project scope and reference links
-- **[`on-call-compensation.md`](./doc/on-call-compensation.md)** — Standby allowance rules by day type
-- **[`overtime-compensation.md`](./doc/overtime-compensation.md)** — Overtime and allowance percentage rules
-- **[`hr-submission-guide.md`](./doc/hr-submission-guide.md)** — Step-by-step MyHR submission process
-- **[`edge-cases.md`](./doc/edge-cases.md)** — Days off, part-time, holidays, and special scenarios
+- **[`doc/`](./doc/)** — the compensation rules this tool implements: [overview](./doc/overview.md), [standby](./doc/on-call-compensation.md), [overtime and allowance percentages](./doc/overtime-compensation.md), [edge cases](./doc/edge-cases.md), [the MyHR submission walkthrough](./doc/hr-submission-guide.md)
+- **[`docs/migration/`](./docs/migration/docker-to-desktop.md)** — moving from the Docker version, and going back
+- **[`docs/releases/`](./docs/releases/)** — release notes and the release checklist
+- **[`app/README.md`](./app/README.md)** — how the desktop app is built and what it guarantees
 
 ---
 

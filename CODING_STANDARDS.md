@@ -2,23 +2,26 @@
 
 Rules a review enforces that no linter can decide. Anything mechanical — formatting, imports,
 architecture rules, test wiring, commit format — is already a check, and the check wins over this
-file. See the root `AGENTS.md` and the sub-project's own `AGENTS.md` for the build and layout facts
-these rules assume.
+file. See the root `AGENTS.md` and `app/AGENTS.md` for the build and layout facts these rules assume.
 
 ## Where a test lives
 
-Three kinds, three homes. Pick the home from what the test needs, not from what it tests:
+Pick the home from what the test needs, not from what it tests. `app/AGENTS.md` lists the two Vitest
+projects and their file patterns; the judgement is which one a new suite belongs to:
 
-- **No Spring, no DB, no filesystem** → `usecase/<area>/`, mirroring the class under test. The
-  defaults are Mockito and plain JUnit.
-- **A container** → `gateway/postgres/integration/`, guarded by `DockerAvailableCondition`.
-- **A committed artefact as input** → a package named for what it tests (`legacyexport/`), and that
-  name is the signal that the test reads something the module does not own. When that suite also needs
-  a container or a helper of its own, it keeps both: it lives with the artefact, not with the
-  container (`golden/`, whose `FixtureDiff` test stays beside the harness it serves).
+- **Renderer code** (a component, a composable, a `queries/` entry) → `test/renderer/`, mounted the
+  way `test/renderer/support/app.ts` mounts it. If it touches the bridge, it goes through the mock
+  bridge, not a hand-rolled fake.
+- **Everything else in the main process** — domain, use cases, IPC, store → `test/main/`.
+- **A real `.db` file** (WAL, the pre-migration copy, surviving a reopen) → `test/main/store/`, which
+  opens a file in a temporary directory because `:memory:` does not have those properties.
+- **A committed artefact as input** → a suite named for the artefact (`test/main/golden/`,
+  `test/main/docs/`), because the name is the signal that the test reads something the app does not
+  own. See the next section.
+- **A packaged bundle** → `e2e/`, Playwright, outside `pnpm verify`, because it needs a macOS host
+  and a completed `pnpm package`.
 
-A test that needs a database, a container or a file does not belong in `usecase/`. Shared container
-wiring goes in `testsupport/`.
+`test/fixtures/` holds inputs, not test code.
 
 ## What a test has to catch
 
@@ -36,28 +39,36 @@ caller's `DUTY_TRACKER_*` values to a real installer, so the suite answers diffe
 that exports them than in CI; set every variable the script reads explicitly, and spread a per-run
 override last.
 
-## What a sub-project may read from outside itself
+## What the app may read from outside itself
 
-`backend/` and `frontend/` build alone. A build may read a path outside its own sub-project only
-when **the artefact outlives the sub-project** — the legacy export document survives the deletion of
-the Java tree, a test fixture does not. Each such read needs three things, in the same commit:
+`app/` builds alone. It may read a path outside itself only when **the artefact outlives the app's
+own history** — the migration guide, the parity fixtures, the legacy export document — and never
+another project's source. Each such read needs three things, in the same commit:
 
-1. a documented exception in `AGENTS.md`;
+1. a documented exception in `app/AGENTS.md`;
 2. a CI path filter covering the artefact, so a change to it runs the build that reads it;
 3. a name that says what it is, rather than a path that says where it sits.
+
+There are two today, both named for their artefact: `test/main/golden/` (the fixtures, plus the
+legacy export document) and `test/main/docs/` (the guide). The screenshot pass writes the guide's
+images and is the exception the standard cannot cover — it needs a packaged bundle, so no filter can
+make a fixture change re-run it; `pnpm screenshots` is part of editing the guide.
 
 ## What a document is allowed to claim
 
 Write only what exists at the version the document describes. A release note saying the parity
 fixtures "were captured from this build" was false when it shipped: #483 had not run, and the golden
 fixtures did not exist. Link the ticket that will make a future claim true instead of writing it in
-the past tense.
+the past tense. A command a document tells a user to run has to work against what that user has — if
+it lives at a frozen tag rather than on `master`, say which tag.
 
 ## Release artefacts
 
 Files a user fetches by tag are frozen with that tag. A correction goes into the next tag, or into
 the GitHub Release body (which is editable and separate from the tag). Never re-point a published
-tag — see [`docs/releases/README.md`](../docs/releases/README.md).
+tag — see [`docs/releases/README.md`](docs/releases/README.md). The `java-1.0.0` line is the case
+this rule protects: its compose file, its images and its notes are still what users are sent to, and
+none of them exist on `master` any more.
 
 ## Comments
 
@@ -65,10 +76,11 @@ A comment explains a decision the code cannot: a phase binding that differs from
 platform list that exists because of who runs the image, a unique index that reproduces a Postgres
 behaviour. If the code says it, delete the comment.
 
-## Porting the Java domain
+## The Java domain
 
-The desktop app reproduces the Java build's numbers, so a review of `app/` asks three questions no
-linter can answer.
+The desktop app reproduces the Java build's numbers. That build is frozen at the `java-1.0.0` tag —
+read it with `git show java-1.0.0:<path>` — and it is the reference the code still answers to, so a
+review of `app/` asks three questions no linter can answer.
 
 - **Same expression, same number.** A ported calculation keeps Java's order of operations,
   including its `double` arithmetic, and names the class and method it came from in a comment. A

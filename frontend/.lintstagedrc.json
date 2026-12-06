@@ -1,3 +1,0 @@
-{
-  "*.{js,cjs,mjs,ts,cts,mts,vue}": "eslint --fix"
-}

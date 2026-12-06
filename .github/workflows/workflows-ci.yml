@@ -50,8 +50,8 @@ jobs:
       - name: shellcheck
         run: |
           set -eu
-          # `feed.sh` seeds the Docker stack that #512 removes, so it is excluded rather than
-          # rewritten here; every other shell script a build or a user runs is linted at warning level.
-          git ls-files -- '*.sh' ':(exclude)feed.sh' | while read -r script; do
+          # Every shell script a build or a user runs is linted at warning level — today that is only
+          # the installer a user pipes into `sh`; a new `*.sh` is picked up here without an edit.
+          git ls-files -- '*.sh' | while read -r script; do
             shellcheck --severity=warning "$script"
           done

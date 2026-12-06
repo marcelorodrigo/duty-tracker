@@ -115,8 +115,8 @@ refusals it quotes equal to the messages the domain throws, and `e2e/screenshots
 ("`pnpm screenshots`", below) reads that same export and **writes** the guide's images into
 `../../docs/migration/images/`.
 
-Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What a
-sub-project may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and
+Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
+app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and
 `docs/**` so a change to either runs this build. The screenshot pass is the exception the standard
 cannot cover: it needs a packaged bundle and a macOS host, so it never runs in CI and no filter can
 make a fixture change re-run it. Running `pnpm screenshots` is part of editing the guide, which is
@@ -126,5 +126,5 @@ what #511's images are.
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
 needs a macOS host and a completed packaging run. It exists to open a window — the wizard, a period,
 an incident and the earnings total — after `verify` has proven everything that does not (#509).
-`app-release.yml` runs `pnpm test:e2e` after `pnpm package`, so a bundle that cannot launch or write
-fails the release instead of a user's first run.
+`app-ci.yml`'s `e2e` job and `app-release.yml` both run it after `pnpm package`, so a bundle that
+cannot launch or write fails a pull request instead of a user's first run.

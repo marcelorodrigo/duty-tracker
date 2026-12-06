@@ -1,16 +1,18 @@
 # Golden fixtures
 
-The parity oracle for the desktop port. Once the Java tree is deleted there is no other source of
-truth for the compensation rules, so every rule the port must reproduce is captured here as input
-plus the exact response the Java build produced,
-[`GoldenOracleTest`](../../backend/src/test/java/com/github/marcelorodrigo/dutytracker/golden/GoldenOracleTest.java)
-replays each one against the real HTTP API on a real PostgreSQL, and the port replays the ones its
-operations cover (`app/test/main/golden/`).
+The parity oracle for the desktop port. The Java tree is gone (#512), so there is no other source
+of truth for the compensation rules: every rule the port must reproduce is captured here as input
+plus the exact response the Java build produced, and the port replays the ones its operations cover
+(`app/test/main/golden/`).
 
-The goldens describe the code of the final Java release. `backend/src/main` is unchanged since the
-`java-1.0.0` tag (`git diff java-1.0.0 HEAD -- backend/src/main` is empty), so these responses are
-what that tagged build emits — the tag itself predates the harness, which is why the capture runs on
-`master`.
+The goldens describe the code of the final Java release, which is unchanged since the `java-1.0.0`
+tag (`git diff java-1.0.0 fb009a4 -- backend/src/main` is empty). That tag is what users' history was
+computed with, so these responses are what that build emitted.
+
+The harness that captured them, `GoldenOracleTest`, replayed each fixture against the real HTTP API on
+a real PostgreSQL. It postdates the tag, so it never existed on it; the last commit that carried the
+harness and the tree is `fb009a4`, the one before #512 deleted them, and it is where to read both:
+`git show fb009a4:backend/src/test/java/com/github/marcelorodrigo/dutytracker/golden/GoldenOracleTest.java`.
 
 Where `doc/` and the build disagree, a fixture records what the build does. The oracle is what users'
 history was computed with, so the port has to reproduce the responses here, not the prose; the known
@@ -78,7 +80,7 @@ build produced.
 
 The overtime allowance table is Flyway seed data, not part of a fixture, and the earnings fixtures
 also use two constants from the domain. All of it is small enough to state here, so a fixture can be
-recomputed from this directory alone after the Java tree is gone:
+recomputed from this directory alone now that the Java tree is deleted:
 
 | Input | Value |
 |---|---|
@@ -186,16 +188,20 @@ next one.
 
 ## Regenerating
 
-One command, from `backend/`:
+There is nothing to regenerate from `master`: #512 deleted the harness with the tree it drives.
+Regenerating means checking out `fb009a4` — the last commit that carried the Java tree — building it
+there, and running the oracle. It is a deliberate act: a changed number means the frozen Java
+behaviour would have had to change, which cannot happen.
 
 ```bash
+git worktree add /tmp/duty-tracker-java fb009a4
+cd /tmp/duty-tracker-java/backend
 ./mvnw test -Dtest=GoldenOracleTest -Dgolden.update=true
 ```
 
 It seeds each fixture, calls the API and rewrites `expected` (and the rest of the file, in the
-canonical layout above). Regenerating an unchanged build produces no diff. Review the diff before
-committing: a changed number here means the Java behaviour changed, which should never happen
-without a deliberate decision.
+canonical layout above). Running it against an unchanged build produces no diff, so any diff is a
+different Java build than the one these fixtures describe. Review it before committing.
 
 Without `-Dgolden.update=true` the same test only compares, and a mismatch fails with the JSON path
 that differs:
@@ -205,10 +211,10 @@ standby-full-week-mon-to-fri no longer matches this build: A Monday 14:00 to Mon
 expected.body.entries[1].hours: golden value 15.0000 but the build produced 24.0000
 ```
 
-The test needs Docker (Testcontainers PostgreSQL), like the other integration tests in `backend/`.
-Where Docker is unavailable it is skipped rather than failed — so verify a regeneration by running it
-again without the flag, not by the absence of an error. `backend-ci.yml` runs it on every change
-under `backend/**` or `fixtures/**`.
+The test needs Docker (Testcontainers PostgreSQL). Where Docker is unavailable it is skipped rather
+than failed — so verify a regeneration by running it again without the flag, not by the absence of an
+error. It ran in `backend-ci.yml` on every change under `backend/**` or `fixtures/**`, until #512
+deleted that workflow with the tree it built.
 
 ## Known disagreements between `doc/` and the build
 

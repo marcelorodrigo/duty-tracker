@@ -1,20 +1,3 @@
-# Backend
-backend/target/
-backend/*.jar
-backend/.mvn/*
-!backend/.mvn/wrapper/
-!backend/.mvn/wrapper/maven-wrapper.properties
-backend/.classpath
-backend/.project
-backend/.settings/
-
-# Frontend
-frontend/node_modules/
-frontend/.nuxt/
-frontend/.output/
-frontend/dist/
-frontend/.pnpm-debug.log
-
 # App
 app/out/
 app/dist/
@@ -33,13 +16,9 @@ yarn-error.log*
 # Environment
 .env
 .env.*
-!.env.example
 
 # Agent scratch
 .claude/
-
-# Docker
-.dockerignore
 
 # OS
 .DS_Store
