@@ -164,6 +164,32 @@ The app refuses the import in these cases:
 An import is all-or-nothing. A failure anywhere leaves the store unchanged, so you can fix the cause
 and try the same file again. You do not get a partial history.
 
+## Installing and updating the app
+
+The app is not published yet; the first `v*` release is #513. When it is, installation is one
+command, which puts the app in `~/Applications` and launches it:
+
+```bash
+curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
+```
+
+It needs no `sudo` and shows no Gatekeeper dialog, because the folder belongs to your account and a
+`curl` download is not quarantined. Re-running the command replaces the installed copy in place; it
+never creates a second one.
+
+After that the app updates itself. It checks on launch and once every 24 hours, downloads the
+release, verifies it against a signed manifest, and offers **Restart to update**. Quitting replaces
+the bundle and starts the new version. On macOS 27.2.1 this was verified end to end (#510): the
+replacement raised no *App Management* prompt, the new bundle launched, and macOS added no
+quarantine attribute to it. Your history lives in
+`~/Library/Application Support/Duty Tracker/duty-tracker.db` and no update touches it.
+
+If an update does not take effect — the app does not come back, or About still shows the old version
+— quit the app and run the one-liner again. That is the designed fallback: a swap that fails puts the
+old bundle back, so you are never left without a launchable app, and the installer is always enough
+to move forward. Only macOS 27.2.1 was available for the check above; on an older macOS that does
+prompt, this is the command that finishes the update.
+
 ## What changes in the desktop app
 
 | Change | What it means |

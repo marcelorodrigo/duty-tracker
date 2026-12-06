@@ -870,6 +870,20 @@ The app updates itself without an Apple Developer ID (#507, #473). It checks
   is executing from, so `restart` writes a small detached shell script that waits for the pid to
   disappear, moves the old bundle to `.updating`, moves the staged one into place, restores the old
   one if that fails, and relaunches with `open`.
+- **App Management does not prompt for that swap.** Verified on macOS 27.2.1 (Apple silicon, #510)
+  with two builds of this app sharing one bundle identifier, the older installed in `~/Applications`
+  and started by LaunchServices. The app wrote the swap script, spawned it detached, quit, and the
+  script moved the bundles and `open`ed the new one: the swap finished about a second after the old
+  process disappeared, no *App Management* prompt appeared, and the unified log records no
+  `kTCCServiceSystemPolicyAppBundles` request for the bundle. The bundle in place afterwards carries
+  no `com.apple.quarantine` attribute (only `com.apple.provenance`), passes
+  `codesign --verify --deep --strict`, and the relaunched app opens its store. What makes the folder
+  safe is that the account owns it and the script is started by the app being replaced, not by an
+  unrelated process. Nothing about the window survives because nothing is stored: the app keeps no
+  window geometry, so a relaunched app shows no window, exactly like a normal launch. The tray
+  returns in its autosaved position because the bundle identifier and the fixed autosave GUID are
+  unchanged. A prompt on some future macOS version is the case the one-liner fallback in
+  *Installing, updating and uninstalling* covers; the data folder is untouched either way.
 - **A read-only install disables the updater with an explanation.** `updateEligibility` refuses a
   development build, a platform the updater does not handle yet, and a bundle in a folder the
   account cannot write to — and the last one names the folder and says to move the app to
