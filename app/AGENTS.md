@@ -109,11 +109,13 @@ The store tests under `test/main/store/` open a real `.db` file in a temporary d
 `test/main/golden/` replays the committed parity fixtures from `../../fixtures/golden/` through the
 real store, use cases and operations, so the port's answer is compared with the one the Java build
 produced, and `legacy-export.test.ts` imports `../../fixtures/legacy-export/java-1.0.0.json` and
-re-exports it for a byte comparison. Two smaller suites read outside `app/` as well:
+re-exports it for a byte comparison. Three smaller suites read outside `app/` as well:
 `test/main/docs/migration-guide.test.ts` reads `docs/migration/docker-to-desktop.md` to keep the
-refusals it quotes equal to the messages the domain throws, and `e2e/screenshots/guide.spec.ts`
-("`pnpm screenshots`", below) reads that same export and **writes** the guide's images into
-`../../docs/migration/images/`.
+refusals it quotes equal to the messages the domain throws, `test/main/docs/release-notes.test.ts`
+reads `docs/releases/v<version>.md` to keep the notes a tag would publish equal to the version in
+`package.json` and to keep the install command before the first section, and
+`e2e/screenshots/guide.spec.ts` ("`pnpm screenshots`", below) reads that same export and **writes**
+the guide's images into `../../docs/migration/images/`.
 
 Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
 app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and

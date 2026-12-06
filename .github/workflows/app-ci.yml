@@ -9,8 +9,10 @@ on:
       # The golden suite reads the parity fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/migration-guide.test.ts` pins the messages the migration guide quotes against
-      # the errors the domain throws, so a guide edit has to run this build too.
+      # `test/main/docs/` reads two artefacts from here: the migration guide, whose quoted refusals are
+      # pinned against the errors the domain throws, and the release notes, which are checked against
+      # the version in `package.json` and the install command a user acts on. A docs change has to run
+      # this build too.
       - 'docs/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
@@ -20,8 +22,10 @@ on:
       # The golden suite reads the parity fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/migration-guide.test.ts` pins the messages the migration guide quotes against
-      # the errors the domain throws, so a guide edit has to run this build too.
+      # `test/main/docs/` reads two artefacts from here: the migration guide, whose quoted refusals are
+      # pinned against the errors the domain throws, and the release notes, which are checked against
+      # the version in `package.json` and the install command a user acts on. A docs change has to run
+      # this build too.
       - 'docs/**'
       - '.github/workflows/app-ci.yml'
 

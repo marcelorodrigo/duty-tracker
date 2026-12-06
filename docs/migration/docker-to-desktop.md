@@ -7,10 +7,11 @@ app replaces it. This guide moves your history from one to the other:
 2. Export that history to one JSON file.
 3. Import the file into the desktop app.
 
-> **Status.** The Docker side of this guide is final. The desktop app is not published yet; the first
-> `v*` release is [#513](https://github.com/marcelorodrigo/duty-tracker/issues/513). The desktop side
-> describes the build in this repository as it behaves today, including the wording of every screen it
-> names. Until the app is available, do steps 1 and 2 and keep the file.
+> **Status.** The Docker side of this guide is final. The desktop app is
+> [Duty Tracker 1.0.0 for macOS](https://github.com/marcelorodrigo/duty-tracker/releases/tag/v1.0.0),
+> installed with one command (see *Installing and updating the app*). The desktop side describes the
+> build in this repository as it behaves today, including the wording of every screen it names. Do
+> steps 1 and 2 before you install, and keep the file.
 
 Do not delete the Docker volume until the import has succeeded and you have compared the numbers.
 The export file is your copy of the history if the volume is lost.
@@ -24,7 +25,8 @@ You need:
 
 - Docker with Compose;
 - the Docker volume that holds your current history;
-- the desktop app for step 3 (not published yet);
+- the desktop app for step 3, installed with the one-liner in
+  *[Installing and updating the app](#installing-and-updating-the-app)*;
 - the `duty-tracker-export.json` file you create in step 2.
 
 The export needs the final Docker version because earlier versions do not have `GET /api/v1/export`.
@@ -192,18 +194,19 @@ The panel shows a red **Nothing was imported** alert with one of these messages,
 
 ## Installing and updating the app
 
-The app is not published yet; the first `v*` release is #513. When it ships, installation is one
-command, which puts the app in `~/Applications` and launches it (#508):
+Installation is one command, which installs the latest release into `~/Applications` and launches it
+(#508). `v1.0.0` is the first release it has:
 
 ```bash
 curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/install.sh | sh
 ```
 
-From then on the app updates itself: it checks for a release, verifies it, and offers **Restart to
-update**; quitting replaces the bundle and starts the new version. The swap was measured on macOS
-27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App Management*
-prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS version
-could be tested.
+From then on the app updates itself: it checks for a release, verifies it, stages it, and offers
+**Restart to update**. Choosing that quits the app, replaces the bundle and starts the new version; an
+ordinary quit throws the staged update away, and the next launch checks again. The swap was measured on
+macOS 27.2.1 with two local builds of the app in `~/Applications` (#510): macOS raised no *App
+Management* prompt, the new bundle launched, and it carried no quarantine attribute. No other macOS
+version could be tested.
 
 Your history is not part of an update. It lives in
 `~/Library/Application Support/Duty Tracker/duty-tracker.db`, and neither the app's swap nor the

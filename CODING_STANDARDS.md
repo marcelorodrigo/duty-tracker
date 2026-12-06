@@ -50,9 +50,10 @@ another project's source. Each such read needs three things, in the same commit:
 3. a name that says what it is, rather than a path that says where it sits.
 
 There are two today, both named for their artefact: `test/main/golden/` (the fixtures, plus the
-legacy export document) and `test/main/docs/` (the guide). The screenshot pass writes the guide's
-images and is the exception the standard cannot cover — it needs a packaged bundle, so no filter can
-make a fixture change re-run it; `pnpm screenshots` is part of editing the guide.
+legacy export document) and `test/main/docs/` (the migration guide and the release notes). The
+screenshot pass writes the guide's images and is the exception the standard cannot cover — it needs a
+packaged bundle, so no filter can make a fixture change re-run it; `pnpm screenshots` is part of
+editing the guide.
 
 ## What a document is allowed to claim
 
