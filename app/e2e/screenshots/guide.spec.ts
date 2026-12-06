@@ -80,7 +80,12 @@ test('records the wizard and the import for the migration guide', async ({ page 
 
   await test.step('the app opens on the imported history', async () => {
     await page.getByTestId('finish-import').click()
-    await expect(page.getByRole('link', { name: 'New on-call' })).toBeVisible()
+
+    // Wait for the history, not for the shell: "New on-call" is in the header and is there before the
+    // periods are, so an assertion on it would let the capture catch the loading spinner. *Past
+    // periods* renders only once the query has answered with at least one ended period, which also
+    // makes this the one image whose content depends on the clock — the fixture's dates are fixed.
+    await expect(page.getByRole('heading', { name: 'Past periods' })).toBeVisible()
 
     await capture(page, 'import-home.png')
   })

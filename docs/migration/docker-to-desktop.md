@@ -187,6 +187,7 @@ The panel shows a red **Nothing was imported** alert with one of these messages,
 | JSON, but not an object (an array, a bare string) | *This is not a Duty Tracker export: the document is not a JSON object.* |
 | JSON, but no `formatVersion` | *This is not a Duty Tracker export: it does not carry a formatVersion.* |
 | The wrong shape, or hand-edited tables | *This is not a valid Duty Tracker export: the document does not have the shape the importer reads. Export it again from java-1.0.0 and do not edit it.* |
+| Rows that do not fit together: a duplicated id, a holiday or incident pointing at a period that is not in the file, the same holiday date twice in a period, a rate slot out of place | *This is not a valid Duty Tracker export: its tables do not fit together. Export it again from java-1.0.0 and do not edit it.* |
 | Imported into an app that already has history | *This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.* |
 
 ## Installing and updating the app
@@ -259,7 +260,7 @@ Fix the cause and try again.
 |---|---|---|
 | *This file was written with export format version N, and this app reads version 1.* | `formatVersion` is not 1, or the app is older than the file | Update the app. If it is current, export again from `java-1.0.0` and do not edit the file. |
 | *This app already contains data, and the import only writes into an empty store…* | The app is not empty: it is set up, or something was created in it | The importer preserves ids, so it only imports into an empty store. Open **Settings → Data**, press **Reset this app…**, confirm, and import again. Do not reset until you know what the app holds: the reset cannot be undone. |
-| *This is not valid JSON* / *is not a JSON object* / *does not carry a formatVersion* / *does not have the shape the importer reads* / *The file is empty* | The document is empty, invalid, truncated or hand-edited | Export again from `java-1.0.0`. Do not hand-edit the JSON. |
+| *This is not valid JSON* / *is not a JSON object* / *does not carry a formatVersion* / *does not have the shape the importer reads* / *its tables do not fit together* / *The file is empty* | The document is empty, invalid, truncated or hand-edited | Export again from `java-1.0.0`. Do not hand-edit the JSON. |
 | **Holidays to review** lists dates | The old suggester added dates the CAO does not treat as holidays | Review them as described above. This is not an import failure. |
 | A period's holidays are missing, or a new period suggests none | The app has no holiday calendar: the suggester was removed, so holidays are entered per period. An imported period carries only the holidays the export held | Add the dates yourself on the period. A missed holiday understates pay for that day — see [Holiday suggestions are removed](#holiday-suggestions-are-removed-and-holidays-are-entered-per-period). |
 | No `duty-tracker-export.json` appears | The Docker backend was not ready, or the export failed | Check <http://localhost:3000> shows your data, then run the export command again. |

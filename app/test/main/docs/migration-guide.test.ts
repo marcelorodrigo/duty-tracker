@@ -35,6 +35,26 @@ function refusalFor(document: string): string {
 }
 
 /**
+ * The export this repository ships, with one incident's id repeated (#511's review). The schema allows
+ * it — an id is a number, and nothing about one row says another cannot share it — so this document is
+ * the only way to reach `assertTables`, whose refusal is worded differently from the schema's.
+ */
+function withDuplicateIncidentId(): string {
+  const document = JSON.parse(
+    readFileSync(new URL('../../../../fixtures/legacy-export/java-1.0.0.json', import.meta.url), 'utf8')
+  ) as { incidents: Record<string, unknown>[] }
+  const [first] = document.incidents
+
+  if (first === undefined) {
+    throw new Error('the committed export has no incidents, so this case cannot be built')
+  }
+
+  document.incidents = [...document.incidents, { ...first }]
+
+  return JSON.stringify(document)
+}
+
+/**
  * The guide names the format version the file carries as `N`, because the message interpolates
  * whatever the file says; the example here is version 2, so the one substitution is stated rather
  * than hidden.
@@ -42,6 +62,8 @@ function refusalFor(document: string): string {
 const NEWER_FORMAT = new UnknownLegacyExportFormatVersionError(2)
   .message
   .replace('version 2', 'version N')
+
+const DUPLICATE_ID = withDuplicateIncidentId()
 
 describe('the messages the migration guide quotes', () => {
   it.each([
@@ -51,6 +73,7 @@ describe('the messages the migration guide quotes', () => {
     ['an object with no formatVersion', '{}', refusalFor('{}')],
     ['a newer format version', '{"formatVersion":2}', NEWER_FORMAT],
     ['a document of the wrong shape', '{"formatVersion":1}', refusalFor('{"formatVersion":1}')],
+    ['tables that do not fit together', 'the committed export with one incident id repeated', refusalFor(DUPLICATE_ID)],
     [
       'a store that already holds history',
       undefined,
