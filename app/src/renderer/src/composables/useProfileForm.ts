@@ -22,7 +22,7 @@ import { toggleWorkingDay } from '~/utils/working-days'
  * refused by the contract with a shape message; the third by the domain.
  *
  * A window the user did not touch keeps the stored text, sub-minute part included. The time input
- * edits minutes, so an imported profile's `09:00:05` would otherwise be rounded to `09:00:00` by
+ * edits minutes, so a stored profile's `09:00:05` would otherwise be rounded to `09:00:00` by
  * opening and saving the screen.
  */
 

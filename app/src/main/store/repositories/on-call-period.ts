@@ -29,7 +29,7 @@ export interface OnCallPeriodRepository {
   update(id: number, values: OnCallPeriodEdits): boolean
 
   /**
-   * The Java query `p.startDateTime < :end AND p.endDateTime > :start`, with the row under update
+   * The app query `p.startDateTime < :end AND p.endDateTime > :start`, with the row under update
    * excluded. The bounds are strict, so two periods that share a boundary do not overlap.
    */
   existsOverlapping(start: string, end: string, excludeId: number | null): boolean

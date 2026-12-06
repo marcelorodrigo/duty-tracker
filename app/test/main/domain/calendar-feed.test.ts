@@ -11,13 +11,11 @@ import { CalendarFeedParseError } from '../../../src/main/domain/errors'
 import { parseLocalDateTime, type LocalDateTime } from '../../../src/main/domain/local-date-time'
 
 /**
- * `Ical4jCalendarFeedParserTest`, ported case for case
- * (`git show java-1.0.0:backend/src/test/java/com/github/marcelorodrigo/dutytracker/gateway/calendarfeed/Ical4jCalendarFeedParserTest.java`),
- * with the calendars stored as `.ics` files instead of inline strings: the feed is the input, so it
- * belongs in `test/fixtures/calendar-feed/` where a reader can diff it against a real one.
+ * The calendar-feed parser's cases, one `.ics` file per case: the feed is the input, so it belongs in
+ * `test/fixtures/calendar-feed/` where a reader can diff it against a real one.
  *
- * Every case pins the business zone: the clock is the Java test's instant, `2026-01-15T10:00:00Z`,
- * whose Europe/Amsterdam wall clock is 11:00.
+ * Every case pins the business zone: the clock is `2026-01-15T10:00:00Z`, whose Europe/Amsterdam
+ * wall clock is 11:00.
  */
 
 const FIXTURES = fileURLToPath(new URL('../../fixtures/calendar-feed/', import.meta.url))
@@ -34,7 +32,7 @@ function occurrence(summary: string, start: string, end: string): CalendarFeedEv
   return { summary, startDateTime: at(start), endDateTime: at(end) }
 }
 
-/** The starts as the API spells them, which is what a diff against the Java output reads. */
+/** The starts as the API spells them, which is what a diff against the app output reads. */
 function starts(events: readonly CalendarFeedEvent[]): string[] {
   return events.map((event) => formatApiTimestampOf(event.startDateTime))
 }
@@ -62,7 +60,7 @@ describe('the calendar feed parser', () => {
 
   it('converts a TZID event through its own zone and daylight saving', () => {
     // 09:00 America/New_York on 2026-07-01 is EDT (UTC−4), so 13:00Z, which is 15:00 in Amsterdam
-    // (CEST). A port that read the wall clock as if it were the business zone would answer 09:00.
+    // (CEST). A app that read the wall clock as if it were the business zone would answer 09:00.
     expect(parse('zoned-event-with-tzid')).toEqual([
       occurrence('NY On-call', '2026-07-01T15:00:00', '2026-07-01T23:00:00')
     ])
@@ -107,8 +105,8 @@ describe('the calendar feed parser', () => {
   it.each(['minutely-recurrence', 'secondly-recurrence', 'hourly-recurrence'])(
     'drops the %s event before expanding it',
     (name) => {
-      // A sub-daily rule inside the window is millions of occurrences; the Java parser dropped it
-      // rather than trusting the count, and so does this one.
+      // A sub-daily rule inside the window is millions of occurrences; this parser drops it rather
+      // than trusting the count.
       expect(parse(name)).toEqual([])
     }
   )
@@ -132,8 +130,8 @@ describe('the calendar feed parser', () => {
   it('applies a same-series override and ignores an unrelated series', () => {
     // ical.js relates exceptions by recurrence id alone, so "Unrelated" — a different UID — would
     // otherwise rewrite the third occurrence's end (to 07:00). "Moved" is the same series and is
-    // the replacement the preview should propose, with its own summary and range. Java's ical4j
-    // applied neither; `app/README.md` records that this is the port's deliberate difference.
+    // the replacement the preview should propose, with its own summary and range. `app/README.md`
+    // records the recurrence rule this implements.
     expect(parse('recurrence-override')).toEqual([
       occurrence('Master', '2026-01-01T09:00:00', '2026-01-01T17:00:00'),
       occurrence('Moved', '2026-01-02T14:00:00', '2026-01-02T18:00:00'),
@@ -142,14 +140,13 @@ describe('the calendar feed parser', () => {
   })
 
   it('refuses a calendar whose recurrence rule is malformed', () => {
-    // ical4j validated the rule while building the calendar, so this was a parse failure there.
-    // `ical.js` reads it lazily; the parse boundary has to answer the same code.
+    // `ical.js` reads the recurrence rule lazily, so a malformed one fails at this parse boundary.
     expect(() => parse('malformed-recurrence')).toThrow(CalendarFeedParseError)
     expect(() => parse('malformed-recurrence')).toThrow(/Failed to parse calendar feed/)
   })
 
   it('answers nothing for an event before the window', () => {
-    // Java expanded every recurrence into `now − 1 year … now + 10 years`, so a one-off from 2024
+    // app expanded every recurrence into `now − 1 year … now + 10 years`, so a one-off from 2024
     // outside that range was not in the set at all.
     expect(parse('event-before-window')).toEqual([])
   })

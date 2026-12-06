@@ -29,7 +29,7 @@ import type { PeriodId } from './inputs'
 import type { HolidayRow, PeriodRow } from './response'
 
 /**
- * `CalculateEarningsUseCase` (#494): the money view of a period. Standby hours are priced with the
+ * `calculateEarnings` (#494): the money view of a period. Standby hours are priced with the
  * profile's hourly rate, the 160-hour standard month and the day's standby percentage; every
  * incident contributes its overtime's base and allowance lines; the grand total is the two sums added
  * and rounded once at scale 2.
@@ -39,7 +39,7 @@ import type { HolidayRow, PeriodRow } from './response'
  * it, not because it is priced at zero.
  */
 
-/** `EngineerProfile.STANDARD_MONTHLY_HOURS`: a month is 160 hours' pay, whatever its length. */
+/** A standard month is 160 hours' pay, whatever its length. */
 export const STANDARD_MONTHLY_HOURS = 160
 
 /** The two MyHR option labels, verbatim — the en dash is the seed's and the fixture's. */
@@ -54,8 +54,8 @@ export interface CalculationIncidentReader {
 }
 
 /**
- * `CalculateEarningsUseCase`: the period, then its standby lines, then its incident lines, then the
- * total. The lookups follow Java's order, so a store missing both a period and a profile answers the
+ * The period, then its standby lines, then its incident lines, then the total. The lookups follow
+ * operation order, so a store missing both a period and a profile answers the
  * period, and one missing the profile answers before the rate table is read.
  */
 export function calculateEarnings(
@@ -78,7 +78,7 @@ export function calculateEarnings(
       throw new ProfileNotFoundError()
     }
 
-    // Java looked the base rate up before it calculated anything, so a table without one refuses
+    // The base rate is read before anything is calculated, so a table without one refuses
     // even a period that has no incidents and would not have used it.
     const overtimeBasePercentage = firstRatePercentage(rates, 'OVERTIME_BASE')
     const holidayRows = holidays.findByPeriodId(period.id)
@@ -141,7 +141,7 @@ interface IncidentEarnings {
 }
 
 /**
- * Java's incident loop. The context is built once, from the profile and the period's holidays and
+ * The incident loop builds context once from the profile, period holidays and
  * allowance table, so the per-incident work is arithmetic only; an incident inside working hours is
  * skipped, and every other failure is the caller's to see.
  */
@@ -178,8 +178,7 @@ function incidentEarnings(
 
 /**
  * `calculateIncidentSubtotal`: every entry priced at its own percentage, each division rounded at
- * scale 2 before the additions, and the sum rounded at scale 2 again — Java's arithmetic, in Java's
- * order.
+ * scale 2 before the additions, and the sum rounded at scale 2 again.
  */
 function incidentSubtotal(
   entries: readonly OvertimeEntry[],
@@ -201,11 +200,10 @@ function incidentSubtotal(
 
 /**
  * `buildHoursSummary`: the claimed base hours as one figure, then one figure per percentage, highest
- * percentage first, joined with ` + `. The example Java documented is `3h overtime + 2h 50%
+ * percentage first, joined with ` + `. The example app documented is `3h overtime + 2h 50%
  * allowance + 1h 35% allowance`.
  *
- * Percentages group by value, not by spelling: `BigDecimal.equals` would tell `50.0000` from `50.0`,
- * but the `TreeMap` compared them with `compareTo`, so the port keys the group by the value.
+ * Percentages group by numeric value, not by spelling: `50.0000` and `50.0` belong to one group.
  */
 export function hoursSummary(entries: readonly OvertimeEntry[]): string {
   let overtimeHours = new Decimal(0)
@@ -245,7 +243,7 @@ export function hoursSummary(entries: readonly OvertimeEntry[]): string {
   return parts.join(' + ')
 }
 
-/** The one rate of a category, or Java's two refusals: none is a domain error, two is a bug. */
+/** Returns the category's one rate, refusing when none or multiple rates are found. */
 function firstRatePercentage(rates: CalculationRateReader, category: RateCategory): Decimal {
   const found = rates.findByCategory(category)
 
@@ -262,7 +260,7 @@ function firstRatePercentage(rates: CalculationRateReader, category: RateCategor
   return fromStoredDecimal(found[0]!.percentage)
 }
 
-/** `BigDecimal.setScale(2, RoundingMode.HALF_UP)` in the text the fixtures compare. */
+/** Rounds money to scale 2 using half-up rounding, in the text the fixtures compare. */
 function formatMoney(value: Decimal): string {
   return formatDecimal(roundMoney(value), MONEY_SCALE)
 }

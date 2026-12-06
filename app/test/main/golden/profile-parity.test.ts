@@ -3,26 +3,26 @@ import type { ErrorCode } from '../../../src/contract/result'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the period suite replays with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface Case {
   readonly fixture: string
   /** The code the envelope has to carry when the fixture records a refusal; absent for a 2xx. */
   readonly code?: ErrorCode
   /**
-   * The input the refusal names, where the port adds that detail: the Java problem detail carried
-   * only `detail`, so the field is the port's addition and the capture has no field to compare.
+    * The input the refusal names when the operation includes that detail. The fixture records only
+    * `detail`, so there is no field to compare.
    */
   readonly field?: string
 }
 
 /**
- * Every profile fixture, one line each. The Java API answered a status and a problem detail; the port
- * answers the same message under a code, and this table is where that translation is written down.
+ * Every profile fixture, one line each. The fixture stores a status and problem detail; the
+ * operation returns the same message under an error code, and this table records that mapping.
  */
 const CASES: readonly Case[] = [
-  { fixture: 'profile-create-applies-the-java-defaults' },
+  { fixture: 'profile-create-applies-the-defaults' },
   { fixture: 'profile-create-is-refused-when-one-exists', code: 'PROFILE_ALREADY_EXISTS' },
   { fixture: 'profile-delete-answers-no-content' },
   { fixture: 'profile-get-lists-working-days-in-calendar-order' },
@@ -70,14 +70,14 @@ interface GoldenProfileBody {
 }
 
 /**
- * The profile body the Java capture wrote, in the text the port answers with.
+ * The profile body from the fixture, normalized to the text the operation returns.
  *
- * Java serialised each `BigDecimal` at the scale it happened to hold: the column's on a read
- * (`12.50`), and the request's own on a create or update (`15.5`, `0.071`), because those use cases
- * answered the value before it was written back. The port answers every decimal at its column's
- * scale — `contract/values.ts`, decided in #488 — so the fixture's numbers are restored to the scale
- * the store keeps before the two are compared. The value is what the fixture proves; the spelling is
- * the port's deliberate difference, and this is the one place it is bridged.
+ * A profile fixture carries each decimal at its scale: the column's on a read (`12.50`), and the
+ * request's own on a create or update (`15.5`, `0.071`). The contract returns every decimal at its
+ * column's scale — `contract/values.ts`, decided in #488 — so the fixture's numbers
+ * are restored to the scale the store keeps before the two are compared. The value is what the
+ * fixture proves; the spelling differs deliberately, and this is the one place it is
+ * bridged.
  */
 function atStoredScale(body: unknown): unknown {
   const profile = body as GoldenProfileBody
@@ -101,7 +101,7 @@ describe('the profile golden fixtures', () => {
   for (const { fixture, code, field } of CASES) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
       if (golden.expected.status < 400) {
         // A 204 has no body; the envelope says the operation answered nothing, as `z.void()` does.

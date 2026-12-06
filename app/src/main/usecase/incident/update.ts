@@ -32,13 +32,13 @@ export interface IncidentUpdater {
 }
 
 /**
- * `UpdateIncidentUseCase` (#493) and its validator, in Java's order: the id, the row it names, the
+ * `updateIncident` (#493) checks, in order: the id, the row it names, the
  * values, the period that row belongs to, the window inside it, then the overlap question with the
  * row itself excluded.
  *
  * That exclusion is what lets an update keep its own range while changing the name. It also means
  * the period is read from the *stored* row, not from the payload: an incident cannot move between
- * periods through an update, as the Java request had no field for it either.
+ * periods through an update, as the operation has no field for it.
  */
 export function updateIncident(
   incidents: IncidentUpdater,
@@ -75,9 +75,9 @@ export function updateIncident(
 
     incidents.update(existing.id, {
       name: input.name,
-      // An imported row can keep a sub-minute part (`2025-12-02T02:00:37.527185`). A window the
-      // caller did not move must not be rewritten, or the value erases and a re-export no longer
-      // reproduces the document it was imported from (as the period form guards, #500).
+      // A stored row can keep a sub-minute part (`2025-12-02T02:00:37.527185`). A window the
+      // caller did not move must not be rewritten, or an edit that never touched it would erase it
+      // (as the period form guards, #500).
       startDateTime: keepsStoredText(existing.startDateTime, input.startDateTime)
         ? existing.startDateTime
         : formatLocalDateTime(start),
@@ -99,7 +99,7 @@ export function updateIncident(
 /**
  * Whether the requested minute is the minute the stored text falls on, so the stored text can stand.
  * The window states whole minutes (`wallClockTimestamp`), so the first sixteen characters are the
- * minute the caller saw; the seconds and fraction a row was imported with are not part of it.
+ * minute the caller saw; the seconds and fraction a stored row can carry are not part of it.
  */
 function keepsStoredText(stored: string, requested: string): boolean {
   return stored.slice(0, 16) === requested.slice(0, 16)

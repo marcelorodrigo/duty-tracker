@@ -3,19 +3,19 @@ import { formatLocalDate, type LocalDate } from './local-date'
 import type { OvertimeEntry } from './overtime'
 
 /**
- * `GroupOvertimeLinesUseCase`, as a function over the overtime segments the calculation produces.
+ * `groupOvertimeLines` combines overtime segments from the calculation into report lines.
  *
  * The MyHR sheet wants one row per *option*: the base line of a date, and one allowance line per
  * percentage. So segments are grouped by three things — the date, whether the line is an allowance
  * line, and the allowance percentage (`null` on the base line) — and the group's hours are summed.
- * Java merged into a `LinkedHashMap`, so the answer keeps the order the keys first appeared in: a
- * date's base line before its allowance lines, and the next date after them.
+ * Groups retain first-seen order: each date's base line comes before its allowance lines, followed
+ * by the next date.
  *
  * Two rules hide in that sum:
  *
  * - **Sum the claimed hours, never re-round them.** Each segment was already rounded up to whole
  *   hours on its own by the overtime calculation; two one-hour segments are two hours. Re-deriving
- *   the hours from the times would shrink them (`GroupedOvertimeEntryResponse.hours` is additive).
+ *   the hours from the times would shrink them; grouped hours are additive.
  * - **An incident is named once per line.** A 21:00–23:00 incident contributes two segments to one
  *   slot, and the line still lists its id once.
  */
@@ -39,11 +39,9 @@ export interface GroupedOvertimeLine {
 }
 
 /**
- * The grouping itself. Java's key was a record of the date, the flag and the percentage, compared
- * with `BigDecimal.equals` — scale-sensitive, so `50.0` and `50.0000` would have been two lines. The
- * port keys by the percentage's value, which is the same thing for every value this table produces:
- * each line's percentage comes from one `NUMERIC(10,4)` row, so the texts agree on their scale.
- * `hoursSummary` in `earnings.ts` has the same value-based choice for the same reason.
+ * Groups use the percentage's numeric value as part of the key. Every allowance percentage comes
+ * from a four-place stored value, so equivalent decimal values have the same scale. The hours summary
+ * uses the same value-based grouping.
  */
 export function groupOvertimeLines(
   segments: readonly ReportOvertimeSegment[]

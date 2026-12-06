@@ -16,7 +16,6 @@ vi.mock('electron', () => ({
 }))
 
 const { installApplicationMenu } = await import('../../../src/main/platform/application-menu')
-const { MIGRATION_GUIDE_URL } = await import('../../../src/contract/links')
 
 interface BuiltMenuItem {
   label?: string
@@ -57,17 +56,5 @@ describe('installApplicationMenu', () => {
     helpItem('Duty Tracker on GitHub')?.click?.()
 
     expect(openExternal).toHaveBeenCalledWith('https://github.com/marcelorodrigo/duty-tracker')
-  })
-
-  /**
-   * The guide the wizard links to as well: one string, so the menu and the wizard cannot drift onto
-   * two addresses, one of which eventually 404s.
-   */
-  it('opens the migration guide in the browser', () => {
-    installApplicationMenu({ isPackaged: true, checkForUpdates: vi.fn() })
-
-    helpItem('Migration Guide')?.click?.()
-
-    expect(openExternal).toHaveBeenCalledWith(MIGRATION_GUIDE_URL)
   })
 })

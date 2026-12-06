@@ -1,5 +1,5 @@
 {
-  "description": "An update writes the name and both timestamps and keeps the period and the row's id. Its `createdAt` is null in this capture because the Java mapper dropped the audit field on the merge; the port answers the stored value, and `app/test/main/golden/incident-parity.test.ts` restores the null to the capture's stamp. A port that moves the incident to another period, that leaves the name or a timestamp unwritten, or that answers the request instead of the stored row changes the rest of this body.",
+  "description": "An update writes the name and both timestamps and keeps the period and the row's id. Its `createdAt` is null in this fixture because only the name and the range are writable; the app answers the stored value, and `app/test/main/golden/incident-parity.test.ts` bridges the null to the stored stamp. An implementation that moves the incident to another period, that leaves the name or a timestamp unwritten, or that answers the request instead of the stored row changes the rest of this body.",
   "expected": {
     "body": {
       "createdAt": null,

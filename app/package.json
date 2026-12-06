@@ -29,12 +29,10 @@
     "sonar:report": "node scripts/sonar-test-execution.mjs",
     "test:main": "vitest --project main",
     "test:renderer": "vitest --project renderer",
-    "verify": "pnpm lint && pnpm arch && pnpm build && pnpm typecheck && pnpm test:coverage --run && pnpm sonar:report && pnpm parity",
-    "parity": "node scripts/parity.mjs",
+    "verify": "pnpm lint && pnpm arch && pnpm build && pnpm typecheck && pnpm test:coverage --run && pnpm sonar:report",
     "updater:keygen": "node scripts/updater-keygen.mjs",
     "updater:sign": "node scripts/sign-manifest.mjs",
-    "icons:tray": "node scripts/make-tray-icons.mjs",
-    "screenshots": "playwright test --config playwright.screenshots.config.ts"
+    "icons:tray": "node scripts/make-tray-icons.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.163",

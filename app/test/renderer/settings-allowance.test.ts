@@ -265,18 +265,18 @@ describe('the allowance settings screen', () => {
   })
 
   it('opens and closes a stored percentage the screen would not accept as a change', async () => {
-    // A table imported from the Java export can hold a value above the screen's range; the cell
+    // A stored table can hold a value above the screen's range; the cell
     // shows it, and leaving it alone must not become a write or a complaint.
-    const imported = rates.map((rate) =>
+    const stored = rates.map((rate) =>
       rate.overtimeDayType === 'WEEKDAY' && rate.timeFrom === '06:00'
         ? { ...rate, percentage: '120.0000' }
         : rate
     )
-    const update = vi.fn(() => success(imported[0]!))
-    const id = weekdayId(imported, '06:00')
+    const update = vi.fn(() => success(stored[0]!))
+    const id = weekdayId(stored, '06:00')
 
     const wrapper = await mountAllowanceScreen({
-      'compensationRates:list': () => success(page(imported)),
+      'compensationRates:list': () => success(page(stored)),
       'compensationRates:update': update
     })
 

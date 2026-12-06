@@ -89,11 +89,11 @@ describe('the compensationRates operations', () => {
 
       // Percentage is compared as a number: as TEXT, '75.0000' would come before '100.0000'.
       expect(byPercentage.content.map((rate) => rate.id)).toEqual([3, 52, 53, 54, 55])
-      // Postgres puts NULLs last in an ascending sort; the three base rates are the last rows.
+      // the database puts NULLs last in an ascending sort; the three base rates are the last rows.
       expect(byTimeFrom.content.map((rate) => rate.id)).toEqual([4, 28, 52, 5, 29])
     })
 
-    it('refuses a sort field outside the whitelist with the Java message', async () => {
+    it('refuses a sort field outside the whitelist with the app message', async () => {
       await expect(invoke('compensationRates:list', { sort: 'secretField' })).resolves.toEqual({
         ok: false,
         error: {
@@ -167,8 +167,8 @@ describe('the compensationRates operations', () => {
     })
 
     it('refuses a slot that repeats one already in the table, comparing times not text', async () => {
-      // The seed's row is 18:00:00-19:00:00 and the payload says 18:00-19:00: one slot in Java's
-      // LocalTime, two strings.
+      // The seed's row is 18:00:00-19:00:00 and the payload says 18:00-19:00: one time slot in two
+      // different string forms.
       await expect(
         invoke('compensationRates:create', {
           ...NEW_RATE,
@@ -299,7 +299,7 @@ describe('the compensationRates operations', () => {
   })
 
   describe('delete', () => {
-    it('deletes an allowance slot and answers with no data, the Java 204', async () => {
+    it('deletes an allowance slot and answers with no data, the app 204', async () => {
       await expect(invoke('compensationRates:delete', { id: 4 })).resolves.toEqual({
         ok: true,
         data: undefined

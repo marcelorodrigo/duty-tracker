@@ -81,7 +81,7 @@ describe('standby hours', () => {
   it('goes through the double-then-decimal path for handovers at a minute past the hour', () => {
     const standby = period('2026-01-05T08:10', '2026-01-19T17:20')
 
-    // Java: preWork + postWork on the double, then BigDecimal.valueOf(raw) at scale 4.
+    // preWork + postWork on the double, then the shortest string at scale 4.
     expect(dayHours(standby, '2026-01-05', true)).toBe('7.8333')
     expect(dayHours(standby, '2026-01-19', true)).toBe('9.3333')
     expect(dayHours(period('2026-01-05T09:10', '2026-01-06T00:00'), '2026-01-05', false)).toBe(

@@ -3,7 +3,7 @@ import { HolidayAlreadyRegisteredError, HolidayDateOutOfPeriodError } from '../.
 import { validateHolidays } from '../../../src/main/domain/holiday'
 import { parseLocalDate } from '../../../src/main/domain/local-date'
 
-/** A working week whose handover Mondays are both partially inside their period, as the app's are. */
+/** A working week whose handover Mondays are both partially inside the period. */
 const RANGE = { start: parseLocalDate('2025-12-01'), end: parseLocalDate('2025-12-08') }
 
 const holiday = (date: string, name = 'Company day') => ({ date, name })
@@ -50,7 +50,7 @@ describe('validateHolidays', () => {
     })
   })
 
-  it('refuses a repeated date at the row that repeats it, with the Java message', () => {
+  it('refuses a repeated date at the row that repeats it, with the app message', () => {
     let error: unknown
 
     try {

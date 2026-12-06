@@ -8,7 +8,7 @@ import { apiTimestampOf } from '~/utils/dates'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
 /**
- * One page of the list operation. `sort` is the Java pagination syntax (`-startDateTime` for
+ * One page of the list operation. `sort` is the app pagination syntax (`-startDateTime` for
  * newest first); the use case's whitelist refuses anything else.
  */
 export function fetchOnCallPeriodsPage(

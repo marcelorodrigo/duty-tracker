@@ -1,5 +1,5 @@
 {
-  "description": "Sorting by time_from ascending puts the hourly slots first and the three base rates last: Postgres orders NULL after every value in an ascending sort, while a plain ascending sort in SQLite would put them first. The explicit id order decides among the equal slots, because this controller appends no tie-breaker.",
+  "description": "Sorting by time_from ascending puts the hourly slots first and the three base rates last: the expected order is NULLs last, while an implementation that sorts NULLs first changes this body. The explicit id order decides among the equal slots, because this controller appends no tie-breaker.",
   "expected": {
     "body": {
       "content": [

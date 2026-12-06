@@ -1,5 +1,5 @@
 {
-  "description": "A calendar feed URL on any host but app.incident.io is refused by the Java URL validator, with its message. A port that stored the URL unchecked, or that refused it with its own wording, changes this body.",
+  "description": "A calendar feed URL on any host but app.incident.io is refused by the URL validator, with its message. An implementation that stored the URL unchecked, or that refused it with its own wording, changes this body.",
   "expected": {
     "body": {
       "detail": "Calendar feed URL host must be app.incident.io",

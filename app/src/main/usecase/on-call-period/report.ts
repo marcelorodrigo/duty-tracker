@@ -16,16 +16,16 @@ import type { PeriodId } from './inputs'
 import { toHolidayResponse } from './response'
 
 /**
- * `GenerateOnCallPeriodReportUseCase` (#496): the MyHR report for one period. It is the day entries
+ * `generatePeriodReport` (#496): the MyHR report for one period. It is the day entries
  * (#494) and the overtime calculation (#495) in one body, with the overtime segments grouped the way
- * `GroupOvertimeLinesUseCase` grouped them (`domain/grouped-overtime.ts`).
+ * grouped by `groupOvertimeLines` (`domain/grouped-overtime.ts`).
  *
  * The report is read-only and composes the two calculations rather than restating them: the standby
  * lines are `standbyEntriesFor`, the overtime comes from `overtimeEntriesFor` against one context
  * loaded for the period. Two behaviours a reader has to know:
  *
- * - **A missing profile is `PROFILE_MISSING`, before any incident is read.** Java calculated the day
- *   entries first, and that calculation refused a profile-less store; the report inherits the
+ * - **A missing profile is `PROFILE_MISSING`, before any incident is read.** The day-entry
+ *   calculation runs first and refuses a profile-less store; the report inherits the
  *   refusal even for a period with no incidents.
  * - **An incident wholly inside working hours is absent**, not a line of zero hours. The overtime
  *   calculation throws, exactly as earnings' loop swallowed it, and the report keeps the other
@@ -34,7 +34,7 @@ import { toHolidayResponse } from './response'
  * An empty period — no incidents, no holidays — is a valid report with zero incidents and no
  * overtime lines; only its standby lines remain, because those come from the period's dates alone.
  *
- * Java's response carries no grand total, so the report cannot answer one: its lines reconcile with
+ * The report carries no grand total, so it cannot answer one: its lines reconcile with
  * the two calculations instead, which is what `calculations.test.ts` asserts — the standby lines are
  * `onCallPeriods:calculate`'s entries and the grouped hours are the `incidents:calculate` claims.
  */
@@ -59,7 +59,7 @@ export function generatePeriodReport(
     }
 
     // One read of the holiday rows serves three answers: the standby calculation, the overtime
-    // context and the report's own holiday list. Java read them once per caller too, and the rows
+    // context and the report's own holiday list. One read serves all three, and the rows
     // are the same either way.
     const holidayRows = holidays.findByPeriodId(period.id)
     const incidentRows = incidents.findByPeriodId(period.id)

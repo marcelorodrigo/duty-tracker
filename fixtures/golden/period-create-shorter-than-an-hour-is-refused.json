@@ -1,5 +1,5 @@
 {
-  "description": "A period of 59 minutes is refused while 60 would be accepted, because the rule is Java's truncated Duration.toHours(). A port that rounds to the nearest hour, compares whole days, or compares strings accepts this one.",
+  "description": "A period of 59 minutes is refused while 60 would be accepted, because the rule is a truncated Duration.toHours(). An implementation that rounds to the nearest hour, compares whole days, or compares strings accepts this one.",
   "expected": {
     "body": {
       "detail": "Period must be at least 1 hour",

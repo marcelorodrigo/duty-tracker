@@ -13,13 +13,12 @@ import {
 } from './money'
 
 /**
- * The rate table's rules: `CreateCompensationRateValidator` and `UpdateCompensationRateValidator`,
- * which checked the fields in the order written here, plus the two spellings the table keeps — a
+ * Rate input rules check fields in order, and keep two spellings — a
  * slot as `'HH:MM:SS'` in the column and `'HH:mm'` over the boundary, and a percentage at
  * `NUMERIC(10,4)`.
  *
  * The duplicate lookup needs the store, so it stays in `usecase/compensation-rate/create.ts`, after
- * these checks, where the Java validator ran it.
+ * these checks.
  */
 
 /** The editable values of a create, as the boundary parsed them. */
@@ -31,7 +30,7 @@ export interface RateInput {
   readonly percentage: string
 }
 
-/** What a validated payload carries: the fields the Java validator demanded are present. */
+/** Fields that are present after rate input validation. */
 export interface ValidatedRateInput {
   readonly overtimeDayType: OvertimeDayType
   readonly label: string
@@ -45,7 +44,7 @@ export interface ValidatedRateInput {
 /** The largest value `NUMERIC(10,4)` holds: ten digits, four of them after the point. */
 const MAX_RATE_PERCENTAGE = new Decimal(1_000_000)
 
-/** `CreateCompensationRateValidator`, first rule first. */
+/** Validates a new rate, checking required fields first. */
 export function validateRateInput(input: RateInput): ValidatedRateInput {
   if (input.overtimeDayType === undefined || input.overtimeDayType === null) {
     throw new InvalidCompensationRateError('overtimeDayType is required', 'overtimeDayType')
@@ -73,9 +72,8 @@ export function validateRateInput(input: RateInput): ValidatedRateInput {
 }
 
 /**
- * `UpdateCompensationRateValidator`'s one field rule: a percentage may be zero but not negative. The
- * boundary's `decimalString` already refuses a sign, so this is reachable only by a caller inside the
- * app — the rule is ported anyway, because it is what the Java validator did.
+ * A percentage may be zero but not negative. The boundary's `decimalString` already refuses a sign,
+ * so this also protects callers inside the app.
  */
 export function validateRatePercentage(text: string): string {
   if (fromStoredDecimal(text).isNegative()) {
@@ -86,12 +84,11 @@ export function validateRatePercentage(text: string): string {
 }
 
 /**
- * `setScale(4, HALF_UP)`, which is what the column did to a percentage written to it, and the range
- * `NUMERIC(10,4)` holds: six integer digits, so anything below one million.
+ * Rounds a percentage to four decimal places and enforces the supported range of less than one
+ * million.
  *
- * Postgres refused a value wider than the column and the API turned that into a 500. This table is
- * TEXT, so the column's width has to be a rule here instead; the check runs on the rounded value,
- * because `999999.99995` is the million it rounds to rather than the value it was sent as.
+ * The range check runs on the rounded value, because `999999.99995` rounds to one million and is
+ * therefore out of range.
  */
 export function ratePercentage(text: string): string {
   const rounded = roundRatePercentage(fromStoredDecimal(text))
@@ -113,16 +110,15 @@ export function storedSlot(text: string): string {
 
 /**
  * A slot in the text the boundary carries: the column's `'22:30:00'` and a request's `'22:30'` both
- * become `'22:30'`, which is also `LocalTime.toString()`'s form for a minute-precision time.
+ * become `'22:30'`, the boundary's minute-precision form.
  */
 export function boundarySlot(text: string): string {
   return formatLocalTime(parseLocalTime(text))
 }
 
 /**
- * Whether a stored row is the slot a payload names. Java compared `LocalTime` values, so the column's
- * `'18:00:00'` and a request's `'18:00'` are one slot; comparing the text would accept the duplicate
- * and leave the unique index to refuse it.
+ * Whether a stored row is the slot a payload names. The column's `'18:00:00'` and a request's
+ * `'18:00'` are the same slot; comparing the raw text would miss the duplicate.
  */
 export function isSameSlot(
   row: { readonly timeFrom: string | null; readonly timeTo: string | null },
@@ -138,8 +134,7 @@ export function isSameSlot(
 }
 
 /**
- * `DuplicateCompensationRateException`'s message, with `LocalTime.toString()`'s spelling: a slot with
- * no seconds prints `'18:00'`, which is also the text the boundary carries.
+ * Formats the duplicate-rate message with minute-precision slot boundaries.
  */
 export function duplicateRateError(
   overtimeDayType: OvertimeDayType,
@@ -152,5 +147,5 @@ export function duplicateRateError(
   )
 }
 
-/** The category every create writes, as the Java use case hardcoded it. */
+/** The category assigned to every newly created allowance slot. */
 export const CREATED_RATE_CATEGORY: RateCategory = 'OVERTIME_ALLOWANCE'

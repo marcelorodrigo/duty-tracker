@@ -4,22 +4,19 @@ import { holidaySchema } from './on-call-period'
 import { apiTimestamp, decimalString, localDateString } from './values'
 
 /**
- * The MyHR report as the window sees it: the Java `OnCallPeriodReportResponse` and its
- * `GroupedOvertimeEntryResponse`, field for field. One response carries the whole period — its
- * standby lines, its holidays and the overtime lines grouped the way the MyHR sheet wants them — so
- * a report screen makes one call, and a golden fixture compares against the shape the Java build
- * answered with.
+ * The MyHR report contract carries the whole period: standby lines, holidays, and overtime lines
+ * grouped the way the sheet expects them.
  *
- * Grouping happens in the main process, not on the screen: the Java use case merged the lines before
- * they left the API, and the fixtures pin both the aggregate and the order it arrived in.
+ * Grouping happens in the main process, not on the screen. The contract preserves both the aggregate
+ * and the order in which lines were produced.
  */
 
 /**
- * `GroupedOvertimeEntryResponse`: every segment that shares a date, an option and an allowance
+ * Every segment that shares a date, an option, and an allowance
  * percentage, summed and named by the incidents that contributed to it.
  *
  * `hours` is the sum of the already-rounded per-segment hours, never a re-rounding of the merged
- * total — two half-hour segments claim two hours, not one (`doc/` and the Java use case agree).
+ * total — two half-hour segments claim two hours, not one.
  */
 export const groupedOvertimeEntrySchema = z.object({
   /** `'YYYY-MM-DD'`, the day the segments started on. */
@@ -36,13 +33,13 @@ export const groupedOvertimeEntrySchema = z.object({
 
 export type GroupedOvertimeEntry = z.infer<typeof groupedOvertimeEntrySchema>
 
-/** `OnCallPeriodReportResponse`: the whole period in one body, as the Java API answered it. */
+/** The whole period's report. */
 export const onCallPeriodReportSchema = z.object({
   periodId: z.int(),
-  /** `'YYYY-MM-DDTHH:MM:SS'`: the Java API's text, formatted from the store's minute. */
+  /** `'YYYY-MM-DDTHH:MM:SS'`: formatted from the store's minute-precision value. */
   periodStart: apiTimestamp,
   periodEnd: apiTimestamp,
-  /** The incidents of the period, as `incidentIds.length` — Java counted them, it did not group them. */
+  /** Number of incidents in the period, equal to `incidentIds.length`. */
   incidentCount: z.int(),
   incidentIds: z.array(z.int()),
   holidays: z.array(holidaySchema),

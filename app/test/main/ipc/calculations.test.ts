@@ -199,7 +199,7 @@ describe('the calculation operations', () => {
     })
   })
 
-  describe('onCallPeriods:getReport', () => {
+  describe('the period report operation', () => {
     it('answers an empty period as a valid report with zeroed incident totals', async () => {
       await invoke('onCallPeriods:create', SUNDAY)
 

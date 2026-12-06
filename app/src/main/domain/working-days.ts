@@ -1,16 +1,14 @@
 import { DAYS_OF_WEEK, type DayOfWeek } from '../../contract/profile'
 
 /**
- * `workingDays` crosses the boundary as a set of day names in any order — the Java request carried a
- * `Set<DayOfWeek>`, so a duplicate collapsed and the order meant nothing. Two orders leave this
- * module, and they differ on purpose:
+ * `workingDays` crosses the boundary as day names in any order. Duplicate names collapse, and input
+ * order has no meaning. Two orders leave this module, and they differ on purpose:
  *
- * - the column is the alphabetical CSV `DayOfWeekSetConverter` wrote (`'FRIDAY,MONDAY,…'`);
- * - the response is calendar order, the `Comparator.comparingInt(DayOfWeek::getValue)` the Java use
- *   cases sorted with (`'MONDAY,…,SUNDAY'`).
+ * - the column is an alphabetical CSV (`'FRIDAY,MONDAY,…'`);
+ * - the response is calendar order (`'MONDAY,…,SUNDAY'`).
  *
- * Reading the column back in calendar order would answer the seed's `'FRIDAY,MONDAY,…'` unchanged,
- * which is the bug this module exists to prevent: the Java API never answered that.
+ * Reading the column back in calendar order would preserve the seed's `'FRIDAY,MONDAY,…'` order,
+ * which is why the response ordering is explicit.
  */
 
 /** The column's text as the set of days it means. An unknown name is a corrupt row, not a day. */
@@ -21,12 +19,12 @@ export function parseWorkingDays(column: string): DayOfWeek[] {
     .map(toDayOfWeek)
 }
 
-/** The column's text for a set of days: unique, alphabetically sorted, exactly as Java stored it. */
+/** The column's text for a set of days: unique and alphabetically sorted. */
 export function storeWorkingDays(days: readonly DayOfWeek[]): string {
   return [...new Set(days)].sort().join(',')
 }
 
-/** The response's order: unique, Monday first, the way `DayOfWeek.getValue()` orders 1 through 7. */
+/** The response's order: unique, Monday first. */
 export function calendarOrder(days: readonly DayOfWeek[]): DayOfWeek[] {
   return [...new Set(days)].sort((left, right) => value(left) - value(right))
 }

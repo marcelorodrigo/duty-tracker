@@ -71,20 +71,19 @@ describe('the setup operations', () => {
     })
   })
 
-  it('leaves the Java seed in place for a first run to keep', async () => {
+  it('leaves the seed in place for a first run to keep', async () => {
     // "Fresh setup" writes the profile and nothing else: the three base rates and the 72 allowance rows
-    // the Java app seeds are already the store's, and skipping keeps them.
+    // the app seeds are already the store's, and skipping keeps them.
     await invoke('setup:complete')
 
-    const state = store.state.read()
-    const allowance = state.compensationRates.filter(
-      (rate) => rate.rateCategory === 'OVERTIME_ALLOWANCE'
-    )
+    const allowance = store.rates
+      .findAll()
+      .filter((rate) => rate.rateCategory === 'OVERTIME_ALLOWANCE')
 
-    expect(state.profile).not.toBeNull()
-    expect(state.compensationRates).toHaveLength(75)
+    expect(store.profile.find()).toBeDefined()
+    expect(store.rates.count()).toBe(75)
     expect(allowance).toHaveLength(72)
-    expect(state.compensationRates.filter((rate) => rate.rateCategory !== 'OVERTIME_ALLOWANCE'))
+    expect(store.rates.findAll().filter((rate) => rate.rateCategory !== 'OVERTIME_ALLOWANCE'))
       .toHaveLength(3)
   })
 

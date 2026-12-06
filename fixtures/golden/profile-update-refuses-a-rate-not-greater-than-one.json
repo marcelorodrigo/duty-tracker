@@ -1,5 +1,5 @@
 {
-  "description": "An hourly rate of exactly 1.00 is refused: the rule is 'greater than one', so the boundary value is the case a port using 'at least one' accepts. The problem detail carries the Java exception's message.",
+  "description": "An hourly rate of exactly 1.00 is refused: the rule is 'greater than one', so the boundary value is the case an implementation using 'at least one' accepts. The problem detail carries the refusal's message.",
   "expected": {
     "body": {
       "detail": "Hourly rate must be greater than 1",

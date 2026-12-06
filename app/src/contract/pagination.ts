@@ -11,11 +11,11 @@ export const pageQueryShape = {
 } as const
 
 /**
- * The query every paginated operation takes, as the Java endpoints took it: `page` and `size` with
+ * The query every paginated operation takes: `page` and `size` with
  * the binding's bounds (`page >= 0`, `1 <= size <= 100`), and `sort` as the free text
- * `PaginationSupport` parses.
+ * parsed by `toPageRequest`.
  *
  * The defaults live in the use cases, not here, so each table's whitelist and page size stay in one
- * place (`usecase/pagination.ts` is the parser they share).
+ * place (`usecase/pagination.ts` parses them for each list operation).
  */
 export const pageQuerySchema = z.object(pageQueryShape).default({})

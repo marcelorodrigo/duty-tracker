@@ -4,7 +4,7 @@ import type { IncidentListQuery } from './inputs'
 import { toIncidentResponse, type IncidentRow } from './response'
 
 /**
- * Exactly the whitelist the Java controller declared: `IncidentController.SORTABLE_FIELDS`. A field
+ * The sortable-field whitelist. A field
  * that is not here is refused by `pagination.ts`, never silently dropped.
  */
 export const SORTABLE_FIELDS = [
@@ -17,10 +17,10 @@ export const SORTABLE_FIELDS = [
 ] as const
 
 /**
- * `IncidentController.DEFAULT_SORT`: the earliest incident first. Note what is *not* here — the
- * period controller wrapped its request in `withIdTieBreaker`, and the incident controller did not,
+ * The default order is the earliest incident first. Note what is *not* here — the
+ * period list applies `withIdTieBreaker`, while the incident list does not,
  * so two incidents starting in the same minute are ordered however the store answers. Adding the
- * tie-breaker would be a difference from the Java build, not a fix.
+ * tie-breaker would change the current list ordering.
  */
 export const DEFAULT_SORT: readonly SortOrder[] = [{ field: 'startDateTime', direction: 'ASC' }]
 
@@ -37,11 +37,11 @@ export interface IncidentPageReader {
 }
 
 /**
- * `ListIncidentsUseCase` (#493) and the Java controller's `onCallPeriodId` filter.
+ * `listIncidents` (#493) and its `onCallPeriodId` filter.
  *
  * The filter is part of the page, not a second query: the count has to describe the same set the
  * rows came from, or `totalPages` would describe the whole table. `null` is the filter's absence,
- * which is how the Java query parameter arrived when the window listed every incident.
+ * which is how the query arrives when the window lists every incident.
  */
 export function listIncidents(incidents: IncidentPageReader) {
   return (input: IncidentListQuery): IncidentList => {

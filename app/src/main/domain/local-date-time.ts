@@ -2,7 +2,7 @@ import { formatLocalDate, parseLocalDate, compareLocalDates, type LocalDate } fr
 import { compareLocalTimes, formatLocalTime, parseLocalTime, type LocalTime } from './local-time'
 
 /**
- * `java.time.LocalDateTime`, as the Europe/Amsterdam wall-clock text every timestamp column holds.
+ * A local date-time, as the Europe/Amsterdam wall-clock text every timestamp column holds.
  *
  * "Local" is the whole point: this is what the clock on the wall in Amsterdam said, never an
  * instant. Two different instants can share a wall-clock value (the hour Amsterdam repeats at the
@@ -35,15 +35,15 @@ export function parseLocalDateTime(text: string): LocalDateTime {
 }
 
 /**
- * `LocalDateTime.toString()`: the date, then the time, which omits seconds when it has none. A
- * stored `'2026-12-01T15:36'` comes back unchanged, and so does the Java export's
+ * The formatted value has the date followed by the time, omitting seconds when it has none. A
+ * stored `'2026-12-01T15:36'` comes back unchanged, and so does an exported
  * `'2026-12-01T15:36:37.527185'`.
  */
 export function formatLocalDateTime(value: LocalDateTime): string {
   return `${formatLocalDate(value.date)}T${formatLocalTime(value.time)}`
 }
 
-/** `LocalDateTime.compareTo`, on the wall-clock values themselves. */
+/** Compares the wall-clock date and time values themselves. */
 export function compareLocalDateTimes(left: LocalDateTime, right: LocalDateTime): number {
   return compareLocalDates(left.date, right.date) || compareLocalTimes(left.time, right.time)
 }

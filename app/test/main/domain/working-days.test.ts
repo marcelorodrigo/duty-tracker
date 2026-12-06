@@ -35,7 +35,7 @@ describe('working days', () => {
 
   it('keeps the seed’s stored order and the response’s order apart', () => {
     // The wrong implementation this rejects: a response that answers the column as stored. The seed
-    // is 'FRIDAY,MONDAY,…', and the Java API answered 'MONDAY,…' — the round trip has to reorder.
+    // is 'FRIDAY,MONDAY,…', and the response answers 'MONDAY,…' — the round trip has to reorder.
     const column = 'FRIDAY,MONDAY,THURSDAY,TUESDAY,WEDNESDAY'
 
     expect(calendarOrder(parseWorkingDays(column))).toEqual([

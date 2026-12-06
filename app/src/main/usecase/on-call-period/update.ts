@@ -20,7 +20,7 @@ export interface PeriodUpdater {
 export interface UpdateHolidayStore {
   findByPeriodId(periodId: number): HolidayRow[]
 
-  /** `HolidayGateway.deleteOutOfRange`: a date the new range no longer covers stops being a holiday. */
+  /** A date the new range no longer covers stops being a holiday. */
   deleteOutOfRange(periodId: number, startDate: string, endDate: string): void
 }
 
@@ -30,15 +30,15 @@ export interface TransactionRunner {
 }
 
 /**
- * `UpdateOnCallPeriodUseCase` (#491).
+ * `updateOnCallPeriod` (#491).
  *
  * Two things about the order are deliberate. The range is validated and the overlap is asked about
- * before the row is looked up, because that is the order Java ran them in: an overlapping range on an
+ * before the row is looked up: an overlapping range on an
  * id that does not exist answers overlap, not "not found". And the holidays outside the new range are
  * pruned after the save, in the same call, so shortening a period cannot leave a holiday stranded on a
  * day it no longer covers.
  *
- * The save and the prune run inside one transaction, which is what Java's `@Transactional` bought: a
+ * The save and the prune run inside one transaction: a
  * failure between them would otherwise leave the new range stored and the holidays that fall outside
  * it still attached.
  */

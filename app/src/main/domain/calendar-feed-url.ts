@@ -1,26 +1,22 @@
 import { InvalidCalendarFeedUrlError } from './errors'
 
 /**
- * `CalendarFeedUrlValidator`, ported: the one host an incident.io feed may come from, and no way to
- * point it at the machine it runs on. The messages are Java's, because a golden fixture quotes the
- * problem detail's `detail`, which was the exception message.
+ * Validates calendar feed URLs: only HTTPS URLs on the incident.io feed host are accepted, and
+ * private or local addresses are refused. Each refusal carries the field name for the profile form.
  *
- * The two parsers are not identical. Java's `URI.create` refuses a space anywhere and reports a
- * missing scheme as "must use HTTPS"; the URL parser here would accept and percent-encode a space, so
- * whitespace is refused before it can reach a lenient parse, and the scheme is read with Java's rule.
- * A string neither parser can make a URL of answers the same "not a valid URL" both did.
+ * Whitespace is rejected before parsing, and the authority form (`https://`) is required explicitly.
  */
 
-/** `CalendarFeedUrlValidator.MAX_URL_LENGTH`. */
+/** Maximum accepted URL length. */
 export const MAX_CALENDAR_FEED_URL_LENGTH = 2048
 
-/** The only host the Java validator accepted for a calendar feed. */
+/** The only host accepted for a calendar feed. */
 export const ALLOWED_CALENDAR_FEED_HOST = 'app.incident.io'
 
 /** The field a profile form has to point at, which is the one input this rule reads. */
 const FIELD = 'calendarFeedUrl'
 
-/** Trims nothing: the caller trims first, as the Java validator was called with `trim()`ed input. */
+/** Validates the supplied URL without trimming it. */
 export function validateCalendarFeedUrl(url: string): void {
   if (url.trim() === '') {
     refuse('Calendar feed URL is not configured')
@@ -40,9 +36,7 @@ export function validateCalendarFeedUrl(url: string): void {
     refuse('Calendar feed URL must use HTTPS')
   }
 
-  // `URI.create("https:app.incident.io/feed.ics")` has the scheme and no host — an opaque URI — and
-  // Java refused it as "not a valid URL". The URL parser here repairs the missing slashes instead, so
-  // the authority form is required before it gets the chance.
+  // Require an explicit authority; otherwise URL parsing may treat the address as opaque.
   if (!/^https:\/\//i.test(url)) {
     refuse('Calendar feed URL is not a valid URL')
   }
@@ -70,12 +64,12 @@ export function validateCalendarFeedUrl(url: string): void {
   }
 }
 
-/** Java stripped the brackets from an IPv6 literal before looking at it; the URL parser keeps them. */
+/** Removes the brackets used around an IPv6 literal in a URL hostname. */
 function stripBrackets(host: string): string {
   return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host
 }
 
-/** `CalendarFeedUrlValidator.isPrivateOrLocalhost`, the same addresses and the same order. */
+/** Identifies localhost and private IPv4/IPv6 addresses. */
 function isPrivateOrLocalhost(host: string): boolean {
   const lower = host.toLowerCase()
 

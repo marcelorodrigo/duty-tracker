@@ -11,10 +11,6 @@ import { defineConfig } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  // The migration guide's screenshot pass has its own config and is run by hand
-  // (`playwright.screenshots.config.ts`): it writes the guide's images, which a smoke test — in CI or
-  // in `app-release.yml` — must not do. Playwright's `testDir` would otherwise pick it up.
-  testIgnore: ['screenshots/**'],
   // One app, one store, one clock: a second worker would race the first for the same window.
   workers: 1,
   fullyParallel: false,

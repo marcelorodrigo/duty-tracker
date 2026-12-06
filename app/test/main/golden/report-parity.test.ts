@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the other golden suites replay with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface GoldenReportBody {
   readonly standbyLines: readonly { readonly hours: number }[]
@@ -14,13 +14,13 @@ interface GoldenReportBody {
 }
 
 /**
- * The report fixtures (#496). The body is already the port's shape — ids, strings, flags — except
- * the decimals, which the capture wrote as JSON numbers and the port answers at their columns'
+ * The report fixtures (#496). The body already has the contract's ids, strings and flags, except
+ * the decimals, which the fixture stores as JSON numbers and the operation returns at their columns'
  * scale: standby hours at scale 4, the grouped hours at scale 4 and the allowance percentage at the
  * rate column's scale, `'35.0000'`. The scale is part of what these fixtures prove, so each number is
  * restored to it before the two are compared.
  */
-function atPortForm(body: unknown): unknown {
+function toAppForm(body: unknown): unknown {
   const report = body as GoldenReportBody
 
   return {
@@ -38,7 +38,7 @@ function atPortForm(body: unknown): unknown {
 describe('the report golden fixtures', () => {
   const fixtures = fixtureNames('report-')
 
-  it('has a fixture for every report rule the oracle describes', () => {
+  it('has a fixture for every report rule listed here', () => {
     expect(fixtures).toEqual([
       'report-empty-period',
       'report-full-week-with-holiday-and-incidents',
@@ -49,9 +49,9 @@ describe('the report golden fixtures', () => {
   for (const fixture of fixtures) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
-      expect(result).toEqual({ ok: true, data: atPortForm(golden.expected.body) })
+      expect(result).toEqual({ ok: true, data: toAppForm(golden.expected.body) })
     })
   }
 })

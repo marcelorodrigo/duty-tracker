@@ -27,7 +27,7 @@ export type RateColumns = Omit<RateRow, 'id'>
 
 /**
  * `CompensationRateResponse`, field for field. A slot leaves the column's `'HH:MM:SS'` as the
- * boundary's `'HH:mm'` — the two spellings the port keeps, bridged here and nowhere else — and the
+ * boundary's `'HH:mm'` — the two spellings the app keeps, bridged here and nowhere else — and the
  * percentage leaves at the scale the column keeps.
  */
 export function toRateResponse(row: RateRow): CompensationRate {

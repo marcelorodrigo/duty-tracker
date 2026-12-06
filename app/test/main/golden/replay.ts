@@ -12,11 +12,11 @@ import { TempStore } from '../store/temp-store'
 
 /**
  * The golden fixtures as `fixtures/golden/README.md` describes them: the state to seed, one request,
- * and the response the Java build produced for it.
+ * and the response the fixture records.
  *
- * `app/AGENTS.md` documents why this reads a directory outside `app/`: the fixtures outlive the Java
- * tree, so they are the only oracle for "matches the Java build" once it is gone, and `app-ci.yml`
- * runs on changes under `fixtures/**` for the same reason.
+ * `app/AGENTS.md` documents why this reads a directory outside `app/`: the fixtures outlive the source
+ * tree and define expected behaviour, and `app-ci.yml` runs on changes under
+ * `fixtures/**` for the same reason.
  */
 
 const GOLDEN_DIR = fileURLToPath(new URL('../../../../fixtures/golden/', import.meta.url))
@@ -76,19 +76,18 @@ export function readFixture(name: string): GoldenFixture {
 }
 
 /**
- * Seeds a fresh store the way the capture seeded PostgreSQL — the profile first (created through the
- * operation, so every golden enters through the profile use case), then each period through the
+ * Seeds a fresh store with the profile first (created through the operation), then each period through the
  * create operation so its id is 1, 2, 3… — and replays the fixture's one request through the real
  * registry: store, use cases, both schemas and the `Result` envelope.
  *
- * Holidays go through `onCallPeriods:replaceHolidays` and incidents through `incidents:log`, which is
- * what the capture's `PUT …/holidays` and `POST /api/v1/incidents` do. Seeding them through the
- * operations rather than the repository means every fixture's `given` is validated by the port's own
- * rules — a period and an incident the app would refuse cannot be seeded into a parity case.
+ * Holidays go through `onCallPeriods:replaceHolidays` and incidents through `incidents:log`, matching
+ * the fixture's `PUT …/holidays` and `POST /api/v1/incidents` requests. Seeding them through the
+ * operations rather than the repository means every fixture's `given` is validated by the same
+ * rules used for normal requests — a refused period or incident cannot be seeded into a golden case.
  *
  * The compensation-rate table is the fifth table the migrations seed and no fixture seeds: a rate
- * fixture starts from the same 75 rows the Java build's Flyway seed left, and the mutations it asks
- * for land on this store only. The capture restores that table between fixtures for the same reason.
+ * fixture starts from the 75 rows the migrations seed, and the mutations it asks
+ * for land on this store only.
  */
 export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promise<Result<unknown>> {
   const temp = new TempStore()
@@ -185,12 +184,12 @@ interface ProfileRequest {
 }
 
 /**
- * The fixture's profile in the strings the boundary accepts. Two conversions, both because the
- * fixture is HTTP-level JSON and the app's contract is the store's text: times lose their optional
+ * The fixture's profile in the strings the boundary accepts. Two conversions, because the fixture is
+ * HTTP-level JSON while the store's contract is text: times lose their optional
  * seconds (`'09:00'` → `'09:00:00'`), and a number becomes the exact decimal it is — never rounded
  * here, so the operation's validation and the column's scale decide, as they do in production. A
  * rate of `1.004` passes validation and is stored as `1.00`; rounding it to `1.00` first would make
- * the replay refuse an input the app accepts.
+ * the replay refuse an input the operation accepts.
  */
 function profilePayload(profile: ProfileRequest) {
   return {
@@ -314,8 +313,8 @@ function request(fixture: GoldenFixture): [string, unknown] {
   }
 
   if (fixture.request.method === 'POST' && incidents) {
-    // The capture's body is already the app's shape: an incident's timestamps are whole minutes and
-    // the boundary's `wallClockTimestamp` is that same text, so nothing is rewritten here.
+    // The fixture body already has the contract shape: incident timestamps are whole minutes and
+    // `wallClockTimestamp` accepts that same text, so nothing is rewritten here.
     return ['incidents:log', fixture.request.body]
   }
 
@@ -357,8 +356,8 @@ interface RateEditRequest {
 }
 
 /**
- * The fixture's create body in the strings the boundary takes: its slot boundaries as the port's
- * `HH:mm` (the Java API wrote `22:30:00` and also accepted `22:30`), and its percentage as the exact
+ * The fixture's create body in the strings the boundary takes: slot boundaries as
+ * `HH:mm` (a fixture may write `22:30:00` and also accepts `22:30`), and its percentage as the exact
  * decimal the number is.
  */
 function ratePayload(body: unknown) {
@@ -373,7 +372,7 @@ function ratePayload(body: unknown) {
   }
 }
 
-/** The update body: the two values the Java request could carry. */
+/** The update body: the two values the app request could carry. */
 function rateEditPayload(body: unknown) {
   const edit = body as RateEditRequest
 

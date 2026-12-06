@@ -25,8 +25,8 @@ Both already exist as stock GitHub labels.
 
 ## What is not a triage role
 
-`severity:*`, `area:*`, `epic`, `migration`, `documentation`, `java` and friends are orthogonal
-descriptors. They may be applied during triage, but they don't move an issue through the state
-machine and don't satisfy the "one category + one state role" rule.
+`severity:*`, `area:*`, `epic`, `documentation` and friends are orthogonal descriptors. They may be
+applied during triage, but they don't move an issue through the state machine and don't satisfy the
+"one category + one state role" rule.
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from the table above.

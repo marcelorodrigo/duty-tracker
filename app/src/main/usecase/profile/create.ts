@@ -22,12 +22,11 @@ export interface ProfileCreator {
 }
 
 /**
- * `CreateEngineerProfileUseCase` (#489): one profile, created with the Java defaults for whatever the
+ * `createProfile` (#489): one profile, created with the defaults for whatever the
  * request leaves out.
  *
- * The existence check comes last, after every field rule, because that is where Java's validator ran
- * it: a payload that is both invalid and a second profile answers the invalid field, not the
- * conflict. There is no `@CreatedDate` here — the row is stamped with the business clock the
+ * The existence check comes last, after every field rule: a payload that is both invalid and a
+ * second profile answers the invalid field, not the conflict. The row is stamped with the business clock the
  * composition root injects.
  */
 export function createProfile(profiles: ProfileCreator, clock: Clock) {

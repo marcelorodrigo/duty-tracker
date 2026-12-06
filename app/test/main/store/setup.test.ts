@@ -52,20 +52,4 @@ describe('the setup repository', () => {
     expect(store.setup.read()).toEqual({ completedAt: null })
     expect(store.state.holdsOnlySeed()).toBe(true)
   })
-
-  it('keeps the record when an import replaces the five tables', () => {
-    // The import preserves ids and history; the setup record is the app's own bookkeeping, and an
-    // import never means "the wizard has not run".
-    store.setup.complete('2026-01-05T14:00')
-
-    store.state.replaceAll({
-      profile: null,
-      compensationRates: [],
-      onCallPeriods: [],
-      holidays: [],
-      incidents: []
-    })
-
-    expect(store.setup.read()).toEqual({ completedAt: '2026-01-05T14:00' })
-  })
 })

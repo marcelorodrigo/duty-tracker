@@ -15,7 +15,7 @@ import { plainDecimal } from '~/utils/decimal'
  *
  * The arithmetic is `Decimal`, not `number`: hours arrive as exact text at scale 4, and a float sum
  * of `0.1` and `0.2` prints `0.30000000000000004`. Percentages group by value, not by spelling, as
- * Java's `TreeMap` compared them.
+ * numeric values are compared rather than their text.
  */
 
 export function overtimeSummary(entries: readonly OvertimeEntry[]): string {

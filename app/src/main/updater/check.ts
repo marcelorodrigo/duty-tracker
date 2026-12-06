@@ -7,7 +7,7 @@ import {
 } from './manifest'
 
 /**
- * One update check, with every I/O behind a port so the acceptance cases — bad signature, checksum
+ * One update check, with every I/O behind a app so the acceptance cases — bad signature, checksum
  * mismatch, offline, downgrade — are ordinary inputs (#507).
  *
  * The order is the point. The manifest is parsed and its signature checked before a single byte of

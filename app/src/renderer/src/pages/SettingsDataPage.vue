@@ -1,19 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import LegacyImportPanel from '~/components/LegacyImportPanel.vue'
 import { useSetup } from '~/composables/useSetup'
 
 /**
- * `/settings/data` (#504): the import, permanently, and the one way back to a first run.
- *
- * The import is the same panel the wizard shows, because it is the same operation and the same
- * all-or-nothing rule: it writes into a store that holds nothing but the migrations' seed, and a store
- * with history is refused with `IMPORT_STORE_NOT_EMPTY` rather than merged. That is why the reset sits
- * under it: a used app that wants the Docker version's history is reset first, and then imports.
+ * `/settings/data` (#504): the one way back to a first run.
  *
  * The reset empties the store to its seed — periods, holidays, incidents, profile edits and the record
  * of the first run — in one write, so it asks for a confirmation that names all of it. It is also the
- * path a suite walks to prove the wizard without deleting the app's database file.
+ * path a suite walks to prove the wizard without deleting the database file.
  */
 const { reset, resetting } = useSetup()
 
@@ -51,22 +45,6 @@ async function confirmReset(): Promise<void> {
 <template>
   <div class="max-w-3xl space-y-10">
     <section class="space-y-3">
-      <div>
-        <h2 class="text-highlighted text-sm font-semibold">
-          Import from the Docker version
-        </h2>
-        <p class="text-muted mt-0.5 text-xs">
-          Read the export file the last Docker release writes. The whole document is validated before
-          anything is written, and the five tables are written in one transaction, so a refusal leaves
-          the app exactly as it was. An import keeps the ids it is given, so it writes only into an app
-          that holds no history.
-        </p>
-      </div>
-
-      <LegacyImportPanel />
-    </section>
-
-    <section class="space-y-3 border-t border-default pt-6">
       <div>
         <h2 class="text-highlighted text-sm font-semibold">
           Start over

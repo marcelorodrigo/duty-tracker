@@ -16,9 +16,9 @@ export interface Repositories {
   readonly periods: OnCallPeriodRepository
   readonly holidays: HolidayRepository
   readonly incidents: IncidentRepository
-  /** The whole state as one value, for the legacy export and its import (#498). */
+  /** The whole state as one value, for the first-run check and the reset (#504). */
   readonly state: StateRepository
-  /** What the app recorded about its own first run (#504), kept beside the Java tables. */
+  /** What the app recorded about its own first run (#504). */
   readonly setup: SetupRepository
 }
 

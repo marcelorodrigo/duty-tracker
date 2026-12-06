@@ -1,15 +1,12 @@
 import { AppError, type FieldIssue } from '../../contract/result'
 
 /**
- * The Java exception set, one class per exception, each carrying the `ErrorCode` it becomes on the
- * IPC boundary. The classes are the ones in `domain/exceptions` of the Java tree, minus
- * `InvalidHolidaySuggestionRangeException`: holiday suggestions were removed with their endpoint
- * (#473), so nothing can raise it. `HolidayDateOutOfPeriodError` is the one class the Java tree does
- * not have, and its comment says why (#492).
+ * The domain's error set, one class per refusal, each carrying the `ErrorCode` it becomes on the IPC
+ * boundary. `HolidayDateOutOfPeriodError` exists because a holiday dated outside its period has to be
+ * refused where the screen can point at the row (#492).
  *
- * The messages are the Java messages, because the golden fixtures and the migration guide quote
- * them. Where Java had a no-argument constructor the message is fixed here too; where it took one,
- * the caller supplies it, exactly as the validators did.
+ * The messages are part of the operation contract, because the golden fixtures quote them. Where a
+ * refusal has no argument the message is fixed here too; where it takes one, the caller supplies it.
  *
  * Every one of these is an `AppError`, so `src/main/ipc` turns it into its code instead of logging it
  * as an unexpected failure and answering `INTERNAL`.
@@ -99,9 +96,8 @@ export class HolidayAlreadyRegisteredError extends AppError {
 }
 
 /**
- * The one exception #492 adds to the Java set. The Java API stored a holiday dated outside its
- * period and nothing ever read it, so the row was inert; the desktop app refuses it where the screen
- * can point at the row. No Java class, and no Java message, to mirror.
+ * The holiday-date refusal #492 adds. A holiday dated outside its period would be inert, so the app
+ * refuses it where the screen can point at the row.
  */
 export class HolidayDateOutOfPeriodError extends AppError {
   constructor(message: string, details?: readonly FieldIssue[]) {
@@ -181,48 +177,11 @@ export class CalendarFeedParseError extends AppError {
 }
 
 /**
- * The legacy export document is refused: not JSON, not this envelope, or its tables do not fit
- * together. Nothing is written, so the message says what to do — export it again, unedited — and
- * `details` points at the rows that did not hold.
- */
-export class InvalidLegacyExportError extends AppError {
-  constructor(message: string, details?: readonly FieldIssue[], cause?: unknown) {
-    super('IMPORT_INVALID_DOCUMENT', message, { details, cause })
-  }
-}
-
-/**
- * `formatVersion` is not the one this build reads. The envelope is versioned so a file from a newer
- * app is refused by name rather than half-read: the fix is a newer app, or a fresh export.
- */
-export class UnknownLegacyExportFormatVersionError extends AppError {
-  constructor(version: unknown) {
-    super(
-      'IMPORT_UNKNOWN_FORMAT_VERSION',
-      `This file was written with export format version ${String(version)}, and this app reads version 1. Update the app; if it is current, export the file again from java-1.0.0.`
-    )
-  }
-}
-
-/**
- * The store holds more than the migrations' seed. The import preserves ids, so it cannot merge two
- * histories; replacing what is there would destroy data the user did not offer to remove.
- */
-export class LegacyImportStoreNotEmptyError extends AppError {
-  constructor() {
-    super(
-      'IMPORT_STORE_NOT_EMPTY',
-      'This app already contains data, and the import only writes into an empty store: it preserves ids, so two histories cannot be merged. Import into a fresh install instead.'
-    )
-  }
-}
-
-/**
- * The one addition the port makes to a Java validation failure: the input a form has to point at.
- * The Java problem detail carried only `detail`, so it could not say which field it meant; the
- * message stays Java's, which is what a golden fixture compares. A failure that is not about one
- * field passes none, and the envelope omits `details`; one about several rows (a holiday set) builds
- * its own list, as `domain/holiday.ts` does.
+ * The one addition a validation failure carries: the input a form has to point at. The problem detail
+ * carried only the message, so it could not say which field it meant; the message stays as it was,
+ * which is what a golden fixture compares. A failure that is not about one field passes none, and the
+ * envelope omits `details`; one about several rows (a holiday set) builds its own list, as
+ * `domain/holiday.ts` does.
  */
 function fieldDetails(
   field: string | undefined,

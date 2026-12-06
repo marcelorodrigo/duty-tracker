@@ -8,26 +8,24 @@ import { compareLocalDateTimes } from '../../domain/local-date-time'
 import type { CalendarFeedGateway } from '../../gateway/calendar-feed'
 
 /**
- * `PreviewCalendarFeedUseCase`, ported: the profile's feed URL, fetched, parsed and split into the
+ * `previewCalendarFeed`: the profile's feed URL, fetched, parsed and split into the
  * events still to come and the ones of the past year.
  *
- * The order of the refusals is Java's. A store with no profile, or a profile with no URL, is
- * `CALENDAR_FEED_NOT_CONFIGURED` before anything is validated or fetched (`Optional.map` of a null
- * URL was empty there too); then the URL rule runs (the gateway runs it again before its request);
+ * The refusal order is deliberate. A store with no profile, or a profile with no URL, is
+ * `CALENDAR_FEED_NOT_CONFIGURED` before anything is validated or fetched when the URL is absent;
+ * then the URL rule runs (the gateway runs it again before its request);
  * then the feed's own failures surface with the code the gateway or the parser raised. Nothing here
- * invents a message: the Java messages travel with the errors, because a screen shows them.
+ * invents a message: errors carry their messages through to the screen.
  *
- * An event that starts exactly now is upcoming: Java's filter was `!start.isBefore(now)` for the one
- * list and `isBefore(now)` for the other. The comparison is on `LocalDateTime` values, not on their
- * text, and "now" keeps the seconds Java's clock had.
+ * An event that starts exactly now is upcoming. The date-time values are compared rather than their
+ * text, and "now" keeps the seconds from the injected clock.
  */
 
-/** `PreviewCalendarFeedUseCase.MAX_EVENTS`: the limit each of the two lists answers with. */
+/** The maximum number of events in each of the two lists. */
 export const MAX_PREVIEW_EVENTS = 100
 
 /**
- * `PreviewCalendarFeedUseCase.PAST_MONTHS`, as years: twelve months is the year before now, and Java's
- * `minusMonths(12)` clamps a 29 February to the 28th exactly as `minusYears(1)` does.
+ * The past window is one year: subtracting twelve months clamps 29 February to the 28th.
  */
 export const PAST_YEARS = 1
 
@@ -36,7 +34,7 @@ export interface CalendarFeedProfileReader {
   find(): { readonly calendarFeedUrl: string | null } | undefined
 }
 
-/** The parser as a port, so a use-case test can answer events instead of an ICS document. */
+/** Parser interface, so a use-case test can return events instead of an ICS document. */
 export type CalendarFeedParser = (ics: string, clock: Clock) => readonly ParsedEvent[]
 
 export function previewCalendarFeed(
@@ -77,7 +75,7 @@ export function previewCalendarFeed(
   }
 }
 
-/** `LocalDateTime.compareTo` on the start, which is the order both lists are sorted in. */
+/** Compares start date-times, which determines the order of both lists. */
 function compareStarts(left: ParsedEvent, right: ParsedEvent): number {
   return compareLocalDateTimes(left.startDateTime, right.startDateTime)
 }

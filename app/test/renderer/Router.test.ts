@@ -20,7 +20,7 @@ const SCREENS: readonly { path: string, heading: string, text?: string }[] = [
   { path: '/settings', heading: 'Settings', text: 'Working days' },
   { path: '/settings/profile', heading: 'Settings', text: 'Working days' },
   { path: '/settings/allowance', heading: 'Settings', text: 'Time slot' },
-  { path: '/settings/data', heading: 'Settings', text: 'Import from the Docker version' },
+  { path: '/settings/data', heading: 'Settings', text: 'Start over' },
   { path: '/oncall/new', heading: 'New on-call period' },
   { path: '/oncall/1', heading: 'On-call period' },
   { path: '/oncall/1/edit', heading: 'Edit on-call period' },

@@ -10,13 +10,13 @@ import {
 import { localTime } from './local-time'
 
 /**
- * `Ical4jCalendarFeedParser`, ported: an ICS document becomes the events the preview proposes.
+ * Parses an ICS document into the events proposed by the calendar-feed preview.
  *
- * What the Java parser decided, and this one keeps:
+ * Parsing rules:
  *
  * - **The recurrence window is the caller's.** `ical.js` has no window parameter, so the expansion
  *   is iterated here and stops at the first occurrence at or past `now + 10 years`; anything before
- *   `now - 1 year` is skipped. That is the `Period` the Java parser handed `calculateRecurrenceSet`.
+ *   `now - 1 year` is skipped.
  * - **All-day events are dropped.** The preview is a set of wall-clock ranges with a time of day, and
  *   a `VALUE=DATE` event has none.
  * - **Sub-daily recurrence rules are dropped before expansion.** `SECONDLY`, `MINUTELY` and `HOURLY`
@@ -25,15 +25,12 @@ import { localTime } from './local-time'
  *   components appear. It is a deterministic cut, not a sample, and the expansion stops once the
  *   cap is reached.
  * - **A `RECURRENCE-ID` override replaces its occurrence** when it shares the master's UID: the
- *   replacement's own start, end and summary are what the preview proposes. ical4j ignored overrides
- *   and only related siblings by recurrence id, which `app/README.md` records.
+ *   replacement's own start, end and summary are what the preview proposes.
  * - **Times are the business wall clock at second precision.** A floating time is already wall-clock
  *   and is read as written; a UTC or `TZID` time is an instant, converted through Europe/Amsterdam
- *   the way `ZonedDateTime` was.
+ *   through Europe/Amsterdam.
  *
- * The window is compared as the Amsterdam wall clock for both kinds of occurrence, where Java
- * compared instants for a zoned one and wall-clock values for a floating one. The two orderings agree
- * except inside the hour Amsterdam repeats in October, which `app/README.md` records.
+ * The window is compared as Amsterdam wall-clock values for both kinds of occurrence.
  */
 
 /** One `VEVENT` occurrence: the summary and the wall-clock range it covers. */
@@ -43,31 +40,29 @@ export interface CalendarFeedEvent {
   readonly endDateTime: LocalDateTime
 }
 
-/** `Ical4jCalendarFeedParser.MAX_PARSED_EVENTS`. */
+/** Maximum number of occurrences returned for one feed. */
 export const MAX_PARSED_EVENTS = 1000
 
-/** `Ical4jCalendarFeedParser.RECURRENCE_YEARS_BACK`. */
+/** Recurrence window before the current date. */
 export const RECURRENCE_YEARS_BACK = 1
 
-/** `Ical4jCalendarFeedParser.RECURRENCE_YEARS_FORWARD`. */
+/** Recurrence window after the current date. */
 export const RECURRENCE_YEARS_FORWARD = 10
 
-/** `Frequency` values the Java parser refused to expand. */
+/** Recurrence frequencies too dense to expand safely. */
 const HIGH_FREQUENCY_RULES: readonly string[] = ['SECONDLY', 'MINUTELY', 'HOURLY']
 
 /** `ICAL.Timezone.localTimezone`'s id: a time with no zone relation at all. */
 const FLOATING_TZID = 'floating'
 
 export function parseCalendarFeed(ics: string, clock: Clock): CalendarFeedEvent[] {
-  // `LocalDateTime.now(clock)` carried seconds in Java, and the window is a boundary on them.
+  // Keep seconds when computing the recurrence window boundary.
   const now = businessWallClockWithSeconds(clock.nowInstant())
   const windowStart = addWallClockYears(now, -RECURRENCE_YEARS_BACK)
   const windowEnd = addWallClockYears(now, RECURRENCE_YEARS_FORWARD)
 
-  // ical4j validated a document while building it, so everything a feed can get wrong — a property
-  // value, a recurrence rule, a date — reached Java as the parse refusal. `ical.js` parses lazily, so
-  // the same failures surface while a component is hydrated and expanded; the boundary covers all
-  // three, and the same document answers the same code.
+  // Parsing and expansion are lazy, so malformed properties and recurrence rules can fail while a
+  // component is being read. Convert those failures to the same parse-refusal error.
   try {
     const events: CalendarFeedEvent[] = []
 
@@ -92,9 +87,8 @@ export function parseCalendarFeed(ics: string, clock: Clock): CalendarFeedEvent[
 }
 
 /**
- * `LocalDateTime.plusYears`. The day is clamped to the month's last one, as Java's
- * `LocalDate.plusYears` clamps it, so a window that starts on 29 February stays in February. It is
- * exported because the preview's twelve-month cutoff is the same arithmetic.
+ * Adds calendar years, clamping the day to the month's last day. A window that starts on 29 February
+ * therefore remains in February.
  */
 export function addWallClockYears(value: LocalDateTime, years: number): LocalDateTime {
   const year = value.date.year + years
@@ -162,9 +156,8 @@ function occurrencesOf(
 }
 
 /**
- * The `RECURRENCE-ID` components that belong to this one. `ical.js` relates every sibling exception
- * by recurrence id alone, so an override from an unrelated series could otherwise rewrite this
- * event's range; Java's ical4j never looked at a sibling at all, so this is also the narrower rule.
+ * Returns only `RECURRENCE-ID` components with the same UID, so an override from an unrelated series
+ * cannot rewrite this event's range.
  */
 function sameSeriesOverrides(component: ICAL.Component): ICAL.Component[] {
   const parent = component.parent
@@ -184,7 +177,7 @@ function sameSeriesOverrides(component: ICAL.Component): ICAL.Component[] {
     )
 }
 
-/** `Ical4jCalendarFeedParser.hasHighFrequencyRecurrence`: the RRULE's frequency, never an RDATE. */
+/** Checks the RRULE frequency; RDATE values do not determine the rule's frequency. */
 function hasHighFrequencyRule(component: ICAL.Component): boolean {
   const rule = component.getFirstPropertyValue('rrule') as ICAL.Recur | null
 
@@ -192,7 +185,7 @@ function hasHighFrequencyRule(component: ICAL.Component): boolean {
 }
 
 /**
- * `Ical4jCalendarFeedParser.toBusinessLocalDateTime`. A floating value is its own wall clock; a zoned
+ * A floating value is its own wall clock; a zoned
  * one is an instant, and only `toJSDate()` may convert it — reading its fields directly would answer
  * the time in the zone it was written in.
  */

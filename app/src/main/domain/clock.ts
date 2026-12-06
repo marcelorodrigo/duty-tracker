@@ -5,10 +5,10 @@ import { localTime } from './local-time'
 /**
  * The one place the app reads the current time.
  *
- * Every `LocalDate`, `LocalTime` and `LocalDateTime` in this app means a Europe/Amsterdam wall-clock
+ * Every local date and time value means a Europe/Amsterdam wall-clock
  * value, so the clock answers in that zone and in nothing else: no use case can be tempted to ask an
- * `Instant` what day it is. The port exists so a test can say what "now" is — the Java app injected
- * `java.time.Clock` for the same reason — and `eslint.config.mjs` fails the build on a `new Date()`
+ * `Instant` what day it is. The clock abstraction lets a test specify "now", and `eslint.config.mjs`
+ * fails the build on a `new Date()`
  * anywhere else in `src/`.
  */
 export interface Clock {
@@ -16,12 +16,12 @@ export interface Clock {
   nowInstant(): Date
 
   /**
-   * `LocalDateTime.now(clock)` at the precision the store keeps: `'YYYY-MM-DDTHH:MM'`. Sub-minute
+   * The current wall-clock time at the precision the store keeps: `'YYYY-MM-DDTHH:MM'`. Sub-minute
    * parts are dropped deliberately; a stored timestamp is a minute, as `001-schema.sql` says.
    */
   now(): LocalDateTime
 
-  /** `LocalDate.now(clock)`. */
+  /** The current calendar date in the business time zone. */
   today(): LocalDate
 }
 

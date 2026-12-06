@@ -19,11 +19,6 @@ import {
   onCallPeriodListSchema,
   onCallPeriodSchema
 } from './on-call-period'
-import {
-  legacyExportDocumentSchema,
-  legacyImportInputSchema,
-  legacyImportResultSchema
-} from './legacy-export'
 import { overtimeEntriesSchema } from './overtime'
 import { pageQuerySchema } from './pagination'
 import { onCallPeriodReportSchema } from './report'
@@ -54,7 +49,7 @@ export const operations = {
   },
   'profile:delete': {
     input: z.void(),
-    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    // The operation returns nothing, and the envelope says so.
     output: z.void()
   },
   // The renderer's one clock read (#500). The main process owns the clock (#488), so a screen asks
@@ -112,12 +107,12 @@ export const operations = {
   },
   'onCallPeriods:delete': {
     input: z.object({ id: z.int() }),
-    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    // The operation returns nothing, and the envelope says so.
     output: z.void()
   },
   'onCallPeriods:getHolidays': {
     input: z.object({ id: z.int() }),
-    // The Java endpoint answered a bare array of `HolidayResponse`, with no wrapper around it.
+    // A bare array of holidays, with no wrapper around it.
     output: z.array(holidaySchema)
   },
   'onCallPeriods:replaceHolidays': {
@@ -162,7 +157,7 @@ export const operations = {
   },
   'incidents:delete': {
     input: z.object({ id: z.int() }),
-    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    // The operation returns nothing, and the envelope says so.
     output: z.void()
   },
   'compensationRates:list': {
@@ -179,23 +174,13 @@ export const operations = {
   },
   'compensationRates:delete': {
     input: z.object({ id: z.int() }),
-    // The Java endpoint answered 204: the operation returns nothing, and the envelope says so.
+    // The operation returns nothing, and the envelope says so.
     output: z.void()
   },
   // `GET /api/v1/calendar-feed/preview`: the feed the profile names, fetched and parsed here.
   'calendarFeed:preview': {
     input: z.void(),
     output: calendarFeedPreviewSchema
-  },
-  // `GET /api/v1/export`: the whole state in the legacy export's wire format, as text.
-  'migration:export': {
-    input: z.void(),
-    output: legacyExportDocumentSchema
-  },
-  // The Java app's missing half: the same document read back, all-or-nothing (#498).
-  'migration:import': {
-    input: legacyImportInputSchema,
-    output: legacyImportResultSchema
   },
   // The self-updater's one operation (#507). The banner's "Restart to update" calls this; main
   // swaps the staged bundle and quits, so the answer is only that the swap was started.

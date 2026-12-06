@@ -1,8 +1,6 @@
 # Duty Tracker
 
-> **Duty Tracker is a macOS desktop app.** The Java/Spring + Nuxt/Docker version ended at
-> [`java-1.0.0`](docs/releases/java-1.0.0.md); if you are still running it, your data moves across
-> with one export file — see [the migration guide](docs/migration/docker-to-desktop.md).
+> **Duty Tracker is a macOS desktop app.** Everything runs locally, in one window, on one SQLite file.
 
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-app&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-app)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=marcelorodrigo_duty-tracker-app&metric=coverage)](https://sonarcloud.io/summary/new_code?id=marcelorodrigo_duty-tracker-app)
@@ -91,13 +89,6 @@ and keeps your data. To uninstall, delete `~/Applications/Duty Tracker.app` — 
 
 Windows and Linux builds are not released yet (#514, #515).
 
-## Migrating from the Docker version
-
-The `java-1.0.0` release is the last one that can export; the desktop app imports that export once,
-on first run. [The migration guide](docs/migration/docker-to-desktop.md) walks through exporting,
-importing, what the wizard refuses and why, and how to go back to the Docker version if you need to.
-The export file is also a portable backup: importing it again into an empty app restores everything.
-
 ## Develop
 
 Node 26 (the root `.nvmrc`) and pnpm 11.6.0. Everything happens inside `app/`; there is no root
@@ -129,7 +120,6 @@ a correction is a new tag or an edited release body, never a re-pointed tag.
 ## Documentation
 
 - **[`doc/`](./doc/)** — the compensation rules this tool implements: [overview](./doc/overview.md), [standby](./doc/on-call-compensation.md), [overtime and allowance percentages](./doc/overtime-compensation.md), [edge cases](./doc/edge-cases.md), [the MyHR submission walkthrough](./doc/hr-submission-guide.md)
-- **[`docs/migration/`](./docs/migration/docker-to-desktop.md)** — moving from the Docker version, and going back
 - **[`docs/releases/`](./docs/releases/)** — release notes and the release checklist
 - **[`app/README.md`](./app/README.md)** — how the desktop app is built and what it guarantees
 

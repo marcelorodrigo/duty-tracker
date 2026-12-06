@@ -11,22 +11,21 @@ import {
 } from './local-date'
 import type { LocalDateTime } from './local-date-time'
 import { hoursAsDouble, type LocalTime } from './local-time'
-import { fromJavaDouble, roundHours } from './money'
+import { fromDouble, roundHours } from './money'
 
 /**
- * The standby-hours calculation, ported from
- * `CalculateOnCallDayEntriesUseCase.computeRawHours` expression for expression, because the port
- * has to round to the same four decimals and that depends on the exact `double` Java produced.
+ * The standby-hours calculation. It preserves the raw floating-point result until rounding to four
+ * decimal places.
  *
  * The rules it implements (`doc/on-call-compensation.md`): a full interior day is 24 hours; a period
  * that starts on a day covers what is left of it (the hours outside the work window on a working
  * day, the whole rest of the day otherwise); a period that ends on a day covers what came before it;
  * and a period inside one day is simply the elapsed hours. The 15-hour cap on working days is
- * `standbyDayEntries` below, applied to this result before rounding, as Java applied it.
+ * `standbyDayEntries` below applies the cap before rounding.
  *
  * Time is wall-clock throughout: a day here is 24 hours of the Amsterdam clock, including the March
  * day that lasts 23 real hours and the October day that lasts 25. That is not a bug to be fixed
- * later — it is what the Java app paid, and what the golden fixtures assert.
+ * later: compensation uses wall-clock days, and the golden fixtures assert this behavior.
  */
 
 /** The hours the profile counts as work; standby outside them is claimable. */
@@ -41,7 +40,7 @@ export interface StandbyPeriod {
 }
 
 /**
- * The raw hours for one day of a period, as the `double` Java computed. `workingDay` is already
+ * The raw hours for one day of a period. `workingDay` is already
  * resolved: the date is one of the profile's working days *and* not a stored holiday.
  */
 export function rawStandbyHours(
@@ -93,17 +92,17 @@ export function rawStandbyHours(
 }
 
 /**
- * `BigDecimal.valueOf(rawHours).setScale(4, RoundingMode.HALF_UP)`, the step that turns the `double`
- * into the stored `'7.0000'` / `'14.8333'`. Call it with the raw hours after the cap, as Java did.
+ * Rounds the raw hours to four decimal places, producing values such as `'7.0000'` and `'14.8333'`.
+ * Call it with the raw hours after the cap.
  */
 export function standbyHours(rawHours: number): Decimal {
-  return roundHours(fromJavaDouble(rawHours))
+  return roundHours(fromDouble(rawHours))
 }
 
-/** The claimable hours of a working day in the middle of a period: the cap Java applied. */
+/** Maximum claimable hours for a working day in the middle of a period. */
 const WORKING_DAY_CAP = 15.0
 
-/** One date of the period, as `CalculateOnCallDayEntriesUseCase` answered it. */
+/** One date's standby entry in a period. */
 export interface StandbyDayEntry {
   readonly date: LocalDate
   readonly dayLabel: string
@@ -113,10 +112,10 @@ export interface StandbyDayEntry {
 }
 
 /**
- * `CalculateOnCallDayEntriesUseCase`'s loop (#494): every date the period covers, its label, the
+ * `standbyDayEntries` (#494): every date the period covers, its label, the
  * rate type and the hours, capped at 15 on a working day in the middle of the period.
  *
- * Three rules are easy to miss and all three are Java's:
+ * Three rules are easy to miss:
  *
  * - a stored holiday is not a working day, so it is 24 uncapped hours at the Sunday/Holiday rate
  *   even when the date is a Monday the profile works;

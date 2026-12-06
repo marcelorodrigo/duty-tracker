@@ -11,8 +11,8 @@ name: App Release
 # (#509): the wizard, a period, an incident and the earnings total on a throwaway profile. A release
 # that cannot open a window or write its store fails here instead of in a user's first run.
 #
-# `releases/latest/download/latest.json` is what the app checks, so the app release must own the
-# `latest` slot; the java line's release notes say `gh release create --latest=false` for that reason.
+# `releases/latest/download/latest.json` is what the app checks, so an app release must own the
+# `latest` slot.
 
 on:
   push:

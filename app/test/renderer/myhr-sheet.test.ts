@@ -8,8 +8,8 @@ import { myhrSheet, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr
  * The guide (`doc/hr-submission-guide.md`) pins what a line *is*: one line per entry, with the plan,
  * the option, the date and the hours the form asks for, and the standby options named
  * `Monday-Saturday` and `Sunday/Holiday`. This suite takes those four fields and those two option
- * names from the guide; the allowance wording is the app's own, and the sheet's order is the
- * report's.
+ * names from the guide; allowance wording comes from the operation, and the sheet follows the
+ * report's order.
  *
  * The report below is one short period: three standby days in both rate types, one of them capped,
  * and three overtime lines — a base line, an allowance line in the same date, and a base line of

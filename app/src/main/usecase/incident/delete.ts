@@ -9,14 +9,10 @@ export interface IncidentDeleter {
 }
 
 /**
- * `DeleteIncidentUseCase` (#493) and its validator, which are one refusal: Java looked the row up
- * after the id check, so deleting an incident that is not there answers `INCIDENT_MISSING` rather
- * than the 204 a repeated delete gets for a period (#491).
- *
- * That difference is the Java build's, not the port's: the period delete had no validator and its
- * `deleteById` threw out of Spring Data, so the API answered a 500; the incident delete answered a
- * 404 a fixture records. Keeping it is the parity, and `INCIDENT_MISSING` is what the screen shows.
- * The operation answers nothing, as the Java endpoint's 204 did.
+ * Deletes an incident (#493). The id is checked first, then the row is looked up, so deleting an
+ * incident that is not there answers `INCIDENT_MISSING` rather than the quiet 204 a repeated period
+ * delete gets (#491). `INCIDENT_MISSING` is what the screen shows, and the operation answers nothing
+ * on success.
  */
 export function deleteIncident(incidents: IncidentDeleter) {
   return (input: IncidentId): void => {

@@ -36,7 +36,7 @@ function field(wrapper: Awaited<ReturnType<typeof mount>>, id: string) {
   return wrapper.get(`#${id}`)
 }
 
-/** A modal's body is teleported out of the page, so it is read from the document. */
+/** A modal renders outside the page, so its body is read from the document. */
 function inModal(selector: string): HTMLElement | null {
   return document.body.querySelector(selector)
 }
@@ -112,7 +112,7 @@ describe('the profile settings screen', () => {
 
     await submit(wrapper)
 
-    // The input edits minutes, so a form that always wrote `HH:MM:00` would round an imported
+    // The input edits minutes, so a form that always wrote `HH:MM:00` would round a stored
     // profile's window by opening and saving the screen.
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ workStartTime: '09:00:05', workEndTime: '17:00:00' })

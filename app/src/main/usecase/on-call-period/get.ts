@@ -11,7 +11,7 @@ export interface PeriodHolidayReader {
   findByPeriodId(periodId: number): readonly HolidayRow[]
 }
 
-/** `GetOnCallPeriodUseCase` (#491): the period with its holidays, or `ON_CALL_PERIOD_MISSING`. */
+/** `getOnCallPeriod` (#491): the period with its holidays, or `ON_CALL_PERIOD_MISSING`. */
 export function getOnCallPeriod(periods: PeriodFinder, holidays: PeriodHolidayReader) {
   return (input: PeriodId): OnCallPeriod => {
     const period = periods.findById(input.id)

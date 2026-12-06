@@ -71,7 +71,7 @@ describe('migrations', () => {
     expect(profile?.hourlyRate).toBe('1.00')
   })
 
-  it('rejects a rate category the Java enum does not have', () => {
+  it('rejects a rate category the app enum does not have', () => {
     const { database } = temp.open()
 
     expect(() =>
@@ -81,7 +81,7 @@ describe('migrations', () => {
     ).toThrow(/CHECK constraint failed/)
   })
 
-  it('rejects an overtime day type the Java enum does not have', () => {
+  it('rejects an overtime day type the app enum does not have', () => {
     const { database } = temp.open()
 
     expect(() =>
@@ -95,7 +95,7 @@ describe('migrations', () => {
   it('rejects a duplicate rate whose nullable columns are both NULL', () => {
     const { database } = temp.open()
 
-    // The seed already holds OVERTIME_BASE with a NULL day type and no window. Postgres' UNIQUE
+    // The seed already holds OVERTIME_BASE with a NULL day type and no window. the database' UNIQUE
     // NULLS NOT DISTINCT refused the copy; a plain unique index here would let SQLite take it,
     // because SQLite compares two NULLs as different values.
     expect(() =>
@@ -116,7 +116,7 @@ describe('migrations', () => {
     ).toThrow(/UNIQUE constraint failed/)
   })
 
-  it('seeds the profile the Java app shipped', () => {
+  it('seeds the profile the app app shipped', () => {
     const { profile } = temp.open()
 
     expect(profile.find()).toMatchObject({
@@ -169,7 +169,7 @@ describe('migrations', () => {
   it('repairs a store that ran the seed before the base label was corrected', () => {
     const first = openSqliteDatabase(temp.file)
     migrate(first, MIGRATIONS.slice(0, 2))
-    // What the port's original 002 wrote: a hyphen where the Java seed has an en dash.
+    // The original seed wrote a hyphen where the current seed has an en dash.
     first.run(
       `UPDATE compensation_rate SET label = 'On-call Monday-Saturday'
         WHERE rate_category = 'ONCALL_WEEKDAY_SATURDAY'`
@@ -178,7 +178,7 @@ describe('migrations', () => {
 
     const { rates } = temp.open()
 
-    // 003 runs on the upgrade and puts the label the Java seed had back.
+    // 003 runs on the upgrade and puts the label the app seed had back.
     expect(rates.findByCategory('ONCALL_WEEKDAY_SATURDAY')[0]?.label).toBe(
       'On-call Monday–Saturday'
     )

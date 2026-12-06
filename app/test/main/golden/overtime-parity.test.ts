@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the other golden suites replay with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface GoldenOvertimeEntry {
   readonly overtimeHours: number | null
@@ -20,8 +20,8 @@ interface GoldenOvertimeBody {
   readonly entries: readonly GoldenOvertimeEntry[]
 }
 
-/** A captured decimal as the port's text: `1` is `'1.0000'`, and an absent value stays `null`. */
-function atPortForm(body: unknown): unknown {
+/** A fixture decimal normalized to the contract's text: `1` is `'1.0000'`, and absence stays `null`. */
+function toAppForm(body: unknown): unknown {
   const overtime = body as GoldenOvertimeBody
 
   return {
@@ -37,7 +37,7 @@ function atPortForm(body: unknown): unknown {
 }
 
 /**
- * The overtime fixtures (#495): the incident calculate endpoint, one case per rule the oracle
+ * The overtime fixtures (#495): the incident overtime operation, one case per rule the fixture
  * describes — a per-rate-row split, rounding, the profile's own work window, midnight, a holiday and
  * the refusal.
  */
@@ -61,10 +61,10 @@ describe('the overtime golden fixtures', () => {
   for (const fixture of fixtures) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
       if (golden.expected.status < 400) {
-        expect(result).toEqual({ ok: true, data: atPortForm(golden.expected.body) })
+        expect(result).toEqual({ ok: true, data: toAppForm(golden.expected.body) })
 
         return
       }
@@ -75,7 +75,7 @@ describe('the overtime golden fixtures', () => {
         )
       }
 
-      // The problem detail's `detail` is the Java exception's message; the envelope carries the same
+      // The problem detail's `detail` is the app exception's message; the envelope carries the same
       // text, which is what makes the message shape comparable at all.
       expect(result.error).toEqual({
         code: 'INCIDENT_DURING_WORKING_HOURS',

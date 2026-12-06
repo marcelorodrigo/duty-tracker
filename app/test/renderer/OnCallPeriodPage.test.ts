@@ -53,7 +53,7 @@ async function mountPeriodPage(path = `/oncall/${PERIOD.id}`) {
   return wrapper
 }
 
-/** A modal's body is teleported out of the page, so it is read from the document. */
+/** A modal renders outside the page, so its body is read from the document. */
 function inModal(selector: string): HTMLElement | null {
   return document.body.querySelector(selector)
 }

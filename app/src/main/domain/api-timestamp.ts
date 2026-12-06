@@ -3,7 +3,7 @@ import { parseLocalDateTime, type LocalDateTime } from './local-date-time'
 import { formatLocalTime } from './local-time'
 
 /**
- * The text the Java API answered with for a `LocalDateTime`: `'2025-12-15T14:00:00'`, seconds
+ * The wire text for a local date-time: `'2025-12-15T14:00:00'`, seconds
  * always written, and a fraction only when the stored value had one.
  *
  * The store keeps the same value to the minute (`clock.ts`), so this is the one place the two forms

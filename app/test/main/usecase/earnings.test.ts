@@ -209,8 +209,8 @@ describe('the earnings calculation', () => {
 
   /**
    * The four reads are the period's, not the incident's: adding a second and a third incident to the
-   * same period adds no query. This is Java's `loadContext(profile, periodId)` behaviour, and the
-   * reason `usecase/incident/calculate.ts` exposes the two halves of that seam.
+   * same period adds no query. That is why `usecase/incident/calculate.ts` exposes the two halves of
+   * that seam.
    */
   it('reads the profile, the holidays and the allowance table once for a period of several incidents', () => {
     const { earnings, rates, profiles, holidays, incidents } = request({
@@ -262,7 +262,7 @@ describe('the earnings calculation', () => {
     expect(() => earnings({ id: 42 })).toThrow(new OnCallPeriodNotFoundError(42))
   })
 
-  it('reports a missing profile with Java’s message', () => {
+  it('reports a missing profile with app’s message', () => {
     const { earnings } = request({ period: PERIOD, profile: undefined })
 
     expect(() => earnings({ id: 1 })).toThrow(new ProfileNotFoundError())

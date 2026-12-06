@@ -1,5 +1,5 @@
 {
-  "description": "A create without an overtimeDayType is refused by the Java validator before the duplicate lookup, with the message that names the missing field. A port that let the database's NOT NULL refuse it, or that reported a different message, changes this body.",
+  "description": "A create without an overtimeDayType is refused by the validator before the duplicate lookup, with the message that names the missing field. An implementation that let the database's NOT NULL refuse it, or that reported a different message, changes this body.",
   "expected": {
     "body": {
       "detail": "overtimeDayType is required",

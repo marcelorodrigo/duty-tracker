@@ -17,7 +17,7 @@ export interface Sort {
  * two things some columns need:
  *
  * - an `expression`, for a column stored as TEXT that has to order by value (`percentage`);
- * - `nullable`, which restates where Postgres placed NULLs — last for ASC, first for DESC, the
+ * - `nullable`, which restates where the database placed NULLs — last for ASC, first for DESC, the
  *   opposite of SQLite's bare `ORDER BY`.
  */
 export type SortableColumn = string | { readonly expression: string; readonly nullable?: true }

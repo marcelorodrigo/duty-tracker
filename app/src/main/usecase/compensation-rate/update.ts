@@ -10,11 +10,11 @@ export interface RateUpdater {
 }
 
 /**
- * `UpdateCompensationRateUseCase` (#490): the percentage and the label are the only editable values,
- * because the Java request carried only those two — the slot, its day type and its category are what
+ * `updateCompensationRate` (#490): the percentage and label are the only editable values — the slot,
+ * its day type and category are what
  * the row is.
  *
- * The percentage rule runs before the lookup, as the Java validator ordered it: an invalid payload on
+ * The percentage rule runs before the lookup: an invalid payload on
  * a table with no such row answers the field rule, not the missing rate.
  */
 export function updateCompensationRate(rates: RateUpdater) {

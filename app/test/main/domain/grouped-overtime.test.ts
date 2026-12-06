@@ -9,8 +9,7 @@ import { localTime } from '../../../src/main/domain/local-time'
 import type { OvertimeEntry } from '../../../src/main/domain/overtime'
 
 /**
- * `GroupOvertimeLinesUseCase`, ported as `groupOvertimeLines` (#496). The cases are Java's
- * `GroupOvertimeLinesUseCaseTest`, one per rule: one line per key, the hours summed rather than
+ * `groupOvertimeLines` (#496). The cases cover each rule: one line per key, the hours summed rather than
  * re-rounded, the incidents named once each, and the answer in first-seen order.
  */
 

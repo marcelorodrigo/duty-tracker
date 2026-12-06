@@ -2,15 +2,13 @@ import { z } from 'zod'
 import { apiTimestamp, localDateString } from './values'
 
 /**
- * The on-call period as the window sees it: the Java `OnCallPeriodResponse` and its
- * `HolidayResponse`, field for field, so a golden fixture compares against the same shape the port
- * answers with.
+ * The on-call period and holiday shapes shared by the main process, preload, and renderer.
  *
  * A period carries its holidays and never its incidents: the incidents arrive with #493 and have
  * their own screens.
  */
 
-/** `HolidayResponse`: a calendar day and what it is called. */
+/** A calendar day and its label. */
 export const holidaySchema = z.object({
   /** `'YYYY-MM-DD'`. */
   date: localDateString,
@@ -21,7 +19,7 @@ export type Holiday = z.infer<typeof holidaySchema>
 
 export const onCallPeriodSchema = z.object({
   id: z.int(),
-  /** `'YYYY-MM-DDTHH:MM:SS'`: the Java API's text, formatted from the store's minute. */
+  /** `'YYYY-MM-DDTHH:MM:SS'`: formatted from the store's minute-precision value. */
   startDateTime: apiTimestamp,
   endDateTime: apiTimestamp,
   holidays: z.array(holidaySchema),
@@ -31,10 +29,10 @@ export const onCallPeriodSchema = z.object({
 
 export type OnCallPeriod = z.infer<typeof onCallPeriodSchema>
 
-/** `OnCallPeriodListResponse`: one page of periods plus the arithmetic that produced it. */
+/** One page of periods plus its pagination metadata. */
 export const onCallPeriodListSchema = z.object({
   content: z.array(onCallPeriodSchema),
-  /** Zero-based, as Spring Data and the Java `PageResult` have it. */
+  /** Zero-based page number. */
   page: z.int().min(0),
   size: z.int().min(1),
   totalElements: z.int().min(0),

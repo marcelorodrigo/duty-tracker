@@ -5,11 +5,11 @@ import type { PeriodId } from './inputs'
 import { toHolidayResponse } from './response'
 
 /**
- * `GetOnCallPeriodHolidaysUseCase` (#492): the missing period is a refusal with its id, as Java's
- * was, and the stored set answers in date order because that is the order the repository reads it
+ * `getHolidays` (#492): the missing period is a refusal with its id, and the stored set answers in
+ * date order because that is the order the repository reads it
  * in — the screen shows a week's holidays as a calendar, not as the order rows happened to arrive.
  *
- * The ports are `get.ts`'s, because the detail body and this operation read the same two things: a
+ * The interfaces are defined in `get.ts`, because the detail body and this operation read the same two things: a
  * period to prove it exists, and the holidays attached to it.
  */
 export function getHolidays(periods: PeriodFinder, holidays: PeriodHolidayReader) {

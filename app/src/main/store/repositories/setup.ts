@@ -2,8 +2,7 @@ import type { Database } from '../database'
 
 /**
  * What the store recorded about the first run (#504), kept in `app_setting` rather than in the five
- * ported Java tables: it is the app's own bookkeeping, so the legacy export does not carry it and an
- * import does not bring one with it.
+ * data tables: this is setup bookkeeping, so the stored data does not carry it.
  */
 export interface SetupRecord {
   /**

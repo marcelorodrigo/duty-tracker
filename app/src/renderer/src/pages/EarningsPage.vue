@@ -11,7 +11,7 @@ import { formatDate, formatDateTime } from '~/utils/dates'
  * The screen prints the operation's answer and adds no figure of its own: every standby line's hours
  * and amount, every incident's overtime summary and subtotal, and the grand total the domain rounded.
  * The Nuxt screen also showed a standby and an incident subtotal, summed in floats on the client;
- * they are not part of the earnings answer, and a port that derived them could show a figure the
+ * they are not part of the earnings answer, and a app that derived them could show a figure the
  * calculation never produced. The totals rectangle therefore holds one number.
  *
  * An incident wholly inside working hours has no line at all — the calculation refuses it rather

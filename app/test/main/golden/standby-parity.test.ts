@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the other golden suites replay with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface GoldenDayEntry {
   readonly date: string
@@ -19,12 +19,12 @@ interface GoldenDayEntriesBody {
 }
 
 /**
- * The standby fixtures (#494). The response is already the port's shape: a date string, a label, the
- * rate type and the flag. The one bridge is the hours, which the Java capture wrote as a number
- * (`15.0000` parses as 15) and the port answers as the exact text at scale 4 — the scale is the
+ * The standby fixtures (#494). The response already has the contract's date string, label, rate type
+ * and flag. The one bridge is the hours, which the fixture stores as a number (`15.0000` parses as
+ * 15) and the operation returns as exact text at scale 4 — the scale is the
  * promise, so the fixture's number is restored to it before the two are compared.
  */
-function atPortForm(body: unknown): unknown {
+function toAppForm(body: unknown): unknown {
   const entries = (body as GoldenDayEntriesBody).entries
 
   return {
@@ -52,9 +52,9 @@ describe('the standby day-entry golden fixtures', () => {
   for (const fixture of fixtures) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
-      expect(result).toEqual({ ok: true, data: atPortForm(golden.expected.body) })
+      expect(result).toEqual({ ok: true, data: toAppForm(golden.expected.body) })
     })
   }
 })

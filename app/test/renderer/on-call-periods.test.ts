@@ -399,19 +399,18 @@ describe('useOnCallPeriodForm', () => {
       'onCallPeriods:replaceHolidays': replace
     })
 
-    // A row the legacy export imported keeps a sub-minute part the minute-precision inputs cannot
-    // show, and a re-export has to reproduce it.
-    const imported: OnCallPeriod = {
+    // A stored row keeps a sub-minute part the minute-precision inputs cannot show.
+    const stored: OnCallPeriod = {
       ...PERIOD,
       startDateTime: '2026-01-05T14:00:37.527185',
       endDateTime: '2026-01-12T14:00:37.527185'
     }
 
-    const { result } = await mountForm('edit', imported)
+    const { result } = await mountForm('edit', stored)
 
-    expect(result.holidays.value).toEqual(imported.holidays)
+    expect(result.holidays.value).toEqual(stored.holidays)
 
-    result.removeHoliday(imported.holidays[0]!.date)
+    result.removeHoliday(stored.holidays[0]!.date)
 
     await result.save()
     await flushPromises()
@@ -420,8 +419,8 @@ describe('useOnCallPeriodForm', () => {
     // the fraction the inputs cannot show survives.
     expect(update).not.toHaveBeenCalled()
     expect(replace).toHaveBeenCalledWith({
-      id: imported.id,
-      holidays: [imported.holidays[1]]
+      id: stored.id,
+      holidays: [stored.holidays[1]]
     })
 
     // The rows are reactive where the form keeps them; the preload structured-clones the payload for

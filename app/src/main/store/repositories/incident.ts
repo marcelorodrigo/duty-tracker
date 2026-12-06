@@ -7,7 +7,7 @@ export interface IncidentPage {
   readonly limit: number
   readonly offset: number
   readonly sorts: readonly Sort[]
-  /** One period's incidents, or every incident in the store when null (the Java filter's absence). */
+  /** One period's incidents, or every incident in the store when null (the app filter's absence). */
   readonly onCallPeriodId: number | null
 }
 
@@ -28,7 +28,7 @@ export interface IncidentRepository {
   update(id: number, values: IncidentValues): boolean
 
   /**
-   * The Java query `i.startDateTime < :end AND i.endDateTime > :start`, with the row under update
+   * The app query `i.startDateTime < :end AND i.endDateTime > :start`, with the row under update
    * excluded. The bounds are strict, so two incidents that share a boundary do not overlap.
    */
   existsOverlapping(
@@ -59,10 +59,9 @@ const SORT_COLUMNS: Record<string, string> = {
 
 export function createIncidentRepository(database: Database): IncidentRepository {
   const repository: IncidentRepository = {
-    // Java's `findByOnCallPeriodIdOrderByStartDateTime` had no secondary key. `id` is added here
-    // because two incidents starting in the same minute would otherwise list in whatever order the
-    // store returns them, and the report (#496) groups the rows it reads; insertion order is the
-    // order Postgres returned for the ties this app can produce.
+    // `id` is the secondary key: two incidents starting in the same minute would otherwise list in
+    // whatever order the store returns them, and the report (#496) groups the rows it reads;
+    // insertion order is the order the database returned for the ties this app can produce.
     findByPeriodId: (periodId) =>
       database.all<IncidentRecord>(
         `SELECT ${COLUMNS} FROM incident WHERE on_call_period_id = ? ORDER BY start_date_time, id`,

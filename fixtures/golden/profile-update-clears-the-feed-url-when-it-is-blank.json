@@ -1,5 +1,5 @@
 {
-  "description": "A blank calendar feed URL is a value, not an omission: the Java use case trims it to empty and stores null, clearing the feed. A port that treated blank like an absent field, and so kept the stored URL, changes this body.",
+  "description": "A blank calendar feed URL is a value, not an omission: the use case trims it to empty and stores null, clearing the feed. An implementation that treated blank like an absent field, and so kept the stored URL, changes this body.",
   "expected": {
     "body": {
       "calendarFeedUrl": null,

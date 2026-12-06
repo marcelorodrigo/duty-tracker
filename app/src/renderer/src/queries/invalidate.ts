@@ -2,7 +2,7 @@ import type { QueryCache } from '@pinia/colada'
 import { QUERY_KEYS } from '~/queries/keys'
 
 /**
- * The cached reads a write that replaces the whole store leaves stale: the legacy import writes all five
+ * The cached reads a write that replaces the whole store leaves stale: the data import writes all five
  * tables (#498) and the first-run reset empties them (#504). A narrower rule would leave a screen showing
  * rows that are no longer there.
  *

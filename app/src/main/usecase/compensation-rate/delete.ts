@@ -12,13 +12,11 @@ export interface RateDeleter {
 }
 
 /**
- * `DeleteCompensationRateUseCase` and `DeleteCompensationRateValidator` (#490), which answer with
- * nothing — the Java endpoint replied 204.
+ * `deleteCompensationRate` (#490) answers with nothing.
  *
  * Only `OVERTIME_ALLOWANCE` rows may go; the three base rates are the whole calculation's inputs and
  * are refused by id. A delete of a row that does not exist answers the not-found code the update
- * uses: Java's `deleteById` threw out of Spring Data into a 500, which is a status no fixture should
- * preserve, and "no such rate" is a client error the window can show.
+ * uses. A missing rate returns a not-found refusal the window can show.
  */
 export function deleteCompensationRate(rates: RateDeleter) {
   return (input: { readonly id: number }): void => {

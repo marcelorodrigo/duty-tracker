@@ -23,7 +23,7 @@ export interface CompensationRateRepository {
 
   findByCategory(category: RateCategory): CompensationRateRecord[]
 
-  /** The Java lookup the create validator runs: one day type's allowance slots. */
+  /** The app lookup the create validator runs: one day type's allowance slots. */
   findByCategoryAndOvertimeDayType(
     category: RateCategory,
     overtimeDayType: OvertimeDayType
@@ -54,17 +54,17 @@ const COLUMNS = `id,
   percentage`
 
 // Id order, which is the order the seed wrote the rows in - the base rates first, then the 24
-// weekday slots from midnight, then Saturday's, then Sunday/holiday's - and the order the Java
-// export emitted them in. A screen that wants another order sorts the list it already has.
+// weekday slots from midnight, then Saturday's, then Sunday/holiday's. A screen that wants another
+// order sorts the list it already has.
 const ORDER = 'ORDER BY id'
 
 /**
  * The columns the whitelist's field names map to, and how each one has to be compared to reproduce
- * Java's sort on the typed column rather than on the stored text.
+ * list ordering on the typed column rather than on the stored text.
  *
- * - `percentage` is NUMERIC in Postgres and TEXT here: as text, `'75.0000'` sorts above `'100.0000'`,
+ * - `percentage` is NUMERIC in the database and TEXT here: as text, `'75.0000'` sorts above `'100.0000'`,
  *   so the expression casts it. REAL is exact for ordering at this column's scale and range.
- * - the nullable columns order NULLs where Postgres put them (`sorting.ts` says how), which SQLite's
+ * - the nullable columns order NULLs where the database put them (`sorting.ts` says how), which SQLite's
  *   bare ORDER BY gets backwards for ASC — the base rates would show it.
  */
 const SORT_COLUMNS: Record<string, SortableColumn> = {

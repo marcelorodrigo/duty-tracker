@@ -1,12 +1,12 @@
 -- 002-seed.sql
--- Seeds the reference data the Java `V2__seed_data.sql` shipped:
+-- Seeds the app's reference data:
 --   1. the default engineer profile (Mon-Fri, 09:00-17:00, 6.7% / 8.4%)
 --   2. the three base rates (two on-call percentages at 0 until they are agreed, overtime base 100%)
 --   3. all 72 WCA overtime allowance rows (24 hourly slots x 3 day types), from the Jumbo
 --      Logistics WCA P7-2025 24/7 working-hours scheme
 --
 -- A seeded row is not a user action, so it records no creation time: `created_at` is the epoch,
--- which says "before this app ever wrote anything". Any profile the app creates carries the clock.
+-- which marks it as predating user activity. Any profile created in the app carries the business clock.
 -- (SQLite's `now()` is UTC and this column is Europe/Amsterdam wall-clock, so a `DEFAULT now()`
 -- here would store a wrong instant rather than an honest placeholder.)
 

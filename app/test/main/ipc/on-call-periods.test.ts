@@ -208,8 +208,8 @@ describe('the onCallPeriods operations', () => {
       const { id } = await create(PERIOD)
       store.holidays.create({ onCallPeriodId: id, name: 'Old day', date: '2025-12-02' })
 
-      // The replace echoes the request's order, as Java's `saveAll` did; the read is what answers
-      // date order. Both are asserted, because a port that sorted here would diverge invisibly.
+      // The replace echoes the request's order; the read is what answers date order. Both are
+      // asserted, because a replace that sorted here would diverge invisibly.
       await expect(
         invoke('onCallPeriods:replaceHolidays', {
           id,
@@ -275,7 +275,7 @@ describe('the onCallPeriods operations', () => {
       ])
     })
 
-    it('refuses a repeated date with the Java message, at the row that repeats it', async () => {
+    it('refuses a repeated date with the app message, at the row that repeats it', async () => {
       const { id } = await create(PERIOD)
 
       await expect(
@@ -332,7 +332,7 @@ describe('the onCallPeriods operations', () => {
   })
 
   describe('list', () => {
-    it('answers the newest period first, with the Java page arithmetic', async () => {
+    it('answers the newest period first, with the app page arithmetic', async () => {
       const first = await create(PERIOD)
       const second = await create(NEXT)
       const third = await create(LAST)
@@ -392,7 +392,7 @@ describe('the onCallPeriods operations', () => {
       })
     })
 
-    it('answers an empty page with totalPages 0, as Page.getTotalPages() did', async () => {
+    it('answers an empty page with totalPages 0', async () => {
       await expect(invoke('onCallPeriods:list', {})).resolves.toEqual({
         ok: true,
         data: { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }

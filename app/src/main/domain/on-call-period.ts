@@ -3,8 +3,8 @@ import { compareLocalDateTimes, type LocalDateTime } from './local-date-time'
 import { InvalidOnCallPeriodError } from './errors'
 
 /**
- * The two rules `CreateOnCallPeriodValidator` and `UpdateOnCallPeriodValidator` apply before they
- * ask the store whether the range is free: the end comes after the start, and the period lasts at
+ * The period rules checked before asking the store whether the range is free: the end comes after the
+ * start, and the period lasts at
  * least one whole hour. The order matters — a range that ends before it starts fails the first
  * check, so the second never answers with its own message.
  *
@@ -21,10 +21,8 @@ export function validateOnCallPeriod(start: LocalDateTime, end: LocalDateTime): 
 }
 
 /**
- * `Duration.between(start, end).toHours()`, which truncates: 3,599 seconds is 0 hours and 3,600 is
- * 1. Java built the Duration from two `LocalDateTime`s, so the difference is civil wall-clock
- * seconds — a period spanning the March night is neither an hour short nor the October one an hour
- * long.
+ * Whole elapsed wall-clock hours, truncated: 3,599 seconds is 0 hours and 3,600 is 1. A period
+ * spanning the March clock change is neither an hour short nor the October one an hour long.
  */
 export function hoursBetween(start: LocalDateTime, end: LocalDateTime): number {
   const seconds =
@@ -33,7 +31,7 @@ export function hoursBetween(start: LocalDateTime, end: LocalDateTime): number {
   return Math.trunc(seconds / 3600)
 }
 
-/** `LocalTime.toSecondOfDay`, ignoring the fraction as `toHours()` does. */
+/** Seconds since midnight, ignoring any fractional second. */
 function secondsOfDay(value: LocalDateTime): number {
   return value.time.hour * 3600 + value.time.minute * 60 + value.time.second
 }

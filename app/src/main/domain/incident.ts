@@ -5,10 +5,9 @@ import {
 } from './local-date-time'
 
 /**
- * The rules `LogIncidentValidator` and `UpdateIncidentValidator` applied, in the order they applied
- * them: the values one incident carries, then the period it has to sit inside.
+ * Validates an incident's fields first, then checks that its range fits inside the period.
  *
- * The split is the Java one and it is not cosmetic. The validator checked `name`, "not in the
+ * The order is deliberate: check `name`, "not in the
  * future" and "the end comes after the start" **before** it looked the period up, so a request that
  * is wrong twice answers the field rule; that is the message a golden fixture compares. Working
  * hours are deliberately absent: an incident inside them is a valid row, and the overtime
@@ -33,7 +32,7 @@ export interface PeriodWindow {
 /**
  * `LogIncidentValidator`'s field rules, and `UpdateIncidentValidator`'s once it had the existing row.
  *
- * `isBlank()` in Java, so whitespace is not a name. The two future checks come before the ordering
+ * Whitespace-only names are rejected. The two future checks come before the ordering
  * one, because that is the order a request gets answered in — a window entirely in the future is a
  * future problem, not an ordering one. An end equal to the start is refused by "at least 1 minute":
  * the boundary's text is whole minutes, so "after the start" and "at least a minute after it" are
@@ -60,8 +59,8 @@ export function validateIncidentFields(incident: IncidentWindow, now: LocalDateT
 }
 
 /**
- * The two comparisons Java made against the period's bounds: inclusive at both ends, and the start
- * is answered first, so a window outside on both sides names the start.
+ * Checks both period bounds inclusively, reporting the start-bound failure first if both ends are
+ * outside the period.
  */
 export function validateIncidentWindow(
   start: LocalDateTime,
@@ -88,7 +87,7 @@ export function requirePositiveIncidentId(id: number): void {
   }
 }
 
-/** Java compared against both bounds, inclusive: `!before(start) && !after(end)`. */
+/** Returns whether a timestamp falls between the period bounds, inclusively. */
 function withinPeriod(value: LocalDateTime, period: PeriodWindow): boolean {
   return (
     compareLocalDateTimes(value, period.startDateTime) >= 0 &&

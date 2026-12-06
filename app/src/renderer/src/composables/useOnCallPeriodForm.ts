@@ -66,10 +66,9 @@ export function useOnCallPeriodForm(
 
   /**
    * The range the store holds, at the minute the inputs bind. A save that does not move it leaves the
-   * stored text alone: an imported row can carry a sub-minute part (`2026-12-01T15:36:37.527185`)
-   * that the minute-precision inputs cannot show, and rewriting it would erase it — the legacy export
-   * then no longer reproduces the document it was imported from. The domain and the store keep what
-   * they are given, so not writing is what preserves it.
+   * stored text alone: a stored row can carry a sub-minute part (`2026-12-01T15:36:37.527185`) that
+   * the minute-precision inputs cannot show, and rewriting it would erase it. The domain and the
+   * store keep what they are given, so not writing is what preserves it.
    */
   let storedRange: { start: string; end: string } | null =
     options.period === undefined || options.period === null

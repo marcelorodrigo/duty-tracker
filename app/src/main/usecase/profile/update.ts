@@ -20,11 +20,11 @@ export interface ProfileUpdater {
 }
 
 /**
- * `UpdateEngineerProfileUseCase` (#489): the whole profile is written, and the three values a request
+ * `updateProfile` (#489): the whole profile is written, and the three values a request
  * may omit keep what the row already has — a blank `calendarFeedUrl` clears it, an omitted one keeps
  * it.
  *
- * The field rules run before the row is looked up, as Java ran them: an invalid payload on a store
+ * The field rules run before the row is looked up: an invalid payload on a store
  * with no profile answers the invalid field, not `PROFILE_MISSING`.
  */
 export function updateProfile(profiles: ProfileUpdater) {

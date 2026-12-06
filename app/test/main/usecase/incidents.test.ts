@@ -34,7 +34,7 @@ const ROW: IncidentRow = {
   createdAt: '2025-12-02T09:00'
 }
 
-/** The row as the operation answers it: the store's minute, written the way the Java API wrote it. */
+/** The row as the operation answers it: the store's minute, in the wire text. */
 const RESPONSE = {
   id: ROW.id,
   onCallPeriodId: ROW.onCallPeriodId,
@@ -110,7 +110,7 @@ describe('the incident use cases', () => {
     })
 
     it('answers the field rules before it looks the period up', () => {
-      // Java validated the name, the future and the ordering first, so a request that is wrong twice
+      // app validated the name, the future and the ordering first, so a request that is wrong twice
       // answers the field rule — the message a golden fixture compares.
       const missing = periods(null)
       const incidents = store()
@@ -122,7 +122,7 @@ describe('the incident use cases', () => {
       expect(missing.findById).not.toHaveBeenCalled()
     })
 
-    it('reports a missing period with Java’s message, before it asks about overlaps', () => {
+    it('reports a missing period with app’s message, before it asks about overlaps', () => {
       const incidents = store()
       const log = logIncident(periods(null), incidents, CLOCK)
 
@@ -180,7 +180,7 @@ describe('the incident use cases', () => {
       }
     }
 
-    it('pages the Java default: startDateTime ASC, with no id tie-breaker', () => {
+    it('pages the app default: startDateTime ASC, with no id tie-breaker', () => {
       // The period list adds `id ASC` because its controller did; the incident controller never did,
       // so this one does not either.
       const incidents = reader()
@@ -216,7 +216,7 @@ describe('the incident use cases', () => {
       expect(incidents.count).toHaveBeenCalledWith(PERIOD.id)
     })
 
-    it('answers the Java pagination messages for a sort outside the whitelist', () => {
+    it('answers the app pagination messages for a sort outside the whitelist', () => {
       const list = listIncidents(reader())
 
       expect(() => list({ sort: 'start_date_time' })).toThrow(
@@ -264,18 +264,17 @@ describe('the incident use cases', () => {
       })
     })
 
-    it('keeps the sub-minute part of an imported row whose minute did not move', () => {
-      // The legacy export writes what the Docker store held, fractions included. The edit form shows
-      // whole minutes and sends back the minute it shows; writing that would erase the fraction and
-      // a re-export would no longer reproduce the imported document.
-      const imported: IncidentRow = {
+    it('keeps the sub-minute part of a stored row whose minute did not move', () => {
+      // The store keeps fractions. The edit form shows whole minutes and sends back the minute it
+      // shows; writing that would erase the fraction.
+      const stored: IncidentRow = {
         ...ROW,
         startDateTime: '2025-12-02T02:00:37.527185',
         endDateTime: '2025-12-02T04:00:37.527185'
       }
       const incidents = {
         ...store(),
-        findById: vi.fn(() => imported)
+        findById: vi.fn(() => stored)
       }
 
       updateIncident(incidents, periods(), CLOCK)({
@@ -286,7 +285,7 @@ describe('the incident use cases', () => {
 
       expect(incidents.update).toHaveBeenCalledWith(ROW.id, {
         name: EDIT.name,
-        // The start did not move, so the imported text stands; the end did, so it is written.
+        // The start did not move, so the stored text stands; the end did, so it is written.
         startDateTime: '2025-12-02T02:00:37.527185',
         endDateTime: '2025-12-02T05:00'
       })
@@ -316,7 +315,7 @@ describe('the incident use cases', () => {
     })
 
     it('reports a missing incident before it validates the values', () => {
-      // Java's validator looked the row up second, right after the id check.
+      // The row lookup follows the id check.
       const incidents = { ...store(), findById: vi.fn(() => undefined) }
 
       expect(() => updateIncident(incidents, periods(), CLOCK)({ ...EDIT, name: '' })).toThrow(
@@ -324,7 +323,7 @@ describe('the incident use cases', () => {
       )
     })
 
-    it('reports a missing period with Java’s update message', () => {
+    it('reports a missing period with app’s update message', () => {
       expect(() => updateIncident(store(), periods(null), CLOCK)(EDIT)).toThrow(
         new InvalidIncidentError('On-call period not found')
       )

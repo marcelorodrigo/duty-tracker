@@ -11,7 +11,7 @@ import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-pe
 import type { ProfileRow } from '../../../src/main/usecase/profile/response'
 
 /**
- * `GenerateOnCallPeriodReportUseCase` (#496) at the use-case seam: the composition of the day entries
+ * `generatePeriodReport` (#496): the composition of the day entries
  * and the overtime calculation, the two refusals, and the once-per-period reads. The rules themselves
  * are the two calculations' tests; the golden fixtures prove the shape end to end.
  */

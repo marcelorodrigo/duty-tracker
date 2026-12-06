@@ -9,7 +9,7 @@ import type { OvertimeDayType, RateCategory } from '../../contract/compensation-
  */
 
 /**
- * `compensation_rate.rate_category` and `.overtime_day_type`: the Java enums, which the column's
+ * `compensation_rate.rate_category` and `.overtime_day_type`: the app enums, which the column's
  * CHECK constraints and `contract/compensation-rate.ts` declare too. The contract is the source, so
  * the table, the schemas and the use cases cannot drift apart.
  */
@@ -28,8 +28,8 @@ export interface EngineerProfileRecord {
   readonly standbySundayHolidayPct: string
   readonly calendarFeedUrl: string | null
   /**
-   * `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock, or the export's ISO form with the sub-minute
-   * part an imported row kept (`'2026-12-01T15:36:37.527185'`).
+   * `'YYYY-MM-DDTHH:MM'`, Europe/Amsterdam wall-clock, or an ISO form with a sub-minute part when
+   * the stored row has one (`'2026-12-01T15:36:37.527185'`).
    */
   readonly createdAt: string
 }

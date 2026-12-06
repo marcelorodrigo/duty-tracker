@@ -1,5 +1,5 @@
 {
-  "description": "An update writes the percentage and the label and leaves the slot, its day type and its category alone, because the Java request carried only those two values. A port that rewrote the window, changed the category, or re-read the row as an OVERTIME_ALLOWANCE with a different day type changes this body.",
+  "description": "An update writes the percentage and the label and leaves the slot, its day type and its category alone, because the request carried only those two values. An implementation that rewrote the window, changed the category, or re-read the row as an OVERTIME_ALLOWANCE with a different day type changes this body.",
   "expected": {
     "body": {
       "id": 4,

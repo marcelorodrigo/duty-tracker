@@ -1,5 +1,5 @@
 {
-  "description": "`sort=name` orders the page by the incident's name, which is a column the whitelist admits and no other fixture exercises. The names are mixed-case and deliberately different from their start order, so a port that ignores the sort, or that orders text differently from Postgres, changes this body.",
+  "description": "`sort=name` orders the page by the incident's name, which is a column the whitelist admits and no other fixture exercises. The names are mixed-case and deliberately different from their start order, so an implementation that ignores the sort, or that orders text case-insensitively, changes this body.",
   "expected": {
     "body": {
       "content": [

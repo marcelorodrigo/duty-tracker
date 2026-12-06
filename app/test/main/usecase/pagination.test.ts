@@ -16,12 +16,12 @@ const request = (query: { page?: number; size?: number; sort?: string }) =>
   toPageRequest(query, RULES)
 
 describe('toPageRequest', () => {
-  it('answers the Java defaults when the query names nothing', () => {
+  it('answers the app defaults when the query names nothing', () => {
     expect(request({})).toEqual({ page: DEFAULT_PAGE, size: DEFAULT_SIZE, sorts: RULES.defaultSort })
     expect([DEFAULT_PAGE, DEFAULT_SIZE]).toEqual([0, 20])
   })
 
-  it('applies the default sort when `sort` is blank, as isBlank() did', () => {
+  it('applies the default sort when `sort` is blank', () => {
     expect(request({ sort: '   ' }).sorts).toEqual(RULES.defaultSort)
   })
 
@@ -57,7 +57,7 @@ describe('toPageRequest', () => {
     )
   })
 
-  it('treats everything after a leading minus as the field, as the Java parser did', () => {
+  it('treats everything after a leading minus as the field', () => {
     // `-endDateTime,desc` is not "endDateTime descending": the minus is read first, so the field is
     // the text after it.
     expect(() => request({ sort: '-endDateTime,desc' })).toThrow(
@@ -88,7 +88,7 @@ describe('toPageRequest', () => {
     )
   })
 
-  it('refuses the numeric bounds the Java binding refused', () => {
+  it('refuses the numeric bounds the app binding refused', () => {
     expect(() => request({ page: -1 })).toThrow('Page index must be zero or positive.')
     expect(() => request({ size: 0 })).toThrow('Page size must be at least 1.')
     expect(() => request({ size: MAX_SIZE + 1 })).toThrow(

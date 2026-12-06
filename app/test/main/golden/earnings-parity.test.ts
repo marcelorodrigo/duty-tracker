@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../../../src/main/domain/clock'
 import { fixtureNames, readFixture, replayFixture } from './replay'
 
-/** The instant the Java capture pinned, the same one the other golden suites replay with. */
-const CAPTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
+/** The instant every golden fixture is replayed with. */
+const FIXTURE_CLOCK = fixedClock('2026-01-05T13:00:00Z')
 
 interface GoldenEarningsBody {
   readonly grandTotal: number
@@ -13,11 +13,11 @@ interface GoldenEarningsBody {
 
 /**
  * The earnings fixtures (#494). Standby hours leave at scale 4 and every money figure at scale 2;
- * the capture wrote them as JSON numbers, so each is restored to its column's scale before the two
+ * the fixture stores them as JSON numbers, so each is restored to its column's scale before the two
  * are compared. The scale is what those fixtures prove — a float that printed `15` for `15.0000`
- * would not be the Java answer.
+ * would not be the contract response.
  */
-function atPortForm(body: unknown): unknown {
+function toAppForm(body: unknown): unknown {
   const earnings = body as GoldenEarningsBody
 
   return {
@@ -49,9 +49,9 @@ describe('the earnings golden fixtures', () => {
   for (const fixture of fixtures) {
     it(`reproduces ${fixture}`, async () => {
       const golden = readFixture(fixture)
-      const result = await replayFixture(golden, CAPTURE_CLOCK)
+      const result = await replayFixture(golden, FIXTURE_CLOCK)
 
-      expect(result).toEqual({ ok: true, data: atPortForm(golden.expected.body) })
+      expect(result).toEqual({ ok: true, data: toAppForm(golden.expected.body) })
     })
   }
 })

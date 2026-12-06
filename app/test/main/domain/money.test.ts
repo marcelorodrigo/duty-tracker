@@ -7,7 +7,7 @@ import {
   RATE_PERCENTAGE_SCALE,
   exactlyAtScale,
   formatDecimal,
-  fromJavaDouble,
+  fromDouble,
   fromStoredDecimal,
   roundHours,
   roundMoney,
@@ -35,7 +35,7 @@ describe('money arithmetic', () => {
     expect(HOURS_SCALE).toBe(4)
     expect(formatDecimal(roundHours(fromStoredDecimal('1.23445')), 4)).toBe('1.2345')
     expect(formatDecimal(roundHours(fromStoredDecimal('1.23444')), 4)).toBe('1.2344')
-    expect(formatDecimal(roundHours(fromJavaDouble(24 - 9 - 10 / 60)), 4)).toBe('14.8333')
+    expect(formatDecimal(roundHours(fromDouble(24 - 9 - 10 / 60)), 4)).toBe('14.8333')
   })
 
   it('rounds a rate percentage HALF_UP at scale 4, its own column’s scale', () => {
@@ -48,11 +48,11 @@ describe('money arithmetic', () => {
     expect(formatDecimal(roundRatePercentage(fromStoredDecimal('100')), 4)).toBe('100.0000')
   })
 
-  describe('fromJavaDouble reproduces BigDecimal.valueOf(double)', () => {
-    it('takes the shortest string that round-trips, as Double.toString does', () => {
-      expect(fromJavaDouble(7).toString()).toBe('7')
-      expect(fromJavaDouble(9.5).toString()).toBe('9.5')
-      expect(fromJavaDouble(14.833333333333334).toString()).toBe('14.833333333333334')
+  describe('fromDouble converts by the shortest round-tripping string', () => {
+    it('takes the shortest string that round-trips, as String(number) does', () => {
+      expect(fromDouble(7).toString()).toBe('7')
+      expect(fromDouble(9.5).toString()).toBe('9.5')
+      expect(fromDouble(14.833333333333334).toString()).toBe('14.833333333333334')
     })
 
     it('keeps the binary error of a value that is not exactly representable', () => {
@@ -60,15 +60,15 @@ describe('money arithmetic', () => {
       const raw = 24 - 9 - 10 / 60
 
       expect(String(raw)).toBe('14.833333333333334')
-      expect(fromJavaDouble(raw).equals(new Decimal('14.833333333333334'))).toBe(true)
-      expect(formatDecimal(roundHours(fromJavaDouble(raw)), 4)).toBe('14.8333')
+      expect(fromDouble(raw).equals(new Decimal('14.833333333333334'))).toBe(true)
+      expect(formatDecimal(roundHours(fromDouble(raw)), 4)).toBe('14.8333')
     })
 
     it('does not let binary noise reach the stored text', () => {
       const noisy = 0.1 + 0.2
 
       expect(String(noisy)).toBe('0.30000000000000004')
-      expect(formatDecimal(roundHours(fromJavaDouble(noisy)), 4)).toBe('0.3000')
+      expect(formatDecimal(roundHours(fromDouble(noisy)), 4)).toBe('0.3000')
     })
   })
 
@@ -79,7 +79,7 @@ describe('money arithmetic', () => {
       expect(formatDecimal(exactlyAtScale(new Decimal('1.5000'), 4), 4)).toBe('1.5000')
     })
 
-    it('throws where Java threw, instead of rounding', () => {
+    it('throws where app threw, instead of rounding', () => {
       expect(() => exactlyAtScale(new Decimal('1.5'), 0)).toThrow(InexactDecimalError)
       expect(() => exactlyAtScale(new Decimal('0.30000000000000004'), 4)).toThrow(
         InexactDecimalError

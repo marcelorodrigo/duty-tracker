@@ -6,34 +6,31 @@ import {
 import { AppError } from '../../contract/result'
 
 /**
- * `HttpCalendarFeedGateway`, ported: the app fetches the feed itself, in the main process, because a
+ * The main process fetches the feed itself because a
  * desktop app has no browser CORS rule to work around (#473, #497).
  *
- * The Java gateway's limits are kept, and so is its order of checks:
+ * The gateway's limits and order of checks are:
  *
- * - the URL rule runs first, so an invalid URL never leaves the machine (`CalendarFeedUrlValidator`
- *   was called again here, after the use case had already validated it);
+ * - the URL rule runs first, so an invalid URL never leaves the machine; the use case also validates it;
  * - a redirect is refused outright, which is also why this never follows one to a private address;
  * - `401`, `403` and `404` are the authentication failure, every other `4xx`/`5xx` is a fetch failure;
  * - the body is capped at 1 MB, checked from `Content-Length` when the response declares it and again
  *   as it is read, so a chunked response cannot grow past the cap either;
  * - the request has 5 seconds to answer and the body 10, the two numbers `JdkClientHttpRequestFactory`
- *   took.
+ *   are the connection and read deadlines.
  *
- * What is not Java's: `fetch` is a web API, so those numbers become deadlines around a promise rather
- * than socket timeouts. The 5 seconds cover connect, TLS and headers — everything before the status
- * line — where Java timed the TCP connect alone, and the 10 cover the whole body where Java timed
- * each socket read. A slow but steady body can therefore fail here and pass there. Every one of them
- * answers the same fetch failure, because that is what a caller can act on.
+ * `fetch` is a web API, so these are deadlines around a promise rather than socket timeouts. The 5
+ * seconds cover connect, TLS and headers, and the 10 cover the whole body. A slow but steady body can
+ * therefore fail here; both deadlines answer with the fetch failure a caller can act on.
  */
 
-/** `HttpCalendarFeedGateway.MAX_BODY_SIZE_BYTES`. */
+/** Maximum calendar-feed response size in bytes. */
 export const MAX_BODY_BYTES = 1024 * 1024
 
-/** `HttpCalendarFeedGateway.CONNECT_TIMEOUT`. */
+/** Connection and response-header deadline. */
 export const CONNECT_TIMEOUT_MS = 5_000
 
-/** `HttpCalendarFeedGateway.READ_TIMEOUT`. */
+/** Response-body deadline. */
 export const READ_TIMEOUT_MS = 10_000
 
 /** The one thing a use case needs from the network; a test hands over a fake instead. */
@@ -85,8 +82,8 @@ export function createHttpCalendarFeedGateway(
         // A successful body has been fully read before this point, so it is untouched.
         controller.abort()
 
-        // The URL rule and the status refusals are already this app's own errors; anything else is
-        // the network, and Java answered that with the one fetch message.
+        // URL and status refusals are domain errors; anything else is a network failure reported
+        // with the fetch message.
         if (error instanceof AppError) {
           throw error
         }
@@ -99,7 +96,7 @@ export function createHttpCalendarFeedGateway(
   }
 }
 
-/** `Ical4jCalendarFeedGateway`'s status mapping, in its order: redirects, then the auth failures. */
+/** The status mapping, in its order: redirects, then the auth failures. */
 function refuseStatus(response: Response): void {
   if (response.status >= 300 && response.status < 400) {
     throw new CalendarFeedFetchError('Calendar feed redirects are not allowed')
@@ -127,7 +124,7 @@ function refuseOversizedContentLength(response: Response): void {
 /**
  * The body as UTF-8 text, never more than the cap: bytes are counted as they arrive, so a response
  * without a `Content-Length` cannot stream past it. Decoding replaces an invalid sequence the way
- * the Java gateway's `new String(bytes, UTF_8)` did.
+ * the app gateway's `new String(bytes, UTF_8)` did.
  */
 async function readBody(response: Response): Promise<string> {
   const reader = response.body?.getReader()

@@ -1,5 +1,5 @@
 {
-  "description": "A work window whose end is not after its start is refused with the Java validator's message. A port that swapped the two, or that accepted an equal start and end because 'a window exists', changes this body.",
+  "description": "A work window whose end is not after its start is refused with the validator's message. An implementation that swapped the two, or that accepted an equal start and end because 'a window exists', changes this body.",
   "expected": {
     "body": {
       "detail": "workEndTime must be after workStartTime",

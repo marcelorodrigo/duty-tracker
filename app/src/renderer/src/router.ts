@@ -14,9 +14,8 @@ import SettingsLayout from '~/pages/SettingsLayout.vue'
 import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 
 /**
- * The routes the Nuxt tree had, one for one, plus the two screens this port adds: the legacy
- * import's settings tab (#504) and the calendar-feed preview (#505). The file-based pages became
- * these records, and the nested ones keep their parent: `/settings` renders the tab layout, and
+ * Screens include the settings tab (#504) and calendar-feed preview (#505). The nested
+ * routes keep their parent: `/settings` renders the tab layout, and
  * `oncall/[id].vue` is both the period screen and the parent of `edit`, `earnings` and `report`.
  *
  * Hash history, not HTML5 history: the renderer is served from `app://`, where a deep path like
