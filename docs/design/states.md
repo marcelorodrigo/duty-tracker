@@ -22,7 +22,7 @@ the answer is explicitly no state.
 | A re-read of content already on screen | inline | None — the rows stay; a static 2 px `--ink` rule under the workspace header is the whole signal. It is a rule, not a sweep, so `prefers-reduced-motion` has nothing to turn off. It is **not** amber: on this map amber is warning and overtime ([`identity.md`](identity.md)). |
 | The next page of the ledger or the incident list | inline | Nothing for 150 ms, then a 32 px last row: `Loading more…`. No pager, no counts. |
 | The calendar-feed preview (network) | inline | `Fetching the feed…` under the URL field; `Refresh` disabled; the previous preview stays. |
-| An update check or download in progress | **none** | No percentage — main emits `update:ready` and nothing earlier. The first thing said is `1.4.0 ready`, once the build is staged. |
+| An update check or download in progress | **none** | No percentage — main emits `update-ready` and nothing earlier. The first thing said is `1.4.0 ready`, once the build is staged. |
 
 The 150 ms rule is one affordance, not a component: a body draws nothing for the first 150 ms and only
 then a single 13 px `--muted` line. Nothing in this vocabulary animates.
@@ -91,7 +91,7 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 | A build is staged | inline | The source list's reserved 44 px footer, on all three destinations: `1.4.0 ready`, `Not now`, `Restart`. Dismissal lasts the session — not a settings write, because cache cleanup must not resurrect a notice the person put away. |
 | Restarting | inline | The same slot: `Restarting…`, action disabled. |
 | First run | **none** | No sidebar, so no notice: a first run has no work to lose. |
-| The notice was dismissed or is stale | inline | Settings → Data: `Version 1.4.0` · `1.4.0 is the latest version` / `Check for updates`, and `Restart to update` when one is staged. |
+| The notice was dismissed or is stale | inline | Settings → Data: `Version 1.3.0` / `Check for updates`, and `1.3.0 is the latest version` only once a check has answered that nothing newer exists. While a build is staged the line reads `1.4.0 is ready` with `Restart to update`, dismissed notice or not: the installed version is not the latest one, and saying so beside a restart action would contradict it. |
 | Whether setup is finished has not answered | full-window | The canvas and the 20 px mark; after 150 ms the same `Loading…` line. Never the wizard as a guess. |
 | The wizard is due | full-window | The gate and the geometry stand ([`screens.md`](screens.md)); its words and fields are its own ticket. |
 

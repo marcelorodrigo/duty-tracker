@@ -18,6 +18,11 @@ form → next. That loop is the surface.
   exact handover, incident count, holidays — then the standby lines grouped by rate type, then the
   overtime lines in the answer's order.
 - The action slot holds **`Enter in MyHR`**, primary, before `Edit`. It replaces `Copy for MyHR`.
+- Under the summary, **one note line** satisfies `doc/spec.md` § 6.2's "notes for days that trigger
+  time-for-time instead of overtime": `A day off, or a part-time day, is time-for-time, not overtime —
+  discuss it with your manager.` It is fixed copy from `doc/edge-cases.md`, not a computed row: the
+  answer cannot tell a day off from a working day, and a holiday's overtime is claimable like any
+  other, so no per-day note is invented.
 - There is no tick, no progress, no stored position and no completion claim anywhere on the segment.
 - The segment prints no total: the earnings figure belongs to the `Earnings` segment.
 
@@ -66,7 +71,10 @@ For `fixtures/golden/report-full-week-with-holiday-and-incidents.json` that is s
 | 1–6 | `NL Allowances - Standby allowance` | `Monday-Saturday` | 1, 2, 3, 5, 6, 8 Dec 2025 | 7, 15, 15, 15, 24, 9 |
 | 7 | `NL Allowances - Standby allowance` | `Sunday/Holiday` (Company day) | 4 Dec 2025 | 24 |
 | 8 | `NL Allowances - Standby allowance` | `Sunday/Holiday` | 7 Dec 2025 | 24 |
-| 9–16 | `NL Overtime Hours` | `Overtime hours` / `35%` / `Overtime hours` / `100%` / `Overtime hours` / `50%` / `Overtime hours` / `50%` | 1, 1, 4, 4, 5, 5, 6, 6 Dec 2025 | 3, 3, 1, 1, 1, 1, 1, 1 |
+| 9–16 | `NL Overtime Hours` | `Overtime hours` on each base line; `Extra Hours 35% · Hours overtime all 35%`, then `Extra Hours 100% · Hours overtime all 100%`, then `Extra Hours 50% · Hours overtime all 50%` (twice) on the allowance lines | 1, 1, 4, 4, 5, 5, 6, 6 Dec 2025 | 3, 3, 1, 1, 1, 1, 1, 1 |
+
+An allowance line names both strings because MyHR shows one of two options for the same bracket and
+the report cannot know which; the base line is the one option MyHR always has, `Overtime hours`.
 
 ## No state
 
@@ -80,7 +88,9 @@ nothing that pressing `Next` cannot rebuild, and the report behind it is unchang
 
 ## Behaviour
 
-- `Enter` and `→` advance; `←` goes back; `Escape` closes; the backdrop closes too, because nothing is
+- `Enter` activates the control that has focus — `Back`, `Next`/`Done`, or the sheet's close — and so
+  advances only while the primary button holds focus, which is where focus starts; `→` advances
+  whatever has focus; `←` goes back; `Escape` closes; the backdrop closes too, because nothing is
   at stake.
 - Focus starts on the primary button and is trapped while the sheet is open; focus returns to
   `Enter in MyHR` on close.
@@ -101,8 +111,9 @@ nothing that pressing `Next` cannot rebuild, and the report behind it is unchang
   hide.
 - **A completion panel or toast** (`All 16 entries entered`) — a claim only MyHR can verify.
 - **Per-entry copy buttons, copyable cells, a "what you'll paste" preview** — nothing is copied.
-- **Workflow commentary in the sheet** — the two-entries-per-bracket rule, manager approval and
-  time-for-time advice are the guide's words, and `doc/`'s.
+- **Workflow commentary in the sheet** — the two-entries-per-bracket rule, manager approval and the
+  time-for-time wording are the guide's words, and `doc/`'s; the report body carries the one note
+  above and the sheet stays free of commentary.
 - **A "no entries" walk state** — every period prices at least one standby day, so the walk always has
   at least one entry.
 
@@ -115,7 +126,7 @@ nothing that pressing `Next` cannot rebuild, and the report behind it is unchang
 | `Enter in MyHR` | New action, keyboard-first. |
 | `clipboard:write` | **Deleted**: `contract/operations.ts`, `contract/names.ts`, the `ipc/handlers.ts` wiring, `main/gateway/clipboard.ts`, `main/platform/clipboard.ts`, the preload method and the composition root's parameter. Native Edit roles still copy a selection. |
 | `queries/clipboard.ts`, `composables/useReportCopy.ts` | **Deleted**. |
-| `utils/myhr.ts` | Shrinks: `myhrSheet()` and its `plainDecimal` import go; the two plan constants and the two option-label functions stay, because the walk and the group headings print the form's own spelling. |
+| `utils/myhr.ts` | Shrinks: `myhrSheet()` goes and **its `formatDateShort`/`formatDateTime` imports go with it**, while `plainDecimal` stays — `overtimeOptionLabel` still calls it. The two plan constants and the two option-label functions stay, because the walk and the group headings print the form's own spelling, and `overtimeOptionLabel` returns `Overtime hours` on a base line and both dropdown strings on an allowance line (`Extra Hours 35% · Hours overtime all 35%`). |
 | `test/renderer/myhr-sheet.test.ts` | Deleted; `report.test.ts`'s copy assertion goes; the segment's suite gains the walk's order, the entry count, both allowance names and the holiday line. |
 | The success-toast vocabulary | `Copied for MyHR` removed — four acts become three ([`states.md`](states.md)). |
 

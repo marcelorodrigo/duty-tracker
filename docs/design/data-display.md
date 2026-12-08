@@ -23,7 +23,9 @@ Decided by [#581](https://github.com/marcelorodrigo/duty-tracker/issues/581); im
   overtime figure is `--attention`; every other figure is `--ink`.
 - **Text truncates with a tooltip; it never wraps.** A row is 32 px, always.
 - A capped day prints `Capped at 15h` as an `AppBadge` on `attention` in the cell that carries the
-  hours, because a day the 15-hour cap shortened must not look like a short day.
+  hours, beside the figure on the same line, because a day the 15-hour cap shortened must not look
+  like a short day. The Hours column is dimensioned for the pair — `15` and the badge — not for the
+  figure alone.
 - A cell that has no value prints `—`. It never prints an empty box: a blank cell reads as something
   the calculation forgot.
 
@@ -36,7 +38,7 @@ Every display is built from one flexible text column and fixed figure columns on
 | Display | Fixed columns | Flexible | Fits at 848 |
 |---|---|---|---|
 | Periods ledger | Range 150, Start 150, Status 110, actions 44 = **454** | Holidays 394 | yes |
-| Standby (Earnings) | Date 96, Day 88, Hours 56, Rate 88, Amount 96 = **424** | Text 424 (508 at 932) | yes |
+| Standby (Earnings) | Date 96, Day 88, Hours 112, Rate 88, Amount 96 = **480** | Text 368 (452 at 932) | yes |
 | Incidents | Window 200, actions 44 = **244** | Name and hours summary split the remaining **604** | yes |
 | Report | the standby set above | the rate-type groups' own text | yes |
 

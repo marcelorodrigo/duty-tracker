@@ -51,7 +51,7 @@ Six rules hold for all of them:
 |---|---|
 | Props | `tone: 'ok' \| 'attention' \| 'err' \| 'neutral'`, `title`, `description?` |
 | Slots | `#actions` |
-| Drops | `UAlert`'s icon-per-colour convention: the tone is a 2 px left edge in `{severity}` on `panel`, title `ink`, body `muted`. No automatic icon. |
+| Drops | `UAlert`'s icon-per-colour convention: the tone is a 2 px left edge on `panel` in the tone's own ink — `ok`, `attention`, `err` — with title `ink`, body `muted`. `neutral` has no severity ink, so its edge is `rule-strong`, the token already promised 3 : 1 against every surface. No automatic icon. |
 
 ### `AppBadge` — built, no part
 
@@ -83,7 +83,7 @@ Six rules hold for all of them:
 |---|---|
 | Props | `modelValue` (`YYYY-MM-DDTHH:MM`, Amsterdam wall clock), `label`, `description?`, `invalid?` |
 | Slots | `#error` |
-| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The parts with `granularity="minute"` emit exactly the stored wall-clock format. |
+| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with `hourCycle="h23"` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) |
 | Deletes | `@internationalized/date` and the `dateTimeOf`/`dateOf` adapters in `utils/dates.ts` |
 
 ### `AppDataDisplay` — built on a native `<table>`
@@ -103,8 +103,8 @@ Anatomy, column widths and the degradation rules are in [`data-display.md`](data
 | | |
 |---|---|
 | API | `toast(message, options)` — callable outside a component; `reportFailure` / `reportSuccess` in `queries/` keep their names and become thin calls |
-| Variants | **persistent failure** with a `Dismiss` action, one per surface (a second replaces the first); **4 s success**, label only, no full stop |
-| Copy | the three success acts are `Incident deleted`, `Period deleted` and `Restart`'s state; there is no `Copied for MyHR` — the report is a walk |
+| Variants | **persistent failure** with a `Dismiss` action, one per surface (a second replaces the first); **4 s success**, label only, no full stop and no action — it times out rather than waiting to be closed |
+| Copy | the three success acts are `Incident deleted`, `Period deleted` and the reset's `The app was reset`; `Restart`'s `Restarting…` is the update notice's own inline state, not a toast. There is no `Copied for MyHR` — the report is a walk. |
 
 ## The icon vocabulary
 

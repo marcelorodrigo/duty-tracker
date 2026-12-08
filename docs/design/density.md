@@ -39,7 +39,7 @@ The same four states on every interactive surface, so a build never invents a fi
 | Hover | Fill `--hover` (or `{severity}-wash` for a destructive action), no transform, no shadow. |
 | Press | The hover fill, held. No scale, no offset, no ripple. |
 | Focus-visible | A 2 px `--focus` outline with a 2 px offset. Never the accent, never removed, and never suppressed because a pointer also works. |
-| Disabled | Text and edge `--muted`, no hover, `cursor: not-allowed`, still focusable when it is a `disabled` control the form must skip. |
+| Disabled | Text and edge `--muted`, no hover, `cursor: not-allowed`. A disabled control takes the part's native semantics: `disabled`, so it leaves the Tab order, cannot be activated and is skipped by form submission. `aria-disabled` is not a second state — where a control's absence needs explaining, the sentence says it in the surface, never a tooltip on a control a keyboard cannot reach. |
 | Invalid | Edge `--err`, message at 11 px in `--err` under the field; the focus ring stays `--focus`. |
 
 A row's actions appear on hover **and** on focus-within, so a keyboard never has to guess where they

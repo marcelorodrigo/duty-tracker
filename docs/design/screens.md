@@ -59,10 +59,11 @@ row on all three destinations. Its states and copy are in [`states.md`](states.m
 ## The period workspace
 
 `/oncall/:id` is one workspace with a segment control, not nested screens behind back buttons. The
-header holds the range (title), the exact handover (muted line), the one state badge and two actions:
-`Log incident` (Incidents only) and `Edit`. Under it, `Incidents` | `Earnings` | `Report` is the only
-navigation. The routes stay child routes, so a reload, the tray and a deep link land on a segment, but
-no segment has its own header and none has a back button.
+header holds the range (title), the exact handover (muted line), the one state badge and three actions
+in this order: `Log incident` (Incidents only), `Enter in MyHR` (Report only, primary) and `Edit`. Under
+it, `Incidents` | `Earnings` | `Report` is the only navigation. The routes stay child routes, so a
+reload, the tray and a deep link land on a segment, but no segment has its own header and none has a
+back button.
 
 - **Incidents** — the incidents display. `Log incident` opens the incident sheet.
 - **Earnings** — the standby display, the incident subtotals, and the pinned total. The total lives in
@@ -93,8 +94,8 @@ leaves Profile for the pane named after it, and the allowance pane's inline add 
 - **Allowance** — the compensation-rate grid, one row per rate, editing a percentage in a cell; an
   empty slot is a `+` that opens the add sheet.
 - **Calendar feed** — the feed URL and its preview; `Refresh` is the only `Refresh` in the app.
-- **Data** — as it is today, plus the update line (`Version 1.4.0`, `Check for updates`, `Restart to
-  update` when staged) and `Start over`.
+- **Data** — as it is today, plus the update line (`Version 1.3.0`, `Check for updates`, and
+  `1.4.0 is ready` / `Restart to update` while a build is staged) and `Start over`.
 
 ## The first run
 

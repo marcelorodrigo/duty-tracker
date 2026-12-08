@@ -73,7 +73,7 @@ The shape is app, `File`, `Edit`, `View`, `Window`, `Help`. On macOS a role igno
 
 | Item | Accelerator | Reaches |
 |---|---|---|
-| `New Period…` | `⌘N` | `windows.show({ type: 'navigate', section: 'periods' })` plus the period sheet |
+| `New Period…` | `⌘N` | `windows.show({ type: 'new-period' })` — a command of its own, because it navigates **and** opens the period sheet, the way `log-incident` opens the incident sheet |
 | `Settings…` (in the app menu; there is no `preferences` role) | `⌘,` | `navigate` → `settings` |
 | `Quick Open…` | `⌘K` | a command over periods and Settings panes — a command, not a destination |
 | `Current` | `⌘1` | `navigate` → `current` |
@@ -87,11 +87,13 @@ The shape is app, `File`, `Edit`, `View`, `Window`, `Help`. On macOS a role igno
 **`⌘4` is dropped.** The source list has three rows, and the contract cannot ship an accelerator with
 nothing behind it.
 
-Reach is always the same path: `click: () => windows.show({ type: 'navigate', section })` →
-`sendWhenLoaded()` → `webContents.send(APP_COMMAND_CHANNEL, command)` → `appCommandSchema` in
-`useAppCommands.ts`. Never the callback's `window`, which is `undefined` when the window is closed;
-never `globalShortcut`; never a renderer `keydown`. The contract may extend the command union
-(`navigate`, `window-state`); it never adds a second channel. Accelerators are local to the focused app.
+Reach is always the same path: `click: () => windows.show(command)` → `sendWhenLoaded()` →
+`webContents.send(APP_COMMAND_CHANNEL, command)` → `appCommandSchema` in `useAppCommands.ts`. A
+command that only changes destination carries a `navigate` payload — `⌘2` is `navigate` to `periods`
+and opens nothing, which is what tells it apart from `⌘N`'s `new-period`. Never the callback's
+`window`, which is `undefined` when the window is closed; never `globalShortcut`; never a renderer
+`keydown`. The contract may extend the command union (`navigate`, `new-period`, `window-state`); it
+never adds a second channel. Accelerators are local to the focused app.
 
 ## About, name and version
 

@@ -103,7 +103,7 @@ numbers the guard test pins.
 | `--panel` | `oklch(1 0 0)` | `oklch(0.26 0.011 250)` | 1.07 / 1.11 |
 | `--field` | `oklch(0.985 0.002 250)` | `oklch(0.3 0.012 250)` | 1.03 / 1.27 |
 | `--rule` | `oklch(0.9 0.005 250)` | `oklch(0.35 0.012 250)` | 1.25 / 1.53 — hairline, not a control edge |
-| `--rule-strong` | `oklch(0.64 0.012 250)` | `oklch(0.54 0.012 250)` | **3.13 / 3.42** |
+| `--rule-strong` | `oklch(0.64 0.012 250)` | `oklch(0.58 0.012 250)` | **3.13 / 4.04** |
 | `--ink` | `oklch(0.25 0.012 250)` | `oklch(0.95 0.004 250)` | 14.88 / 14.96 |
 | `--muted` | `oklch(0.52 0.012 250)` | `oklch(0.73 0.008 250)` | 5.12 / 7.24 |
 | `--hover` | `oklch(0.95 0.004 250)` | `oklch(0.28 0.011 250)` | 1.08 / 1.19 — a hover need not carry on its own |
@@ -158,7 +158,9 @@ The guard test measures each of these, on both schemes, from the primitives abov
   on its own wash; `--ink` on `--hover`; `--ink` on `--attention-wash`, `--ok-wash` and `--err-wash`
   where a label sits on one.
 - **Control edge and focus: 3 : 1.** `--rule-strong` against `--canvas`, `--panel` and `--field`;
-  `--focus` against the same three.
+  `--focus` against the same three. The edge's lowest pair is the dark one against `--field`, at
+  3.18 : 1; a value that reads comfortably on the dark canvas would not, because a field is lighter
+  than the canvas it sits on.
 - **A wash is not text.** A severity on its own wash is checked at 4.5 : 1 because the badge label is
   11 px, which is the reason the wash values are lighter than a tint would be.
 

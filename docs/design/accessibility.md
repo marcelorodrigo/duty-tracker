@@ -9,8 +9,9 @@ the parts already own them. It adds no new design decision; every rule below fol
 ## Contrast
 
 - **Text: 4.5 : 1.** `--ink` and `--muted` on `--canvas`, `--panel` and `--field`; a badge label on its
-  own wash; `--ink` on `--hover`. These are the measured pairs in [`tokens.md`](tokens.md), and the
-  guard test pins them.
+  own wash; `--ink` on `--hover`. These are the measured pairs in [`tokens.md`](tokens.md); the guard
+  test that pins them lands with the cutover ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)),
+  so today they are documented, not enforced.
 - **Non-text: 3 : 1.** `--rule-strong` for every control edge, `--focus` for the focus ring and the
   boundary of a non-text indicator. `--rule` is a divider, not a control.
 - **A figure and its label clear 4.5 : 1**, including an `--attention` overtime figure on `--canvas`
@@ -35,8 +36,10 @@ the parts already own them. It adds no new design decision; every rule below fol
   no renderer `keydown` for an app shortcut ([`shell.md`](shell.md)).
 - **A sheet traps focus and returns it** to the control that opened it. `Escape` and the backdrop close
   a non-destructive sheet; a pending destructive confirmation ignores both.
-- **A toast is dismissable without a pointer**: `Dismiss` is a button in the toast and is
-  Tab-reachable, and the toast region does not steal focus.
+- **A toast is dismissable without a pointer.** The persistent failure toast carries a `Dismiss`
+  button, Tab-reachable; the 4 s success toast carries no action at all and times out, so there is
+  nothing to dismiss with either a pointer or a key ([`wrappers.md`](wrappers.md#the-toaster--createtoaster--toastregion)).
+  The toast region does not steal focus.
 - **A `Try again` is a real button** in the strip or panel, not a click target on a row.
 
 ## Names and semantics
