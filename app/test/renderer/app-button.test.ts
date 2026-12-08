@@ -130,6 +130,7 @@ describe('AppButton', () => {
     await wrapper.find('a').trigger('click')
     await flushPromises()
 
+    expect(wrapper.find('a').attributes('data-disabled')).toBeDefined()
     expect(appRouter.currentRoute.value.path).toBe('/')
   })
 
@@ -150,6 +151,15 @@ describe('AppButton', () => {
     await flushPromises()
 
     expect(appRouter.currentRoute.value.path).toBe('/periods')
+  })
+
+  it('names an icon-only link through the aria-label it is given', () => {
+    const { wrapper } = render({ icon: 'delete', to: '/periods' }, null, {
+      'aria-label': 'Delete incident'
+    })
+
+    expect(wrapper.find('a').classes()).toContain('app-button--icon')
+    expect(wrapper.find('a').attributes('aria-label')).toBe('Delete incident')
   })
 
   it('keeps the click handler it is given', async () => {

@@ -7,22 +7,16 @@ import { cloneVNode, defineComponent, useSlots } from 'vue'
  * description and the inline error, so a screen never composes a `FieldError` itself or invents a
  * message style. The control is the default slot; the message is `#error`.
  *
- * `name` names the control under the design contract, so the wrapper puts it on the control as both
- * its `id` and its submitted name. The field wires the label's `for`, the description and the
- * error's `aria-describedby`, and `invalid` marks the control `aria-invalid`.
+ * `name` is the control's `id` under the design contract, so the wrapper puts it there; the field
+ * wires the label's `for`, the submitted name, the description and the error's `aria-describedby`,
+ * and `invalid` marks the control `aria-invalid`.
  */
-const props = withDefaults(
-  defineProps<{
-    label: string
-    description?: string
-    name: string
-    invalid?: boolean
-  }>(),
-  {
-    description: undefined,
-    invalid: false
-  }
-)
+const props = defineProps<{
+  label: string
+  description?: string
+  name: string
+  invalid?: boolean
+}>()
 
 const slots = useSlots()
 
@@ -33,7 +27,7 @@ const Control = defineComponent({
   setup() {
     return () =>
       (slots.default?.() ?? []).map((node) =>
-        cloneVNode(node, { id: props.name, name: props.name })
+        cloneVNode(node, { id: props.name })
       )
   }
 })

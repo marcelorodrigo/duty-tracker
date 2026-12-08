@@ -21,6 +21,7 @@ describe('AppAlert', () => {
     for (const tone of ['ok', 'attention', 'err', 'neutral']) {
       const wrapper = render({ tone })
 
+      expect(wrapper.classes()).toContain('app-alert')
       expect(wrapper.attributes('data-tone')).toBe(tone)
       expect(wrapper.attributes('style')).toBeUndefined()
       expect(wrapper.find('svg').exists()).toBe(false)

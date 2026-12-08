@@ -4,14 +4,13 @@
  * convention, so the tone is a left edge and the title and body are plain text. The caller keeps the
  * words and the actions; the wrapper keeps the shape.
  */
-withDefaults(
-  defineProps<{
-    tone: 'ok' | 'attention' | 'err' | 'neutral'
-    title: string
-    description?: string
-  }>(),
-  { description: undefined }
-)
+import type { Tone } from '~/types/tone'
+
+defineProps<{
+  tone: Tone
+  title: string
+  description?: string
+}>()
 </script>
 
 <template>

@@ -34,6 +34,7 @@ describe('AppBadge', () => {
     const wrapper = render()
 
     expect(wrapper.element.tagName).toBe('SPAN')
+    expect(wrapper.classes()).toContain('app-badge')
     expect(wrapper.attributes('role')).toBeUndefined()
   })
 })

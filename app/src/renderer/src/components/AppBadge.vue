@@ -4,13 +4,12 @@
  * `assets/css/app.css` pair the tone with its ink and wash, and the label is the word the reader
  * sees, so removing the colour leaves the screen readable.
  */
-withDefaults(
-  defineProps<{
-    tone: 'ok' | 'attention' | 'err' | 'neutral'
-    label?: string
-  }>(),
-  { label: undefined }
-)
+import type { Tone } from '~/types/tone'
+
+defineProps<{
+  tone: Tone
+  label?: string
+}>()
 </script>
 
 <template>
