@@ -84,15 +84,17 @@ app/src/renderer/src/assets/
 `base.css` is the only one of the four that declares a layer; everything else is unlayered, so it wins
 over `components.ui-sdk` and over `ui-sdk` without an `!important` anywhere.
 
-**Landing order.** `tokens.css` is committed by [#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)
-but is **not yet imported**: `main.css` still ends with `@import "@nuxt/ui"`, whose class-based
-`@custom-variant dark` would replace the attribute-based one and whose theme owns the `--color-*` and
-`--text-*` namespaces the token file clears. Importing both today would leave `dark:` utilities inert
-and drop the size utilities the current screens use. The four remaining files and the import list
-above land with the rewrite, step 6 of [`docs/cutover.md`](../cutover.md), because the flip cannot
-share the window with one old screen. `fonts.css` is committed in step 4 and `app.css` in step 5,
-both unimported until then. `@tailwindcss/vite` replaces the Nuxt UI Vite plugin in step 7, the
-removal. `main.css` names the order in a comment so the order is readable where it is applied.
+**Landing order.** The import list above lands with the rewrite, step 6 of
+[`docs/cutover.md`](../cutover.md), because the flip cannot share the window with one old screen:
+`@nuxt/ui`'s class-based `@custom-variant dark` would replace the attribute-based one, and its theme
+owns the `--color-*` and `--text-*` namespaces `tokens.css` clears. Until then `tokens.css` was
+committed but unimported
+([#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)), as were `fonts.css` (step 4)
+and `app.css` (step 5). The flip is the rewrite's first commit
+([#607](https://github.com/marcelorodrigo/duty-tracker/issues/607)): all four are imported once,
+`base.css` is authored there, and `main.css` names the order in a comment so the order is readable
+where it is applied. Tailwind still compiles through the UI library's Vite plugin until step 7
+replaces it with `@tailwindcss/vite`.
 
 ## The primitives, both schemes
 

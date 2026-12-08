@@ -1,9 +1,28 @@
-/* The design contract's import order (docs/design/tokens.md) lands here at cutover, with @nuxt/ui gone:
-     layer.css, tailwindcss, web.css layer(components), fonts.css, tokens.css, base.css, app.css
-   tokens.css is committed but not imported yet: @nuxt/ui declares the class-based `dark` variant and
-   owns the --color-* and --text-* namespaces tokens.css clears, so both together would leave `dark:`
-   utilities inert. See docs/design/tokens.md. */
+/* main.css — the only import list. The order is deliberate and is the contract's
+   (docs/design/tokens.md § Files and the import order) because a wrong layer order produces a
+   plausible-looking window with the wrong cascade (#607):
+
+     1. layer.css    declares @layer ui-sdk before every other layer, so any style wins over it
+     2. tailwindcss  theme, base, components and utilities
+     3. web.css      imported into layer(components): the parts' default look, rethemed by the
+                     bridge tokens.css sets and restyled by app.css
+     4. fonts.css    the Plex faces --font-sans and --font-mono name
+     5. tokens.css   primitives on :root, the semantics as utilities, the ui-sdk bridge, the masks
+     6. base.css     the one authored layer: html/body, ::selection, :focus-visible, scrollbars and
+                     the prefers-reduced-motion reset
+     7. app.css      the App* component classes
+
+   base.css is the only one of the seven that declares a layer. everything else is unlayered, so
+   tokens.css and app.css win over components.ui-sdk and over ui-sdk without an !important anywhere.
+
+   Tailwind still compiles through the UI library's Vite plugin until #618 replaces it with
+   @tailwindcss/vite. The library's own stylesheet is no longer imported: it declares the
+   class-based `dark` variant and owns the --color-*, --text-*, --radius-* and --font-* namespaces
+   tokens.css clears, so the two cannot be loaded together. */
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);
-@import "@nuxt/ui";
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./app.css";
