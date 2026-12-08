@@ -11,7 +11,6 @@ import type { Store } from '../../../src/main/store'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
-import { noopClipboard } from '../support/clipboard'
 
 const SUNDAY = { startDateTime: '2025-12-07T14:00', endDateTime: '2025-12-07T23:00' }
 
@@ -42,7 +41,7 @@ describe('the calculation operations', () => {
     store = temp.open()
     registrar = new FakeRegistrar()
 
-    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed, noopClipboard))
+    registerOperations(registrar, createHandlers(store, fixedClock('2026-01-05T13:00:00Z'), unavailableCalendarFeed))
   })
 
   afterEach(() => {

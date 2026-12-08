@@ -8,7 +8,6 @@ import { createHandlers } from '../ipc/handlers'
 import { openStore, type Store } from '../store'
 import { currentOnCall } from '../usecase/on-call-period/current'
 import { installApplicationMenu } from './application-menu'
-import { writeClipboard } from './clipboard'
 import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
@@ -71,7 +70,7 @@ export function start(): void {
     })
     registerOperations(
       electronRegistrar(),
-      createHandlers(store, clock, createHttpCalendarFeedGateway(), writeClipboard, updates)
+      createHandlers(store, clock, createHttpCalendarFeedGateway(), updates)
     )
 
     installApplicationMenu({ isPackaged: app.isPackaged, checkForUpdates })

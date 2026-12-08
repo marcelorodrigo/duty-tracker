@@ -6,7 +6,6 @@ import type { Store } from '../../../src/main/store'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
-import { noopClipboard } from '../support/clipboard'
 
 /** 13:00Z is 14:00 in Amsterdam, the minute every row this app writes is stamped with. */
 const STAMP = '2026-01-05T14:00'
@@ -40,8 +39,7 @@ describe('the setup operations', () => {
       createHandlers(
         store,
         fixedClock('2026-01-05T13:00:00Z'),
-        unavailableCalendarFeed,
-        noopClipboard
+        unavailableCalendarFeed
       )
     )
   })

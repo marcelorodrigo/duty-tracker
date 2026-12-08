@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import type { StandbyRateType } from '../../../contract/earnings'
 import CappedDayMark from '~/components/CappedDayMark.vue'
 import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
-import { useReportCopy } from '~/composables/useReportCopy'
 import { formatDate, formatDateShort, formatDateTime } from '~/utils/dates'
 import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr'
 
@@ -16,17 +15,12 @@ import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } 
  * percentage — so the screen groups nothing itself. The one grouping it does is presentation: the
  * day entries arrive in date order for the whole period, and MyHR prices a day by its rate type, so
  * they are shown under one heading per rate type, in the order the two options appear on the form.
- *
- * **Copy for MyHR** hands the sheet `utils/myhr.ts` builds to `clipboard:write`. The renderer cannot
- * write the clipboard itself: every renderer permission is denied and Electron is not importable
- * there, so the copy is an operation like the writes it makes to the store.
  */
 const route = useRoute()
 
 const periodId = computed(() => Number(route.params.id))
 
 const { report, pending, error } = useOnCallPeriodReport(periodId)
-const { copy, pending: copying } = useReportCopy()
 
 /** The form's two standby options, in the order it offers them. */
 const RATE_TYPES: readonly StandbyRateType[] = ['WEEKDAY_SATURDAY', 'SUNDAY_HOLIDAY']
@@ -43,14 +37,6 @@ const standbyGroups = computed(() =>
     lines: (report.value?.standbyLines ?? []).filter((line) => line.rateType === rateType)
   })).filter((group) => group.lines.length > 0)
 )
-
-function copyReport(): void {
-  const current = report.value
-
-  if (current !== undefined) {
-    void copy(current)
-  }
-}
 </script>
 
 <template>
@@ -66,15 +52,6 @@ function copyReport(): void {
       <h1 class="flex-1 text-2xl font-semibold text-highlighted">
         On-call Period Report
       </h1>
-      <UButton
-        v-if="report"
-        data-test="copy-report"
-        icon="i-lucide-clipboard-copy"
-        :loading="copying"
-        @click="copyReport"
-      >
-        Copy for MyHR
-      </UButton>
     </div>
 
     <div

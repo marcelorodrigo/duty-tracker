@@ -538,7 +538,7 @@ all.
 - **Operations.** The bridge exposes profile create/get/update/delete; period list/get/create/update/
   delete and holiday read/replace; day-entry, earnings and report calculations; rate list/create/
   update/delete; incident log/list/get/update/delete and overtime calculation; calendar-feed preview;
-  clock read; first-run status/complete/reset; and clipboard write.
+  clock read; first-run status/complete/reset.
   Profile days answer in calendar order whichever order the request used. Pagination takes `page`
   and `size` with documented defaults and bounds, and `sort` accepts `field`, `-field`,
   `field,asc|desc` or several sort keys joined with `;`. Sort fields are restricted by a whitelist;
@@ -588,15 +588,6 @@ all.
   clears both) makes the wizard due. All three take
   no input: the one thing a caller could say, "skip", is the same write as finishing, because the
   migrations' seed is already a working default.
-- **The clipboard.** `clipboard:write` puts one string on the OS clipboard, and that is all it
-  does: the report screen sends the MyHR sheet's text, unchanged. It is an operation rather than a
-  `navigator.clipboard` call because the renderer holds no permission (`permissions.ts` denies every
-  request and check) and cannot import Electron, so the clipboard is a main-process capability like
-  the clock. `main/gateway/clipboard.ts` declares the writer, `platform/clipboard.ts` is the only
-  implementation, and `createHandlers` takes it as a parameter for the reason it takes the clock — so
-  a suite proves the channel without a window. The port is asynchronous because Electron's is
-  (`clipboard.writeText` answers a promise): a write that does not land answers `INTERNAL` and the
-  window toasts it, where a dropped promise would have the screen report a copy that never happened.
 
 Adding an operation is therefore: schemas in `operations`, the name in `operationNames`, a handler in
 `handlers.ts`, and — when it needs one — a use case under `src/main/usecase/`.
@@ -812,13 +803,12 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
   prices the day with, `WEEKDAY_SATURDAY` → *Monday-Saturday*, `SUNDAY_HOLIDAY` → *Sunday/Holiday*),
   the grouped overtime lines with the incidents each summed, and the holidays the calculation used.
   A day the 15-hour cap shortened carries `CappedDayMark` — *Capped at 15h* in the warning colour —
-  because its hours would otherwise read as a short day rather than a clipped one. **Copy for MyHR**
-  hands `utils/myhr.ts`'s sheet to `clipboard:write` through `useReportCopy`, and the mutation
-  confirms or toasts the way every write does. The sheet is one tab-separated `Plan, Option, Date,
-  Hours` line per entry — the four fields the contribution form asks for, with the standby options in
-  the form's own spelling (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader
-  matches against a dropdown. An allowance line keeps the screen's `50% allowance`, because MyHR
-  offers two option names for a bracket and the report does not know which one a reader's form shows.
+  because its hours would otherwise read as a short day rather than a clipped one. The headings and
+  options come from `utils/myhr.ts`: the standby options are in the form's own spelling
+  (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader matches against a dropdown,
+  and an allowance line keeps the screen's `50% allowance`, because MyHR offers two option names for
+  a bracket and the report does not know which one a reader's form shows. The action slot stays
+  empty until the report's walk (#594) puts `Enter in MyHR` there.
 - **The settings screens.** `ProfileForm` edits the one profile and `useProfileForm` holds its
   state: the days as toggles, the window as two `type="time"` inputs, the three decimals as text so
   they stay exact, and the feed URL as typed. The rules that need a value — the window advancing, the
@@ -874,7 +864,6 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
 | Window-open denied; `http`/`https`/`mailto` handed to `shell.openExternal`, every other scheme dropped | `security.ts`, `navigation-policy.ts` |
 | `will-navigate` limited to the `app://bundle` origin | `security.ts` |
 | Every permission request and check denied | `permissions.ts` |
-| The clipboard written by the main process only, through `clipboard:write` | `platform/clipboard.ts`, `ipc/handlers.ts` |
 | CSP header on every `app://` response | `protocol-rules.ts` |
 | Single-instance lock that focuses the existing window | `platform/app.ts` |
 | A frozen `window.api` with one method per declared operation, and no generic `invoke` | `src/preload/bridge.ts` |

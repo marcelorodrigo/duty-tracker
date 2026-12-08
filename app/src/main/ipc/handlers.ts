@@ -3,7 +3,6 @@ import { parseCalendarFeed } from '../domain/calendar-feed'
 import type { Clock } from '../domain/clock'
 import { formatLocalDateTime } from '../domain/local-date-time'
 import type { CalendarFeedGateway } from '../gateway/calendar-feed'
-import type { ClipboardWriter } from '../gateway/clipboard'
 import type { Store } from '../store'
 import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
 import { createCompensationRate } from '../usecase/compensation-rate/create'
@@ -43,14 +42,12 @@ import { setupStatus } from '../usecase/setup/status'
  * The clock is a parameter rather than a `systemClock()` default, so the only un-frozen clock in the
  * app is the one `platform/app.ts` hands over and every test can say what "now" is. The calendar
  * feed gateway is a parameter for the same reason: no suite should reach the network to prove a
- * channel, and the composition root is where the real one is chosen. The clipboard writer is the
- * third: the real one is Electron's, so it cannot be imported here at all.
+ * channel, and the composition root is where the real one is chosen.
  */
 export function createHandlers(
   store: Store,
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
-  clipboard: ClipboardWriter,
   updates: UpdateService = noUpdateService()
 ): OperationHandlers {
   return {
@@ -61,11 +58,6 @@ export function createHandlers(
     // The window's one clock read: the answer is the injected clock's minute in Amsterdam, the same
     // text a stored timestamp carries (#500).
     'clock:now': () => ({ now: formatLocalDateTime(clock.now()) }),
-    // The one way the window can put text on the OS clipboard (#502): the renderer holds no
-    // clipboard, so the MyHR sheet travels here and the platform's writer puts it down.
-    'clipboard:write': async ({ text }) => {
-      await clipboard(text)
-    },
     // The first-run wizard (#504): the store answers whether it is due, records the minute it was
     // dealt with, and goes back to the seed when the data screen asks it to. No input, because the one
     // thing a caller could say — "skip" — is the same write as finishing.

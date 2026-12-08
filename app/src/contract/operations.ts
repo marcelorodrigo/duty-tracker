@@ -59,14 +59,6 @@ export const operations = {
     input: z.void(),
     output: z.object({ now: wallClockTimestamp })
   },
-  // The window's one clipboard write (#502): the MyHR sheet's text, put on the OS clipboard by the
-  // main process, because a renderer permission is denied and Electron is not importable there. The
-  // text is the payload rather than a period id: the sheet is a rendering of the report, and the
-  // report screen is where its order and wording live.
-  'clipboard:write': {
-    input: z.object({ text: z.string().min(1) }),
-    output: z.void()
-  },
   // The first-run wizard (#504): whether the shell should show it, the write that records it ran, and
   // the reset that takes the record and the store back to the seed. The status is the store's, not a
   // remembered flag, so a reset makes the wizard due again on the next read.
