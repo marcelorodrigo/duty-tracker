@@ -21,9 +21,8 @@ const CENTER = DESIGN / 2
 const RADIUS = 6.4
 const STROKE = 1.5
 const HANDS = [
-  // Twelve o'clock, then four o'clock: a clock face that reads at 16px.
-  { x1: CENTER, y1: CENTER, x2: CENTER, y2: 4.6, width: 1.5 },
-  { x1: CENTER, y1: CENTER, x2: 10.6, y2: 9.2, width: 1.2 }
+  // Two o'clock: 14:00, the hour a period hands over.
+  { x1: CENTER, y1: CENTER, x2: 11.46, y2: 6.0, width: 1.5 }
 ]
 
 /** Coverage in [0, 1] at a point: inside the ring or a hand. */
