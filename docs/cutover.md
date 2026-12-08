@@ -294,7 +294,8 @@ Only then is the dependency deleted.
 
 - The first-run wizard's words and fields: the contract fixes its geometry only (#504), and the e2e
   keeps its current selectors.
-- The report's per-incident Part 1 against `doc/spec.md` § 6.2 — a recorded deviation, [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588).
+- The report's per-incident Part 1: resolved before the cutover by amending `doc/spec.md` § 6.2, so the
+  report answer and its golden fixtures do not change ([#588](https://github.com/marcelorodrigo/duty-tracker/issues/588)).
 - Any compensation rule, calculation or stored-value format. The golden fixtures are inputs to this
   cutover and do not change.
 - Windows and Linux: the bundle is `mac arm64` only.

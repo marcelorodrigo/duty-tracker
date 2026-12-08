@@ -106,16 +106,27 @@ The user can generate a report for any on-call period (active or past). The repo
 
 ### 6.2 Report structure
 
-The report is divided into two parts:
+The report is divided into two parts: the summary a reader reads before entering anything, and the
+MyHR entry instructions the reader follows, one entry at a time.
 
 **Part 1 — Summary**
 
-An overview of the on-call period, including:
+The context needed before the entries are entered, and nothing a screen has to calculate:
 
-- Period start and end date-time
-- Total number of incidents
-- Per-incident breakdown: name, start/end date-time, and total hours (after rounding)
-- Any relevant notes (e.g. incidents that fall fully within working hours and yield no overtime, or days that trigger time-for-time instead of overtime)
+- Period start and end date-time, and the exact handover
+- Total number of incidents in the period, including incidents that fall fully within working hours
+  and yield no overtime — they are counted here and contribute no overtime line (§6.4)
+- The period's public holidays
+- One standing note: a day off, or a part-time day, is time-for-time rather than overtime, and is for
+  discussion with the manager (`doc/edge-cases.md`). The note is fixed copy, not a computed row — the
+  system cannot tell a day off from a normally-working day
+
+Part 1 carries **no per-incident breakdown and no hours total**. An incident's name, start/end and its
+claimed hours and amount are read in the period's incidents view and the earnings view beside it, where
+the overtime calculation already produces them; the report does not restate them, and nothing displays
+a figure the calculation did not produce. The per-incident breakdown this section asked for until
+[#588](https://github.com/marcelorodrigo/duty-tracker/issues/588) belonged to an exported report, and
+nothing is exported.
 
 **Part 2 — MyHR entry instructions**
 
@@ -146,6 +157,10 @@ When the allowance percentage for a bracket is 0%, the report omits the allowanc
 ---
 
 ## 7. Navigation and views
+
+This section records what each screen is for. The layout each one takes — the source list, the
+workspace and its segments, the sheets — is specified by
+[`docs/design/screens.md`](../docs/design/screens.md), which governs where the two disagree.
 
 ### 7.1 Main screen — active on-call periods
 
