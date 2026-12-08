@@ -33,6 +33,8 @@ import { completeSetup } from '../usecase/setup/complete'
 import { resetSetup } from '../usecase/setup/reset'
 import { noUpdateService, type UpdateService } from '../updater/service'
 import { setupStatus } from '../usecase/setup/status'
+import { getTheme } from '../usecase/theme/get'
+import { setTheme, type ThemeApplier } from '../usecase/theme/set'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -48,6 +50,7 @@ export function createHandlers(
   store: Store,
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
+  applyTheme: ThemeApplier,
   updates: UpdateService = noUpdateService()
 ): OperationHandlers {
   return {
@@ -63,7 +66,15 @@ export function createHandlers(
     // thing a caller could say — "skip" — is the same write as finishing.
     'setup:status': setupStatus(store.setup, store.state),
     'setup:complete': completeSetup(store.setup, clock, store.state),
-    'setup:reset': resetSetup(store.setup, store.state),
+    'setup:reset': () => {
+      const status = resetSetup(store.setup, store.state)()
+
+      applyTheme(store.settings.readTheme())
+
+      return status
+    },
+    'theme:get': getTheme(store.settings),
+    'theme:set': setTheme(store.settings, applyTheme),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),

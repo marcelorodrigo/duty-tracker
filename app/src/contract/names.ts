@@ -14,6 +14,8 @@ export const operationNames = [
   'setup:status',
   'setup:complete',
   'setup:reset',
+  'theme:get',
+  'theme:set',
   'onCallPeriods:list',
   'onCallPeriods:get',
   'onCallPeriods:create',

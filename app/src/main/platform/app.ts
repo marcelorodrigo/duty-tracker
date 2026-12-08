@@ -12,6 +12,7 @@ import { electronRegistrar } from './ipc'
 import { denyPermissions } from './permissions'
 import { registerAppProtocol, registerAppScheme } from './protocol'
 import { createAppTray, type AppTray } from './tray'
+import { applyThemePreference } from './theme'
 import { createPlatformUpdateChecker } from './updates'
 import { createMainWindowController } from './window'
 
@@ -54,6 +55,8 @@ export function start(): void {
       return
     }
 
+    applyThemePreference(store.settings.readTheme())
+
     const clock = systemClock()
     // The updater stages a signed bundle and tells the open window; the banner it shows is what
     // asks for the restart (#507). A background check never creates a window.
@@ -70,7 +73,13 @@ export function start(): void {
     })
     registerOperations(
       electronRegistrar(),
-      createHandlers(store, clock, createHttpCalendarFeedGateway(), updates)
+      createHandlers(
+        store,
+        clock,
+        createHttpCalendarFeedGateway(),
+        applyThemePreference,
+        updates
+      )
     )
 
     installApplicationMenu({ isPackaged: app.isPackaged, checkForUpdates })

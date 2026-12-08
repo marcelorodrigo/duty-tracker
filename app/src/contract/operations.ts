@@ -24,6 +24,7 @@ import { pageQuerySchema } from './pagination'
 import { onCallPeriodReportSchema } from './report'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { setupStatusSchema } from './setup'
+import { themeSettingsSchema } from './theme'
 import { wallClockTimestamp } from './values'
 
 /**
@@ -73,6 +74,14 @@ export const operations = {
   'setup:reset': {
     input: z.void(),
     output: setupStatusSchema
+  },
+  'theme:get': {
+    input: z.void(),
+    output: themeSettingsSchema
+  },
+  'theme:set': {
+    input: themeSettingsSchema,
+    output: themeSettingsSchema
   },
   'onCallPeriods:list': {
     input: pageQuerySchema,

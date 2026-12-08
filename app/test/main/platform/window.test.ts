@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 class FakeWindow {
   static instances: FakeWindow[] = []
   static loadingNext = false
+  static options: unknown
 
   visible = false
   focused = false
   minimized = false
   destroyed = false
   loading = false
+  background: string | undefined
   readonly sent: unknown[] = []
   readonly handlers = new Map<string, () => void>()
   readonly webContents = {
@@ -23,7 +25,9 @@ class FakeWindow {
     }
   }
 
-  constructor() {
+  constructor(options: { backgroundColor?: string } = {}) {
+    FakeWindow.options = options
+    this.background = options.backgroundColor
     this.loading = FakeWindow.loadingNext
     FakeWindow.instances.push(this)
   }
@@ -44,6 +48,14 @@ class FakeWindow {
 
   isMinimized(): boolean {
     return this.minimized
+  }
+
+  isDestroyed(): boolean {
+    return this.destroyed
+  }
+
+  setBackgroundColor(color: string): void {
+    this.background = color
   }
 
   show(): void {
@@ -72,18 +84,45 @@ class FakeWindow {
   }
 }
 
+const { nativeTheme } = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+
+  return {
+    nativeTheme: {
+      themeSource: 'system',
+      shouldUseDarkColors: false,
+      on: (_event: string, listener: () => void) => {
+        listeners.add(listener)
+      },
+      off: (_event: string, listener: () => void) => {
+        listeners.delete(listener)
+      },
+      updated() {
+        for (const listener of listeners) {
+          listener()
+        }
+      }
+    }
+  }
+})
+
 vi.mock('electron', () => ({
   BrowserWindow: FakeWindow,
+  nativeTheme,
   shell: { openExternal: vi.fn(async () => {}) }
 }))
 
 vi.mock('../../../src/main/platform/security', () => ({ hardenWindow: vi.fn() }))
 
 const { createMainWindowController } = await import('../../../src/main/platform/window')
+const { WINDOW_CANVAS } = await import('../../../src/main/platform/window-canvas')
 
 beforeEach(() => {
   FakeWindow.instances = []
   FakeWindow.loadingNext = false
+  FakeWindow.options = undefined
+  nativeTheme.themeSource = 'system'
+  nativeTheme.shouldUseDarkColors = false
 })
 
 describe('the main window controller', () => {
@@ -212,5 +251,34 @@ describe('the commands main sends on its own (#507)', () => {
     controller.toggle()
 
     expect(FakeWindow.instances[0]?.sent).toEqual([{ type: 'update-ready', version: '1.1.0' }])
+  })
+})
+
+describe('the window canvas follows the resolved scheme (#597)', () => {
+  it('paints the light canvas on a light launch', () => {
+    createMainWindowController().show()
+
+    expect(FakeWindow.instances[0]?.background).toBe(WINDOW_CANVAS.light)
+  })
+
+  it('paints dark before the window is shown, so a stored dark never flashes white', () => {
+    nativeTheme.shouldUseDarkColors = true
+
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    expect(FakeWindow.instances[0]?.background).toBe(WINDOW_CANVAS.dark)
+  })
+
+  it('repaints the existing window when nativeTheme updates', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    nativeTheme.shouldUseDarkColors = true
+    nativeTheme.updated()
+
+    expect(FakeWindow.instances[0]?.background).toBe(WINDOW_CANVAS.dark)
   })
 })

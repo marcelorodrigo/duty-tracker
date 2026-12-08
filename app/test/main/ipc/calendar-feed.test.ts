@@ -13,6 +13,7 @@ import type { Store } from '../../../src/main/store'
 import { createBridge } from '../../../src/preload/bridge'
 import { TempStore } from '../store/temp-store'
 import { FakeRegistrar } from './fake-registrar'
+import { ignoreTheme } from '../support/theme'
 
 /**
  * `calendarFeed:preview` end to end, minus Electron: a real store, the real parser over a stored
@@ -34,7 +35,7 @@ describe('the calendarFeed:preview operation', () => {
   let feed: CalendarFeedGateway
 
   function register(clock = fixedClock('2025-12-01T10:00:00Z')): void {
-    registerOperations(registrar, createHandlers(store, clock, feed))
+    registerOperations(registrar, createHandlers(store, clock, feed, ignoreTheme))
   }
 
   beforeEach(() => {

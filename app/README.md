@@ -251,6 +251,7 @@ src/
 │   ├── earnings.ts         # day entries, standby lines, incident lines and the grand total
 │   ├── report.ts           # the MyHR report: standby lines, holidays and grouped overtime lines
 │   ├── calendar-feed.ts    # the preview: one event schema and the two lists it answers
+│   ├── theme.ts            # the appearance preference: system | light | dark
 │   ├── commands.ts         # the main→window commands: one channel, one Zod union
 │   ├── bridge.ts           # the `window.api` type: the operations plus the command subscription
 │   └── result.ts           # ErrorCode, the Result envelope, AppError
@@ -267,6 +268,7 @@ src/
 │   │   │                   #   earnings, then the report
 │   │   ├── compensation-rate/ # the four rate operations: list, create, update, delete
 │   │   ├── incident/       # the five incident operations: log, list, get, update, delete
+│   │   ├── theme/          # the appearance preference's read and write
 │   │   ├── calendar-feed/  # the preview: the profile's URL, fetched, parsed and split
 │   ├── domain/             # the rules, with no I/O: money, clock, temporal values, errors
 │   │   ├── money.ts        # Decimal helpers: stored decimals, HALF_UP 2/4/5, exactness assertion
@@ -319,7 +321,8 @@ src/
 │       ├── backup.ts       # copies the .db (after a WAL checkpoint) before migrating
 │       ├── migrations/     # 001-schema.sql, 002-seed.sql, 003-rate-label.sql, 004-setup.sql
 │       ├── state.ts        # holdsOnlySeed and resetToSeed; internal state reads and writes
-│       └── repositories/   # one per table in records.ts: profile, rates, periods, holidays, incidents
+│       └── repositories/   # one per table in records.ts — profile, rates, periods, holidays,
+│                           #   incidents — plus app_setting's setup and settings readers
 ├── preload/
 │   ├── index.ts            # contextBridge: exactly the declared operations and one subscription
 │   ├── bridge.ts           # builds the nested bridge; frozen, no generic invoke
@@ -327,7 +330,9 @@ src/
 └── renderer/
     ├── index.html
     └── src/
-        ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI
+        ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI,
+        │                       #   then the stored colour scheme onto <html>
+        ├── color-scheme.ts     # the renderer's one theme reader; writes data-color-scheme
         ├── App.vue             # the shell: header, settings link, colour-mode toggle, <RouterView>
         ├── router.ts           # the screens over hash history; no debug routes remain
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps
@@ -538,7 +543,7 @@ all.
 - **Operations.** The bridge exposes profile create/get/update/delete; period list/get/create/update/
   delete and holiday read/replace; day-entry, earnings and report calculations; rate list/create/
   update/delete; incident log/list/get/update/delete and overtime calculation; calendar-feed preview;
-  clock read; first-run status/complete/reset.
+  clock read; first-run status/complete/reset; and the appearance preference's read/write.
   Profile days answer in calendar order whichever order the request used. Pagination takes `page`
   and `size` with documented defaults and bounds, and `sort` accepts `field`, `-field`,
   `field,asc|desc` or several sort keys joined with `;`. Sort fields are restricted by a whitelist;
@@ -579,6 +584,14 @@ all.
   once a minute while a screen is open (`CLOCK_REFRESH_INTERVAL_MS`), so a screen left open across a
   handover relabels its periods, and it exposes the read's error and a retry, because a screen that
   cannot read the clock can label nothing.
+- **The appearance preference.** `theme:get` answers the stored `system` | `light` | `dark`
+  preference and `theme:set` writes it as `TEXT`; the same handler sets `nativeTheme.themeSource` in
+  the same turn, so the native chrome follows a write without a relaunch. Startup reads the store
+  inside `whenReady()` before the first `BrowserWindow` exists, and the window's `backgroundColor`
+  comes from `nativeTheme.shouldUseDarkColors` rather than a fixed white; `nativeTheme`'s `updated`
+  event repaints an open window. The renderer only writes `<html data-color-scheme>` from the read
+  and computes nothing. The two canvas hexes live in `src/main/platform/window-canvas.ts`, and a test
+  reads `tokens.css` so they cannot drift from `--canvas`.
 - **The first run.** `setup:status`, `setup:complete` and `setup:reset` are the wizard's three:
   the status says whether the shell should show the wizard, the write records the minute it was finished
   or skipped, and the reset puts the store back to its seed. The status is the store's answer rather than
@@ -624,13 +637,15 @@ the first-run flow does.
   `COALESCE(overtime_day_type, ''), COALESCE(time_from, ''),
   COALESCE(time_to, '')` — which keeps the three base rates unique against a second copy of
   themselves.
-- **Setup bookkeeping.** `004-setup.sql` adds the `app_setting` (`key`, `value`) table so the
-  first-run wizard can record that it ran. The setup record belongs beside the data it describes.
-  `store.setup` reads and rewrites `setup_completed_at`. `store.state.resetToSeed()` is the one call
+- **Setup and settings bookkeeping.** `004-setup.sql` adds the `app_setting` (`key`, `value`)
+  table so the first-run wizard can record that it ran. The setup record belongs beside the data it
+  describes. `store.setup` reads and rewrites `setup_completed_at`, and `store.settings` reads and
+  rewrites `theme_preference` (defaulting to `system` when the key is absent). `store.state.resetToSeed()` is the one call
   that puts both back: in one transaction it
   empties *every* table the schema holds — read from `sqlite_master`, so a table a later migration adds is
   cleared without being listed — and writes the seed's five back. That is exactly what a fresh install
-  holds, which is why the wizard is due again after a reset.
+  holds, which is why the wizard is due again after a reset and the appearance preference returns to
+  `system`.
 - **Rows stay strings.** `records.ts` describes what a table hands back; turning `'0.06700'` into
   money or `'2026-04-27T09:00'` into a wall-clock value is the domain's job (`domain/money.ts`,
   `domain/local-date-time.ts`), so a repository never makes that decision on its own.

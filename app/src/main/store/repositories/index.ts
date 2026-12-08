@@ -8,6 +8,7 @@ import { createEngineerProfileRepository, type EngineerProfileRepository } from 
 import { createHolidayRepository, type HolidayRepository } from './holiday'
 import { createIncidentRepository, type IncidentRepository } from './incident'
 import { createOnCallPeriodRepository, type OnCallPeriodRepository } from './on-call-period'
+import { createSettingsRepository, type SettingsRepository } from './settings'
 import { createSetupRepository, type SetupRepository } from './setup'
 
 export interface Repositories {
@@ -20,6 +21,7 @@ export interface Repositories {
   readonly state: StateRepository
   /** What the app recorded about its own first run (#504). */
   readonly setup: SetupRepository
+  readonly settings: SettingsRepository
 }
 
 export function createRepositories(database: Database): Repositories {
@@ -30,7 +32,8 @@ export function createRepositories(database: Database): Repositories {
     holidays: createHolidayRepository(database),
     incidents: createIncidentRepository(database),
     state: createStateRepository(database),
-    setup: createSetupRepository(database)
+    setup: createSetupRepository(database),
+    settings: createSettingsRepository(database)
   }
 }
 
@@ -40,4 +43,5 @@ export type { HolidayRepository } from './holiday'
 export type { IncidentRepository } from './incident'
 export type { OnCallPeriodRepository } from './on-call-period'
 export type { StateRepository, StoreState } from '../state'
+export type { SettingsRepository } from './settings'
 export type { SetupRecord, SetupRepository } from './setup'

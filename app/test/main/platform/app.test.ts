@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow, installApplicationMenu, showErrorBox, updateChecker } =
+const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow, installApplicationMenu, showErrorBox, updateChecker, applyThemePreference, readTheme } =
   vi.hoisted(() => {
     const listeners = new Map<string, ((...args: never[]) => void)[]>()
+
+    const readTheme = vi.fn(() => 'system')
 
     const app = {
       isPackaged: false,
@@ -37,7 +39,11 @@ const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow
 
     return {
       fakeApp: app,
-      openStore: vi.fn(() => ({ periods: { findAll: () => [] }, close: vi.fn() })),
+      openStore: vi.fn(() => ({
+        periods: { findAll: () => [] },
+        settings: { readTheme },
+        close: vi.fn()
+      })),
       createAppTray: vi.fn(),
       trayDestroy: vi.fn(),
       showWindow: vi.fn(),
@@ -49,7 +55,9 @@ const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow
         restart: vi.fn(),
         start: vi.fn(),
         dispose: vi.fn()
-      }
+      },
+      applyThemePreference: vi.fn(),
+      readTheme
     }
   })
 
@@ -72,6 +80,7 @@ vi.mock('../../../src/main/platform/protocol', () => ({
   registerAppScheme: vi.fn()
 }))
 vi.mock('../../../src/main/platform/tray', () => ({ createAppTray }))
+vi.mock('../../../src/main/platform/theme', () => ({ applyThemePreference }))
 vi.mock('../../../src/main/platform/updates', () => ({
   createPlatformUpdateChecker: () => updateChecker
 }))
@@ -89,11 +98,24 @@ async function started(): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  readTheme.mockReturnValue('system')
   fakeApp.removeAllListeners()
   createAppTray.mockReturnValue({ refresh: vi.fn(), destroy: trayDestroy })
 })
 
 describe('start()', () => {
+  it('reads and applies the stored theme before the window is shown', async () => {
+    readTheme.mockReturnValue('dark')
+
+    await started()
+
+    expect(readTheme).toHaveBeenCalledOnce()
+    expect(applyThemePreference).toHaveBeenCalledWith('dark')
+    expect(applyThemePreference.mock.invocationCallOrder[0]).toBeLessThan(
+      showWindow.mock.invocationCallOrder[0]!
+    )
+  })
+
   it('creates the tray and shows the window once the store is open', async () => {
     await started()
 

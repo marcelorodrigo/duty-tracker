@@ -4,6 +4,7 @@ import type { AppCommand } from '../../contract/commands'
 import { APP_COMMAND_CHANNEL } from '../../contract/names'
 import { APP_ENTRY_URL } from './protocol-rules'
 import { hardenWindow } from './security'
+import { currentWindowCanvas, onThemeUpdated } from './theme'
 
 /**
  * The one window the app keeps (#506). The tray, the application menu and a second launch all need
@@ -129,7 +130,7 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
-    backgroundColor: '#ffffff',
+    backgroundColor: currentWindowCanvas(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // The four that matter: the renderer is untrusted code, and only the preload bridge
@@ -147,6 +148,14 @@ export function createMainWindow(): BrowserWindow {
   })
 
   hardenWindow(window)
+
+  const stopPainting = onThemeUpdated((canvas) => {
+    if (!window.isDestroyed()) {
+      window.setBackgroundColor(canvas)
+    }
+  })
+
+  window.once('closed', stopPainting)
 
   void window.loadURL(APP_ENTRY_URL)
 
