@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Result } from '../../src/contract/result'
 import {
   ApiError,
@@ -9,7 +9,8 @@ import {
   messageForError,
   rethrowFieldFailure
 } from '~/api'
-import { reportFailure } from '~/api/toast'
+import { reportFailure, reportSuccess } from '~/api/toast'
+import { createToaster } from '~/toast'
 
 function failure(error: {
   code: 'VALIDATION_FAILED' | 'PROFILE_MISSING'
@@ -108,53 +109,66 @@ describe('the typed error helpers', () => {
 })
 
 describe('the envelope-to-toast mapping', () => {
+  // Each test gets a queue of its own: the window's surface is shared, so a test that used it would
+  // race every other one.
   it('leaves a validation failure to the form instead of toasting it', () => {
-    const toast = { add: vi.fn() }
+    const toast = createToaster()
     const error = new ApiError({
       code: 'VALIDATION_FAILED',
       message: 'The request could not be validated',
       details: [{ field: 'name', message: 'Required' }]
     })
 
-    reportFailure(toast, error, 'Failed to save')
+    reportFailure(error, 'Failed to save', toast)
 
-    expect(toast.add).not.toHaveBeenCalled()
+    expect(toast.queue.toasts()).toHaveLength(0)
   })
 
   it('toasts every other failure with the envelope’s message', () => {
-    const toast = { add: vi.fn() }
+    const toast = createToaster()
     const error = new ApiError({
       code: 'PROFILE_MISSING',
       message: 'No engineer profile found to update'
     })
 
-    reportFailure(toast, error, 'Failed to save profile')
+    reportFailure(error, 'Failed to save profile', toast)
 
-    expect(toast.add).toHaveBeenCalledWith({
-      title: 'Failed to save profile',
-      description: 'No engineer profile found to update',
-      color: 'error',
-      icon: 'i-lucide-x'
-    })
+    expect(toast.queue.toasts()).toEqual([
+      expect.objectContaining({
+        title: 'Failed to save profile',
+        description: 'No engineer profile found to update',
+        type: 'error'
+      })
+    ])
   })
 
   it('toasts an unexpected failure with its own message', () => {
-    const toast = { add: vi.fn() }
+    const toast = createToaster()
 
-    reportFailure(toast, new Error('Somebody threw'), 'Failed to save')
+    reportFailure(new Error('Somebody threw'), 'Failed to save', toast)
 
-    expect(toast.add).toHaveBeenCalledWith(
+    expect(toast.queue.toasts()).toEqual([
       expect.objectContaining({ description: 'Somebody threw' })
-    )
+    ])
   })
 
   it('falls back when a failure carries no message at all', () => {
-    const toast = { add: vi.fn() }
+    const toast = createToaster()
 
-    reportFailure(toast, new Error('   '), 'Failed to save')
+    reportFailure(new Error('   '), 'Failed to save', toast)
 
-    expect(toast.add).toHaveBeenCalledWith(
+    expect(toast.queue.toasts()).toEqual([
       expect.objectContaining({ description: 'Please try again.' })
-    )
+    ])
+  })
+
+  it('confirms a landed write with a label rather than a failure', () => {
+    const toast = createToaster()
+
+    reportSuccess('Profile saved', toast)
+
+    expect(toast.queue.toasts()).toEqual([
+      expect.objectContaining({ title: 'Profile saved', type: 'success' })
+    ])
   })
 })

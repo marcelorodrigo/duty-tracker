@@ -12,7 +12,6 @@ export {
   messageForError,
   rethrowFieldFailure
 } from './errors'
-export type { ToastSink } from './toast'
 export { reportFailure, reportSuccess } from './toast'
 
 /**

@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { SetupStatus } from '../../../contract/setup'
 import { api, call, reportFailure, reportSuccess } from '~/api'
@@ -27,7 +26,6 @@ export const setupStatusQuery = defineQueryOptions({
  * nowhere on the screen it belongs.
  */
 export const useCompleteSetup = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
   const key = QUERY_KEYS.setup.root()
 
@@ -42,7 +40,7 @@ export const useCompleteSetup = defineMutation(() => {
     },
     onError: (error: unknown, _input: void, context) => {
       reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
-      reportFailure(toast, error, 'Setup could not be finished')
+      reportFailure(error, 'Setup could not be finished')
     }
   })
 })
@@ -52,7 +50,6 @@ export const useCompleteSetup = defineMutation(() => {
  * every cached read is stale and the wizard is due again as soon as the status agrees.
  */
 export const useResetSetup = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
   const key = QUERY_KEYS.setup.root()
 
@@ -65,11 +62,11 @@ export const useResetSetup = defineMutation(() => {
     onSuccess: (status: SetupStatus, _input: void, context) => {
       reconcileWrite(queryCache, key, context.generation, { confirmed: status })
       invalidateStoreReads(queryCache)
-      reportSuccess(toast, 'The app was reset')
+      reportSuccess('The app was reset')
     },
     onError: (error: unknown, _input: void, context) => {
       reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
-      reportFailure(toast, error, 'The app could not be reset')
+      reportFailure(error, 'The app could not be reset')
     }
   })
 })

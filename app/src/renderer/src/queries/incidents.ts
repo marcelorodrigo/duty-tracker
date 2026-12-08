@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import {
   defineMutation,
   defineQueryOptions,
@@ -46,16 +45,15 @@ export const incidentOvertimeQuery = (incidentId: number) =>
 export type IncidentChange = Omit<IncidentEdit, 'id'>
 
 export const useCreateIncident = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
     mutation: (request: IncidentLogInput) => call(() => api().incidents.log(request)),
     onSuccess: () => {
-      reportSuccess(toast, 'Incident logged')
+      reportSuccess('Incident logged')
       markIncidentsStale(queryCache)
     },
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to log incident')
+    onError: (error: unknown) => reportFailure(error, 'Failed to log incident')
   })
 })
 
@@ -64,16 +62,15 @@ export interface UpdateIncidentVars {
 }
 
 export const useUpdateIncident = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
     mutation: (vars: UpdateIncidentVars) => call(() => api().incidents.update(vars.request)),
     onSuccess: () => {
-      reportSuccess(toast, 'Incident updated')
+      reportSuccess('Incident updated')
       markIncidentsStale(queryCache)
     },
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to update incident')
+    onError: (error: unknown) => reportFailure(error, 'Failed to update incident')
   })
 })
 
@@ -82,16 +79,15 @@ export interface DeleteIncidentVars {
 }
 
 export const useDeleteIncident = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
     mutation: (vars: DeleteIncidentVars) => call(() => api().incidents.delete({ id: vars.id })),
     onSuccess: () => {
-      reportSuccess(toast, 'Incident deleted')
+      reportSuccess('Incident deleted')
       markIncidentsStale(queryCache)
     },
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to delete incident')
+    onError: (error: unknown) => reportFailure(error, 'Failed to delete incident')
   })
 })
 
