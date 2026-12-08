@@ -314,6 +314,54 @@
   opacity: 0;
 }
 
+/* ---- ToastRegion / Toast ------------------------------------------------------------------ */
+
+/* The one loud surface: bottom end of the window, and only ever about a write. The part owns where
+   the region sits; this file owns how wide it is and what a toast looks like. */
+.app-toast-region {
+  width: 320px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-toast {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.app-toast__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-toast__title {
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-toast__description {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-toast + .app-toast {
+  margin-top: 8px;
+}
+
+/* The failure's Dismiss is AppButton's ghost compact shape; this only places it in the row. */
+.app-toast__dismiss {
+  flex: none;
+}
+
 /* ---- AppDataDisplay ----------------------------------------------------------------------- */
 
 /* A designed table, still a real one (#604). The width stops at 1100 px so the window adds canvas
