@@ -69,6 +69,11 @@ function decode(name: string): Decoded {
   return { width, height, alpha, coloured }
 }
 
+/** The @2x icon is the 16-point grid at two pixels per point, so pixel centres land on halves. */
+function alphaAtDesignPoint({ width, alpha }: Decoded, x: number, y: number): number {
+  return alpha[(y * 2 - 0.5) * width + (x * 2 - 0.5)] ?? 0
+}
+
 describe('the menu-bar template icon', () => {
   it('ships a 16×16 template and its @2x partner', () => {
     expect(decode('dutyTemplate.png')).toMatchObject({ width: 16, height: 16 })
@@ -83,5 +88,15 @@ describe('the menu-bar template icon', () => {
     expect(alpha).toContain(0)
     expect(alpha).toContain(255)
     expect(coloured).toBe(0)
+  })
+
+  it('draws one hand at two o\u2019clock and not the twelve and four o\u2019clock hands it shipped before', () => {
+    const icon = decode('dutyTemplate@2x.png')
+
+    // On the hand's cap, inside the ring.
+    expect(alphaAtDesignPoint(icon, 10.25, 7.25)).toBe(255)
+    // Straight up and down-right: where the old clock face's two hands were.
+    expect(alphaAtDesignPoint(icon, 8.25, 5.75)).toBe(0)
+    expect(alphaAtDesignPoint(icon, 10.75, 9.25)).toBe(0)
   })
 })

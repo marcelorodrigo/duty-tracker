@@ -64,6 +64,22 @@ describe('electron-builder.json', () => {
     expect(existsSync(join(appRoot, 'resources/tray/dutyTemplate.png'))).toBe(true)
   })
 
+  it('hands electron-builder the bundle icon it discovers under its build resources', () => {
+    // No `mac.icon` key: electron-builder 26 looks for `<buildResources>/icon.png` and writes the
+    // `.icns` from it, which is what keeps Electron's own icon out of the Dock.
+    expect(config.mac).not.toHaveProperty('icon')
+    expect(config.directories?.buildResources).toBe('build')
+
+    const icon = readFileSync(join(appRoot, 'build', 'icon.png'))
+
+    expect(icon.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    )
+    expect(icon.toString('latin1', 12, 16)).toBe('IHDR')
+    // 1024 × 1024: the largest size the generated `.icns` carries.
+    expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([1024, 1024])
+  })
+
   it('names the archive without a space, so the release URL and the installer agree', () => {
     expect(config.artifactName).toBe('DutyTracker-${version}-${arch}.${ext}')
   })
