@@ -46,7 +46,9 @@ export default defineConfig({
         test: {
           name: 'renderer',
           include: ['test/renderer/**/*.{test,spec}.ts'],
-          environment: 'happy-dom'
+          environment: 'happy-dom',
+          // The Popover API shim; see test/renderer/support/environment.ts.
+          setupFiles: ['./test/renderer/support/environment.ts']
         }
       }
     ],
