@@ -5,7 +5,7 @@ import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
-import { HISTORY_PAGE, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 const EMPTY_INCIDENTS = {
@@ -15,6 +15,15 @@ const EMPTY_INCIDENTS = {
   totalElements: 0,
   totalPages: 0
 } as const
+
+const APP_READS = {
+  'setup:status': () => SET_UP,
+  'clock:now': () => success(NOW),
+  'onCallPeriods:list': () => success(HISTORY_PAGE),
+  'onCallPeriods:get': (payload: unknown) =>
+    success((payload as { id: number }).id === SCHEDULED_PERIOD.id ? SCHEDULED_PERIOD : PERIOD),
+  'incidents:list': () => success(EMPTY_INCIDENTS)
+}
 
 async function mountApp() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -32,54 +41,47 @@ async function mountApp() {
   return wrapper
 }
 
+function notice(): Element | null {
+  return document.body.querySelector('[data-test="update-notice"]')
+}
+
 beforeEach(() => {
-  installMockBridge({
-    'setup:status': () => SET_UP,
-    'clock:now': () => success({ now: '2026-01-07T09:00' }),
-    'onCallPeriods:list': () => success(HISTORY_PAGE),
-    'onCallPeriods:get': (payload) =>
-      success((payload as { id: number }).id === SCHEDULED_PERIOD.id ? SCHEDULED_PERIOD : PERIOD),
-    'incidents:list': () => success(EMPTY_INCIDENTS)
-  })
+  installMockBridge(APP_READS)
 })
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('the update banner', () => {
+/**
+ * The reserved footer notice (#608, `docs/design/states.md`): the source list's one app-level
+ * surface. It names the staged version and nothing earlier — main emits `update-ready` once a build
+ * is on disk — and dismissal lasts the session.
+ */
+describe('the update notice', () => {
   it('stays away until an update has been staged', async () => {
     await mountApp()
 
-    expect(document.body.querySelector('[data-test="update-banner"]')).toBeNull()
+    expect(notice()).toBeNull()
   })
 
-  it('names the staged version without blocking the screen', async () => {
+  it('names the staged version in the source list footer without blocking the screen', async () => {
     await mountApp()
 
     emitAppCommand({ type: 'update-ready', version: '1.1.0' })
     await flushPromises()
 
-    const banner = document.body.querySelector('[data-test="update-banner"]')
-
-    expect(banner).not.toBeNull()
-    expect(banner?.textContent).toContain('Duty Tracker 1.1.0')
-    expect(banner?.textContent).toContain('Restart to update')
-    // The screen behind it still renders: this is a banner, not a modal.
-    expect(document.body.querySelector('main')).not.toBeNull()
+    expect(notice()?.textContent).toContain('1.1.0 ready')
+    expect(notice()?.textContent).toContain('Restart')
+    expect(notice()?.closest('[data-test="source-list-footer"]')).not.toBeNull()
+    // The screen behind it still renders: this is a notice, not a sheet.
+    expect(document.body.querySelector('.app-shell__workspace')).not.toBeNull()
   })
 
   it('asks main to swap the bundle when the user restarts', async () => {
     const restart = recording(success(undefined))
 
-    installMockBridge({
-      'setup:status': () => SET_UP,
-      'clock:now': () => success({ now: '2026-01-07T09:00' }),
-      'onCallPeriods:list': () => success(HISTORY_PAGE),
-      'onCallPeriods:get': () => success(PERIOD),
-      'incidents:list': () => success(EMPTY_INCIDENTS),
-      'update:restart': restart
-    })
+    installMockBridge({ ...APP_READS, 'update:restart': restart })
 
     await mountApp()
 
@@ -94,13 +96,9 @@ describe('the update banner', () => {
     expect(restart).toHaveBeenCalledOnce()
   })
 
-  it('keeps the banner when the restart is refused, so the user can try again', async () => {
+  it('keeps the notice when the restart is refused, so the user can try again', async () => {
     installMockBridge({
-      'setup:status': () => SET_UP,
-      'clock:now': () => success({ now: '2026-01-07T09:00' }),
-      'onCallPeriods:list': () => success(HISTORY_PAGE),
-      'onCallPeriods:get': () => success(PERIOD),
-      'incidents:list': () => success(EMPTY_INCIDENTS),
+      ...APP_READS,
       'update:restart': () => failure('INTERNAL', 'The swap could not start.')
     })
 
@@ -114,10 +112,10 @@ describe('the update banner', () => {
       ?.click()
     await flushPromises()
 
-    expect(document.body.querySelector('[data-test="update-banner"]')).not.toBeNull()
+    expect(notice()).not.toBeNull()
   })
 
-  it('can be dismissed without touching the staged update', async () => {
+  it('can be dismissed for the session without touching the staged update', async () => {
     await mountApp()
 
     emitAppCommand({ type: 'update-ready', version: '1.1.0' })
@@ -128,6 +126,8 @@ describe('the update banner', () => {
       ?.click()
     await flushPromises()
 
-    expect(document.body.querySelector('[data-test="update-banner"]')).toBeNull()
+    expect(notice()).toBeNull()
+    // The rail's action collapses with it: one notice, one control.
+    expect(document.body.querySelector('[data-test="update-restart-rail"]')).toBeNull()
   })
 })

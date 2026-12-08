@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 class FakeWindow {
@@ -116,6 +117,21 @@ vi.mock('../../../src/main/platform/security', () => ({ hardenWindow: vi.fn() })
 
 const { createMainWindowController } = await import('../../../src/main/platform/window')
 const { WINDOW_CANVAS } = await import('../../../src/main/platform/window-canvas')
+const { TITLEBAR_HEIGHT } = await import('../../../src/contract/window')
+
+interface WindowOptions {
+  titleBarStyle?: string
+  titleBarOverlay?: { height: number }
+  trafficLightPosition?: unknown
+  vibrancy?: unknown
+  transparent?: unknown
+  visualEffectState?: unknown
+  backgroundColor?: string
+}
+
+function createdOptions(): WindowOptions {
+  return FakeWindow.options as WindowOptions
+}
 
 beforeEach(() => {
   FakeWindow.instances = []
@@ -280,5 +296,38 @@ describe('the window canvas follows the resolved scheme (#597)', () => {
     nativeTheme.updated()
 
     expect(FakeWindow.instances[0]?.background).toBe(WINDOW_CANVAS.dark)
+  })
+})
+
+describe('the window chrome (#608)', () => {
+  it('opens as hiddenInset with an overlay at the shared band height', () => {
+    createMainWindowController().show()
+
+    const options = createdOptions()
+
+    expect(options.titleBarStyle).toBe('hiddenInset')
+    expect(options.titleBarOverlay).toEqual({ height: TITLEBAR_HEIGHT })
+    // AppKit's inset is fixed by Electron 45; a second number would be one to drift.
+    expect(options.trafficLightPosition).toBeUndefined()
+  })
+
+  it('refuses vibrancy, transparency and visualEffectState', () => {
+    createMainWindowController().show()
+
+    const options = createdOptions()
+
+    // A blend puts the wallpaper behind a dense table, so no contrast pair can be asserted.
+    expect(options.vibrancy).toBeUndefined()
+    expect(options.transparent).toBeUndefined()
+    expect(options.visualEffectState).toBeUndefined()
+  })
+
+  it('shares the band height with the stylesheet the guard test reads', () => {
+    const tokens = readFileSync(
+      new URL('../../../src/renderer/src/assets/css/tokens.css', import.meta.url),
+      'utf8'
+    )
+
+    expect(tokens).toMatch(new RegExp(`--titlebar-height:\\s*${TITLEBAR_HEIGHT}px`))
   })
 })

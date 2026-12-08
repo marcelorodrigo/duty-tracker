@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { AppCommand } from '../../contract/commands'
 import { APP_COMMAND_CHANNEL } from '../../contract/names'
+import { TITLEBAR_HEIGHT } from '../../contract/window'
 import { APP_ENTRY_URL } from './protocol-rules'
 import { hardenWindow } from './security'
 import { currentWindowCanvas, onThemeUpdated } from './theme'
@@ -130,6 +131,13 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
+    // The app draws the whole shell (#608). `hiddenInset` keeps AppKit's traffic lights, and the
+    // overlay height sizes their container to the renderer's band and vertically centres them. No
+    // `trafficLightPosition`: Electron 45 fixes the inset at (12, 11), and a second number to keep in
+    // step is exactly what `TITLEBAR_HEIGHT` exists to avoid. No vibrancy, no transparency — the
+    // palette's contrast targets only hold over a solid window (`docs/design/shell.md`).
+    titleBarStyle: 'hiddenInset',
+    titleBarOverlay: { height: TITLEBAR_HEIGHT },
     backgroundColor: currentWindowCanvas(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
