@@ -56,6 +56,22 @@ const NODE_BUILTINS = [
 // escaped slash: this string becomes the body of an esquery regex (`[value=/.../]`).
 const RESTRICTED_MODULE_PATTERN = `^(node:|electron($|\\/)|(${[...NODE_BUILTINS].join('|')})($|\\/))`
 
+// The renderer's two reaches it may not make directly: Node and Electron sit behind a named IPC
+// operation (#487). The pattern list is shared so the icon vocabulary's exception keeps the same
+// block on both sides.
+const RENDERER_IMPORT_RULES = [
+  {
+    group: ['node:*', ...NODE_BUILTINS, ...NODE_BUILTINS.map((name) => `${name}/*`)],
+    message:
+      'The renderer has no Node.js: filesystem, process and network work belongs to the main process behind an IPC operation (#487).'
+  },
+  {
+    group: ['electron', 'electron/*'],
+    message:
+      'The sandboxed renderer reaches the main process through a named IPC operation (#487), never Electron directly.'
+  }
+]
+
 // Reading the clock is `src/main/domain/clock.ts`'s job (#488): a `new Date()` in a use case is a
 // time a test cannot freeze, and a wall-clock value the machine's zone can shift. Tests are exempt
 // because a fixed instant is exactly what they need to build.
@@ -126,15 +142,13 @@ export default defineConfig([
         'error',
         {
           patterns: [
+            ...RENDERER_IMPORT_RULES,
             {
-              group: ['node:*', ...NODE_BUILTINS, ...NODE_BUILTINS.map((name) => `${name}/*`)],
+              // A glyph is a concept in `src/renderer/src/icons.ts`, reached through `AppIcon`; an
+              // import anywhere else is a glyph with no concept and a set that ships either way.
+              group: ['@lucide/vue'],
               message:
-                'The renderer has no Node.js: filesystem, process and network work belongs to the main process behind an IPC operation (#487).'
-            },
-            {
-              group: ['electron', 'electron/*'],
-              message:
-                'The sandboxed renderer reaches the main process through a named IPC operation (#487), never Electron directly.'
+                'Draw an icon through AppIcon: a glyph is named only in src/renderer/src/icons.ts, because the vocabulary is what makes it a concept (#600).'
             }
           ]
         }
@@ -150,12 +164,26 @@ export default defineConfig([
             'Dynamic imports of Node and Electron are as blocked as static ones: the renderer reaches the main process through a named IPC operation (#487).'
         },
         {
-          // The vocabulary names each glyph, so the bundle carries those glyphs and no others. A
-          // namespace or default import is the set: every glyph ships and none of them is a concept.
-          selector:
-            "ImportDeclaration[source.value='@lucide/vue'] > ImportDefaultSpecifier, ImportDeclaration[source.value='@lucide/vue'] > ImportNamespaceSpecifier",
+          selector: "ImportExpression > Literal[value='@lucide/vue']",
           message:
-            'Import each glyph by name from @lucide/vue in src/renderer/src/icons.ts; a set-wide import bundles every icon (#600).'
+            'A dynamic import of @lucide/vue bundles the set as surely as a namespace import: the vocabulary is the only way in (#600).'
+        }
+      ]
+    }
+  },
+  {
+    // The one file that names a glyph: it imports each concept's icon by name, and the map is what
+    // makes the bundle exactly the concepts. Node and Electron stay banned here as everywhere else.
+    files: ['src/renderer/src/icons.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: RENDERER_IMPORT_RULES }],
+      'no-restricted-syntax': [
+        'error',
+        ...CLOCK_SYNTAX,
+        {
+          selector: `ImportExpression > Literal[value=/${RESTRICTED_MODULE_PATTERN}/]`,
+          message:
+            'Dynamic imports of Node and Electron are as blocked as static ones: the renderer reaches the main process through a named IPC operation (#487).'
         }
       ]
     }

@@ -27,58 +27,41 @@ import type { LucideIcon } from '@lucide/vue'
 
 /**
  * The icon vocabulary of `docs/design/wrappers.md` § The icon vocabulary: one authored map from
- * concept to lucide glyph. It is the only place a glyph is named, and `AppIcon`'s `name` is a key of
- * it, so a concept without a glyph fails to compile and a glyph without a concept does not exist.
+ * concept to lucide glyph, and the document is what decides which concepts exist. `AppIcon`'s
+ * `name` is a key of this map, so a concept without a glyph fails to compile and a glyph without a
+ * concept does not exist.
  *
- * A new concept needs a row in the document before it needs a line here. Glyphs arrive by name
- * because the map is the whole bundle: nothing here reaches the set.
+ * Glyphs arrive by name because the map is the whole bundle: a namespace import would ship the set
+ * and no glyph would be a concept. Only this file may reach `@lucide/vue`; ESLint enforces it.
  */
 export const ICONS = {
-  /** The current period: the source list's `Current`, the tray's period label. */
   currentPeriod: Clock,
-  /** The ledger of periods: the source list's `Periods`. */
   periods: CalendarRange,
-  /** Settings, and its `⌘,`. */
   settings: Settings,
-  /** Create a period, log an incident, fill the allowance grid's empty slot. */
   create: Plus,
-  /** Edit a period, edit an incident. */
   edit: Pencil,
-  /** Delete, and every confirmation's destructive button. */
   delete: Trash2,
-  /** Retry a failed read, refresh the feed, check for updates. */
+  /** Ask the source again: a failed read, the feed, an update check. */
   refresh: RefreshCw,
-  /** A staged update, in the update notice and in Settings → Data. */
+  /** A staged update, which is not a refresh: the bundle already exists. */
   update: Download,
-  /** The status badge of a period that is running now. */
   periodActive: Radio,
-  /** The status badge of a period that starts later. */
   periodScheduled: CalendarClock,
-  /** The status badge of a period that is over. */
   periodEnded: History,
-  /** A standby day at the 15-hour ceiling. */
   cappedStandbyDay: TriangleAlert,
-  /** A holiday, in the holidays column and the holiday sheet. */
   holiday: CalendarOff,
-  /** An incident, in the `Incidents` segment and the incident sheet. */
   incident: FileText,
-  /** Earnings, in the `Earnings` segment and the pinned total's label. */
   earnings: Coins,
-  /** The report, in the `Report` segment and the walk. */
   report: ClipboardList,
-  /** An inline informational strip. */
   information: Info,
-  /** A dead address, in the not-found panel. */
+  /** An address no screen answers. */
   notFound: FileQuestion,
-  /** Disclosure a reader opens: a select, a collapsed section. */
+  /** Disclosure a reader opens in place, as a select does. */
   chevronDown: ChevronDown,
-  /** Disclosure that opens sideways: the row's `…` menu. */
+  /** Disclosure that opens sideways, as a row's menu does. */
   chevronRight: ChevronRight,
-  /** Close a sheet, dismiss a toast. */
   close: X,
-  /** The walk's `Back`. */
   back: ArrowLeft,
-  /** The walk's `Next`. */
   forward: ArrowRight
 } as const satisfies Record<string, LucideIcon>
 
