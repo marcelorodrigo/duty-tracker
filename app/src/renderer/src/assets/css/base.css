@@ -1,0 +1,64 @@
+/* base.css — the element-level floor. No component classes here; a wrapper's look lives in app.css
+   and a utility on the element that uses it.
+   The contract is docs/design/tokens.md § Files and the import order (#607): html/body, ::selection,
+   :focus-visible, the scrollbars and the prefers-reduced-motion reset, and nothing more.
+   Of the four authored files — fonts.css, tokens.css, base.css, app.css — this is the only one in a
+   layer. base sits before components and before the unlayered files, so a wrapper's own rule always
+   wins here, and nothing here needs an !important to be overridden. The motion reset is the one
+   !important in the tree, and it is deliberate: it has to reach a transition app.css declares in the
+   unlayered part of the cascade. */
+
+@layer base {
+  /* One document, one type ramp: Plex Sans at the body step, ink on canvas. html carries the
+     background so the window has the right colour before anything renders. `scrollbar-color` is
+     inherited, so one rule themes every scrolling pane; a thumb is a control edge, so it takes the
+     3 : 1 token rather than the hairline. */
+  html {
+    height: 100%;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-13);
+    line-height: var(--text-13--line-height);
+    scrollbar-color: var(--rule-strong) transparent;
+  }
+
+  /* The window is the viewport; how a pane scrolls inside it is the shell's decision, not this
+     file's (#608). */
+  body {
+    height: 100%;
+  }
+
+  /* --ink on --hover is a documented 4.5 : 1 pair (docs/design/accessibility.md), and --hover is the
+     only semantic a selection may take: amber is overtime and warning, never a highlight. */
+  ::selection {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  /* 2 px --focus at 2 px offset on every focusable thing, never removed and never replaced by the
+     accent (docs/design/accessibility.md § Focus and keyboard). A wrapper may restyle its own ring;
+     this is the floor one of them inherits. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Nothing animates or is delayed under `prefers-reduced-motion: reduce`
+     (docs/design/accessibility.md § What a build must not do). Not `animation: none`: a near-zero
+     duration still lets a transition's end callback fire, so behaviour that waits on one does not
+     hang. The delays are reset with the durations, because ui-sdk's parts ship
+     `transition: filter 0s linear 0.3s` and a zero duration alone would still arrive late. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-delay: 0s !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-delay: 0s !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
