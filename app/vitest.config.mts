@@ -46,7 +46,9 @@ export default defineConfig({
         test: {
           name: 'renderer',
           include: ['test/renderer/**/*.{test,spec}.ts'],
-          environment: 'happy-dom'
+          environment: 'happy-dom',
+          // happy-dom has no Popover API; the one shim `@ui-sdk/vue` needs is a test artefact.
+          setupFiles: ['./test/renderer/support/environment.ts']
         }
       }
     ],
