@@ -69,14 +69,11 @@ export function createHandlers(
     'setup:reset': () => {
       const status = resetSetup(store.setup, store.state)()
 
-      // The reset empties `app_setting`, the theme preference included; main follows the store back
-      // to its default so a reset cannot leave the chrome on a preference the store no longer has.
+      // A reset empties `app_setting`, so main has to follow the store back to its default.
       applyTheme(store.settings.readTheme())
 
       return status
     },
-    // The appearance preference (#597): the store is the source of truth and main mirrors it into
-    // nativeTheme in the same turn, before the renderer is told the write landed.
     'theme:get': getTheme(store.settings),
     'theme:set': setTheme(store.settings, applyTheme),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),

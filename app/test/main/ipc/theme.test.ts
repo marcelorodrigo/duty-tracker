@@ -12,7 +12,6 @@ const SYSTEM = { ok: true, data: { preference: 'system' } }
 const DARK = { ok: true, data: { preference: 'dark' } }
 const LIGHT = { ok: true, data: { preference: 'light' } }
 
-/** The two operations that carry the appearance preference over the spine (#597). */
 describe('the theme operations', () => {
   let temp: TempStore
   let store: Store

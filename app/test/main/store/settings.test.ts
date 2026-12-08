@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Store } from '../../../src/main/store'
 import { TempStore } from './temp-store'
 
-/** The appearance preference is app state in `app_setting`, not renderer memory (#597). */
 describe('the settings repository', () => {
   let temp: TempStore
   let store: Store

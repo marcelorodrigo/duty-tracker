@@ -55,8 +55,7 @@ export function start(): void {
       return
     }
 
-    // Before the first BrowserWindow exists: the stored preference decides the native chrome and
-    // the window's background, so a launch with a stored `dark` never flashes a white canvas (#597).
+    // Before the first window exists, so a stored `dark` never flashes a white canvas (#597).
     applyThemePreference(store.settings.readTheme())
 
     const clock = systemClock()

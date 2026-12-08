@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { readColorScheme } from '~/color-scheme'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
-/** The attribute CSS switches on, written from the stored preference and nothing else (#597). */
 describe('the renderer appearance reader', () => {
   afterEach(() => {
     delete document.documentElement.dataset.colorScheme
