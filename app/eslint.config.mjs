@@ -148,6 +148,14 @@ export default defineConfig([
           selector: `ImportExpression > Literal[value=/${RESTRICTED_MODULE_PATTERN}/]`,
           message:
             'Dynamic imports of Node and Electron are as blocked as static ones: the renderer reaches the main process through a named IPC operation (#487).'
+        },
+        {
+          // The vocabulary names each glyph, so the bundle carries those glyphs and no others. A
+          // namespace or default import is the set: every glyph ships and none of them is a concept.
+          selector:
+            "ImportDeclaration[source.value='@lucide/vue'] > ImportDefaultSpecifier, ImportDeclaration[source.value='@lucide/vue'] > ImportNamespaceSpecifier",
+          message:
+            'Import each glyph by name from @lucide/vue in src/renderer/src/icons.ts; a set-wide import bundles every icon (#600).'
         }
       ]
     }

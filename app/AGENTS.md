@@ -60,6 +60,10 @@ step while iterating. The test step runs with coverage because `pnpm verify` als
   components are imported where they are used (`autoImport: false` in the Nuxt UI plugin). Nuxt UI's
   components are still resolved by that plugin — that is the integration — and a page imports its
   own components explicitly.
+- An icon is a concept, never a string: `src/renderer/src/icons.ts` maps each concept to a
+  `@lucide/vue` glyph imported by name, and `AppIcon` is the only place a glyph is drawn. ESLint
+  fails a set-wide import, so the bundle carries the mapped glyphs and no others. A new concept gets
+  a row in `docs/design/wrappers.md` § The icon vocabulary before a component may use it.
 - The renderer's data flow is `queries/` → `composables/` → component. A page may call the bridge
   only if it is a `#/debug/*` route rendering raw envelopes on purpose. `api()` is the typed client,
   `call()` in `src/renderer/src/api/index.ts` is the one place the envelope is unwrapped, and an
