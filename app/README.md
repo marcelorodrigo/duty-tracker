@@ -352,8 +352,9 @@ src/
         │                       #   dates/status, overtime, and the MyHR sheet the report
         │                       #   copies
         ├── types/              # Page<Item>
-        └── assets/             # css and the two logos
+        └── assets/             # css
 resources/tray/                # the menu-bar template icon and its @2x
+build/icon.png                 # the 1024 bundle icon: the Dock, Finder and the About panel
 build/entitlements.mac.plist   # the ad-hoc signature's disable-library-validation entitlement
 electron-builder.json          # the macOS package: one arm64 zip, no dmg, no hardened runtime
 scripts/install.sh             # the one-liner installer, published as a release asset
@@ -770,8 +771,8 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
   `UColorModeButton`) → `UMain` → `<RouterView>`. `UpdateBanner` sits outside the gate so
   its subscription exists while the wizard is up; otherwise an update staged before the banner
   mounted would be lost. The colour mode comes from Nuxt UI's Vue
-  plugin, and `AppLogo` picks its light or dark asset with Tailwind's `dark:` variant rather than
-  reading the mode itself.
+  plugin, and `AppLogo` draws the mark as one inline SVG in `currentColor`, so it takes the
+  scheme's ink rather than reading the scheme itself.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;
   there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
   result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying

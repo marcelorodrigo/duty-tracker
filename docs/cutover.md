@@ -126,8 +126,7 @@ the look that uses them, because the current header and tray keep working with t
 - Add `build/icon.png` (1024 × 1024, full-bleed). electron-builder 26 discovers
   `<buildResources>/icon.png` and writes the `.icns`, so the Dock stops showing Electron's icon and
   `electron-builder.json` needs no change.
-- Replace `AppLogo.vue` with the one inline 20 px SVG; delete `assets/engineer-light.svg` and
-  `assets/engineer-dark.svg`.
+- Replace `AppLogo.vue` with the one inline 20 px SVG; delete `assets/engineer-{light,dark}.svg`.
 - Add `@lucide/vue` and the authored icon map behind `AppIcon`: `name` is a key of the vocabulary, so
   a concept without a glyph is a type or build error and a glyph without a concept does not exist.
 - Add `assets/fonts/` (Plex Sans, Plex Mono 400/500, `OFL-IBM-Plex.txt`) and `assets/css/fonts.css`
