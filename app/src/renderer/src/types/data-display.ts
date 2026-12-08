@@ -18,10 +18,5 @@ export interface DataDisplayTotal {
   amount: string
 }
 
-/***
- * How a row is keyed: the name of the property that identifies it, or a function of the row for a
- * key a screen composes.
- */
-export type DataDisplayRowKey<Row extends object> =
-  | (keyof Row & string)
-  | ((row: Row) => string | number)
+/** How a row is keyed: the name of the property that identifies it under the row's own type. */
+export type DataDisplayRowKey<Row extends object> = keyof Row & string

@@ -352,13 +352,6 @@
   text-align: right;
 }
 
-.app-data-display__head--figure {
-  font-family: var(--font-mono);
-  font-size: var(--text-12);
-  line-height: var(--text-12--line-height);
-  font-variant-numeric: tabular-nums;
-}
-
 /* One line, always: a row is 32 px and a value that does not fit truncates with the tooltip the
    cell's text carries. */
 .app-data-display__cell {
@@ -382,17 +375,6 @@
   font-size: var(--text-12);
   line-height: var(--text-12--line-height);
   font-variant-numeric: tabular-nums;
-}
-
-.app-data-display__text {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-data-display__blank {
-  color: var(--muted);
 }
 
 /* The whole row, and the only hover. */
@@ -470,14 +452,6 @@
   opacity: 1;
 }
 
-.app-data-display__visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.app-data-display__total-actions {
+  border-top: 1px solid var(--rule);
 }

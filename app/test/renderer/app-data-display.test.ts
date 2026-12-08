@@ -32,7 +32,7 @@ const Display = AppDataDisplay as unknown as DefineComponent
 
 function render(
   props: Record<string, unknown> = {},
-  slots: Record<string, () => ReturnType<typeof h>> = {}
+  slots: Record<string, (...args: never[]) => ReturnType<typeof h>> = {}
 ) {
   return mount(Display, {
     props: { columns: COLUMNS, rows: ROWS, rowKey: 'id', ...props },
@@ -104,6 +104,7 @@ describe('AppDataDisplay', () => {
     const cells = wrapper.findAll('tbody td')
 
     expect(cells.map((cell) => cell.text())).toEqual(['—', '—', '—'])
+    expect(cells.every((cell) => cell.attributes('title') === undefined)).toBe(true)
   })
 
   it('prints a zero, which is a value and not an absence', () => {
@@ -116,36 +117,42 @@ describe('AppDataDisplay', () => {
     ])
   })
 
-  it('right-aligns and marks a figure column, head and cells alike', () => {
+  it('right-aligns and marks a figure column', () => {
     const wrapper = render()
     const cells = wrapper.findAll('tbody td')
-    const heads = wrapper.findAll('thead th')
 
     expect(cells[0].attributes('data-align')).toBe('start')
     expect(cells[1].attributes('data-align')).toBe('end')
     expect(cells[1].classes()).toContain('app-data-display__cell--figure')
     expect(cells[0].classes()).not.toContain('app-data-display__cell--figure')
-    expect(heads[1].classes()).toContain('app-data-display__head--figure')
   })
 
   it('gives truncating text a tooltip holding the whole value', () => {
     const long = 'Monday to Sunday, standby allowance, company day with a very long name indeed'
     const wrapper = render({ rows: [{ id: 'one', date: long, hours: '7', amount: '€16.08' }] })
     const cell = wrapper.find('tbody td')
-    const text = cell.find('.app-data-display__text')
 
     expect(cell.classes()).toContain('app-data-display__cell')
-    expect(text.attributes('title')).toBe(long)
-    expect(text.text()).toBe(long)
+    expect(cell.attributes('title')).toBe(long)
+    expect(cell.text()).toBe(long)
   })
 
-  it('lets a screen replace a cell through `#cell-{key}` and hands it the row', () => {
+  it('lets a screen replace a cell and hands it the row and the value', () => {
+    const seen: { row?: unknown; value?: unknown } = {}
     const wrapper = render(
       { rows: [{ id: 'one', date: '1 Dec 2025', hours: '15', amount: '€16.08' }] },
-      { 'cell-hours': () => h('span', { class: 'own' }, '15 · capped') }
+      {
+        'cell-hours': (scope: { row: unknown; value: unknown }) => {
+          Object.assign(seen, scope)
+
+          return h('span', { class: 'own' }, `${scope.value} · capped`)
+        }
+      }
     )
 
     expect(wrapper.find('tbody .own').text()).toBe('15 · capped')
+    expect(seen.value).toBe('15')
+    expect(seen.row).toMatchObject({ id: 'one', hours: '15' })
   })
 
   it('renders the total row in a tfoot, the label word and the amount a figure', () => {
@@ -165,14 +172,8 @@ describe('AppDataDisplay', () => {
     )
     const footer = wrapper.findAll('tfoot td')
 
-    expect(footer.map((cell) => cell.attributes('colspan'))).toEqual(['2', undefined, '1'])
-    expect(footer[2].text()).toBe('')
-  })
-
-  it('takes a function as the row key, for a key the row composes', () => {
-    const wrapper = render({ rowKey: (row: { id: string }) => `row-${row.id}` })
-
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(footer.map((cell) => cell.attributes('colspan'))).toEqual(['2', undefined, undefined])
+    expect(footer[2].classes()).toContain('app-data-display__total-actions')
   })
 
   it('has no tfoot when there is no total', () => {
@@ -190,7 +191,9 @@ describe('AppDataDisplay', () => {
 
     expect(actions).toHaveLength(2)
     expect(actions[0].find('button').text()).toBe('Edit')
-    expect(wrapper.find('thead th.app-data-display__actions').text()).toBe('Actions')
+    expect(wrapper.find('thead th.app-data-display__actions').attributes('aria-label')).toBe(
+      'Actions'
+    )
   })
 
   it('renders a group heading across the columns when a row carries one', () => {

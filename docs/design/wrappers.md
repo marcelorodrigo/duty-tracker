@@ -91,7 +91,7 @@ Six rules hold for all of them:
 
 | | |
 |---|---|
-| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey` (a property name, or a function of the row), `total?: { label, amount }`, `empty?: string` |
+| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey` (the row property that identifies it), `total?: { label, amount }`, `empty?: string` |
 | Slots | `#cell-{key}` (scoped: the row and the cell's value), `#row-actions` (scoped: the row) |
 | Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, and `empty` as one line at row height |
 | Does not own | paging, virtualising or filtering: a long list is the screen's, per [`data-display.md`](data-display.md#long-lists) |

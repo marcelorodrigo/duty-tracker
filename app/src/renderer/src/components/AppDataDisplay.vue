@@ -34,8 +34,7 @@ const hasActions = computed(() => Boolean(slots['row-actions']))
 const columnCount = computed(() => props.columns.length + (hasActions.value ? 1 : 0))
 
 /** The amount closes the display: the label spans every column before it, the actions stay last. */
-const totalLabelSpan = computed(() => Math.max(props.columns.length - 1, 1))
-const totalTrailingSpan = computed(() => (hasActions.value ? 1 : 0))
+const totalLabelSpan = computed(() => props.columns.length - 1)
 
 function valueOf(row: Row, key: string): unknown {
   return (row as Record<string, unknown>)[key]
@@ -56,11 +55,14 @@ function textOf(value: unknown): string {
   return isBlank(value) ? '—' : String(value)
 }
 
+/** The tooltip a cell carries: the whole value, and nothing when there is no value. */
+function titleOf(value: unknown): string | undefined {
+  return isBlank(value) ? undefined : String(value)
+}
+
+/** A group row has no key of its own, so its position is its key. */
 function keyOf(row: Row, index: number): string | number {
-  const key =
-    typeof props.rowKey === 'function'
-      ? props.rowKey(row)
-      : (row as Record<string, unknown>)[props.rowKey]
+  const key = (row as Record<string, unknown>)[props.rowKey]
 
   return typeof key === 'string' || typeof key === 'number' ? key : index
 }
@@ -86,7 +88,6 @@ function keyOf(row: Row, index: number): string | number {
           :key="column.key"
           scope="col"
           class="app-data-display__head"
-          :class="{ 'app-data-display__head--figure': column.figure }"
           :data-align="column.align"
         >
           {{ column.label }}
@@ -95,9 +96,8 @@ function keyOf(row: Row, index: number): string | number {
           v-if="hasActions"
           scope="col"
           class="app-data-display__head app-data-display__actions"
-        >
-          <span class="app-data-display__visually-hidden">Actions</span>
-        </th>
+          aria-label="Actions"
+        />
       </tr>
     </thead>
     <tbody>
@@ -126,21 +126,14 @@ function keyOf(row: Row, index: number): string | number {
             class="app-data-display__cell"
             :class="{ 'app-data-display__cell--figure': column.figure }"
             :data-align="column.align"
+            :title="titleOf(valueOf(row, column.key))"
           >
             <slot
               :name="`cell-${column.key}`"
               :row="row"
               :value="valueOf(row, column.key)"
             >
-              <span
-                v-if="isBlank(valueOf(row, column.key))"
-                class="app-data-display__blank"
-              >—</span>
-              <span
-                v-else
-                class="app-data-display__text"
-                :title="textOf(valueOf(row, column.key))"
-              >{{ textOf(valueOf(row, column.key)) }}</span>
+              {{ textOf(valueOf(row, column.key)) }}
             </slot>
           </td>
           <td
@@ -166,6 +159,7 @@ function keyOf(row: Row, index: number): string | number {
     <tfoot v-if="total">
       <tr>
         <td
+          v-if="totalLabelSpan > 0"
           class="app-data-display__total-label"
           :colspan="totalLabelSpan"
         >
@@ -175,8 +169,8 @@ function keyOf(row: Row, index: number): string | number {
           {{ total.amount }}
         </td>
         <td
-          v-if="totalTrailingSpan > 0"
-          :colspan="totalTrailingSpan"
+          v-if="hasActions"
+          class="app-data-display__total-actions"
         />
       </tr>
     </tfoot>
