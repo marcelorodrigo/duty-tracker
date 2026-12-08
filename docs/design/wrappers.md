@@ -64,10 +64,11 @@ Six rules hold for all of them:
 
 | | |
 |---|---|
-| Props | `open` (`v-model:open`), `dismissible` (default `true`), `title` |
+| Props | `open` (`v-model:open`), `dismissible` (default `true`), `title`, `size?: 'default' \| 'compact'` (the sheet's two widths) |
 | Slots | default (body), `#footer` |
 | Free from the part | focus trap, inert background, `Escape`, the backdrop, focus return |
-| Geometry | A sheet: `panel` on `scrim`, radius 14, a 1 px `rule` edge, 560 px for the period sheet and 480 px for the incident sheet, under the title-bar band with the rest of the window dimmed. Escape and the backdrop do nothing while a destructive confirmation is pending. |
+| Focus | The primary control takes it by carrying `autofocus`; the part tries that attribute before the first focusable, so a body of fields does not take the first stop. The wrapper owns no button, so it cannot mark one itself. |
+| Geometry | A sheet: `panel` on `scrim`, radius 14, a 1 px `rule` edge, 560 px for the period sheet (`default`) and 480 px for the incident sheet (`compact`), under the title-bar band with the rest of the window dimmed. Escape and the backdrop do nothing while a destructive confirmation is pending. |
 
 ### `AppIcon` — from `@lucide/vue`, per-icon imports
 
