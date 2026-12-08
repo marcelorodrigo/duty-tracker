@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DateInput } from '@ui-sdk/vue/date-input'
 import { TimeInput } from '@ui-sdk/vue/time-input'
-import { useId, ref, watch } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 import AppField from '~/components/AppField.vue'
 
 /**
@@ -25,6 +25,8 @@ const props = defineProps<{
 const model = defineModel<string>({ required: true })
 
 const name = useId()
+const dateId = `${name}-date`
+const timeId = `${name}-time`
 
 const date = ref<string | null>(null)
 const time = ref<string | null>(null)
@@ -32,7 +34,7 @@ const time = ref<string | null>(null)
 /** The wall clock this wrapper last published, so its own echo does not reset a half-typed pair. */
 let published: string | undefined
 
-const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/
+const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/
 
 function halvesOf(value: string | null | undefined) {
   const match = WALL_CLOCK.exec(value ?? '')
@@ -60,15 +62,23 @@ function publish() {
 
   published = value
   model.value = value
+
+  // The echo of this write arrives before the next tick; after it, a later external write to the
+  // same text — a form reset to empty, say — has to be believed again.
+  void nextTick(() => {
+    if (published === value) {
+      published = undefined
+    }
+  })
 }
 
-function onDate(value: string | null) {
-  date.value = value
-  publish()
-}
+function select(half: 'date' | 'time', value: string | null) {
+  if (half === 'date') {
+    date.value = value
+  } else {
+    time.value = value
+  }
 
-function onTime(value: string | null) {
-  time.value = value
   publish()
 }
 </script>
@@ -82,19 +92,23 @@ function onTime(value: string | null) {
   >
     <div class="app-datetime">
       <DateInput
+        :id="dateId"
+        :name="dateId"
         class="app-datetime__date"
         :value="date"
         granularity="day"
         locale="en-GB"
-        @update:value="onDate"
+        @update:value="select('date', $event)"
       />
       <TimeInput
+        :id="timeId"
+        :name="timeId"
         class="app-datetime__time"
         :value="time"
         granularity="minute"
         :hour-cycle="24"
         locale="en-GB"
-        @update:value="onTime"
+        @update:value="select('time', $event)"
       />
     </div>
     <template

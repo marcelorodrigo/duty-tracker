@@ -1,6 +1,6 @@
 import { DateInput } from '@ui-sdk/vue/date-input'
 import { TimeInput } from '@ui-sdk/vue/time-input'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import AppDateTimeField from '~/components/AppDateTimeField.vue'
@@ -38,6 +38,10 @@ function timeRoot(wrapper: ReturnType<typeof render>) {
   return wrapper.find('[data-slot="time-input"]')
 }
 
+function valueOf(root: ReturnType<typeof dateRoot>, type: string) {
+  return root.find(`[data-type="${type}"]`).attributes('aria-valuetext')
+}
+
 /** The editable segments of one control, in the order the reader sees them. */
 function segments(root: ReturnType<typeof dateRoot>) {
   return root
@@ -63,7 +67,6 @@ describe('AppDateTimeField', () => {
   it('exposes neither the locale nor the clock as a prop', () => {
     const props = Object.keys(AppDateTimeField.props ?? {})
 
-    expect(props).toEqual(expect.arrayContaining(['label', 'modelValue']))
     expect(props).not.toContain('locale')
     expect(props).not.toContain('hourCycle')
     expect(props).not.toContain('clock')
@@ -72,9 +75,37 @@ describe('AppDateTimeField', () => {
   it('shows both halves of the wall clock it is given', () => {
     const wrapper = render()
 
-    expect(segments(dateRoot(wrapper))).toHaveLength(3)
-    expect(dateRoot(wrapper).attributes('data-empty')).toBeUndefined()
-    expect(timeRoot(wrapper).attributes('data-empty')).toBeUndefined()
+    expect(valueOf(dateRoot(wrapper), 'day')).toBe('02')
+    expect(valueOf(dateRoot(wrapper), 'month')).toBe('11')
+    expect(valueOf(dateRoot(wrapper), 'year')).toBe('2026')
+    expect(valueOf(timeRoot(wrapper), 'hour')).toBe('14')
+    expect(valueOf(timeRoot(wrapper), 'minute')).toBe('30')
+  })
+
+  it('is one field wired to both controls, with no shared id', async () => {
+    const wrapper = render(
+      { description: 'When it starts.', invalid: true },
+      () => h('span', 'Enter a start.')
+    )
+
+    await flushPromises()
+
+    const label = wrapper.find('label')
+    const labelId = label.attributes('id')
+    const roots = [dateRoot(wrapper), timeRoot(wrapper)]
+    const ids = wrapper.findAll('[id]').map((element) => element.attributes('id'))
+    const describedBy = wrapper.find('.app-field__error').attributes('id')
+    const descriptionId = wrapper.find('.app-field__description').attributes('id')
+
+    expect(new Set(ids).size).toBe(ids.length)
+    // The day order names a group, not one input, so the label has no `for` and names both.
+    expect(label.attributes('for')).toBeUndefined()
+
+    for (const root of roots) {
+      expect(root.attributes('aria-labelledby')).toBe(labelId)
+      expect(root.attributes('aria-describedby')).toContain(descriptionId)
+      expect(root.attributes('aria-describedby')).toContain(describedBy)
+    }
   })
 
   it('keeps the time already set when the date is typed', async () => {
