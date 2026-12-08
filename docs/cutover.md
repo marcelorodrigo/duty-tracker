@@ -246,8 +246,10 @@ It is caught by six gates before merge:
    screen where the band collapses.
 4. A `main.css` import-order read against `design/tokens.md`, because a wrong layer order produces a
    plausible-looking window with the wrong cascade.
-5. A grep for `U[A-Z]` and `@nuxt/ui` under `src/renderer`: step 6 must leave none, or step 7 cannot
-   be a deletion.
+5. A grep under `src/renderer` for `<U[A-Z]` (component call sites only) and for `from '@nuxt/ui/`
+   finds no screen and no locale import left. The two `@nuxt/ui/vue-plugin` registrations in
+   `main.ts` and `test/renderer/support/app.ts` are expected to survive step 6 and are step 7's
+   removal, so the grep excludes exactly that path.
 6. Every entry in `design/screens.md`'s route map walked by hand, including `?edit` and
    `?incident=new`, and a deep link to a segment.
 
