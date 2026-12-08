@@ -12,8 +12,10 @@
                      the prefers-reduced-motion reset
      7. app.css      the App* component classes
 
-   base.css is the only one of the seven that declares a layer. everything else is unlayered, so
-   tokens.css and app.css win over components.ui-sdk and over ui-sdk without an !important anywhere.
+   Of the four authored files — fonts.css, tokens.css, base.css, app.css — base.css is the only one
+   in a layer. base sits before components and before the unlayered files, so tokens.css and app.css
+   win over components.ui-sdk and over ui-sdk without an !important; the one !important in the tree
+   is base.css's reduced-motion reset, which has to reach an unlayered transition.
 
    Tailwind still compiles through the UI library's Vite plugin until #618 replaces it with
    @tailwindcss/vite. The library's own stylesheet is no longer imported: it declares the

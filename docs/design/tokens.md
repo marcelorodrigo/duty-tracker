@@ -81,20 +81,24 @@ app/src/renderer/src/assets/
 @import "./app.css";
 ```
 
-`base.css` is the only one of the four that declares a layer; everything else is unlayered, so it wins
-over `components.ui-sdk` and over `ui-sdk` without an `!important` anywhere.
+`base.css` is the only one of the four authored files that declares a layer; everything else is
+unlayered, so `tokens.css` and `app.css` win over `components.ui-sdk` and over `ui-sdk` without an
+`!important` in the retheme. The one `!important` in the tree is `base.css`'s reduced-motion reset,
+which cannot be replaced by a layer edge: it has to switch off a transition `app.css` declares in the
+unlayered part of the cascade.
 
-**Landing order.** The import list above lands with the rewrite, step 6 of
-[`docs/cutover.md`](../cutover.md), because the flip cannot share the window with one old screen:
-`@nuxt/ui`'s class-based `@custom-variant dark` would replace the attribute-based one, and its theme
-owns the `--color-*` and `--text-*` namespaces `tokens.css` clears. Until then `tokens.css` was
-committed but unimported
-([#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)), as were `fonts.css` (step 4)
-and `app.css` (step 5). The flip is the rewrite's first commit
-([#607](https://github.com/marcelorodrigo/duty-tracker/issues/607)): all four are imported once,
-`base.css` is authored there, and `main.css` names the order in a comment so the order is readable
-where it is applied. Tailwind still compiles through the UI library's Vite plugin until step 7
-replaces it with `@tailwindcss/vite`.
+**Landing order.** The import list above is the rewrite's first commit, on
+`integration/renderer-rewrite` ([#607](https://github.com/marcelorodrigo/duty-tracker/issues/607)),
+because the flip cannot share a window with one old screen: `@nuxt/ui`'s class-based
+`@custom-variant dark` would replace the attribute-based one, and its theme owns the `--color-*` and
+`--text-*` namespaces `tokens.css` clears. Loading both would leave `dark:` utilities inert and drop
+the size utilities the old screens use, which is why the flip is one step of
+[`docs/cutover.md`](../cutover.md) step 6 and not an earlier one. `tokens.css` was committed but
+unimported ([#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)), as were `fonts.css`
+(step 4) and `app.css` (step 5); #607 imports all four once, authors `base.css`, and names the order
+in `main.css` so the order is readable where it is applied. Step 6 is complete only when every screen
+renders against it (#617); until then the window is half-flipped by design. Tailwind still compiles
+through the UI library's Vite plugin until step 7 replaces it with `@tailwindcss/vite`.
 
 ## The primitives, both schemes
 
