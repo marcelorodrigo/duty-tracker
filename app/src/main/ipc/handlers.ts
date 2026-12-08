@@ -33,6 +33,8 @@ import { completeSetup } from '../usecase/setup/complete'
 import { resetSetup } from '../usecase/setup/reset'
 import { noUpdateService, type UpdateService } from '../updater/service'
 import { setupStatus } from '../usecase/setup/status'
+import { getTheme } from '../usecase/theme/get'
+import { setTheme, type ThemeApplier } from '../usecase/theme/set'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -48,7 +50,11 @@ export function createHandlers(
   store: Store,
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
-  updates: UpdateService = noUpdateService()
+  updates: UpdateService = noUpdateService(),
+  // `platform/app.ts` passes the real `nativeTheme` write. A suite that does not care gets a no-op,
+  // so every handler stays constructible without a process while the theme still applies in the
+  // same turn as the store write in the app.
+  applyTheme: ThemeApplier = () => {}
 ): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),
@@ -63,7 +69,19 @@ export function createHandlers(
     // thing a caller could say — "skip" — is the same write as finishing.
     'setup:status': setupStatus(store.setup, store.state),
     'setup:complete': completeSetup(store.setup, clock, store.state),
-    'setup:reset': resetSetup(store.setup, store.state),
+    'setup:reset': () => {
+      const status = resetSetup(store.setup, store.state)()
+
+      // The reset empties `app_setting`, the theme preference included; main follows the store back
+      // to its default so a reset cannot leave the chrome on a preference the store no longer has.
+      applyTheme(store.settings.readTheme())
+
+      return status
+    },
+    // The appearance preference (#597): the store is the source of truth and main mirrors it into
+    // nativeTheme in the same turn, before the renderer is told the write landed.
+    'theme:get': getTheme(store.settings),
+    'theme:set': setTheme(store.settings, applyTheme),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),

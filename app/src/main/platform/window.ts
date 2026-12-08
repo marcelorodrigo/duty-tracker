@@ -4,6 +4,7 @@ import type { AppCommand } from '../../contract/commands'
 import { APP_COMMAND_CHANNEL } from '../../contract/names'
 import { APP_ENTRY_URL } from './protocol-rules'
 import { hardenWindow } from './security'
+import { currentWindowCanvas, onThemeUpdated } from './theme'
 
 /**
  * The one window the app keeps (#506). The tray, the application menu and a second launch all need
@@ -129,7 +130,9 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
-    backgroundColor: '#ffffff',
+    // Derived from nativeTheme, which app.ts set from the store before this window existed: a launch
+    // with a stored `dark` paints dark rather than flashing the default white canvas (#597).
+    backgroundColor: currentWindowCanvas(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // The four that matter: the renderer is untrusted code, and only the preload bridge
@@ -147,6 +150,16 @@ export function createMainWindow(): BrowserWindow {
   })
 
   hardenWindow(window)
+
+  // Electron does not repaint the native background by itself when the resolved scheme changes, and
+  // a preference write or an OS appearance change both arrive as `updated` (#597).
+  const stopPainting = onThemeUpdated((canvas) => {
+    if (!window.isDestroyed()) {
+      window.setBackgroundColor(canvas)
+    }
+  })
+
+  window.once('closed', stopPainting)
 
   void window.loadURL(APP_ENTRY_URL)
 
