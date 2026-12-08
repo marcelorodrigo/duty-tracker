@@ -35,10 +35,14 @@ wait for a visual pass. No `v*` tag is cut while step 6 is unmerged.
 | 1 | The test DOM learns the Popover API is absent | ui-sdk's documented stubs are the only shim; `src/` has none | — |
 | 2 | The clipboard chain leaves | the IPC surface shrinks and the goldens do not move | the whole `clipboard:write` chain, `myhrSheet()` and the `Copy for MyHR` action |
 | 3 | The theme preference joins the spine | SQLite → main → Chromium, resolved before the first window exists | the fixed `backgroundColor: '#ffffff'` |
-| 4 | Identity, type and the icon vocabulary | one drawing family across tray, Dock and window; every icon is a named concept | `engineer-{light,dark}.svg`, the stock tray glyphs, the string-named icon convention |
+| 4 | Identity, type and the icon vocabulary | one drawing family across tray, Dock and window; every icon is a named concept | `engineer-{light,dark}.svg` and the string-named icon convention |
 | 5 | The `App*` layer exists | each wrapper's contract, testable without a look | nothing yet; the form models keep `@internationalized/date` until step 6 adopts the date field |
-| 6 | **The rewrite** — shell, routes, screens, the walk, the stylesheet | the token contract compiles and every screen renders against it | every Nuxt UI screen, two routes, the date adapter layer, the e2e selectors |
+| 6 | **The rewrite** — shell, routes, screens, the walk, the stylesheet | the token contract compiles and every screen renders against it | every Nuxt UI screen, three routes, the date adapter layer, the e2e selectors |
 | 7 | `@nuxt/ui` leaves | the build produces the stylesheet without its Vite plugin and loses no rule | the dependency, the plugin call, the icon client bundle, `components.d.ts` and its includes |
+
+Rows 3–5 are contract prerequisites rather than hazards in the issue: step 6 cannot be built without
+the theme preference, the assets or the wrappers. They are in the order because they unblock the
+rewrite, not because the issue names them.
 
 ---
 
@@ -56,16 +60,16 @@ place the native path can be exercised.
 - Nothing in `src/` may define either method. The stubs are a test environment artefact, like
   `support/mock-bridge.ts`, and they are never imported by the build.
 
-**Proves:** an `AppDialog` mounts in happy-dom without the app pretending to be a browser. **Caught
-by:** the first dialog test in step 5. The native behaviours — focus trap, inert background, Escape,
-backdrop, focus return — are not asserted here; they move to `e2e/` in step 6 where a real Chromium
-provides them.
+**Proves:** the stub is a test-only artefact and the renderer suite can mount a popup part. The first
+real exercise is the dialog suite in step 5, which mounts `AppDialog` in happy-dom. The native
+behaviours — focus trap, inert background, Escape, backdrop, focus return — are not asserted here;
+they move to `e2e/` in step 6 where a real Chromium provides them. **Deletes:** nothing.
 
 ### Step 2 — The clipboard chain leaves
 
-[#583](https://github.com/marcelorodrigo/duty-tracker/issues/583) removed the app's only clipboard
-write. This is a deletion, not a port, so it can land while the old report screen is still on
-Nuxt UI.
+[#583](https://github.com/marcelorodrigo/duty-tracker/issues/583) decided the app has no clipboard
+write; the code still carries the chain from #502, so this step deletes it. It is a deletion, not a
+port, so it can land while the old report screen is still on Nuxt UI.
 
 - Delete `clipboard:write` from `src/contract/operations.ts` and `src/contract/names.ts`. The
   preload method is generated from `operationNames` (`src/preload/bridge.ts`), so it disappears with
@@ -74,9 +78,10 @@ Nuxt UI.
   `src/main/gateway/clipboard.ts`, `src/main/platform/clipboard.ts`, and the writer argument in
   `src/main/platform/app.ts`.
 - Delete `src/renderer/src/queries/clipboard.ts`, `src/renderer/src/composables/useReportCopy.ts`,
-  and `myhrSheet()` from `src/renderer/src/utils/myhr.ts` together with that function's
-  `formatDateShort`/`formatDateTime` imports. `STANDBY_PLAN`, `OVERTIME_PLAN`,
-  `standbyOptionLabel` and `overtimeOptionLabel` stay; the walk prints them in step 6.
+  and `myhrSheet()` from `src/renderer/src/utils/myhr.ts`, together with that function's
+  `formatDateShort`/`formatDateTime` imports and the module doc block that describes the sheet.
+  `STANDBY_PLAN`, `OVERTIME_PLAN`, `standbyOptionLabel` and `overtimeOptionLabel` stay; the walk
+  prints them in step 6.
 - Delete `test/renderer/myhr-sheet.test.ts`, the copy case in `test/renderer/report.test.ts`, the
   copy case in `test/renderer/composables.test.ts`, `test/main/ipc/clipboard.test.ts`,
   `test/main/support/clipboard.ts`, the `noopClipboard` argument at every `createHandlers(...)` call
@@ -88,9 +93,9 @@ Nuxt UI.
 
 **Proves:** `pnpm arch`, typecheck and the goldens are untouched by an operation's removal, and a
 grep for `clipboard` under `app/src/` and `app/test/` returns nothing. **Deletes a user-visible
-button:** the report has no export path between this step and step 6 — a regression the cutover
-accepts, because the replacement needs the sheet that does not exist yet, and the issue's resolution
-is already "no export path at all".
+button:** from this step until step 6 the report has no action in its slot. The walk's `Enter in
+MyHR` takes the slot in step 6; the cutover accepts the gap because the replacement needs the sheet
+that does not exist yet, and the deletion is worth reviewing on its own.
 
 ### Step 3 — The theme preference joins the spine
 
@@ -115,9 +120,12 @@ the idea that the renderer resolves a scheme.
 The assets [`design/identity.md`](design/identity.md) names do not exist yet. They can arrive before
 the look that uses them, because the current header and tray keep working with them.
 
-- Redraw `scripts/make-tray-icons.mjs` to the dial at two o'clock (`RADIUS = 6.4`, `STROKE = 1.5`)
-  and commit the regenerated `resources/tray/*.png`; add `build/icon.png` and point
-  `electron-builder.json`'s `mac.icon` at it, so the Dock stops showing Electron's icon.
+- Change the `HANDS` array in `scripts/make-tray-icons.mjs` to the two-o'clock hand
+  (`{ x2: 11.46, y2: 6.0, width: 1.5 }`, one entry instead of today's two); `RADIUS = 6.4`,
+  `STROKE = 1.5` and the rasteriser already match. Commit the regenerated `resources/tray/*.png`.
+- Add `build/icon.png` (1024 × 1024, full-bleed). electron-builder 26 discovers
+  `<buildResources>/icon.png` and writes the `.icns`, so the Dock stops showing Electron's icon and
+  `electron-builder.json` needs no change.
 - Replace `AppLogo.vue` with the one inline 20 px SVG; delete `assets/engineer-light.svg` and
   `assets/engineer-dark.svg`.
 - Add `@lucide/vue` and the authored icon map behind `AppIcon`: `name` is a key of the vocabulary, so
@@ -139,8 +147,11 @@ convention inside components (the icon client bundle itself survives until step 
   and `createToaster()` + `ToastRegion`. Classes live in `assets/css/app.css`, which is committed but
   not imported until step 6.
 - `AppDateTimeField` joins a `DateInput` at day granularity with a `TimeInput` at minute granularity
-  into the stored `YYYY-MM-DDTHH:MM`; it keeps the time when the date changes. It passes
-  `locale="en-GB"` and a 24-hour `hour-cycle`, which is where the date order now lives.
+  into the stored `YYYY-MM-DDTHH:MM`; it keeps the time when the date changes. It renders the two
+  parts with `locale="en-GB"` and a 24-hour `hour-cycle` — internal detail, not new wrapper props
+  — which is where the date order now lives, and a test pins the order and the twenty-four-hour
+  clock. Either composition lets `@internationalized/date` go, because both parts bind strings; the
+  contract chooses two controls because that is what the reader types.
 - `AppIcon` replaces every string-named icon passed as data.
 
 **Proves:** the wrapper contracts — `disabled` versus `loading`, `to` rendering a router link, the
@@ -156,15 +167,17 @@ it. Internal order, each commit green:
 
 1. **The stylesheet.** `main.css` becomes
    `layer.css`, `tailwindcss`, `web.css layer(components)`, `fonts.css`, `tokens.css`, `base.css`,
-   `app.css`, and loses `@import "@nuxt/ui"`. `base.css` and `app.css` land with it. `tailwindcss`
+   `app.css`, and loses `@import "@nuxt/ui"`. `base.css` is authored here; `fonts.css` and
+   `app.css` were committed in steps 4 and 5 and are imported here for the first time. `tailwindcss`
    still compiles through the Nuxt UI Vite plugin, which step 7 replaces.
 2. **The shell.** `App.vue` loses `UApp`, `UHeader`, `UMain`, `UColorModeButton` and `en_gb`; the
    source list, the 44 px band, the update notice footer and the toaster take their place. The theme
    control moves into Settings → Profile's `Appearance` section.
 3. **Main.** `hiddenInset` + `titleBarOverlay`, `TITLEBAR_HEIGHT` in `src/contract/window.ts` so
-   main and the guard test share one number without importing Electron, the `File` menu with `⌘N`,
-   `⌘K`, `⌘1..3`, `⌘,`, the `window-state` command added to `src/contract/commands.ts` and
-   `useAppCommands.ts` for full screen, and the About options.
+   main and the guard test share one number without importing Electron, the app menu's `Settings…`
+   (`⌘,`), `File`'s `New Period…` (`⌘N`), `Quick Open…` (`⌘K`) and `⌘1..3`, the `window-state`
+   command added to `src/contract/commands.ts` and `useAppCommands.ts` for full screen, and the
+   About options.
 4. **Routes and screens.** `router.ts` takes the [#581](https://github.com/marcelorodrigo/duty-tracker/issues/581)
    map: `PastPage.vue` → `PeriodsPage.vue`, `HomePage.vue` → `CurrentPage.vue`,
    `EarningsPage.vue`/`ReportPage.vue` → workspace segments, `CalendarFeedPage.vue` →
@@ -182,8 +195,9 @@ it. Internal order, each commit green:
    Popover API, and one walk step.
 
 **Deletes:** every `U*` call site and its `@nuxt/ui` import, `en_gb`, the header's settings and theme
-buttons, the recent-past strip, the two form-route pages (deleted outright) while `HomePage`,
-`PastPage`, `EarningsPage` and `ReportPage` are split or merged rather than dropped,
+buttons, the recent-past strip, the three routes the map removes (`/calendar-feed`, `/oncall/new`,
+`/oncall/:id/edit`) with the two form-route pages deleted outright, while `HomePage`, `PastPage`,
+`EarningsPage` and `ReportPage` are split or merged rather than dropped,
 `@internationalized/date` and the `dateTimeOf`/`dateOf`/`wallClockOf`/`dayOf` adapters in
 `utils/dates.ts`, and the e2e selectors of the old screens.
 
@@ -222,9 +236,11 @@ It is caught by six gates before merge:
 
 1. `pnpm verify` on the branch: the build must compile the flipped import list, and the guard test
    must pin every documented contrast pair from the file that is now actually loaded.
-2. `pnpm package && pnpm test:e2e` on a macOS host. This is outside `pnpm verify` and outside the
-   Linux CI job, so it is run by hand for this step; it is the only place the native Popover path,
-   the packaged Dock icon and the shell menu are real.
+2. `pnpm package && pnpm test:e2e` — the `e2e` job in `app-ci.yml` runs exactly this on `macos-26`
+   for every `app/**` change, but it is outside `pnpm verify` and outside the `check` job, so a local
+   run on the packaged bundle is how a step-6 defect is found before the PR is opened, not after. It
+   is also the only place the native Popover path, the packaged Dock icon and the shell menu are
+   real.
 3. A visual pass on the packaged bundle against the prototype sheets: light and dark, at
    `1280 × 800`, at the `960 × 640` minimum where the source list becomes the rail, and in full
    screen where the band collapses.
@@ -263,14 +279,14 @@ Only then is the dependency deleted.
 
 | Hazard | Decision | Step |
 |---|---|---|
-| `components.d.ts` is generated by the plugin and included by both tsconfigs | Keep it generated (and git-ignored) while the plugin runs; delete it and its two `include` entries, coverage exclude and Sonar exclusion with the plugin | 7 |
-| `en_gb` from `@nuxt/ui/locale`, and the `Switch to …` assertion | No locale provider replaces it. The accessible name belongs to the Settings theme control, which is the app's own string; `App.test.ts` asserts the shell, and the control's suite asserts its name | 6 |
-| The en-GB date order | Owned by `AppDateTimeField`: `locale="en-GB"` on the `DateInput` it composes, and a 24-hour `hour-cycle` on the `TimeInput`. A test pins the `01/01/2024 08:00` round trip | 5, wired 6 |
-| Five `UModal`s in a happy-dom suite with no Popover API | ui-sdk's documented stubs in a renderer `setupFiles`; no shim in `src/`; the native behaviours move to `e2e/` | 1, 6 |
-| `e2e/` drives labels and text | Rewritten once, in step 6, because every selector it uses changes in that step except the wizard's (whose words are out of scope). Not rewritten earlier, so it never asserts a half-built screen | 6 |
-| `@internationalized/date` and the `utils/dates.ts` adapters | Deleted when the last `UInputDate` goes. `AppDateTimeField` binds strings, so no adapter survives | 6 |
-| `.dependency-cruiser.cjs` and `test/main/architecture.test.ts` | Untouched rules and fixtures throughout. The new theme operation keeps `contract/` free of Electron and Node; the only config edit is deleting the dead `.nuxt-ui` exclude | 3, 7 |
-| The clipboard chain | A deletion in its own PR, before the rewrite; the copy action disappears from the report until the walk replaces it | 2 |
+| `components.d.ts` generated by the plugin and included by both tsconfigs | Keep it generated while the plugin runs; delete it and every entry that names it with the plugin | 7 |
+| `en_gb` and the `Switch to …` assertion | No locale provider. The accessible name belongs to the Settings theme control, an app string; `App.test.ts` asserts the shell, the control's suite its name | 6 |
+| The en-GB date order | Owned inside `AppDateTimeField` by `locale="en-GB"` and a 24-hour clock; no wrapper prop and no provider | 5, wired 6 |
+| Five `UModal`s and no native Popover in happy-dom | ui-sdk's documented stubs in a renderer `setupFiles`; no shim in `src/`; the native behaviours move to `e2e/` | 1, 6 |
+| `e2e/` drives labels and text | Rewritten once, in step 6, because every selector it uses changes there except the wizard's | 6 |
+| `@internationalized/date` and `utils/dates.ts` adapters | Deleted with the last `UInputDate`; `AppDateTimeField` binds strings, so no adapter survives | 6 |
+| `.dependency-cruiser.cjs` and `test/main/architecture.test.ts` | Rules and fixtures untouched; the theme operation keeps `contract/` free of Electron and Node; the only config edit removes the dead `.nuxt-ui` exclude | 3, 7 |
+| The clipboard chain | A deletion in its own PR before the rewrite; the report's action slot is empty until the walk fills it | 2 |
 
 ## Out of scope
 
