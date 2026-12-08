@@ -314,6 +314,78 @@
   opacity: 0;
 }
 
+/* ---- ToastRegion / Toast ------------------------------------------------------------------ */
+
+/* The one loud surface: bottom end of the window, and only ever about a write. The region is a
+   popover, so the UA's centring is written over here the way it is for the sheets. */
+.app-toast-region {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-toast {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.app-toast__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-toast__title {
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-toast__description {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-toast__dismiss {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  cursor: pointer;
+}
+
+.app-toast__dismiss:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.app-toast__dismiss:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* ---- AppDataDisplay ----------------------------------------------------------------------- */
 
 /* A designed table, still a real one (#604). The width stops at 1100 px so the window adds canvas
