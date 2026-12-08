@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { Holiday } from '../../../contract/on-call-period'
 import { api, call, reportFailure, reportSuccess } from '~/api'
@@ -17,7 +16,6 @@ export interface SaveHolidaysVars {
 }
 
 export const useSaveHolidays = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
@@ -54,7 +52,7 @@ export const useSaveHolidays = defineMutation(() => {
         context.generation,
         { previous: context.previous }
       )
-      reportFailure(toast, error, 'Failed to save holidays')
+      reportFailure(error, 'Failed to save holidays')
     },
     onSuccess: (saved: Holiday[], _vars: SaveHolidaysVars, context) => {
       const periodId = context.periodId ?? _vars.periodId
@@ -69,7 +67,7 @@ export const useSaveHolidays = defineMutation(() => {
         key: QUERY_KEYS.onCallPeriods.byId(periodId),
         exact: true
       })
-      reportSuccess(toast, 'Holidays saved')
+      reportSuccess('Holidays saved')
     }
   })
 })

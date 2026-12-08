@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { EngineerProfile, EngineerProfileInput } from '../../../contract/profile'
 import { api, call, reportFailure, reportSuccess } from '~/api'
@@ -25,7 +24,6 @@ function patchOf(request: EngineerProfileInput): Partial<EngineerProfile> {
 }
 
 export const useUpdateProfile = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   const key = QUERY_KEYS.profile.root()
@@ -43,11 +41,11 @@ export const useUpdateProfile = defineMutation(() => {
     mutation: (request: EngineerProfileInput) => call(() => api().profile.update(request)),
     onError: (error: unknown, _request: EngineerProfileInput, context) => {
       reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
-      reportFailure(toast, error, 'Failed to save profile')
+      reportFailure(error, 'Failed to save profile')
     },
     onSuccess: (updated: EngineerProfile, _request: EngineerProfileInput, context) => {
       reconcileWrite(queryCache, key, context.generation, { confirmed: updated })
-      reportSuccess(toast, 'Profile saved')
+      reportSuccess('Profile saved')
 
       // Every calculation prices work with the profile's window and working days, so the cached ones
       // are stale; and the calendar-feed preview reads the profile's URL, so it is stale too.

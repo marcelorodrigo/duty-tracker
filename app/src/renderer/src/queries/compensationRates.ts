@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { CompensationRateList } from '../../../contract/compensation-rate'
 import type { OperationInput } from '../../../contract/operations'
@@ -20,7 +19,6 @@ export interface UpdateCompensationRateVars {
 }
 
 export const useUpdateCompensationRate = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   const key = QUERY_KEYS.compensationRates.root()
@@ -52,12 +50,12 @@ export const useUpdateCompensationRate = defineMutation(() => {
       ),
     onError: (error: unknown, _vars: UpdateCompensationRateVars, context) => {
       reconcileWrite(queryCache, key, context.generation, { previous: context.previous })
-      reportFailure(toast, error, 'Failed to save allowance rate')
+      reportFailure(error, 'Failed to save allowance rate')
     },
     onSuccess: (_rate: unknown, _vars: UpdateCompensationRateVars, context) => {
       // The mutation answers one row, not the page the cache holds; the refetch is what confirms it.
       reconcileWrite(queryCache, key, context.generation)
-      reportSuccess(toast, 'Saved')
+      reportSuccess('Saved')
       invalidateCalculations(queryCache)
     }
   })
@@ -77,7 +75,6 @@ export type CreateCompensationRateVars = OperationInput<'compensationRates:creat
  * the inputs it is about, which is where a person looks after pressing Add.
  */
 export const useCreateCompensationRate = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   const key = QUERY_KEYS.compensationRates.root()
@@ -87,7 +84,7 @@ export const useCreateCompensationRate = defineMutation(() => {
       call(() => api().compensationRates.create(vars)),
     onSuccess: () => {
       void queryCache.invalidateQueries({ key, exact: true })
-      reportSuccess(toast, 'Allowance slot added')
+      reportSuccess('Allowance slot added')
       invalidateCalculations(queryCache)
     },
     onError: (error: unknown) => {
@@ -97,7 +94,7 @@ export const useCreateCompensationRate = defineMutation(() => {
         return
       }
 
-      reportFailure(toast, error, 'Failed to add allowance slot')
+      reportFailure(error, 'Failed to add allowance slot')
     }
   })
 })

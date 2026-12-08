@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { OnCallPeriod, OnCallPeriodList } from '../../../contract/on-call-period'
 import type { OperationInput } from '../../../contract/operations'
@@ -30,20 +29,17 @@ export const onCallPeriodQuery = (periodId: number) =>
 export type CreateOnCallPeriodVars = OperationInput<'onCallPeriods:create'>
 
 export const useCreateOnCallPeriod = defineMutation(() => {
-  const toast = useToast()
-
   return useMutation({
     mutation: (vars: CreateOnCallPeriodVars) =>
       call(() => api().onCallPeriods.create(vars)),
-    onSuccess: () => reportSuccess(toast, 'On-call period created'),
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to create period')
+    onSuccess: () => reportSuccess('On-call period created'),
+    onError: (error: unknown) => reportFailure(error, 'Failed to create period')
   })
 })
 
 export type UpdateOnCallPeriodVars = OperationInput<'onCallPeriods:update'>
 
 export const useUpdateOnCallPeriod = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
@@ -80,25 +76,24 @@ export const useUpdateOnCallPeriod = defineMutation(() => {
       reconcileWrite(queryCache, QUERY_KEYS.onCallPeriods.byId(vars.id), context.generation, {
         previous: context.previous
       })
-      reportFailure(toast, error, 'Failed to update period')
+      reportFailure(error, 'Failed to update period')
     },
     onSuccess: (updated: OnCallPeriod, vars: UpdateOnCallPeriodVars, context) => {
       reconcileWrite(queryCache, QUERY_KEYS.onCallPeriods.byId(vars.id), context.generation, {
         confirmed: updated
       })
-      reportSuccess(toast, 'On-call period updated')
+      reportSuccess('On-call period updated')
     }
   })
 })
 
 export const useDeleteOnCallPeriod = defineMutation(() => {
-  const toast = useToast()
   const queryCache = useQueryCache()
 
   return useMutation({
     mutation: (id: number) => call(() => api().onCallPeriods.delete({ id })),
     onSuccess: (_data: void, id: number) => {
-      reportSuccess(toast, 'On-call period deleted')
+      reportSuccess('On-call period deleted')
 
       // The row is gone, and so are its holidays, incidents, earnings and report: the cascade is
       // the store's, so every cached branch that named the id is stale. Nothing is refetched here —
@@ -114,6 +109,6 @@ export const useDeleteOnCallPeriod = defineMutation(() => {
         void queryCache.invalidateQueries({ key, exact: true }, false)
       }
     },
-    onError: (error: unknown) => reportFailure(toast, error, 'Failed to delete period')
+    onError: (error: unknown) => reportFailure(error, 'Failed to delete period')
   })
 })

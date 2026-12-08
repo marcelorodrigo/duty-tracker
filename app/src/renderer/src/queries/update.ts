@@ -1,4 +1,3 @@
-import { useToast } from '@nuxt/ui/composables'
 import { defineMutation, useMutation } from '@pinia/colada'
 import { api, call, reportFailure } from '~/api'
 
@@ -8,10 +7,8 @@ import { api, call, reportFailure } from '~/api'
  * window that would show it is gone.
  */
 export const useRestartForUpdate = defineMutation(() => {
-  const toast = useToast()
-
   return useMutation({
     mutation: () => call(() => api().update.restart()),
-    onError: (error: unknown) => reportFailure(toast, error, 'Could not restart to update')
+    onError: (error: unknown) => reportFailure(error, 'Could not restart to update')
   })
 })
