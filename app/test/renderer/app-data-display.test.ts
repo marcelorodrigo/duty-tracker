@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { h, type DefineComponent } from 'vue'
+import { defineComponent, h, type DefineComponent } from 'vue'
 import AppDataDisplay from '~/components/AppDataDisplay.vue'
 import type { DataDisplayColumn } from '~/types/data-display'
 import { appPlugins } from './support/app'
@@ -194,6 +194,46 @@ describe('AppDataDisplay', () => {
     expect(wrapper.find('thead th.app-data-display__actions').attributes('aria-label')).toBe(
       'Actions'
     )
+  })
+
+  it('adds the actions column when a parent provides the slot after the first render', async () => {
+    const Host = defineComponent({
+      props: { show: { type: Boolean, default: false } },
+      setup(props) {
+        return () =>
+          h(
+            Display,
+            { columns: COLUMNS, rows: ROWS, rowKey: 'id' },
+            props.show
+              ? {
+                  'row-actions': ({ row }: { row: { id: string } }) =>
+                    h('button', `Edit ${row.id}`)
+                }
+              : {}
+          )
+      }
+    })
+    const wrapper = mount(Host, { global: { plugins: appPlugins() } })
+
+    expect(wrapper.find('.app-data-display__actions').exists()).toBe(false)
+
+    await wrapper.setProps({ show: true })
+
+    expect(wrapper.findAll('tbody .app-data-display__actions')).toHaveLength(2)
+    expect(wrapper.find('tbody .app-data-display__actions button').text()).toBe('Edit one')
+  })
+
+  it('keeps the total label when the display has only one column', () => {
+    const wrapper = render({
+      columns: [{ key: 'name', label: 'Name', align: 'start' }],
+      rows: [{ id: 'one', name: 'Standby' }],
+      total: { label: 'Total', amount: '€50.54' }
+    })
+    const footer = wrapper.findAll('tfoot td')
+
+    expect(footer).toHaveLength(1)
+    expect(footer[0].text()).toContain('Total')
+    expect(footer[0].text()).toContain('€50.54')
   })
 
   it('renders a group heading across the columns when a row carries one', () => {

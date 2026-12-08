@@ -29,9 +29,10 @@ const props = defineProps<{
 
 const slots = useSlots()
 
-/** The actions column exists only when a screen gives the slot, and it is 44 px of its own. */
-const hasActions = computed(() => Boolean(slots['row-actions']))
-const columnCount = computed(() => props.columns.length + (hasActions.value ? 1 : 0))
+// Slot presence is read on every render, not cached in a computed: a parent may withhold the
+// actions slot at first and provide it later, and `useSlots()` is not a reactive source.
+const hasActions = () => Boolean(slots['row-actions'])
+const columnCount = () => props.columns.length + (hasActions() ? 1 : 0)
 
 /** The amount closes the display: the label spans every column before it, the actions stay last. */
 const totalLabelSpan = computed(() => props.columns.length - 1)
@@ -60,11 +61,16 @@ function titleOf(value: unknown): string | undefined {
   return isBlank(value) ? undefined : String(value)
 }
 
-/** A group row has no key of its own, so its position is its key. */
-function keyOf(row: Row, index: number): string | number {
+// A group row has no key of its own, and a data row's key may be a number as small as a group's
+// position, so the two shapes are kept apart to leave every sibling key unique.
+function keyOf(row: Row, index: number): string {
+  if (groupOf(row)) {
+    return `group-${index}`
+  }
+
   const key = (row as Record<string, unknown>)[props.rowKey]
 
-  return typeof key === 'string' || typeof key === 'number' ? key : index
+  return typeof key === 'string' || typeof key === 'number' ? `row-${key}` : `index-${index}`
 }
 </script>
 
@@ -77,7 +83,7 @@ function keyOf(row: Row, index: number): string | number {
         :style="column.width === undefined ? undefined : { width: `${column.width}px` }"
       >
       <col
-        v-if="hasActions"
+        v-if="hasActions()"
         class="app-data-display__actions-column"
       >
     </colgroup>
@@ -93,7 +99,7 @@ function keyOf(row: Row, index: number): string | number {
           {{ column.label }}
         </th>
         <th
-          v-if="hasActions"
+          v-if="hasActions()"
           scope="col"
           class="app-data-display__head app-data-display__actions"
           aria-label="Actions"
@@ -111,7 +117,7 @@ function keyOf(row: Row, index: number): string | number {
         >
           <th
             scope="colgroup"
-            :colspan="columnCount"
+            :colspan="columnCount()"
           >
             {{ groupOf(row) }}
           </th>
@@ -137,7 +143,7 @@ function keyOf(row: Row, index: number): string | number {
             </slot>
           </td>
           <td
-            v-if="hasActions"
+            v-if="hasActions()"
             class="app-data-display__actions"
           >
             <slot
@@ -150,7 +156,7 @@ function keyOf(row: Row, index: number): string | number {
       <tr v-if="rows.length === 0 && empty">
         <td
           class="app-data-display__empty"
-          :colspan="columnCount"
+          :colspan="columnCount()"
         >
           {{ empty }}
         </td>
@@ -166,10 +172,14 @@ function keyOf(row: Row, index: number): string | number {
           {{ total.label }}
         </td>
         <td class="app-data-display__total-amount">
+          <span
+            v-if="totalLabelSpan === 0"
+            class="app-data-display__total-inline-label"
+          >{{ total.label }}</span>
           {{ total.amount }}
         </td>
         <td
-          v-if="hasActions"
+          v-if="hasActions()"
           class="app-data-display__total-actions"
         />
       </tr>
