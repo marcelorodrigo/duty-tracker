@@ -1,0 +1,72 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  CalendarOff,
+  CalendarRange,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Coins,
+  Download,
+  FileQuestion,
+  FileText,
+  History,
+  Info,
+  Pencil,
+  Plus,
+  Radio,
+  RefreshCw,
+  Settings,
+  Trash2,
+  TriangleAlert,
+  X
+} from '@lucide/vue'
+import type { LucideIcon } from '@lucide/vue'
+
+/**
+ * The icon vocabulary of `docs/design/wrappers.md` § The icon vocabulary: one authored map from
+ * concept to lucide glyph, and the document is what decides which concepts exist. `AppIcon`'s
+ * `name` is a key of this map, so a concept without a glyph fails to compile and a glyph without a
+ * concept does not exist.
+ *
+ * Glyphs arrive by name because the map is the whole bundle: a namespace import would ship the set
+ * and no glyph would be a concept. Only this file may reach `@lucide/vue`; ESLint enforces it.
+ */
+export const ICONS = {
+  currentPeriod: Clock,
+  periods: CalendarRange,
+  settings: Settings,
+  create: Plus,
+  edit: Pencil,
+  delete: Trash2,
+  /** Ask the source again: a failed read, the feed, an update check. */
+  refresh: RefreshCw,
+  /** A staged update, which is not a refresh: the bundle already exists. */
+  update: Download,
+  periodActive: Radio,
+  periodScheduled: CalendarClock,
+  periodEnded: History,
+  cappedStandbyDay: TriangleAlert,
+  holiday: CalendarOff,
+  incident: FileText,
+  earnings: Coins,
+  report: ClipboardList,
+  information: Info,
+  /** An address no screen answers. */
+  notFound: FileQuestion,
+  /** Disclosure a reader opens in place, as a select does. */
+  chevronDown: ChevronDown,
+  /** Disclosure that opens sideways, as a row's menu does. */
+  chevronRight: ChevronRight,
+  close: X,
+  back: ArrowLeft,
+  forward: ArrowRight
+} as const satisfies Record<string, LucideIcon>
+
+/** A concept in the vocabulary. A name that is not a key does not compile. */
+export type IconName = keyof typeof ICONS
+
+/** The four sizes the design draws a glyph at. */
+export type IconSize = 16 | 20 | 24 | 32
