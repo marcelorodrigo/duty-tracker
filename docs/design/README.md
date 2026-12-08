@@ -44,6 +44,7 @@ before proposing a different shape; the contract above is the detail behind them
 | [#583](https://github.com/marcelorodrigo/duty-tracker/issues/583) | The report is a walk with no state and no export. |
 | [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584) | One stylesheet, three tiers, `color-scheme` + `light-dark()`, `web.css` rethemed, six ADRs. |
 | [#585](https://github.com/marcelorodrigo/duty-tracker/issues/585) | This contract, the tokens stylesheet and the ADRs. |
+| [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588) | Part 1 is a summary: the spec is amended, the report answer does not grow. |
 
 The prototype sheets those tickets link live on throwaway branches (`prototype/identity-sheet`,
 `prototype/palette-type-sheet`, `prototype/screen-ia`, `prototype/state-vocabulary`,
@@ -57,7 +58,9 @@ path under `app/` reads them.
   [`docs/cutover.md`](../cutover.md) for [#586](https://github.com/marcelorodrigo/duty-tracker/issues/586).
 - The first-run wizard's words and fields: its own ticket (#504 decided the screen; this contract
   fixes only the geometry — a 560 px column, the mark, no sidebar).
-- The report's per-incident Part 1 against `doc/spec.md` § 6.2: a recorded deviation, graduating into
+- The report's per-incident Part 1 against `doc/spec.md` § 6.2: resolved by amending the spec — the
+  `Incidents` and `Earnings` segments are the per-incident view. See
+  [`report.md`](report.md#the-spec-deviation-resolved) and
   [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588).
 - Windows and Linux: the bundle is `mac arm64` only.
 - User-selectable palettes, accents, fonts or densities. One curated system ships.

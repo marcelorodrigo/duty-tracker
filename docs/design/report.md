@@ -130,9 +130,13 @@ nothing that pressing `Next` cannot rebuild, and the report behind it is unchang
 | `test/renderer/myhr-sheet.test.ts` | Deleted; `report.test.ts`'s copy assertion goes; the segment's suite gains the walk's order, the entry count, both allowance names and the holiday line. |
 | The success-toast vocabulary | `Copied for MyHR` removed — four acts become three ([`states.md`](states.md)). |
 
-## The spec deviation
+## The spec deviation, resolved
 
-`doc/spec.md` § 6.2 Part 1 asks for a per-incident breakdown in the report. The report answer has never
-carried incident names or per-incident hours, the `Incidents` segment is one click away, and `doc/`
-binds the code — so this is a **recorded deviation, not an omission**, and it graduates into
-[#588](https://github.com/marcelorodrigo/duty-tracker/issues/588). The minimal summary stays.
+`doc/spec.md` § 6.2 Part 1 asked for a per-incident breakdown in the report. The report answer has never
+carried incident names or per-incident hours, and `doc/` binds the code. [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588)
+resolved it by **amending the spec, not the answer**: § 6.2 now asks the summary for what this document
+draws and says in as many words that Part 1 carries no per-incident breakdown and no hours total, because
+the `Incidents` and `Earnings` segments are the per-incident view and the overtime calculation already
+produces the figures there. The reason it is not grown instead is in the resolution: a per-incident
+total hours after rounding is a new main-process figure nobody walks with, and it would have changed
+the report's golden fixtures, which the cutover states do not change.
