@@ -6,8 +6,9 @@ wayfinder map closed — [#576](https://github.com/marcelorodrigo/duty-tracker/i
 and every document here names the ticket that decided its content.
 
 This contract binds the build. Where it and the running app disagree, the app is wrong: the rewrite
-implements this, and [#586](https://github.com/marcelorodrigo/duty-tracker/issues/586) is the order
-the cutover happens in. Where it and `doc/` disagree about **compensation** — hours, allowances,
+implements this, and [`docs/cutover.md`](../cutover.md) is the order the cutover happens in
+([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)). Where it and `doc/` disagree
+about **compensation** — hours, allowances,
 overtime, report content — `doc/` wins and the disagreement is a defect in this contract.
 `CODING_STANDARDS.md` governs what any document may claim; these documents therefore describe the
 contract the rewrite implements, never the behaviour of Nuxt UI screens that are about to be deleted.
@@ -52,8 +53,8 @@ path under `app/` reads them.
 ## Outside this contract
 
 - Any change to compensation rules, calculation output or the report's **content** — `doc/` binds it.
-- The cutover itself and the test/CI fallout:
-  [#586](https://github.com/marcelorodrigo/duty-tracker/issues/586).
+- The cutover itself and the test/CI fallout: decided separately, in
+  [`docs/cutover.md`](../cutover.md) for [#586](https://github.com/marcelorodrigo/duty-tracker/issues/586).
 - The first-run wizard's words and fields: its own ticket (#504 decided the screen; this contract
   fixes only the geometry — a 560 px column, the mark, no sidebar).
 - The report's per-incident Part 1 against `doc/spec.md` § 6.2: a recorded deviation, graduating into

@@ -1,4 +1,4 @@
-/* The design contract's import order lands here at cutover (#586), with @nuxt/ui gone:
+/* The design contract's import order lands here at cutover (docs/cutover.md, step 6), with @nuxt/ui gone:
      layer.css, tailwindcss, web.css layer(components), fonts.css, tokens.css, base.css, app.css
    tokens.css is committed but not imported yet: @nuxt/ui declares the class-based `dark` variant and
    owns the --color-* and --text-* namespaces tokens.css clears, so both together would leave `dark:`
