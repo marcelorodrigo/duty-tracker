@@ -1,0 +1,30 @@
+/* fonts.css — the Plex faces `tokens.css` names in --font-sans and --font-mono.
+   Imported by main.css for the first time at the cutover (docs/cutover.md step 6); committed here so
+   the files and their rules land before the look that uses them, the way tokens.css did.
+   Only the ramp's weights are declared — 400 body, 500 labels and figures, 600 titles
+   (docs/design/identity.md). The sans file is variable, so the range is narrowed to those three; a
+   weight outside it is unreachable rather than synthesised. The licence ships beside the files. */
+
+@font-face {
+  font-family: "Plex Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-sans.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
