@@ -10,9 +10,9 @@ import { appPlugins } from './support/app'
  * props are intent, and the surface is a class in `assets/css/app.css`.
  *
  * The native behaviours (the focus trap, the inert background, Escape, the backdrop, focus return)
- * come from the dialog part and are asserted against a real Chromium in `e2e/`; here, through the
- * four stubs in `support/environment.ts`, the suite proves only that the part mounts, takes focus
- * and reports a dismissal to `v-model:open`.
+ * come from the dialog part and move to `e2e/` against a real Chromium in the cutover's step 6.
+ * Here, through the stubs in `support/environment.ts`, the suite proves that the part mounts, takes
+ * focus, reports a dismissal to `v-model:open`, and refuses one while `dismissible` is false.
  */
 function render(
   props: Record<string, unknown> = {},
@@ -80,22 +80,17 @@ describe('AppDialog', () => {
 
     expect(content()).not.toBeNull()
     expect(content()?.classList).toContain('app-dialog')
-    expect(content()?.querySelector('h2')?.textContent).toBe('New period')
+    expect(content()?.querySelector('.app-dialog__title')?.textContent).toBe('New period')
     expect(content()?.querySelector('input')?.getAttribute('aria-label')).toBe('Start')
     expect(content()?.querySelector('.app-dialog__footer')?.textContent).toContain('Save changes')
 
     wrapper.unmount()
   })
 
-  it('closes on `open` turning false and reports the change', async () => {
+  it('closes when `open` turns false', async () => {
     const wrapper = render({ open: true })
 
     await flushPromises()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await flushPromises()
-
-    expect(wrapper.emitted('update:open')).toEqual([[false]])
-
     await wrapper.setProps({ open: false })
     await flushPromises()
 
@@ -131,7 +126,7 @@ describe('AppDialog', () => {
     await flushPromises()
 
     expect(content()?.getAttribute('data-size')).toBe('default')
-    expect(content()?.getAttribute('style')).not.toContain('width')
+    expect(content()?.style.width).toBe('')
 
     await wrapper.setProps({ size: 'compact' })
 

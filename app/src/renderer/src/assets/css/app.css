@@ -233,8 +233,8 @@
 
 /* ---- AppDialog ---------------------------------------------------------------------------- */
 
-/* A sheet, not a centred modal: it hangs under the 44 px title-bar band and the rest of the window
-   dims. The part puts both elements in the top layer; the geometry is the contract's, so the UA's
+/* A sheet, not a centred modal: it hangs under the 44 px title-bar band and the window dims behind
+   it. The part puts both elements in the top layer; the geometry is the contract's, so the UA's
    `[popover]` centring is written over here. */
 .app-dialog {
   position: fixed;
@@ -250,6 +250,12 @@
   font-family: var(--font-sans);
   font-size: var(--text-13);
   line-height: var(--text-13--line-height);
+  transition: opacity 160ms, translate 160ms;
+}
+
+.app-dialog:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  translate: 0 -8px;
 }
 
 .app-dialog[data-size='compact'] {
@@ -284,4 +290,9 @@
   padding: 0;
   border: 0;
   background: var(--scrim);
+  transition: opacity 160ms;
+}
+
+.app-dialog__backdrop:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
 }
