@@ -15,7 +15,7 @@ export interface SettingsRepository {
    */
   readTheme(): ThemePreference
 
-  /** Records the preference, replacing an earlier one. The string is the whole value. */
+  /** Records the preference, replacing an earlier one. */
   writeTheme(preference: ThemePreference): void
 }
 

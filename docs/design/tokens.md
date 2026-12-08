@@ -96,12 +96,14 @@ removal. `main.css` names the order in a comment so the order is readable where 
 
 ## The primitives, both schemes
 
-Every value is one `light-dark()` pair. The ratios are measured from these OKLCH values and are the
-numbers the guard test pins.
+Every value is one `light-dark()` pair. The ratios are measured from these values and are the
+numbers the guard test pins. `--canvas` is the one pair written as sRGB hex because main's
+`BrowserWindow.backgroundColor` cannot read `light-dark()` or OKLCH; `#f5f7f9` and `#171b1f` are
+the sRGB forms of `oklch(0.975 0.003 250)` and `oklch(0.22 0.01 250)`, so the ratios do not change.
 
 | Token | Light | Dark | On canvas (light / dark) |
 |---|---|---|---|
-| `--canvas` | `oklch(0.975 0.003 250)` | `oklch(0.22 0.01 250)` | — |
+| `--canvas` | `#f5f7f9` | `#171b1f` | — |
 | `--panel` | `oklch(1 0 0)` | `oklch(0.26 0.011 250)` | 1.07 / 1.11 |
 | `--field` | `oklch(0.985 0.002 250)` | `oklch(0.3 0.012 250)` | 1.03 / 1.27 |
 | `--rule` | `oklch(0.9 0.005 250)` | `oklch(0.35 0.012 250)` | 1.25 / 1.53 — hairline, not a control edge |

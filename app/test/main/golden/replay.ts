@@ -8,6 +8,7 @@ import type { Store } from '../../../src/main/store'
 import { FakeRegistrar } from '../ipc/fake-registrar'
 import { unavailableCalendarFeed } from '../support/calendar-feed'
 import { TempStore } from '../store/temp-store'
+import { ignoreTheme } from '../support/theme'
 
 /**
  * The golden fixtures as `fixtures/golden/README.md` describes them: the state to seed, one request,
@@ -94,7 +95,7 @@ export async function replayFixture(fixture: GoldenFixture, clock: Clock): Promi
 
   try {
     const registrar = new FakeRegistrar()
-    registerOperations(registrar, createHandlers(store, clock, unavailableCalendarFeed))
+    registerOperations(registrar, createHandlers(store, clock, unavailableCalendarFeed, ignoreTheme))
 
     await seedProfile(fixture, registrar, store)
 

@@ -151,8 +151,6 @@ export function createMainWindow(): BrowserWindow {
 
   hardenWindow(window)
 
-  // Electron does not repaint the native background by itself when the resolved scheme changes, and
-  // a preference write or an OS appearance change both arrive as `updated` (#597).
   const stopPainting = onThemeUpdated((canvas) => {
     if (!window.isDestroyed()) {
       window.setBackgroundColor(canvas)

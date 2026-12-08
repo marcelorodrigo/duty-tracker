@@ -1,4 +1,4 @@
-import type { ThemePreference } from '../../../contract/theme'
+import type { ThemePreference, ThemeSettings } from '../../../contract/theme'
 
 /**
  * What the store says the appearance preference is (#597). The use-case layer declares its own
@@ -10,5 +10,5 @@ export interface ThemeReader {
 
 /** `theme:get`: the one value the renderer writes onto `<html data-color-scheme>`. */
 export function getTheme(settings: ThemeReader) {
-  return (): { preference: ThemePreference } => ({ preference: settings.readTheme() })
+  return (): ThemeSettings => ({ preference: settings.readTheme() })
 }

@@ -50,11 +50,8 @@ export function createHandlers(
   store: Store,
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
-  updates: UpdateService = noUpdateService(),
-  // `platform/app.ts` passes the real `nativeTheme` write. A suite that does not care gets a no-op,
-  // so every handler stays constructible without a process while the theme still applies in the
-  // same turn as the store write in the app.
-  applyTheme: ThemeApplier = () => {}
+  applyTheme: ThemeApplier,
+  updates: UpdateService = noUpdateService()
 ): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),

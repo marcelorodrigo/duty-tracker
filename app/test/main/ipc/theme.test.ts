@@ -33,7 +33,6 @@ describe('the theme operations', () => {
         store,
         fixedClock('2026-01-05T13:00:00Z'),
         unavailableCalendarFeed,
-        undefined,
         applyTheme
       )
     )

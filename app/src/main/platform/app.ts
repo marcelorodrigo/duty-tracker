@@ -79,8 +79,8 @@ export function start(): void {
         store,
         clock,
         createHttpCalendarFeedGateway(),
-        updates,
-        applyThemePreference
+        applyThemePreference,
+        updates
       )
     )
 

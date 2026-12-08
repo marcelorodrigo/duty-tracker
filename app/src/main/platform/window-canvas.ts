@@ -10,7 +10,6 @@ export const WINDOW_CANVAS = {
   dark: '#171b1f'
 } as const
 
-/** The canvas matching `nativeTheme.shouldUseDarkColors`. */
 export function windowCanvas(dark: boolean): string {
   return dark ? WINDOW_CANVAS.dark : WINDOW_CANVAS.light
 }

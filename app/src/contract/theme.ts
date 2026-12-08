@@ -7,9 +7,7 @@ import { z } from 'zod'
  *
  * This directory may not import Electron or Node: main, preload and renderer all compile against it.
  */
-export const themePreferences = ['system', 'light', 'dark'] as const
-
-export const themePreferenceSchema = z.enum(themePreferences)
+export const themePreferenceSchema = z.enum(['system', 'light', 'dark'])
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>
 
@@ -20,5 +18,5 @@ export type ThemeSettings = z.infer<typeof themeSettingsSchema>
 
 /** Whether text from outside the schema is a preference this build knows. */
 export function isThemePreference(value: string | undefined): value is ThemePreference {
-  return value !== undefined && (themePreferences as readonly string[]).includes(value)
+  return value !== undefined && themePreferenceSchema.safeParse(value).success
 }

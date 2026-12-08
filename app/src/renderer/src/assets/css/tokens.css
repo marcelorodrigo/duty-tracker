@@ -63,7 +63,9 @@
   --titlebar-height: 44px;
 
   /* Primitives: one light-dark() pair each. Beacon's neutrals, #580's shared colours. */
-  --canvas: light-dark(oklch(0.975 0.003 250), oklch(0.22 0.01 250));
+  /* The one pair written as hex: main's BrowserWindow.backgroundColor cannot read light-dark()
+     or OKLCH, so window-canvas.ts mirrors these exact strings and a test reads them back. */
+  --canvas: light-dark(#f5f7f9, #171b1f);
   --panel: light-dark(oklch(1 0 0), oklch(0.26 0.011 250));
   --field: light-dark(oklch(0.985 0.002 250), oklch(0.3 0.012 250));
   --rule: light-dark(oklch(0.9 0.005 250), oklch(0.35 0.012 250));
