@@ -37,9 +37,12 @@ Two mechanisms make that true rather than aspirational:
   attribute can never be load-bearing for first paint.
 - **No `.dark` class.** A class resolves *light* on a light-mode OS; the attribute and `color-scheme`
   cannot.
-- **`@custom-variant dark` is re-added in ui-sdk's two-branch form** — `[data-color-scheme="dark"]`
+- **`@custom-variant dark` is re-added in ui-sdk's two-branch form** — `:root[data-color-scheme="dark"]`
   and a `system` that resolves dark — because that is the only form correct for both. Nuxt UI's
   class-based variant leaves with Nuxt UI.
+- **Every attribute rule is scoped to `:root`.** The attribute lives on `<html>`, so a bare
+  `[data-color-scheme]` match is an unscoped attribute selector; `:root[data-color-scheme="…"]` says the
+  same thing about the same element and is the form a static analyser accepts.
 - **`@theme inline`** carries the aliases. Without `inline`, a utility resolves `var(--canvas)` in the
   theme declaration's scope rather than the element's.
 - **The renderer never computes a scheme.** It themes with `color-scheme` + `light-dark()` and reads
@@ -48,11 +51,10 @@ Two mechanisms make that true rather than aspirational:
 The mapping in `tokens.css` is a floor plus the switch:
 
 ```css
-:root { color-scheme: light dark; }
-:root,
-[data-color-scheme="system"] { color-scheme: light dark; }
-[data-color-scheme="light"]  { color-scheme: light; }
-[data-color-scheme="dark"]   { color-scheme: dark; }
+:root { color-scheme: light dark; }                /* the floor, in the same block as the primitives */
+:root[data-color-scheme="system"] { color-scheme: light dark; }
+:root[data-color-scheme="light"]  { color-scheme: light; }
+:root[data-color-scheme="dark"]   { color-scheme: dark; }
 ```
 
 ## Files and the import order
