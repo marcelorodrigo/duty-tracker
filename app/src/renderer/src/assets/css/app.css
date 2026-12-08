@@ -1,0 +1,222 @@
+/* app.css — the App* component classes.
+   The contract is docs/design/wrappers.md (#601). This file is committed with the wrappers and
+   imported by main.css for the first time in the cutover, so the wrapper suites prove the contracts
+   without a rendered stylesheet.
+   Semantics only: every colour, radius, size and text step here is a token from tokens.css. */
+
+/* ---- AppButton ---------------------------------------------------------------------------- */
+
+.app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+
+.app-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-button--primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.app-button--secondary {
+  border-color: var(--rule-strong);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.app-button--secondary:hover:not(:disabled):not([aria-busy='true']) {
+  background: var(--hover);
+}
+
+.app-button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-button--ghost:hover:not(:disabled):not([aria-busy='true']) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.app-button--destructive {
+  border-color: var(--err);
+  background: var(--panel);
+  color: var(--err);
+}
+
+.app-button--destructive:hover:not(:disabled):not([aria-busy='true']) {
+  background: var(--err-wash);
+}
+
+.app-button--compact {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-button--icon {
+  width: 28px;
+  padding: 0;
+}
+
+.app-button--icon.app-button--compact {
+  width: 24px;
+}
+
+.app-button:disabled,
+.app-button[aria-busy='true'] {
+  border-color: var(--muted);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* ---- AppField ----------------------------------------------------------------------------- */
+
+.app-field {
+  display: grid;
+  gap: 6px;
+}
+
+.app-field__label {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+}
+
+.app-field__description {
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+}
+
+.app-field__error {
+  color: var(--err);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+}
+
+.app-field :where(input, textarea, select) {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-field :where(input, textarea, select):focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-field [data-invalid] :where(input, textarea, select),
+.app-field :where(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--err);
+}
+
+/* ---- AppAlert ----------------------------------------------------------------------------- */
+
+.app-alert {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.app-alert[data-tone='ok'] {
+  border-left-color: var(--ok);
+}
+
+.app-alert[data-tone='attention'] {
+  border-left-color: var(--attention);
+}
+
+.app-alert[data-tone='err'] {
+  border-left-color: var(--err);
+}
+
+.app-alert__title {
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-alert__description {
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-alert__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---- AppBadge ----------------------------------------------------------------------------- */
+
+.app-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+  white-space: nowrap;
+}
+
+.app-badge[data-tone='ok'] {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.app-badge[data-tone='attention'] {
+  background: var(--attention-wash);
+  color: var(--attention);
+}
+
+.app-badge[data-tone='err'] {
+  background: var(--err-wash);
+  color: var(--err);
+}
+
+.app-badge[data-tone='neutral'] {
+  background: var(--panel);
+  color: var(--muted);
+}
