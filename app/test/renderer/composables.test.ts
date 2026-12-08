@@ -12,7 +12,6 @@ import { useIncidents } from '~/composables/useIncidents'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
 import { useProfile } from '~/composables/useProfile'
-import { useReportCopy } from '~/composables/useReportCopy'
 import { withComposable } from './support/composable'
 import {
   CALENDAR_FEED,
@@ -477,40 +476,6 @@ describe('period earnings and report composables', () => {
     const { result } = await withComposable(() => useEarnings(PERIOD.id))
 
     expect(result.error.value?.message).toBe('Period not found')
-  })
-})
-
-describe('useReportCopy', () => {
-  it('puts the MyHR sheet of the report on the clipboard through the clipboard operation', async () => {
-    const write = recording(success(undefined))
-
-    installMockBridge({ 'clipboard:write': write })
-
-    const { result } = await withComposable(() => useReportCopy())
-
-    await result.copy(REPORT)
-
-    const [{ text }] = write.mock.calls[0] as [{ text: string }]
-
-    // The plan/option/date/hours line of one standby entry and one allowance entry: the sheet is the
-    // report's own figures, so a copy cannot disagree with the screen.
-    expect(text).toContain('NL Allowances - Standby allowance\tMonday-Saturday\t05/01/2026\t7.0000')
-    expect(text).toContain('NL Overtime Hours\t50% allowance\t07/01/2026\t2.0000')
-  })
-
-  it('swallows a refusal the mutation toasted, field details included', async () => {
-    installMockBridge({
-      'clipboard:write': () =>
-        failure('VALIDATION_FAILED', 'The request did not pass validation.', [
-          { field: 'text', message: 'Too small: expected string to have >=1 characters' }
-        ])
-    })
-
-    const { result } = await withComposable(() => useReportCopy())
-
-    // The copy has no form to mark, so even a failure that names `text` is not rethrown: a screen
-    // that calls `void copy(report)` must not produce an unhandled rejection.
-    await expect(result.copy(REPORT)).resolves.toBeUndefined()
   })
 })
 

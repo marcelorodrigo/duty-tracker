@@ -9,11 +9,7 @@ import { failure, installMockBridge, recording, success } from './support/mock-b
 
 /**
  * The MyHR report screen (#502): one period's day entries grouped by rate type, the grouped overtime
- * lines, the holidays the calculation priced, and the copy that puts the whole sheet on the
- * clipboard.
- *
- * The copy goes through `clipboard:write` rather than `navigator.clipboard`: the renderer holds no
- * permission (every one is denied) and cannot import Electron, so the main process writes it.
+ * lines and the holidays the calculation priced.
  */
 async function mountReport(path = `/oncall/${PERIOD.id}/report`) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -96,35 +92,6 @@ describe('ReportPage', () => {
     expect(wrapper.find('[data-test="overtime-lines"]').exists()).toBe(false)
   })
 
-  it('copies the MyHR sheet through the clipboard operation', async () => {
-    const write = recording(success(undefined))
-
-    installMockBridge({
-      'onCallPeriods:getReport': () => success(REPORT),
-      'clipboard:write': write
-    })
-
-    const wrapper = await mountReport()
-
-    await wrapper.get('[data-test="copy-report"]').trigger('click')
-    await flushPromises()
-
-    expect(write).toHaveBeenCalledTimes(1)
-
-    const [{ text }] = write.mock.calls[0] as [{ text: string }]
-
-    // One tab-separated line per entry, in the plan/option/date/hours order the HR guide walks
-    // through: the sheet is pasted into a form whose fields are those four.
-    expect(text.split('\n')).toContain(
-      'NL Allowances - Standby allowance\tMonday-Saturday\t05/01/2026\t7.0000'
-    )
-    expect(text.split('\n')).toContain(
-      'NL Allowances - Standby allowance\tSunday/Holiday\t06/01/2026\t24.0000'
-    )
-    expect(text.split('\n')).toContain('NL Overtime Hours\t50% allowance\t07/01/2026\t2.0000')
-    expect(text).toContain('Plan\tOption\tDate\tHours')
-  })
-
   it('shows the envelope message when the report is refused', async () => {
     installMockBridge({
       'onCallPeriods:getReport': () => failure('PROFILE_MISSING', 'EngineerProfile not found')
@@ -134,8 +101,6 @@ describe('ReportPage', () => {
 
     expect(wrapper.text()).toContain('EngineerProfile not found')
     expect(wrapper.find('[data-test="standby-WEEKDAY_SATURDAY"]').exists()).toBe(false)
-    // Nothing to copy when there is no report.
-    expect(wrapper.find('[data-test="copy-report"]').exists()).toBe(false)
   })
 
   it('asks for the report of the period in the route', async () => {

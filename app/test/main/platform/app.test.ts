@@ -65,7 +65,6 @@ vi.mock('../../../src/main/gateway/calendar-feed', () => ({
 vi.mock('../../../src/main/ipc', () => ({ registerOperations: vi.fn() }))
 vi.mock('../../../src/main/ipc/handlers', () => ({ createHandlers: vi.fn(() => ({})) }))
 vi.mock('../../../src/main/platform/application-menu', () => ({ installApplicationMenu }))
-vi.mock('../../../src/main/platform/clipboard', () => ({ writeClipboard: vi.fn() }))
 vi.mock('../../../src/main/platform/ipc', () => ({ electronRegistrar: vi.fn(() => ({})) }))
 vi.mock('../../../src/main/platform/permissions', () => ({ denyPermissions: vi.fn() }))
 vi.mock('../../../src/main/platform/protocol', () => ({

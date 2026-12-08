@@ -11,7 +11,6 @@ export const operationNames = [
   'profile:update',
   'profile:delete',
   'clock:now',
-  'clipboard:write',
   'setup:status',
   'setup:complete',
   'setup:reset',
