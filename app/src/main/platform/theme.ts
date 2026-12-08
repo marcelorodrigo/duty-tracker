@@ -10,10 +10,6 @@ export function currentWindowCanvas(): string {
   return windowCanvas(nativeTheme.shouldUseDarkColors)
 }
 
-/**
- * Electron does not repaint the native window background after construction, so `updated` is the
- * only signal that follows a preference write or an OS appearance change. Returns the unsubscribe.
- */
 export function onThemeUpdated(listener: (canvas: string) => void): () => void {
   const handler = (): void => {
     listener(currentWindowCanvas())

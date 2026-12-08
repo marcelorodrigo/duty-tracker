@@ -1,9 +1,5 @@
 import { z } from 'zod'
 
-/**
- * The appearance preference (#597, ADR-0002): stored as TEXT, and `system` stays `system` rather
- * than the scheme it currently resolves to.
- */
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark'])
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>

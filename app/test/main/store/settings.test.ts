@@ -56,8 +56,6 @@ describe('the settings repository', () => {
   })
 
   it('answers the default for text this build does not know', () => {
-    // An older or newer build could have left a value here; an unknown attribute would leave CSS
-    // on no scheme at all, so the read falls back to the same default a fresh store uses.
     store.database.run(
       "INSERT INTO app_setting (key, value) VALUES ('theme_preference', 'sepia')"
     )

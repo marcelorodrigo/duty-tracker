@@ -69,7 +69,6 @@ export function createHandlers(
     'setup:reset': () => {
       const status = resetSetup(store.setup, store.state)()
 
-      // A reset empties `app_setting`, so main has to follow the store back to its default.
       applyTheme(store.settings.readTheme())
 
       return status

@@ -3,7 +3,6 @@ import { isThemePreference } from '../../../contract/theme'
 import type { Database } from '../database'
 
 export interface SettingsRepository {
-  /** The stored preference; a missing or unknown value answers `system`. */
   readTheme(): ThemePreference
 
   writeTheme(preference: ThemePreference): void
@@ -25,7 +24,6 @@ export function createSettingsRepository(database: Database): SettingsRepository
     },
 
     writeTheme(preference) {
-      // A preference can be rewritten, so the insert updates rather than colliding on the key.
       database.run(
         `INSERT INTO app_setting (key, value) VALUES (?, ?)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value`,

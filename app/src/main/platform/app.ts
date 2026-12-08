@@ -55,7 +55,6 @@ export function start(): void {
       return
     }
 
-    // Before the first window exists, so a stored `dark` never flashes a white canvas (#597).
     applyThemePreference(store.settings.readTheme())
 
     const clock = systemClock()

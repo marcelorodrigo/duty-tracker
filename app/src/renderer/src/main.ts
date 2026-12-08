@@ -15,7 +15,6 @@ app.use(createAppRouter())
 app.use(ui)
 app.mount('#app')
 
-// The first frame is already correct: main set nativeTheme from the same store before this read.
 void readColorScheme().catch((error: unknown) => {
   console.error('[theme] the appearance preference could not be read', error)
 })

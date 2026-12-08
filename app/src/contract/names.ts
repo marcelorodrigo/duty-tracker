@@ -14,7 +14,6 @@ export const operationNames = [
   'setup:status',
   'setup:complete',
   'setup:reset',
-  // The appearance preference (#597): stored as TEXT and applied to nativeTheme in the same turn.
   'theme:get',
   'theme:set',
   'onCallPeriods:list',

@@ -130,7 +130,6 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
-    // app.ts already set nativeTheme from the store, so a stored `dark` paints dark here (#597).
     backgroundColor: currentWindowCanvas(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

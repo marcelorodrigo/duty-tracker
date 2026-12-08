@@ -7,10 +7,6 @@ export interface ThemeWriter extends ThemeReader {
 
 export type ThemeApplier = (preference: ThemePreference) => void
 
-/**
- * The store is written first, then `nativeTheme` follows in the same turn, so a failed write never
- * leaves the chrome and the page disagreeing.
- */
 export function setTheme(settings: ThemeWriter, apply: ThemeApplier) {
   return ({ preference }: ThemeSettings): ThemeSettings => {
     settings.writeTheme(preference)

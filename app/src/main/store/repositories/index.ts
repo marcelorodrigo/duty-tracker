@@ -21,7 +21,6 @@ export interface Repositories {
   readonly state: StateRepository
   /** What the app recorded about its own first run (#504). */
   readonly setup: SetupRepository
-  /** The app's own settings, such as the appearance preference (#597). */
   readonly settings: SettingsRepository
 }
 

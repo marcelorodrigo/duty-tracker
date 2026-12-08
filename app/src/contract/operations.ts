@@ -75,8 +75,6 @@ export const operations = {
     input: z.void(),
     output: setupStatusSchema
   },
-  // The appearance preference (#597). The write changes nativeTheme.themeSource in the same turn,
-  // so the chrome and the page never disagree; the read is what the renderer writes onto <html>.
   'theme:get': {
     input: z.void(),
     output: themeSettingsSchema
