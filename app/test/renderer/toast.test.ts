@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ToastRegion from '~/components/ToastRegion.vue'
 import { createToaster, SUCCESS_DURATION, toast as windowToast, type Toaster } from '~/toast'
+import { appPlugins } from './support/app'
 
 /**
  * The toaster's contract (#605): two lifetimes, one per surface. A failure waits for the reader
@@ -15,24 +16,28 @@ import { createToaster, SUCCESS_DURATION, toast as windowToast, type Toaster } f
 let wrapper: ReturnType<typeof mount> | undefined
 let toaster: Toaster | undefined
 
-function render(instance: Toaster) {
-  wrapper = mount(ToastRegion, { attachTo: document.body, props: { toaster: instance } })
+function render(instance?: Toaster) {
+  wrapper = mount(ToastRegion, {
+    attachTo: document.body,
+    props: instance ? { toaster: instance } : {},
+    global: { plugins: appPlugins() }
+  })
 }
 
 function shown(): string {
-  return document.querySelector('[data-slot="toast-region"]')?.textContent ?? ''
+  const region = wrapper?.find('.app-toast-region')
+
+  return region?.exists() ? region.text() : ''
 }
 
-function dismissButtons(): HTMLButtonElement[] {
-  return [...document.querySelectorAll<HTMLButtonElement>('button')].filter(
-    (button) => button.textContent?.trim() === 'Dismiss'
-  )
+function dismissButtons() {
+  return wrapper?.findAll('button').filter((button) => button.text() === 'Dismiss') ?? []
 }
 
 afterEach(() => {
   wrapper?.unmount()
-  toaster?.dismiss()
-  windowToast.dismiss()
+  toaster?.queue.dismiss()
+  windowToast.queue.dismiss()
   wrapper = undefined
   toaster = undefined
   document.body.innerHTML = ''
@@ -43,7 +48,7 @@ describe('the toaster', () => {
   it('renders a toast called before its region mounts', async () => {
     windowToast('Incident deleted')
 
-    wrapper = mount(ToastRegion, { attachTo: document.body })
+    render()
     await flushPromises()
 
     expect(shown()).toContain('Incident deleted')
@@ -52,9 +57,12 @@ describe('the toaster', () => {
   it('replaces a persistent failure rather than stacking a second one', async () => {
     toaster = createToaster()
     toaster('Incident was not saved', { variant: 'failure', description: 'The row was reverted' })
-    toaster('Period was not saved', { variant: 'failure', description: 'The period is unchanged' })
 
     render(toaster)
+    await flushPromises()
+    expect(shown()).toContain('Incident was not saved')
+
+    toaster('Period was not saved', { variant: 'failure', description: 'The period is unchanged' })
     await flushPromises()
 
     expect(shown()).toContain('Period was not saved')
@@ -74,7 +82,7 @@ describe('the toaster', () => {
 
     expect(shown()).toContain('Incident was not saved')
 
-    dismissButtons()[0]?.click()
+    dismissButtons()[0]?.trigger('click')
     await flushPromises()
 
     expect(shown()).not.toContain('Incident was not saved')

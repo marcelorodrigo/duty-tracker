@@ -32,7 +32,7 @@ withDefaults(defineProps<{ toaster?: Toaster }>(), {
         </div>
         <ToastClose
           v-if="item.cancel"
-          class="app-toast__dismiss"
+          class="app-button app-button--ghost app-button--compact app-toast__dismiss"
           :action="item.cancel.onCancel"
         >
           {{ item.cancel.label }}
