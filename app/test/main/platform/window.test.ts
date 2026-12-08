@@ -299,6 +299,8 @@ describe('the window canvas follows the resolved scheme (#597)', () => {
   })
 })
 
+// `TITLEBAR_HEIGHT` lives in `contract/` so a test can read it without Electron; this suite reads the
+// stylesheet it must agree with from the Node project, because the renderer has no filesystem.
 describe('the window chrome (#608)', () => {
   it('opens as hiddenInset with an overlay at the shared band height', () => {
     createMainWindowController().show()
@@ -311,6 +313,15 @@ describe('the window chrome (#608)', () => {
     expect(options.trafficLightPosition).toBeUndefined()
   })
 
+  it('shares the band height with the stylesheet', () => {
+    const tokens = readFileSync(
+      new URL('../../../src/renderer/src/assets/css/tokens.css', import.meta.url),
+      'utf8'
+    )
+
+    expect(tokens).toMatch(new RegExp(`--titlebar-height:\\s*${TITLEBAR_HEIGHT}px`))
+  })
+
   it('refuses vibrancy, transparency and visualEffectState', () => {
     createMainWindowController().show()
 
@@ -320,14 +331,5 @@ describe('the window chrome (#608)', () => {
     expect(options.vibrancy).toBeUndefined()
     expect(options.transparent).toBeUndefined()
     expect(options.visualEffectState).toBeUndefined()
-  })
-
-  it('shares the band height with the stylesheet the guard test reads', () => {
-    const tokens = readFileSync(
-      new URL('../../../src/renderer/src/assets/css/tokens.css', import.meta.url),
-      'utf8'
-    )
-
-    expect(tokens).toMatch(new RegExp(`--titlebar-height:\\s*${TITLEBAR_HEIGHT}px`))
   })
 })

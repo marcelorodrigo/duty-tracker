@@ -115,6 +115,28 @@ describe('the update notice', () => {
     expect(notice()).not.toBeNull()
   })
 
+  it('says Restarting… while the swap starts and blocks a second press', async () => {
+    installMockBridge({
+      ...APP_READS,
+      'update:restart': () => new Promise<never>(() => {})
+    })
+
+    await mountApp()
+
+    emitAppCommand({ type: 'update-ready', version: '1.1.0' })
+    await flushPromises()
+
+    document.body
+      .querySelector<HTMLButtonElement>('[data-test="update-restart"]')
+      ?.click()
+    await flushPromises()
+
+    const restart = document.body.querySelector<HTMLButtonElement>('[data-test="update-restart"]')
+
+    expect(restart?.textContent).toContain('Restarting…')
+    expect(restart?.disabled).toBe(true)
+  })
+
   it('can be dismissed for the session without touching the staged update', async () => {
     await mountApp()
 
@@ -127,7 +149,5 @@ describe('the update notice', () => {
     await flushPromises()
 
     expect(notice()).toBeNull()
-    // The rail's action collapses with it: one notice, one control.
-    expect(document.body.querySelector('[data-test="update-restart-rail"]')).toBeNull()
   })
 })

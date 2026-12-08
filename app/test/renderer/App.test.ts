@@ -67,7 +67,9 @@ describe('the shell', () => {
     const rows = wrapper.findAll('.app-source-list a')
 
     expect(rows.every((row) => row.find('.app-badge').exists() === false)).toBe(true)
+    // A row is a glyph and a name: one SVG and one label, and nothing that could carry a count.
     expect(rows.every((row) => row.findAll('svg').length === 1)).toBe(true)
+    expect(rows.every((row) => row.element.children.length === 2)).toBe(true)
   })
 
   it('draws an empty title-bar band and no header', async () => {

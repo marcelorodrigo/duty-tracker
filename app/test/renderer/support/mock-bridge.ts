@@ -4,7 +4,8 @@ import type { ErrorCode, FieldIssue, Result } from '../../../src/contract/result
 import type { SetupStatus } from '../../../src/contract/setup'
 import { installOperationsBridge } from './bridge'
 
-export type BridgeHandler = (payload: unknown) => Result<unknown>
+// A handler may answer late — the suite that proves a busy control has to keep one write pending.
+export type BridgeHandler = (payload: unknown) => Result<unknown> | Promise<Result<unknown>>
 
 /**
  * Installs a bridge that answers the operations a test names and rejects the rest. The bridge is

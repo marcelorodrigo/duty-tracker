@@ -9,8 +9,9 @@ import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
  * The two form screens (#500), mounted through the shell the way the window mounts them. Their date
- * fields are the old `UInputDate` pair, so their placeholder order follows the machine until #609
- * replaces the screens; the app's own order is `AppDateTimeField`'s (#603), not a provider's.
+ * fields are the old `UInputDate` pair, so what is pinned here is the field count and the time
+ * granularity; the en-GB order is `AppDateTimeField`'s own now (#603), and #609 deletes these screens
+ * for the sheets.
  */
 async function mountApp(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -49,9 +50,9 @@ describe('the period form screens', () => {
     expect(text).toContain('Start')
     expect(text).toContain('End')
     // The two range fields carry a time as well as the day: `granularity="minute"`.
-    expect(text.match(/\w{2}\/\w{2}\/\w{4},\s*––:––/g)).toHaveLength(2)
-    // The holiday row's date is a day: no time segments.
-    expect(text).toMatch(/\w{2}\/\w{2}\/\w{4}/)
+    expect(text.match(/––:––/g)).toHaveLength(2)
+    // Two date-time fields and the holiday row's date-only field: three date placeholders.
+    expect(text.match(/\w{2}\/\w{2}\/\w{4}/g)).toHaveLength(3)
     expect(text).toContain('Save')
     expect(text).toContain('Cancel')
   })
