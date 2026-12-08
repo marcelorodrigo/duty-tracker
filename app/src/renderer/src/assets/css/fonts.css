@@ -1,0 +1,34 @@
+/* fonts.css — the Plex faces tokens.css names in --font-sans and --font-mono.
+   Imported by main.css for the first time at the cutover (docs/cutover.md step 6), the way
+   tokens.css landed before it was imported.
+   The weights are the ramp's three — 400 body, 500 labels and figures, 600 titles
+   (docs/design/identity.md). The sans file is variable, so its face declares the 400–600 span they
+   occupy and a weight inside that span interpolates; the mono files are static and carry one weight
+   each. OFL-IBM-Plex.txt travels beside the files.
+   `font-display: swap` because the faces are served from the app's own bundle: the fallback frame is
+   one paint, and invisible text is the worse failure. `optional` would let a first paint skip Plex
+   for the whole session, which the typeface decision does not allow. */
+
+@font-face {
+  font-family: "Plex Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-sans.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
