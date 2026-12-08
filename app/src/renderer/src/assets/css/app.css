@@ -313,3 +313,171 @@
 .app-dialog__backdrop:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
 }
+
+/* ---- AppDataDisplay ----------------------------------------------------------------------- */
+
+/* A designed table, still a real one (#604). The width stops at 1100 px so the window adds canvas
+   rather than drift, and `fixed` layout is what makes a too-long value truncate instead of widening
+   its column. */
+.app-data-display {
+  width: 100%;
+  max-width: 1100px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-data-display__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.app-data-display__head[data-align='end'] {
+  text-align: right;
+}
+
+.app-data-display__head--figure {
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One line, always: a row is 32 px and a value that does not fit truncates with the tooltip the
+   cell's text carries. */
+.app-data-display__cell {
+  height: 32px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rule);
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.app-data-display__cell[data-align='end'] {
+  text-align: right;
+}
+
+.app-data-display__cell--figure {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-data-display__text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-data-display__blank {
+  color: var(--muted);
+}
+
+/* The whole row, and the only hover. */
+.app-data-display__row:hover {
+  background: var(--hover);
+}
+
+/* The report's second row height: a rate type above the days it prices. */
+.app-data-display__group th {
+  height: 24px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+  text-align: start;
+}
+
+.app-data-display__empty {
+  height: 32px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.app-data-display__total-label {
+  height: 40px;
+  padding: 0 8px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-align: start;
+}
+
+.app-data-display__total-amount {
+  height: 40px;
+  padding: 0 8px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-15);
+  font-weight: 500;
+  line-height: var(--text-15--line-height);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* One 24 px control, in its own 44 px column: it appears on hover and on focus-within, and it is
+   reachable by Tab because opacity is not a state. */
+.app-data-display__actions-column {
+  width: 44px;
+}
+
+.app-data-display__actions {
+  width: 44px;
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: center;
+}
+
+.app-data-display__row .app-data-display__actions > * {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.app-data-display__row:hover .app-data-display__actions > *,
+.app-data-display__row:focus-within .app-data-display__actions > * {
+  opacity: 1;
+}
+
+.app-data-display__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

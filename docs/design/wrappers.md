@@ -91,11 +91,17 @@ Six rules hold for all of them:
 
 | | |
 |---|---|
-| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey`, `total?: { label, amount }`, `empty?: string` |
-| Slots | `#cell-{key}` (scoped: the row), `#row-actions` |
+| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey` (a property name, or a function of the row), `total?: { label, amount }`, `empty?: string` |
+| Slots | `#cell-{key}` (scoped: the row and the cell's value), `#row-actions` (scoped: the row) |
 | Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, and `empty` as one line at row height |
 | Does not own | paging, virtualising or filtering: a long list is the screen's, per [`data-display.md`](data-display.md#long-lists) |
 | Semantics | a real `thead`/`tbody`/`tfoot` with `scope="col"` and no role overrides — the report's copy target and screen readers depend on it |
+
+A cell the screen does not fill prints the row's own value for that column, and a value that is
+missing — `null`, `undefined` or an empty string — prints `—`. A row carrying a `group` string is a
+group heading across every column, which is how the report names its rate types. The total's amount
+closes the display in the last column, and the row actions, when given, own their 44 px column after
+it.
 
 Anatomy, column widths and the degradation rules are in [`data-display.md`](data-display.md).
 

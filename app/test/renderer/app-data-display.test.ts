@@ -1,0 +1,213 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { h, type DefineComponent } from 'vue'
+import AppDataDisplay from '~/components/AppDataDisplay.vue'
+import type { DataDisplayColumn } from '~/types/data-display'
+import { appPlugins } from './support/app'
+
+/**
+ * AppDataDisplay's contract (#604): the designed table every list becomes. It is a real table —
+ * `thead`/`tbody`/`tfoot`, `scope="col"`, no role overrides — because the report's copy target and
+ * screen readers depend on it, and it is dressed by the classes in `assets/css/app.css`.
+ *
+ * The suite proves the semantics and the anatomy the wrapper owns: the empty sentence, the em dash,
+ * the figure style, the tooltip on truncating text, the total row, the actions column and the group
+ * heading. The look those classes carry is `app.css`'s, imported for the first time in the cutover.
+ */
+const COLUMNS: DataDisplayColumn[] = [
+  { key: 'date', label: 'Date', width: 96, align: 'start' },
+  { key: 'hours', label: 'Hours', width: 112, align: 'end', figure: true },
+  { key: 'amount', label: 'Amount', width: 96, align: 'end', figure: true }
+]
+
+const ROWS = [
+  { id: 'one', date: '1 Dec 2025', hours: '7', amount: '€16.08' },
+  { id: 'two', date: '2 Dec 2025', hours: '15', amount: '€34.46' }
+]
+
+// `mount` instantiates the generic display with its `object` constraint, which makes the string
+// form of `rowKey` unreachable; a screen's own row type is what makes it real. The cast restores the
+// runtime component's props for the suite.
+const Display = AppDataDisplay as unknown as DefineComponent
+
+function render(
+  props: Record<string, unknown> = {},
+  slots: Record<string, () => ReturnType<typeof h>> = {}
+) {
+  return mount(Display, {
+    props: { columns: COLUMNS, rows: ROWS, rowKey: 'id', ...props },
+    slots,
+    global: { plugins: appPlugins() }
+  })
+}
+
+describe('AppDataDisplay', () => {
+  it('is a real table: thead, tbody and scope="col" on every header', () => {
+    const wrapper = render()
+
+    expect(wrapper.element.tagName).toBe('TABLE')
+    expect(wrapper.find('thead').exists()).toBe(true)
+    expect(wrapper.find('tbody').exists()).toBe(true)
+
+    const headers = wrapper.findAll('thead th')
+
+    expect(headers.map((header) => header.text())).toEqual(['Date', 'Hours', 'Amount'])
+    expect(headers.every((header) => header.attributes('scope') === 'col')).toBe(true)
+  })
+
+  it('sets no role override anywhere', () => {
+    const wrapper = render({ total: { label: 'Total', amount: '€50.54' } }, {
+      'row-actions': () => h('button', 'Edit')
+    })
+
+    expect(wrapper.findAll('[role]')).toHaveLength(0)
+  })
+
+  it('prints each row in the columns it is given, in order', () => {
+    const rows = render().findAll('tbody tr')
+
+    expect(rows).toHaveLength(2)
+    expect(rows[0].findAll('td').map((cell) => cell.text())).toEqual([
+      '1 Dec 2025',
+      '7',
+      '€16.08'
+    ])
+    expect(rows[1].findAll('td').map((cell) => cell.text())).toEqual([
+      '2 Dec 2025',
+      '15',
+      '€34.46'
+    ])
+  })
+
+  it('takes a column width as a fixed width and never a percentage', () => {
+    const cols = render().findAll('colgroup col')
+
+    expect(cols).toHaveLength(3)
+    expect(cols[0].attributes('style')).toContain('96px')
+    expect(cols[1].attributes('style')).toContain('112px')
+  })
+
+  it('keeps the header and prints the one sentence at row height when the body is empty', () => {
+    const wrapper = render({ rows: [], empty: 'No overtime in this period.' })
+    const empty = wrapper.find('tbody .app-data-display__empty')
+
+    expect(wrapper.findAll('thead th')).toHaveLength(3)
+    expect(empty.exists()).toBe(true)
+    expect(empty.text()).toBe('No overtime in this period.')
+    expect(empty.attributes('colspan')).toBe('3')
+  })
+
+  it('prints an em dash for a cell with no value, never a blank box', () => {
+    const wrapper = render({
+      rows: [{ id: 'one', date: '', hours: null, amount: undefined }]
+    })
+    const cells = wrapper.findAll('tbody td')
+
+    expect(cells.map((cell) => cell.text())).toEqual(['—', '—', '—'])
+  })
+
+  it('prints a zero, which is a value and not an absence', () => {
+    const wrapper = render({ rows: [{ id: 'one', date: '1 Dec 2025', hours: '0', amount: '€0.00' }] })
+
+    expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toEqual([
+      '1 Dec 2025',
+      '0',
+      '€0.00'
+    ])
+  })
+
+  it('right-aligns and marks a figure column, head and cells alike', () => {
+    const wrapper = render()
+    const cells = wrapper.findAll('tbody td')
+    const heads = wrapper.findAll('thead th')
+
+    expect(cells[0].attributes('data-align')).toBe('start')
+    expect(cells[1].attributes('data-align')).toBe('end')
+    expect(cells[1].classes()).toContain('app-data-display__cell--figure')
+    expect(cells[0].classes()).not.toContain('app-data-display__cell--figure')
+    expect(heads[1].classes()).toContain('app-data-display__head--figure')
+  })
+
+  it('gives truncating text a tooltip holding the whole value', () => {
+    const long = 'Monday to Sunday, standby allowance, company day with a very long name indeed'
+    const wrapper = render({ rows: [{ id: 'one', date: long, hours: '7', amount: '€16.08' }] })
+    const cell = wrapper.find('tbody td')
+    const text = cell.find('.app-data-display__text')
+
+    expect(cell.classes()).toContain('app-data-display__cell')
+    expect(text.attributes('title')).toBe(long)
+    expect(text.text()).toBe(long)
+  })
+
+  it('lets a screen replace a cell through `#cell-{key}` and hands it the row', () => {
+    const wrapper = render(
+      { rows: [{ id: 'one', date: '1 Dec 2025', hours: '15', amount: '€16.08' }] },
+      { 'cell-hours': () => h('span', { class: 'own' }, '15 · capped') }
+    )
+
+    expect(wrapper.find('tbody .own').text()).toBe('15 · capped')
+  })
+
+  it('renders the total row in a tfoot, the label word and the amount a figure', () => {
+    const wrapper = render({ total: { label: 'Total', amount: '€50.54' } })
+    const footer = wrapper.find('tfoot')
+
+    expect(footer.exists()).toBe(true)
+    expect(footer.find('.app-data-display__total-label').text()).toBe('Total')
+    expect(footer.find('.app-data-display__total-amount').text()).toBe('€50.54')
+    expect(footer.find('.app-data-display__total-label').attributes('colspan')).toBe('2')
+  })
+
+  it('keeps the row actions out of the amount\'s way in the footer', () => {
+    const wrapper = render(
+      { total: { label: 'Total', amount: '€50.54' } },
+      { 'row-actions': () => h('button', 'Edit') }
+    )
+    const footer = wrapper.findAll('tfoot td')
+
+    expect(footer.map((cell) => cell.attributes('colspan'))).toEqual(['2', undefined, '1'])
+    expect(footer[2].text()).toBe('')
+  })
+
+  it('takes a function as the row key, for a key the row composes', () => {
+    const wrapper = render({ rowKey: (row: { id: string }) => `row-${row.id}` })
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+  })
+
+  it('has no tfoot when there is no total', () => {
+    expect(render().find('tfoot').exists()).toBe(false)
+  })
+
+  it('renders row actions in their own 44 px column, only when the slot is given', () => {
+    const without = render()
+
+    expect(without.findAll('thead th')).toHaveLength(3)
+    expect(without.find('.app-data-display__actions').exists()).toBe(false)
+
+    const wrapper = render({}, { 'row-actions': () => h('button', 'Edit') })
+    const actions = wrapper.findAll('tbody .app-data-display__actions')
+
+    expect(actions).toHaveLength(2)
+    expect(actions[0].find('button').text()).toBe('Edit')
+    expect(wrapper.find('thead th.app-data-display__actions').text()).toBe('Actions')
+  })
+
+  it('renders a group heading across the columns when a row carries one', () => {
+    const wrapper = render({
+      rows: [
+        { group: 'Monday to Saturday' },
+        { id: 'one', date: '1 Dec 2025', hours: '7', amount: '€16.08' },
+        { group: 'Sunday / Holiday' },
+        { id: 'two', date: '4 Dec 2025', hours: '24', amount: '€55.14' }
+      ]
+    })
+    const headings = wrapper.findAll('tbody .app-data-display__group')
+
+    expect(headings).toHaveLength(2)
+    expect(headings[0].text()).toBe('Monday to Saturday')
+    expect(headings[0].find('th').attributes('colspan')).toBe('3')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(4)
+  })
+
+})
