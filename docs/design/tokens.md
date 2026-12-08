@@ -89,8 +89,10 @@ but is **not yet imported**: `main.css` still ends with `@import "@nuxt/ui"`, wh
 `@custom-variant dark` would replace the attribute-based one and whose theme owns the `--color-*` and
 `--text-*` namespaces the token file clears. Importing both today would leave `dark:` utilities inert
 and drop the size utilities the current screens use. The four remaining files and the import list
-above, with `@nuxt/ui` gone and `@tailwindcss/vite` a direct dev dependency, are the first step of the
-cutover. `main.css` names the order in a comment so the order is readable where it is applied.
+above land with the rewrite, step 6 of [`docs/cutover.md`](../cutover.md), because the flip cannot
+share the window with one old screen. `fonts.css` is committed in step 4 and `app.css` in step 5,
+both unimported until then. `@tailwindcss/vite` replaces the Nuxt UI Vite plugin in step 7, the
+removal. `main.css` names the order in a comment so the order is readable where it is applied.
 
 ## The primitives, both schemes
 

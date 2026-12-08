@@ -83,7 +83,7 @@ Six rules hold for all of them:
 |---|---|
 | Props | `modelValue` (`YYYY-MM-DDTHH:MM`, Amsterdam wall clock), `label`, `description?`, `invalid?` |
 | Slots | `#error` |
-| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with `hourCycle="h23"` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) |
+| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with a 24-hour `hour-cycle` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) |
 | Deletes | `@internationalized/date` and the `dateTimeOf`/`dateOf` adapters in `utils/dates.ts` |
 
 ### `AppDataDisplay` — built on a native `<table>`
