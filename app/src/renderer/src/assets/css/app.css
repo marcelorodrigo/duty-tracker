@@ -153,6 +153,23 @@
   border-color: var(--err);
 }
 
+/* ---- AppDateTimeField ---------------------------------------------------------------------- */
+
+.app-datetime {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+
+.app-datetime__date {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-datetime__time {
+  flex: 0 0 auto;
+}
+
 /* ---- AppAlert ----------------------------------------------------------------------------- */
 
 .app-alert {
