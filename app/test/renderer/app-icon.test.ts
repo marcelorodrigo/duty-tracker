@@ -55,6 +55,13 @@ describe('AppIcon', () => {
     expect(icon.attributes('role')).toBeUndefined()
   })
 
+  it('treats a whitespace-only label as no label, because that name reads as empty', () => {
+    const icon = render({ name: 'create', label: '   ' })
+
+    expect(icon.attributes('aria-hidden')).toBe('true')
+    expect(icon.attributes('role')).toBeUndefined()
+  })
+
   it('draws in currentColor, at stroke 2, at the size it is asked for', () => {
     const icon = render({ name: 'settings', size: 24 })
 

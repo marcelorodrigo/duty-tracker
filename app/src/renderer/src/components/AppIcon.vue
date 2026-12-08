@@ -18,9 +18,9 @@ const props = withDefaults(defineProps<{ name: IconName; size?: IconSize; label?
   label: ''
 })
 
-// An empty label is no label: `label=""` from a bound value must not leave an unnamed node in the
-// accessibility tree, which is worse than a hidden glyph.
-const decorative = computed(() => props.label === '')
+// An empty label is no label: `label=""` or a whitespace-only value from a bound field must not
+// leave an unnamed node in the accessibility tree, which is worse than a hidden glyph.
+const decorative = computed(() => props.label.trim() === '')
 </script>
 
 <template>
