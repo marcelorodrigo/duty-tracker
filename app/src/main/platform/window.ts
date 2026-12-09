@@ -50,6 +50,23 @@ export function createMainWindowController(): MainWindowController {
           created.focus()
         }
       })
+      // AppKit hides the title bar and the lights in full screen and no CSS media query reports
+      // it, so the shell learns the state here and collapses its band (#614).
+      created.on('enter-full-screen', () => {
+        sendWhenLoaded(created, { type: 'window-state', fullscreen: true })
+      })
+      created.on('leave-full-screen', () => {
+        sendWhenLoaded(created, { type: 'window-state', fullscreen: false })
+      })
+      // A reload starts the shell over with its default band, while the window stays in whatever
+      // native state it was in. Every load therefore gets the current state, not only the two
+      // transitions above.
+      created.webContents.on('did-finish-load', () => {
+        created.webContents.send(APP_COMMAND_CHANNEL, {
+          type: 'window-state',
+          fullscreen: created.isFullScreen()
+        })
+      })
       window = created
     }
 

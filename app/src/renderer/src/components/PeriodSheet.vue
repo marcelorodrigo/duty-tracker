@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppButton from '~/components/AppButton.vue'
 import AppDialog from '~/components/AppDialog.vue'
@@ -18,7 +18,7 @@ import { usePeriodSheet } from '~/composables/usePeriodSheet'
  * flag, which asks for a period it has already read, and `New period`/`⌘N`, which has none. The
  * state is `usePeriodSheet`'s; this component is the surface around it.
  */
-const { open, period, mode, close } = usePeriodSheet()
+const { open, period, mode, close, setSavePending } = usePeriodSheet()
 const route = useRoute()
 const router = useRouter()
 
@@ -37,6 +37,9 @@ const title = computed(() =>
   mode.value === 'create' ? 'New on-call period' : 'Edit on-call period'
 )
 const saving = computed(() => form.value?.isSaving() ?? false)
+
+// `⌘N` reads this before it opens a create, so the flag is kept in step synchronously.
+watch(saving, (isSaving) => setSavePending(isSaving), { flush: 'sync' })
 
 /** The delete a period's edit offers, confirmation and all. */
 const {

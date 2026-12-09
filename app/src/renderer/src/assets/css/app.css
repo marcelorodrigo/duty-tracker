@@ -1492,3 +1492,50 @@
   font-size: var(--text-13);
   line-height: var(--text-13--line-height);
 }
+
+/* ---- Quick Open (#614) --------------------------------------------------------------------- */
+
+/* The palette: one search field over two groups. It is a command, not a destination, so it has no
+   row in the source list and this surface is the only place it exists. */
+.app-quick-open__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.app-quick-open__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-quick-open__heading {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Layout only: the row is `AppButton`'s ghost control, full width and reading from the start. Its
+   look, its hover and its focus ring are the wrapper's. */
+.app-quick-open__item {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.app-quick-open__sentinel {
+  height: 1px;
+}
+
+.app-quick-open__status {
+  display: block;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}

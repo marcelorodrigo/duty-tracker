@@ -11,6 +11,11 @@ import type { OnCallPeriod } from '../../../contract/on-call-period'
  */
 const open = ref(false)
 const period = ref<OnCallPeriod | null>(null)
+/**
+ * Whether an edit's save is in flight. The form owns the flag; this keeps it where the `⌘N` command
+ * can see it before it replaces the period the sheet is saving.
+ */
+const savePending = ref(false)
 
 export function usePeriodSheet() {
   const mode = computed<'create' | 'edit'>(() => (period.value === null ? 'create' : 'edit'))
@@ -37,5 +42,10 @@ export function usePeriodSheet() {
     open.value = false
   }
 
-  return { open, period, mode, openCreate, openEdit, close }
+  /** The sheet mirrors its form's `saving` here, so the command does not have to reach into it. */
+  function setSavePending(pending: boolean): void {
+    savePending.value = pending
+  }
+
+  return { open, period, mode, savePending, openCreate, openEdit, close, setSavePending }
 }

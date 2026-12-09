@@ -11,12 +11,15 @@ class FakeWindow {
   minimized = false
   destroyed = false
   loading = false
+  fullScreen = false
   background: string | undefined
   readonly sent: unknown[] = []
   readonly handlers = new Map<string, () => void>()
   readonly webContents = {
     setWindowOpenHandler: vi.fn(),
-    on: vi.fn(),
+    on: (event: string, listener: () => void) => {
+      this.handlers.set(`webContents:on:${event}`, listener)
+    },
     once: (event: string, listener: () => void) => {
       this.handlers.set(`webContents:${event}`, listener)
     },
@@ -39,6 +42,12 @@ class FakeWindow {
     return this
   }
 
+  on(event: string, listener: () => void): this {
+    this.handlers.set(event, listener)
+
+    return this
+  }
+
   isVisible(): boolean {
     return this.visible
   }
@@ -53,6 +62,10 @@ class FakeWindow {
 
   isDestroyed(): boolean {
     return this.destroyed
+  }
+
+  isFullScreen(): boolean {
+    return this.fullScreen
   }
 
   setBackgroundColor(color: string): void {
@@ -237,6 +250,48 @@ describe('the main window controller', () => {
     window.handlers.get('webContents:did-finish-load')?.()
 
     expect(window.sent).toEqual([{ type: 'open-report', periodId: 3 }])
+  })
+
+  it('re-sends the native full-screen state after every page load (#614)', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    const window = FakeWindow.instances[0]
+
+    if (window === undefined) {
+      throw new Error('no window was created')
+    }
+
+    window.fullScreen = true
+    window.handlers.get('webContents:on:did-finish-load')?.()
+    // A reload keeps the native state, so the shell restores its collapsed band from here.
+    window.handlers.get('webContents:on:did-finish-load')?.()
+
+    expect(window.sent).toEqual([
+      { type: 'window-state', fullscreen: true },
+      { type: 'window-state', fullscreen: true }
+    ])
+  })
+
+  it('tells the shell when the window enters and leaves full screen (#614)', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    const window = FakeWindow.instances[0]
+
+    if (window === undefined) {
+      throw new Error('no window was created')
+    }
+
+    window.handlers.get('enter-full-screen')?.()
+    window.handlers.get('leave-full-screen')?.()
+
+    expect(window.sent).toEqual([
+      { type: 'window-state', fullscreen: true },
+      { type: 'window-state', fullscreen: false }
+    ])
   })
 })
 
