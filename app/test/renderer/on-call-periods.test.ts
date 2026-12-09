@@ -80,14 +80,14 @@ describe('useOnCallPeriods', () => {
     const current = await withComposable(() => useOnCallPeriods({ findCurrent: true }))
 
     expect(current.result.currentPeriod.value?.id).toBe(PERIOD.id)
-    expect(list.mock.calls.length).toBe(2)
+    expect(list.mock.calls).toHaveLength(2)
 
     list.mockClear()
 
     // The ledger reads a page and waits for the reader: it never walks the list on its own.
     const ledger = await withComposable(() => useOnCallPeriods())
 
-    expect(list.mock.calls.length).toBe(1)
+    expect(list.mock.calls).toHaveLength(1)
     expect(ledger.result.periods.value.map((period) => period.id)).toEqual([SCHEDULED_PERIOD.id])
   })
 
