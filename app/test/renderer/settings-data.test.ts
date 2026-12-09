@@ -104,6 +104,8 @@ describe('the update line', () => {
     expect(alert.text()).toContain('Could not check for updates.')
     expect(alert.text()).toContain('The update source could not be reached.')
     expect(alert.text()).toContain('Try again')
+    // One way back: the failure's own `Try again`, not a second name beside it.
+    expect(wrapper.find('[data-test="check-updates"]').exists()).toBe(false)
   })
 })
 

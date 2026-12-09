@@ -45,8 +45,8 @@ async function finish(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex min-h-full justify-center px-6 py-16">
-    <div class="w-full max-w-2xl">
+  <div class="app-wizard">
+    <div class="app-wizard__column">
       <AppLogo class="mb-6" />
 
       <template v-if="step === 'choose'">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ThemePreference } from '../../../contract/theme'
+import { isThemePreference, type ThemePreference } from '../../../contract/theme'
 import AppAlert from '~/components/AppAlert.vue'
 import AppSegmentedControl from '~/components/AppSegmentedControl.vue'
 import ProfileForm from '~/components/ProfileForm.vue'
@@ -30,7 +30,10 @@ const THEMES: readonly { value: ThemePreference, label: string }[] = [
 ]
 
 function chooseTheme(value: string): void {
-  void choose(value as ThemePreference)
+  // The control names a string; the contract decides whether it is one of the three preferences.
+  if (isThemePreference(value)) {
+    void choose(value)
+  }
 }
 </script>
 
@@ -85,7 +88,7 @@ function chooseTheme(value: string): void {
 
     <p
       v-else-if="error === null && !pending"
-      class="app-loading"
+      class="app-group__hint"
       data-test="no-profile"
     >
       No profile found.

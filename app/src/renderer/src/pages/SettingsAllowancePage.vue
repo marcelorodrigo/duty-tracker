@@ -127,7 +127,7 @@ async function saveSlot(): Promise<void> {
         v-else
         :rows="pivotRows"
         :save="updateRate"
-        :add="(draft) => openSheet(draft)"
+        :add="openSheet"
       />
     </template>
 
@@ -224,7 +224,7 @@ async function saveSlot(): Promise<void> {
 
         <p
           v-if="formError !== null"
-          class="app-field__error"
+          class="app-pane__error"
           data-test="slot-error"
         >
           {{ formError }}

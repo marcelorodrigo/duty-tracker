@@ -189,11 +189,21 @@ function canLog(event: CalendarFeedEvent): boolean {
           Only HTTPS URLs from app.incident.io are accepted, and an empty field clears the saved
           one. Saving with a URL previews it.
         </p>
+
+        <!-- The re-read says where it is: under the field, with the previous preview still up and
+             `Refresh` held, so a reader is never shown an empty screen for an answer on its way. -->
+        <p
+          v-if="previewPending"
+          class="app-group__hint"
+          data-test="feed-loading"
+        >
+          Fetching the feed…
+        </p>
       </form>
 
       <p
         v-if="!hasFeedUrl"
-        class="app-loading"
+        class="app-group__hint"
         data-test="no-feed-url"
       >
         Save a calendar feed URL to preview its events.
@@ -208,10 +218,12 @@ function canLog(event: CalendarFeedEvent): boolean {
             Events
           </h2>
           <AppButton
+            v-if="failure === null"
             class="app-pane__push"
             icon="refresh"
             size="compact"
             :loading="previewPending"
+            :disabled="previewPending"
             data-test="refresh-feed"
             @click="refresh"
           >
@@ -219,16 +231,8 @@ function canLog(event: CalendarFeedEvent): boolean {
           </AppButton>
         </div>
 
-        <p
-          v-if="previewPending && preview === undefined"
-          class="app-loading"
-          data-test="feed-loading"
-        >
-          Fetching the feed…
-        </p>
-
         <AppAlert
-          v-else-if="failure !== null"
+          v-if="failure !== null"
           tone="err"
           :title="failure.title"
           :description="failure.description"
@@ -247,7 +251,7 @@ function canLog(event: CalendarFeedEvent): boolean {
 
         <p
           v-else-if="previewEmpty"
-          class="app-loading"
+          class="app-group__hint"
           data-test="feed-empty"
         >
           No upcoming events. No events in the past year.
@@ -342,7 +346,7 @@ function canLog(event: CalendarFeedEvent): boolean {
 
     <p
       v-else
-      class="app-loading"
+      class="app-group__hint"
       data-test="no-profile"
     >
       No profile found, so the feed has no URL to read.

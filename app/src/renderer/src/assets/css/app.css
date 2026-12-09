@@ -648,6 +648,22 @@
   margin-top: 8px;
 }
 
+/* ---- The first run ------------------------------------------------------------------------ */
+
+/* The wizard takes the whole window (#504, #612): no sidebar, no segment control, and one 560 px
+   column with the mark at its top. Its words and fields are its own ticket; this is the geometry. */
+.app-wizard {
+  display: flex;
+  justify-content: center;
+  min-height: 100%;
+  padding: 64px 24px;
+}
+
+.app-wizard__column {
+  width: 100%;
+  max-width: 560px;
+}
+
 /* ---- The setup gate ------------------------------------------------------------------------ */
 
 /* The first run's frame (#608): the same empty band the shell draws, so a window without a native
@@ -1223,6 +1239,15 @@
 
 .app-pane__field--short {
   flex: 0 1 200px;
+}
+
+/* A complaint about a group of fields rather than one input: the working-day set, the allowance
+   sheet's duplicate slot. It carries the field error's ink without reaching into `AppField`. */
+.app-pane__error {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
 }
 
 /* A control that closes a row the section's own content starts: the update line's button and the

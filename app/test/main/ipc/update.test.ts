@@ -60,10 +60,6 @@ describe('the update operations', () => {
       ok: true,
       data: { version: '1.3.0', staged: null }
     })
-    await expect(test.invoke('update:status')).resolves.toEqual({
-      ok: true,
-      data: { version: '1.3.0', staged: null }
-    })
 
     test.dispose()
   })

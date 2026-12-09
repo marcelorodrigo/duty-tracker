@@ -122,10 +122,10 @@ async function confirmReset(): Promise<void> {
           {{ restarting ? 'Restarting…' : 'Restart to update' }}
         </AppButton>
         <AppButton
-          v-else
+          v-else-if="checked?.kind !== 'failed'"
           icon="refresh"
           :loading="checking"
-          :disabled="checking || version === null"
+          :disabled="checking"
           data-test="check-updates"
           @click="check"
         >

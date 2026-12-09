@@ -146,6 +146,39 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Primary on-call')
   })
 
+  it('re-reads under the URL field, with the previous preview up and Refresh held', async () => {
+    let reads = 0
+    let release: ((result: Result<unknown>) => void) | undefined
+
+    const wrapper = await mountSettingsFeedPage({
+      'calendarFeed:preview': () => {
+        reads++
+
+        // The first answer lands; the re-read is the one a Refresh asks for.
+        return reads === 1
+          ? success(PREVIEW)
+          : new Promise<Result<unknown>>((resolve) => {
+            release = resolve
+          })
+      }
+    })
+
+    expect(wrapper.text()).toContain('Primary on-call')
+
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    // The line is under the field, the previous preview stays, and the control that asked is held.
+    expect(wrapper.get('[data-test="feed-loading"]').text()).toBe('Fetching the feed…')
+    expect(wrapper.text()).toContain('Primary on-call')
+    expect(wrapper.get('[data-test="refresh-feed"]').attributes('aria-busy')).toBe('true')
+
+    release?.(success(PREVIEW))
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="feed-loading"]').exists()).toBe(false)
+  })
+
   it('says both lists are empty in the state vocabulary’s own words', async () => {
     const wrapper = await mountSettingsFeedPage({
       'calendarFeed:preview': () => success(EMPTY_FEED)
@@ -171,11 +204,11 @@ describe('the calendar feed screen', () => {
     await vi.waitFor(() =>
       expect(failed.get('[data-test="retry-feed"]').text()).toBe('Try again')
     )
-    // The one word belongs to the feed, and the failure's own action is the vocabulary's sentence
-    // for a failed read, not a second `Refresh`.
+    // A failed preview offers the vocabulary's one way back — `Try again` — and not a second name
+    // for the same read beside it.
     expect(
       failed.findAll('button').filter((button) => button.text() === 'Refresh')
-    ).toHaveLength(1)
+    ).toHaveLength(0)
   })
 
   it('tells an authentication failure apart from a fetch failure', async () => {

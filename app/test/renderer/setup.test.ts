@@ -90,6 +90,10 @@ describe('the first run', () => {
     // No shell around an app that is not set up yet: no sidebar, and no empty home screen under it.
     expect(wrapper.find('.app-shell').exists()).toBe(false)
     expect(wrapper.find('.app-shell__sidebar').exists()).toBe(false)
+    // The contract's geometry (#612): one 560 px column with the mark at its top, and no shell.
+    expect(wrapper.find('.app-wizard__column').exists()).toBe(true)
+    expect(wrapper.find('.app-wizard__column .app-lockup').exists()).toBe(true)
+
     // The band is reserved so the window can still be dragged, and it holds no control.
     const band = wrapper.get('[data-test="setup-band"]')
 

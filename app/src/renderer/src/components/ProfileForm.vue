@@ -82,7 +82,7 @@ const {
 
         <p
           v-if="fieldErrors.workingDays"
-          class="app-field__error"
+          class="app-pane__error"
         >
           {{ fieldErrors.workingDays }}
         </p>

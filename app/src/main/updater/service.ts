@@ -1,4 +1,7 @@
+import type { UpdateStatus } from '../../contract/update'
 import type { UpdateOutcome } from './check'
+
+export type { UpdateStatus }
 
 /**
  * What the platform layer offers the rest of the app (#507). The menu and the tray call `check`, the
@@ -8,13 +11,6 @@ import type { UpdateOutcome } from './check'
  * It is an interface here rather than a platform import so the IPC layer and its suites can hold a
  * service without reaching for Electron.
  */
-export interface UpdateStatus {
-  /** The running build's version, the one the pane's `Version …` line names. */
-  readonly version: string
-  /** The staged build's version, or `null` while nothing waits to install. */
-  readonly staged: string | null
-}
-
 export interface UpdateService {
   /**
    * `interactive` is a user who chose the menu item (a dialog may answer); a background check and
@@ -34,7 +30,11 @@ export interface UpdateService {
 /** The service suites that are not about updates get: it does nothing and needs no platform. */
 export function noUpdateService(): UpdateService {
   return {
-    check: async () => ({ kind: 'up-to-date', version: '0.0.0' }),
+    // A build with no updater cannot answer for a release, so it never claims to be the latest.
+    check: async () => ({
+      kind: 'failed',
+      message: 'This build does not check for updates.'
+    }),
     status: () => ({ version: '0.0.0', staged: null }),
     restart() {},
     start() {},

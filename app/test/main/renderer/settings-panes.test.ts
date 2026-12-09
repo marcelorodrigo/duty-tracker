@@ -13,14 +13,19 @@ import { describe, expect, it } from 'vitest'
  * architecture checks.
  */
 const PAGES = join(dirname(fileURLToPath(import.meta.url)), '../../../src/renderer/src/pages')
+const COMPONENTS = join(PAGES, '../components')
 
-const PANES = [
-  'SettingsLayout.vue',
-  'SettingsProfilePage.vue',
-  'SettingsAllowancePage.vue',
-  'SettingsFeedPage.vue',
-  'SettingsDataPage.vue'
-] as const
+/** The layout, its four panes, and the three components the panes render themselves. */
+const SCREENS: readonly { file: string, path: string }[] = [
+  { file: 'SettingsLayout.vue', path: join(PAGES, 'SettingsLayout.vue') },
+  { file: 'SettingsProfilePage.vue', path: join(PAGES, 'SettingsProfilePage.vue') },
+  { file: 'SettingsAllowancePage.vue', path: join(PAGES, 'SettingsAllowancePage.vue') },
+  { file: 'SettingsFeedPage.vue', path: join(PAGES, 'SettingsFeedPage.vue') },
+  { file: 'SettingsDataPage.vue', path: join(PAGES, 'SettingsDataPage.vue') },
+  { file: 'ProfileForm.vue', path: join(COMPONENTS, 'ProfileForm.vue') },
+  { file: 'AllowanceTable.vue', path: join(COMPONENTS, 'AllowanceTable.vue') },
+  { file: 'AllowanceCell.vue', path: join(COMPONENTS, 'AllowanceCell.vue') }
+]
 
 function vueFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -35,16 +40,12 @@ function vueFiles(directory: string): string[] {
 }
 
 describe('Settings’ panes', () => {
-  it.each(PANES)('%s names no Nuxt UI component', (file) => {
-    const source = readFileSync(join(PAGES, file), 'utf8')
-
-    expect(source.match(/<U[A-Z]\w*/g) ?? []).toEqual([])
+  it.each(SCREENS)('$file names no Nuxt UI component', ({ path }) => {
+    expect(readFileSync(path, 'utf8').match(/<U[A-Z]\w*/g) ?? []).toEqual([])
   })
 
-  it.each(PANES)('%s imports nothing from Nuxt UI', (file) => {
-    const source = readFileSync(join(PAGES, file), 'utf8')
-
-    expect(source).not.toMatch(/@nuxt\/ui/)
+  it.each(SCREENS)('$file imports nothing from Nuxt UI', ({ path }) => {
+    expect(readFileSync(path, 'utf8')).not.toMatch(/@nuxt\/ui/)
   })
 })
 

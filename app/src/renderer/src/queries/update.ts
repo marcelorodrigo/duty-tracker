@@ -1,5 +1,5 @@
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
-import type { UpdateCheckResult, UpdateStatus } from '../../../contract/update'
+import type { UpdateCheckResult } from '../../../contract/update'
 import { api, call, reportFailure } from '~/api'
 import { QUERY_KEYS } from '~/queries/keys'
 
@@ -46,5 +46,3 @@ export const useRestartForUpdate = defineMutation(() => {
     onError: (error: unknown) => reportFailure(error, 'Could not restart to update')
   })
 })
-
-export type { UpdateCheckResult, UpdateStatus }
