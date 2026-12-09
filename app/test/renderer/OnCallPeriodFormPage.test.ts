@@ -8,9 +8,9 @@ import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
- * The two form screens (#500), mounted through `App` because `UApp` is what installs the `en_gb`
- * locale: the layout of a date input is the acceptance criterion, and a form mounted without the
- * shell would answer in the machine's default layout instead of `dd/mm/yyyy`.
+ * The two form screens (#500), mounted through the shell the way the window mounts them. Their date
+ * fields name `en-GB` and the 24-hour clock themselves: the shell has no locale provider (#608), so a
+ * form mounted without it must still answer in `dd/mm/yyyy`.
  */
 async function mountApp(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })

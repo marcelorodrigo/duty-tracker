@@ -1,7 +1,8 @@
-/* app.css — the App* component classes.
-   The contract is docs/design/wrappers.md (#601). This file is committed with the wrappers and
-   imported by main.css for the first time in the cutover, so the wrapper suites prove the contracts
-   without a rendered stylesheet.
+/* app.css — the App* component classes and the shell's geometry.
+   The contract is docs/design/wrappers.md (#601) for the wrappers and docs/design/shell.md and
+   screens.md (#608) for the frame around them. This file is committed with the wrappers and imported
+   by main.css for the first time in the cutover, so the wrapper suites prove the contracts without a
+   rendered stylesheet.
    Semantics only: every colour, radius, size and text step here is a token from tokens.css. */
 
 /* ---- AppButton ---------------------------------------------------------------------------- */
@@ -506,4 +507,235 @@
 
 .app-data-display__total-inline-label {
   margin-right: 8px;
+}
+
+/* ---- The setup gate ------------------------------------------------------------------------ */
+
+/* The first run's frame (#608): the same empty band the shell draws, so a window without a native
+   title bar is still draggable and its content clears the traffic lights. No sidebar and no control
+   in the band; the shell mounts inside the body once the setup is recorded. */
+.app-setup {
+  display: grid;
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-setup__band {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.app-setup__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---- The shell ----------------------------------------------------------------------------- */
+
+/* The window's frame (#608): the empty band over a sidebar and one workspace. The band spans both
+   columns and is the only drag region; the sidebar and the workspace both begin below it, so no
+   control ever sits under AppKit's traffic lights (`docs/design/shell.md`). */
+.app-shell {
+  /* The shell is the window, not a document that scrolls: fixed to the viewport so a pane scrolls
+     inside it and nothing else does. */
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+  background: var(--canvas);
+}
+
+/* `app-region` is the only drag API, and the band is empty because a drag region swallows clicks,
+   selection and context menus. No control, no focusable node, nothing. */
+.app-shell__band {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.app-shell__sidebar {
+  display: grid;
+  grid-row: 2;
+  grid-column: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  padding: 8px 8px 0;
+  border-right: 1px solid var(--rule);
+  background: var(--panel);
+  overflow-y: auto;
+}
+
+.app-shell__lockup {
+  display: flex;
+  align-items: center;
+  padding: 12px 8px;
+}
+
+.app-shell__workspace {
+  grid-row: 2;
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 24px 24px;
+  overflow-y: auto;
+}
+
+/* The lockup (#579): the dial at 20 px and the wordmark at 15 px, below the band. */
+.app-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.app-lockup__mark {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.app-lockup__wordmark {
+  font-size: var(--text-15);
+  font-weight: 600;
+  line-height: var(--text-15--line-height);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+/* ---- SourceList ---------------------------------------------------------------------------- */
+
+/* Three rows, 32 px, a 16 px glyph and a 13 px label. A row carries no state; the current
+   destination is weight 500 on ink, not a wash (`docs/design/density.md`). */
+.app-source-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.app-source-list__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-decoration: none;
+  transition: background-color 120ms, color 120ms;
+}
+
+.app-source-list__link:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.app-source-list__link[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.app-source-list__icon {
+  flex: 0 0 auto;
+}
+
+/* ---- UpdateNotice -------------------------------------------------------------------------- */
+
+/* The footer's 44 px row is reserved on every destination, so an update arriving never moves the
+   list. The notice is a hairline above, the version, and the two words the state vocabulary gives
+   it. */
+.app-shell__footer {
+  display: flex;
+  align-items: center;
+  height: 44px;
+}
+
+.app-update-notice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+  padding: 0 8px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.app-update-notice__icon {
+  flex: 0 0 auto;
+}
+
+.app-update-notice__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-update-notice__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+/* The rail's copy of the action: the same glyph, icon-only, named for a reader. It sits outside the
+   text row so the 64 px source list does not have to fit a version and two words. */
+.app-update-notice__rail {
+  display: none;
+  margin-inline: auto;
+}
+
+/* Below 1080 px the source list becomes a 64 px icon rail in place: same rows, same accessible
+   names, no drawer and no third state (`docs/design/screens.md`). The notice collapses to its
+   action, because 64 px cannot hold the version and two words. */
+@media (max-width: 1079px) {
+  .app-shell {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .app-shell__sidebar {
+    padding-inline: 4px;
+  }
+
+  .app-shell__lockup {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .app-lockup__wordmark,
+  .app-source-list__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app-source-list__link {
+    justify-content: center;
+  }
+
+  /* 64 px cannot hold the glyph, the version, the dismissal and the action. The row collapses to the
+     icon-only action, which names itself; the version stays in Settings → Data and `Not now`
+     returns with the full source list. */
+  .app-update-notice {
+    display: none;
+  }
+
+  .app-update-notice__rail {
+    display: inline-flex;
+  }
 }

@@ -84,6 +84,8 @@ const confirmLabel = computed(() =>
         >
           <UInputDate
             v-model="startDateTime"
+            locale="en-GB"
+            :hour-cycle="24"
             data-test="incident-start"
             granularity="minute"
             :disabled="saving"
@@ -98,6 +100,8 @@ const confirmLabel = computed(() =>
         >
           <UInputDate
             v-model="endDateTime"
+            locale="en-GB"
+            :hour-cycle="24"
             data-test="incident-end"
             granularity="minute"
             :disabled="saving"

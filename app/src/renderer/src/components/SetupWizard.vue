@@ -45,7 +45,7 @@ async function finish(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex min-h-screen justify-center px-6 py-16">
+  <div class="flex min-h-full justify-center px-6 py-16">
     <div class="w-full max-w-2xl">
       <AppLogo class="mb-6" />
 
