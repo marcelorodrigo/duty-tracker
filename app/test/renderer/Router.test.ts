@@ -20,7 +20,7 @@ const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: 
   // `/settings` is the index redirect; the four panes are the reachable screens.
   { path: '/settings/profile', name: 'settings-profile', heading: 'Settings', text: 'Working days' },
   { path: '/settings/allowance', name: 'settings-allowance', heading: 'Settings', text: 'Time slot' },
-  { path: '/settings/feed', name: 'settings-feed', heading: 'Calendar feed' },
+  { path: '/settings/feed', name: 'settings-feed', heading: 'Settings', text: 'Incident.io calendar feed URL' },
   { path: '/settings/data', name: 'settings-data', heading: 'Settings', text: 'Start over' },
   // One workspace, one header: every segment renders the period's range as its title.
   { path: '/oncall/1', name: 'period', heading: '5 Jan 2026 – 12 Jan 2026' },
@@ -63,7 +63,9 @@ beforeEach(() => {
     'onCallPeriods:get': () => success(PERIOD),
     'incidents:list': () => success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
     'profile:get': () => success(PROFILE),
-    'compensationRates:list': () => success(RATE_PAGE)
+    'compensationRates:list': () => success(RATE_PAGE),
+    'theme:get': () => success({ preference: 'system' }),
+    'update:status': () => success({ version: '1.3.0', staged: null })
   })
 })
 
@@ -118,6 +120,23 @@ describe('the route map', () => {
     expect(router.currentRoute.value.name).toBe('not-found')
     // Still inside the shell: the source list survives a dead address.
     expect(wrapper.find('.app-source-list').exists()).toBe(true)
+  })
+
+  it('has no route to the first-run wizard, so nothing can link to it', async () => {
+    const names = routes.flatMap((route) => [
+      String(route.name),
+      ...(route.children ?? []).map((child) => String(child.name))
+    ])
+
+    // The gate is the only way into the wizard (#504, #612): it decides before a route renders.
+    expect(names.filter((name) => /setup|wizard|first-run/i.test(name))).toEqual([])
+    expect(
+      routes.filter((route) => /setup|wizard|first-run/i.test(route.path))
+    ).toEqual([])
+
+    const { router } = await mountAt('/wizard')
+
+    expect(router.currentRoute.value.name).toBe('not-found')
   })
 
   it('falls to not-found for a non-numeric period id', async () => {

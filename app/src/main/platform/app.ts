@@ -63,7 +63,9 @@ export function start(): void {
     const updates = createPlatformUpdateChecker({
       notifyReady: (version) => windows.send({ type: 'update-ready', version })
     })
-    const checkForUpdates = (): void => updates.check({ interactive: true })
+    // The menu and the tray ask for a check with a dialog as its answer: `check` is a promise for
+    // Settings → Data (#612), which prints the outcome itself, and a fire-and-forget here.
+    const checkForUpdates = (): void => void updates.check({ interactive: true })
 
     // Handlers before the window: a page that loads first would call a channel nobody listens on.
     app.once('will-quit', () => {

@@ -32,6 +32,8 @@ import { updateProfile } from '../usecase/profile/update'
 import { completeSetup } from '../usecase/setup/complete'
 import { resetSetup } from '../usecase/setup/reset'
 import { noUpdateService, type UpdateService } from '../updater/service'
+import type { UpdateOutcome } from '../updater/check'
+import type { UpdateCheckResult } from '../../contract/update'
 import { setupStatus } from '../usecase/setup/status'
 import { getTheme } from '../usecase/theme/get'
 import { setTheme, type ThemeApplier } from '../usecase/theme/set'
@@ -128,11 +130,35 @@ export function createHandlers(
     // The feed is fetched in the main process and parsed by the parser; the profile's URL is the only
     // input, as the endpoint had no body.
     'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed),
-    // The window's half of the updater (#507): main staged and verified the bundle, and the banner
-    // asks for the swap. The service writes the detached script and quits, so this returns before
-    // the process ends.
+    // The window's half of the updater (#507, #612): main staged and verified the bundle, and the
+    // banner asks for the swap. The service writes the detached script and quits, so this returns
+    // before the process ends.
     'update:restart': () => {
       updates.restart()
-    }
+    },
+    // Settings → Data prints the one line the state vocabulary gives it. The check is asked for
+    // here as a quiet one: the pane answers on screen, so a dialog over it would say it twice.
+    'update:status': () => updates.status(),
+    'update:check': async () => updateCheckResult(await updates.check({ interactive: false }))
+  }
+}
+
+/**
+ * The updater's outcome as the pane reads it. `refused`, `offline`, `invalid` and `failed` are one
+ * sentence there — `Could not check for updates.` — with the reason underneath.
+ */
+function updateCheckResult(outcome: UpdateOutcome): UpdateCheckResult {
+  switch (outcome.kind) {
+    case 'ready':
+      return { kind: 'ready', version: outcome.version }
+    case 'up-to-date':
+      return { kind: 'up-to-date', version: outcome.version }
+    case 'refused':
+      return {
+        kind: 'failed',
+        message: `The latest published release is ${outcome.version}, which is older than this build.`
+      }
+    default:
+      return { kind: 'failed', message: outcome.message }
   }
 }

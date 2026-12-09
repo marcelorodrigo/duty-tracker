@@ -9,13 +9,19 @@ import { PROFILE } from './support/data'
 import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 /**
- * The profile settings screen (#503), mounted through `App` so it renders in the shell a person sees
- * — the toaster that confirms a save included.
+ * The profile pane (#503, #612), mounted through `App` so it renders in the destination a person
+ * sees — the four-pane segment control, the `Appearance` control above the form, and the toaster
+ * that confirms a save included.
  */
 async function mountProfileScreen(
   answers: Parameters<typeof installMockBridge>[0] = {}
 ): Promise<Awaited<ReturnType<typeof mount>>> {
-  installMockBridge({ 'setup:status': () => SET_UP, 'profile:get': () => success(PROFILE), ...answers })
+  installMockBridge({
+    'setup:status': () => SET_UP,
+    'profile:get': () => success(PROFILE),
+    'theme:get': () => success({ preference: 'system' }),
+    ...answers
+  })
 
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
@@ -55,9 +61,9 @@ describe('the profile settings screen', () => {
   it('renders the stored profile into the form', async () => {
     const wrapper = await mountProfileScreen()
 
+    expect(wrapper.text()).toContain('Appearance')
     expect(wrapper.text()).toContain('Working days')
     expect(wrapper.text()).toContain('Standby hours compensation')
-    expect(wrapper.text()).toContain('Integrations')
 
     // The time input edits minutes; the stored seconds are not shown and not lost (see below).
     expect((field(wrapper, 'work-start-time').element as HTMLInputElement).value).toBe('09:00')
@@ -66,7 +72,8 @@ describe('the profile settings screen', () => {
     expect((field(wrapper, 'standby-weekday-saturday').element as HTMLInputElement).value).toBe(
       '0.06700'
     )
-    expect((field(wrapper, 'calendar-feed-url').element as HTMLInputElement).value).toBe('')
+    // The calendar feed URL left this form for the pane named after it (#612).
+    expect(wrapper.find('#calendar-feed-url').exists()).toBe(false)
 
     for (const day of ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']) {
       expect(wrapper.get(`[data-test="day-${day}"]`).attributes('aria-pressed')).toBe('true')
@@ -84,7 +91,6 @@ describe('the profile settings screen', () => {
     await field(wrapper, 'hourly-rate').setValue('42.50')
     await field(wrapper, 'standby-weekday-saturday').setValue('0.075')
     await field(wrapper, 'standby-sunday-holiday').setValue('0.09')
-    await field(wrapper, 'calendar-feed-url').setValue('https://app.incident.io/feed.ics')
     await submit(wrapper)
 
     expect(update).toHaveBeenCalledWith({
@@ -93,8 +99,7 @@ describe('the profile settings screen', () => {
       workEndTime: '17:00:00',
       hourlyRate: '42.50',
       standbyWeekdaySaturdayPercentage: '0.075',
-      standbyWeekdaySundayHolidayPercentage: '0.09',
-      calendarFeedUrl: 'https://app.incident.io/feed.ics'
+      standbyWeekdaySundayHolidayPercentage: '0.09'
     })
 
     // The confirmation is the mutation's toast, rendered by the shell's toaster. Its body is a
@@ -188,20 +193,38 @@ describe('the profile settings screen', () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ hourlyRate: '250.00' }))
   })
 
-  it('sends a blank feed URL, which is the value that clears the stored one', async () => {
-    const profile: EngineerProfile = {
-      ...PROFILE,
-      calendarFeedUrl: 'https://app.incident.io/old.ics'
-    }
-    const update = recording(success(profile))
+  it('offers the appearance control with the stored preference checked', async () => {
     const wrapper = await mountProfileScreen({
-      'profile:get': () => success(profile),
-      'profile:update': update
+      'theme:get': () => success({ preference: 'dark' })
     })
 
-    await field(wrapper, 'calendar-feed-url').setValue('')
-    await submit(wrapper)
+    const control = wrapper.get('[data-test="appearance"]')
 
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ calendarFeedUrl: '' }))
+    expect(control.attributes('aria-label')).toBe('Appearance')
+    expect(control.text()).toContain('System')
+    expect(control.text()).toContain('Light')
+    expect(control.text()).toContain('Dark')
+
+    const checked = control.findAll('[data-slot="segmented-control-item"]')
+      .filter((item) => item.attributes('aria-checked') === 'true')
+
+    expect(checked).toHaveLength(1)
+    expect(checked[0]?.text()).toBe('Dark')
+  })
+
+  it('writes a chosen preference through the spine and switches the attribute, not a scheme', async () => {
+    const set = recording(success({ preference: 'light' }))
+    const wrapper = await mountProfileScreen({ 'theme:set': set })
+
+    const light = wrapper.findAll('[data-slot="segmented-control-item"]')
+      .find((item) => item.text() === 'Light')
+
+    expect(light).toBeDefined()
+    await light?.trigger('click')
+    await flushPromises()
+
+    expect(set).toHaveBeenCalledWith({ preference: 'light' })
+    // The renderer writes the preference it was answered; `system` would stay `system`.
+    expect(document.documentElement.getAttribute('data-color-scheme')).toBe('light')
   })
 })

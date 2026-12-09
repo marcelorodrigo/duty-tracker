@@ -26,7 +26,8 @@ beforeEach(() => {
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
     'profile:get': () => success(PROFILE),
-    'compensationRates:list': () => success(RATE_PAGE)
+    'compensationRates:list': () => success(RATE_PAGE),
+    'theme:get': () => success({ preference: 'system' })
   })
 })
 

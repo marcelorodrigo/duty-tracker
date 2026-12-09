@@ -301,6 +301,27 @@ describe('the update checker', () => {
     )
   })
 
+  it('answers the running version and, once staged, the version waiting', async () => {
+    const test = harness()
+
+    expect(test.checker.status()).toEqual({ version: '1.0.0', staged: null })
+
+    await test.checker.check({ interactive: false })
+
+    // The pane says `1.1.0 is ready` from this, even when it never saw the notification.
+    expect(test.checker.status()).toEqual({ version: '1.0.0', staged: '1.1.0' })
+  })
+
+  it('answers a quiet check with its outcome, so a caller can print it', async () => {
+    const test = harness({ manifest: manifest({ version: '1.0.0' }) })
+
+    await expect(test.checker.check({ interactive: false })).resolves.toEqual({
+      kind: 'up-to-date',
+      version: '1.0.0'
+    })
+    expect(test.show).not.toHaveBeenCalled()
+  })
+
   it('checks on launch and every 24 hours, and stops when disposed', async () => {
     const test = harness({ manifest: manifest({ version: '1.0.0' }) })
 

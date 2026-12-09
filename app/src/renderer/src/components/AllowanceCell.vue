@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { fieldErrors, messageForError } from '~/api'
+import AppButton from '~/components/AppButton.vue'
 import {
+  DAY_TYPE_LABELS,
   displayPercentage,
   parseRatePercentage,
   PERCENTAGE_COMPLAINT,
@@ -38,6 +40,25 @@ type EditState = 'idle' | 'editing' | 'saving'
 const state = ref<EditState>('idle')
 const draft = ref('')
 const complaint = ref<string | null>(null)
+const editor = ref<HTMLInputElement | null>(null)
+
+/** The input's own id, so its label can name it: a cell has no room for a visible one. */
+const inputId = computed(() =>
+  props.cell === null ? `allowance-${props.dayType}-${props.timeFrom}` : `allowance-rate-${props.cell.id}`
+)
+
+const inputLabel = computed(
+  () => `Percentage for ${DAY_TYPE_LABELS[props.dayType]} ${props.timeFrom}–${props.timeTo}`
+)
+
+// `autofocus` is refused by the accessibility contract (Web:S9379); opening the editor is what
+// moves focus, once the input exists.
+watch(state, async (next) => {
+  if (next === 'editing') {
+    await nextTick()
+    editor.value?.focus()
+  }
+})
 
 const shown = computed(() =>
   props.cell === null ? '' : `${displayPercentage(props.cell.percentage)}%`
@@ -99,36 +120,41 @@ function cancel(): void {
 </script>
 
 <template>
-  <div class="min-w-24">
-    <UButton
+  <div class="app-allowance__cell-wrap">
+    <AppButton
       v-if="cell === null"
-      size="xs"
+      size="compact"
       variant="ghost"
-      color="neutral"
+      icon="create"
+      :aria-label="`Add a ${DAY_TYPE_LABELS[dayType]} slot from ${timeFrom} to ${timeTo}`"
       :data-test="`add-${dayType}-${timeFrom}`"
       @click="add({ overtimeDayType: dayType, timeFrom, timeTo })"
-    >
-      Add
-    </UButton>
-
-    <UInput
-      v-else-if="state !== 'idle'"
-      v-model="draft"
-      size="xs"
-      inputmode="decimal"
-      autofocus
-      class="w-20"
-      :disabled="state === 'saving'"
-      :data-test="`edit-${cell.id}`"
-      @keyup.enter="commit"
-      @keydown.esc="cancel"
-      @blur="commit"
     />
+
+    <template v-else-if="state !== 'idle'">
+      <label
+        :for="inputId"
+        class="app-allowance__label"
+      >{{ inputLabel }}</label>
+      <input
+        :id="inputId"
+        ref="editor"
+        v-model="draft"
+        class="app-allowance__input"
+        inputmode="decimal"
+        :aria-label="inputLabel"
+        :disabled="state === 'saving'"
+        :data-test="`edit-${cell.id}`"
+        @keyup.enter="commit"
+        @keydown.esc="cancel"
+        @blur="commit"
+      >
+    </template>
 
     <button
       v-else
       type="button"
-      class="hover:bg-elevated w-full cursor-pointer rounded px-2 py-1 text-left transition-colors"
+      class="app-allowance__cell"
       :data-test="`cell-${cell.id}`"
       @click="start"
     >
@@ -137,7 +163,7 @@ function cancel(): void {
 
     <p
       v-if="complaint !== null"
-      class="text-error mt-1 text-xs"
+      class="app-allowance__error"
       :data-test="`cell-error-${cell?.id ?? dayType}`"
     >
       {{ complaint }}

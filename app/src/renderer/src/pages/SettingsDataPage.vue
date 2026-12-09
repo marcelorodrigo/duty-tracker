@@ -1,19 +1,31 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppAlert from '~/components/AppAlert.vue'
+import AppButton from '~/components/AppButton.vue'
+import AppDialog from '~/components/AppDialog.vue'
 import { useSetup } from '~/composables/useSetup'
+import { useUpdateLine } from '~/composables/useUpdateLine'
 
 /**
- * `/settings/data` (#504): the one way back to a first run.
+ * `/settings/data` (#504, #612): the version, the update line, and the one way back to a first run.
  *
- * The reset empties the store to its seed — periods, holidays, incidents, profile edits and the record
- * of the first run — in one write, so it asks for a confirmation that names all of it. It is also the
- * path a suite walks to prove the wizard without deleting the database file.
+ * The update line is the state vocabulary's: `Version 1.3.0` and `Check for updates`, becoming
+ * `1.4.0 is ready` with `Restart to update` while a build is staged — the installed version is not
+ * the latest one, whatever the source list's dismissal says — and a failure as `Could not check for
+ * updates.` with `Try again`. The staged version comes from `update:status`, so a build staged
+ * before this pane opened is still named here.
+ *
+ * The reset empties the store to its seed — periods, holidays, incidents, profile edits and the
+ * record of the first run — in one write, so it asks for a confirmation that names all of it. It is
+ * also the path a suite walks to prove the wizard without deleting the database file.
  */
+const { version, staged, checked, checking, restarting, error: statusError, check, restart } =
+  useUpdateLine()
 const { reset, resetting } = useSetup()
 
 const confirming = ref(false)
 
-/** The modal's own open state, so a dismissal (backdrop, Escape) is the same close as the button. */
+/** The dialog's own open state, so a dismissal (backdrop, Escape) is the same close as the button. */
 const isConfirming = computed({
   get: () => confirming.value,
   set: (open: boolean) => {
@@ -43,62 +55,135 @@ async function confirmReset(): Promise<void> {
 </script>
 
 <template>
-  <div class="max-w-3xl space-y-10">
-    <section class="space-y-3">
+  <div class="app-pane">
+    <section class="app-pane__section">
       <div>
-        <h2 class="text-highlighted text-sm font-semibold">
-          Start over
+        <h2 class="app-group__heading">
+          Updates
         </h2>
-        <p class="text-muted mt-0.5 text-xs">
-          Resets the app to the state of a fresh install: the shipped profile and rate table, no on-call
-          periods, holidays or incidents, and the first-run setup offered again. There is no undo, and
-          this build cannot export your data yet, so reset only what you are willing to lose.
+        <p
+          v-if="version !== null"
+          class="app-group__hint"
+          data-test="update-version"
+        >
+          Version {{ version }}
+        </p>
+        <p
+          v-if="staged !== null"
+          class="app-update-line"
+          data-test="update-staged"
+        >
+          {{ staged }} is ready
+        </p>
+        <p
+          v-else-if="checked?.kind === 'up-to-date'"
+          class="app-update-line"
+          data-test="update-latest"
+        >
+          {{ checked.version }} is the latest version
         </p>
       </div>
 
-      <UButton
-        color="error"
-        variant="outline"
-        data-test="ask-reset"
-        @click="askToReset"
+      <AppAlert
+        v-if="statusError !== null"
+        tone="err"
+        title="The version could not be read"
+        :description="statusError.message"
+      />
+
+      <AppAlert
+        v-else-if="checked?.kind === 'failed'"
+        tone="err"
+        title="Could not check for updates."
+        :description="checked.message"
+        data-test="update-error"
       >
-        Reset this app…
-      </UButton>
+        <template #actions>
+          <AppButton
+            icon="refresh"
+            data-test="update-retry"
+            @click="check"
+          >
+            Try again
+          </AppButton>
+        </template>
+      </AppAlert>
+
+      <div class="app-pane__row">
+        <AppButton
+          v-if="staged !== null"
+          icon="update"
+          variant="primary"
+          :loading="restarting"
+          :disabled="restarting"
+          data-test="update-restart"
+          @click="restart"
+        >
+          {{ restarting ? 'Restarting…' : 'Restart to update' }}
+        </AppButton>
+        <AppButton
+          v-else-if="checked?.kind !== 'failed'"
+          icon="refresh"
+          :loading="checking"
+          :disabled="checking"
+          data-test="check-updates"
+          @click="check"
+        >
+          Check for updates
+        </AppButton>
+      </div>
     </section>
 
-    <UModal
+    <section class="app-pane__section">
+      <div>
+        <h2 class="app-group__heading">
+          Start over
+        </h2>
+        <p class="app-group__hint">
+          Resets the app to the state of a fresh install: the shipped profile and rate table, no
+          on-call periods, holidays or incidents, and the first-run setup offered again. There is no
+          undo, and this build cannot export your data yet, so reset only what you are willing to
+          lose.
+        </p>
+      </div>
+
+      <div class="app-pane__row">
+        <AppButton
+          variant="destructive"
+          data-test="ask-reset"
+          @click="askToReset"
+        >
+          Reset this app…
+        </AppButton>
+      </div>
+    </section>
+
+    <AppDialog
       v-model:open="isConfirming"
       title="Reset this app?"
       :dismissible="!resetting"
-      :close="!resetting"
     >
-      <template #body>
-        <p class="text-default text-sm">
-          This deletes every on-call period, holiday and incident, every change to the profile and the
-          rate table, and reopens the first-run setup. It cannot be undone.
-        </p>
-      </template>
+      <p>
+        This deletes every on-call period, holiday and incident, every change to the profile and the
+        rate table, and reopens the first-run setup. It cannot be undone.
+      </p>
 
       <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton
-            variant="ghost"
-            color="neutral"
-            :disabled="resetting"
-            @click="cancelReset"
-          >
-            Cancel
-          </UButton>
-          <UButton
-            color="error"
-            data-test="confirm-reset"
-            :loading="resetting"
-            @click="confirmReset"
-          >
-            Delete everything and start over
-          </UButton>
-        </div>
+        <AppButton
+          :disabled="resetting"
+          @click="cancelReset"
+        >
+          Cancel
+        </AppButton>
+        <AppButton
+          variant="destructive"
+          data-test="confirm-reset"
+          :loading="resetting"
+          @click="confirmReset"
+        >
+          Delete everything and start over
+        </AppButton>
       </template>
-    </UModal>
+    </AppDialog>
   </div>
 </template>

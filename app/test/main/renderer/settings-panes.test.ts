@@ -1,0 +1,63 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Settings' four panes and their layout consume the `App*` layer only (#612): no Nuxt UI tag and no
+ * Nuxt UI import may survive in any of them.
+ *
+ * It is a source check rather than a render assertion, because a bare `UButton` renders as happily
+ * as `AppButton` in a DOM suite; what has to hold is that the file names the wrapper. The renderer
+ * cannot read its own files (no Node in the window), so the reading belongs here, with the other
+ * architecture checks.
+ */
+const PAGES = join(dirname(fileURLToPath(import.meta.url)), '../../../src/renderer/src/pages')
+const COMPONENTS = join(PAGES, '../components')
+
+/** The layout, its four panes, and the three components the panes render themselves. */
+const SCREENS: readonly { file: string, path: string }[] = [
+  { file: 'SettingsLayout.vue', path: join(PAGES, 'SettingsLayout.vue') },
+  { file: 'SettingsProfilePage.vue', path: join(PAGES, 'SettingsProfilePage.vue') },
+  { file: 'SettingsAllowancePage.vue', path: join(PAGES, 'SettingsAllowancePage.vue') },
+  { file: 'SettingsFeedPage.vue', path: join(PAGES, 'SettingsFeedPage.vue') },
+  { file: 'SettingsDataPage.vue', path: join(PAGES, 'SettingsDataPage.vue') },
+  { file: 'ProfileForm.vue', path: join(COMPONENTS, 'ProfileForm.vue') },
+  { file: 'AllowanceTable.vue', path: join(COMPONENTS, 'AllowanceTable.vue') },
+  { file: 'AllowanceCell.vue', path: join(COMPONENTS, 'AllowanceCell.vue') }
+]
+
+function vueFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+
+    if (entry.isDirectory()) {
+      return vueFiles(path)
+    }
+
+    return entry.name.endsWith('.vue') ? [path] : []
+  })
+}
+
+describe('Settings’ panes', () => {
+  it.each(SCREENS)('$file names no Nuxt UI component', ({ path }) => {
+    expect(readFileSync(path, 'utf8').match(/<U[A-Z]\w*/g) ?? []).toEqual([])
+  })
+
+  it.each(SCREENS)('$file imports nothing from Nuxt UI', ({ path }) => {
+    expect(readFileSync(path, 'utf8')).not.toMatch(/@nuxt\/ui/)
+  })
+})
+
+describe('the one `Refresh`', () => {
+  it('is the feed pane’s and no other screen’s', () => {
+    const RENDERER = join(PAGES, '..')
+
+    // A retry is `Try again`; `Refresh` is the feed's word for asking the source again.
+    const labelled = vueFiles(RENDERER)
+      .filter((file) => />\s*Refresh\s*</.test(readFileSync(file, 'utf8')))
+      .map((file) => file.slice(file.lastIndexOf('/') + 1))
+
+    expect(labelled).toEqual(['SettingsFeedPage.vue'])
+  })
+})
