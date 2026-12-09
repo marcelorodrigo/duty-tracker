@@ -29,7 +29,7 @@ const {
   now,
   pending: periodsPending,
   error: periodsError
-} = useOnCallPeriods()
+} = useOnCallPeriods({ findCurrent: true })
 
 /**
  * The period an event can be logged on: the current one, which only an active period is. A

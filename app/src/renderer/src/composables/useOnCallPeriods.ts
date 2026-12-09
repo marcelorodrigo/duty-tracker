@@ -16,8 +16,13 @@ const SORT_PARAMETER: Record<OnCallPeriodSort, string> = {
 }
 
 export interface UseOnCallPeriodsOptions {
-  /** Reactive because the past screen's order select changes it; a change reloads from page 0. */
+  /** Reactive because the ledger's column header changes it; a change reloads from page 0. */
   sort?: Ref<OnCallPeriodSort>
+  /**
+   * Walk the pages until the active-or-next period is decided. Only the destinations that name one
+   * period want this: the ledger loads a page at a time, as the reader scrolls.
+   */
+  findCurrent?: boolean
 }
 
 /**
@@ -81,14 +86,35 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     return activePeriods.value.at(-1) ?? null
   })
 
-  // The operation is not filtered by status, so page 0 can hold only the current period while the
-  // past section is still empty. Keep asking for pages until a past period turns up or the list ends.
-  // The clock gates it: with no wall time nothing can be classified, so every page would look like it
-  // held no past period and the loop would walk the whole list before the clock had answered.
+  // The operation is not filtered by status, so the active-or-next period can sit below a run of
+  // future ones. Keep asking for pages until an active period (it wins) or a past period (the walk
+  // has passed every candidate) turns up, or the list ends. The clock gates it: with no wall time
+  // nothing can be classified, so every page would look like it held no candidate and the loop would
+  // walk the whole list before the clock had answered.
+  const hasActive = computed(() =>
+    activePeriods.value.some((period) => statusOf(period) === 'active')
+  )
+
   watch(
-    () => [pending.value, error.value, hasMore.value, pastPeriods.value.length, now.value] as const,
-    async ([isPending, failure, more, pastCount, clock]) => {
-      if (!isPending && failure === null && clock !== null && more && pastCount === 0) {
+    () =>
+      [
+        pending.value,
+        error.value,
+        hasMore.value,
+        pastPeriods.value.length,
+        hasActive.value,
+        now.value
+      ] as const,
+    async ([isPending, failure, more, pastCount, active, clock]) => {
+      if (
+        options.findCurrent === true &&
+        !isPending &&
+        failure === null &&
+        clock !== null &&
+        more &&
+        pastCount === 0 &&
+        !active
+      ) {
         await loadNext()
       }
     }

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
 import AppAlert from '~/components/AppAlert.vue'
 import AppBadge from '~/components/AppBadge.vue'
 import AppButton from '~/components/AppButton.vue'
@@ -19,11 +18,9 @@ import { plainDecimalText } from '~/utils/decimal'
  * rounded. A standby subtotal or a second incident total would be a figure the calculation never
  * produced (`docs/design/screens.md` § The period workspace).
  */
-const route = useRoute()
+const props = defineProps<{ periodId: number }>()
 
-const periodId = computed(() => Number(route.params.id))
-
-const { earnings, pending, error, refetch } = useEarnings(periodId)
+const { earnings, pending, error, refetch } = useEarnings(() => props.periodId)
 
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },

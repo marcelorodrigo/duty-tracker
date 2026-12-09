@@ -253,4 +253,38 @@ describe('AppDataDisplay', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(4)
   })
 
+
+  it('puts a sort on the column header and asks the screen for the order it clicked', async () => {
+    const wrapper = render({
+      columns: COLUMNS.map((column) =>
+        column.key === 'date' ? { ...column, sortable: true } : column
+      ),
+      sort: { key: 'date', direction: 'descending' }
+    })
+    const header = wrapper.get('thead th')
+
+    expect(header.attributes('aria-sort')).toBe('descending')
+
+    const control = header.get('button')
+
+    expect(control.text()).toContain('Date')
+
+    await control.trigger('click')
+
+    // The display never sorts on its own: it names the column and the screen decides the order.
+    expect(wrapper.emitted('sort')).toEqual([['date']])
+  })
+
+  it('marks a sortable header the list is not sorted by as none', () => {
+    const wrapper = render({
+      columns: COLUMNS.map((column) =>
+        column.key === 'date' ? { ...column, sortable: true } : column
+      )
+    })
+
+    expect(wrapper.get('thead th').attributes('aria-sort')).toBe('none')
+    expect(wrapper.get('thead th').find('button').exists()).toBe(true)
+    // A header that is not sortable is text, not a control.
+    expect(wrapper.findAll('thead th')[1]?.find('button').exists()).toBe(false)
+  })
 })

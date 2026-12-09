@@ -14,7 +14,8 @@ import { SET_UP, installMockBridge, success } from './support/mock-bridge'
  * renders. The heading changes as #610-#612 fill the screens in; the route does not.
  */
 const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: string }[] = [
-  { path: '/', name: 'current', heading: 'Duty Tracker' },
+  // `Current` is the active-or-next period's workspace, so its heading is that period's range.
+  { path: '/', name: 'current', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/periods', name: 'periods', heading: 'Periods' },
   // `/settings` is the index redirect; the four panes are the reachable screens.
   { path: '/settings/profile', name: 'settings-profile', heading: 'Settings', text: 'Working days' },
@@ -158,9 +159,16 @@ describe('the two sheets', () => {
   })
 
   it('opens the create sheet from the current screen, with no period behind it', async () => {
+    installMockBridge({
+      'setup:status': () => SET_UP,
+      'clock:now': () => success(NOW),
+      'onCallPeriods:list': () =>
+        success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    })
+
     const { wrapper } = await mountAt('/')
 
-    const create = wrapper.findAll('button').find((button) => button.text() === 'New on-call')
+    const create = wrapper.findAll('button').find((button) => button.text() === 'New period')
 
     expect(create).toBeDefined()
     await create?.trigger('click')

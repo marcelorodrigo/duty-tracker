@@ -1,170 +1,168 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
+import { useRouter } from 'vue-router'
+import AppAlert from '~/components/AppAlert.vue'
+import AppButton from '~/components/AppButton.vue'
+import IncidentSection from '~/components/IncidentSection.vue'
+import PeriodWorkspaceHeader from '~/components/PeriodWorkspaceHeader.vue'
+import { useIncidentSheet } from '~/composables/useIncidentSheet'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
-import { formatDateTime } from '~/utils/dates'
 
 /**
- * `/` (#609): the current destination's screen — the period the handover is in, or the one that
- * starts next, with the links into its detail, earnings and report. The recent-past strip and the
- * Calendar-feed button leave with the route map: the ledger is its own destination and the feed is
- * a Settings pane. `New` opens the period sheet rather than a route.
+ * `/` (#611): the workspace of the period the handover is in, or of the one that starts next.
+ *
+ * It is the same workspace the `/oncall/:id` route draws — one header, one segment control, one
+ * incidents display — because `Current` is a shortcut to a period, not a second screen that
+ * summarises it. The recent-past strip and the Calendar-feed button left with the route map: the
+ * ledger is its own destination and the feed is a Settings pane.
+ *
+ * Choosing another segment leaves `Current` for the period it names: `/oncall/:id` is the address a
+ * reload, the tray and a deep link land on, so the segment control pushes there rather than growing
+ * a second set of child routes under `/`.
  */
-const { openCreate } = usePeriodSheet()
+const router = useRouter()
+
+const { openCreate, openEdit } = usePeriodSheet()
+const { openCreate: openIncident } = useIncidentSheet()
 
 const {
+  periods,
   currentPeriod,
   pending,
   error,
+  hasMore,
+  loadNext,
   now,
   nowError,
   retryNow,
   statusOf
-} = useOnCallPeriods()
+} = useOnCallPeriods({ findCurrent: true })
 
 const currentStatus = computed(() =>
   currentPeriod.value === null ? null : statusOf(currentPeriod.value)
 )
 
+/** A scheduled period cannot hold an incident yet; an unread clock does not hide the action. */
+const canLog = computed(() => currentStatus.value !== 'scheduled')
+
+function selectSegment(name: string): void {
+  const period = currentPeriod.value
+
+  if (period === null) {
+    return
+  }
+
+  void router.push({ name, params: { id: period.id } })
+}
+
+function edit(): void {
+  const period = currentPeriod.value
+
+  if (period !== null) {
+    openEdit(period)
+  }
+}
 </script>
 
 <template>
-  <UContainer>
-    <div class="py-6">
-      <div class="mb-6 flex items-center justify-between gap-2">
-        <h1 class="text-2xl font-semibold text-highlighted">
-          Duty Tracker
-        </h1>
-        <UButton
-          icon="i-lucide-plus"
-          @click="openCreate"
-        >
-          New on-call
-        </UButton>
-      </div>
+  <div
+    class="app-workspace"
+    data-test="current-workspace"
+  >
+    <PeriodWorkspaceHeader
+      :period="currentPeriod ?? undefined"
+      :now="now"
+      selected="period"
+      :can-log="canLog"
+      heading="Current"
+      subheading="The period the handover is in, or the one that starts next"
+      @select="selectSegment"
+      @log="openIncident"
+      @edit="edit"
+    />
 
-      <div
-        v-if="pending"
-        class="flex justify-center py-12"
-      >
-        <UIcon
-          name="i-lucide-loader-circle"
-          class="text-muted animate-spin text-2xl"
-        />
-      </div>
-
-      <UAlert
-        v-else-if="error"
-        color="error"
-        icon="i-lucide-alert-circle"
-        title="The periods could not be read"
-        :description="error.message"
-      />
-
-      <!-- Without the clock nothing can be labelled scheduled, active or past, so the screen says
-           so and offers the read again rather than showing an empty list. -->
-      <UAlert
-        v-else-if="nowError"
-        color="error"
-        icon="i-lucide-clock-exclamation-point"
+    <div class="app-workspace__body">
+      <AppAlert
+        v-if="nowError"
+        tone="err"
         title="The clock could not be read"
-        :description="nowError.message"
-        data-testid="clock-error"
+        description="Nothing can be labelled until it answers."
+        data-test="clock-error"
       >
         <template #actions>
-          <UButton
-            icon="i-lucide-refresh-cw"
-            variant="outline"
-            color="neutral"
-            @click="retryNow"
+          <AppButton
+            icon="refresh"
+            @click="() => retryNow()"
           >
             Try again
-          </UButton>
+          </AppButton>
         </template>
-      </UAlert>
+      </AppAlert>
 
-      <section
-        v-else-if="currentPeriod"
-        class="rounded-lg border border-default p-5"
-        data-testid="current-period"
+      <p
+        v-if="!nowError && pending && periods.length === 0"
+        class="app-loading"
       >
-        <OnCallPeriodStatusBadge
-          v-if="currentStatus"
-          :status="currentStatus"
-          class="mb-3"
-        />
+        Loading…
+      </p>
 
-        <p class="text-sm font-medium text-highlighted">
-          {{ formatDateTime(currentPeriod.startDateTime) }} →
-          {{ formatDateTime(currentPeriod.endDateTime) }}
-        </p>
-
-        <p
-          v-if="currentPeriod.holidays.length > 0"
-          class="text-muted mt-1 text-xs"
-        >
-          {{ currentPeriod.holidays.length }}
-          {{ currentPeriod.holidays.length === 1 ? 'holiday' : 'holidays' }}
-        </p>
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          <UButton
-            :to="`/oncall/${currentPeriod.id}`"
-            icon="i-lucide-calendar-range"
-          >
-            Open period
-          </UButton>
-          <UButton
-            :to="`/oncall/${currentPeriod.id}/earnings`"
-            icon="i-lucide-coins"
-            variant="outline"
-            color="neutral"
-          >
-            My Earnings
-          </UButton>
-          <UButton
-            :to="`/oncall/${currentPeriod.id}/report`"
-            icon="i-lucide-file-text"
-            variant="outline"
-            color="neutral"
-          >
-            Generate Report
-          </UButton>
-        </div>
-      </section>
-
-      <section
-        v-else-if="now !== null"
-        class="rounded-lg border border-default p-8 text-center"
-        data-testid="no-current-period"
+      <AppAlert
+        v-else-if="!nowError && error && periods.length === 0"
+        tone="err"
+        title="The periods could not be read"
+        :description="error.message"
+        data-test="current-error"
       >
-        <UIcon
-          name="i-lucide-calendar-off"
-          class="text-muted mx-auto mb-3 text-4xl"
-        />
-        <p class="text-sm font-medium text-highlighted">
+        <template #actions>
+          <AppButton
+            icon="refresh"
+            @click="loadNext"
+          >
+            Try again
+          </AppButton>
+        </template>
+      </AppAlert>
+
+      <div
+        v-else-if="!nowError && currentPeriod === null && !hasMore && now !== null"
+        class="app-empty"
+        data-test="no-current-period"
+      >
+        <p class="app-empty__title">
           No on-call period yet
         </p>
-        <p class="text-muted mt-1 text-xs">
-          Create one and it becomes the current period on this screen.
+        <p class="app-empty__description">
+          Create one and it becomes the current period here. A period is one handover to the next:
+          Monday 14:00 to Monday 14:00.
         </p>
-        <div class="mt-4 flex justify-center gap-2">
-          <UButton
-            to="/settings/profile"
-            variant="outline"
-            icon="i-lucide-settings"
-          >
-            Configure profile
-          </UButton>
-          <UButton
-            icon="i-lucide-plus"
+        <div class="app-empty__actions">
+          <AppButton
+            variant="primary"
+            icon="create"
             @click="openCreate"
           >
-            Create on-call period
-          </UButton>
+            New period
+          </AppButton>
+          <AppButton to="/periods">
+            Browse periods
+          </AppButton>
         </div>
-      </section>
+      </div>
+
+      <IncidentSection
+        v-else-if="currentPeriod"
+        :key="currentPeriod.id"
+        :period="currentPeriod"
+        :now="now"
+      />
+
+      <p
+        v-else-if="!nowError"
+        class="app-loading"
+      >
+        Loading…
+      </p>
     </div>
-  </UContainer>
+  </div>
 </template>

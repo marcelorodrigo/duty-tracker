@@ -18,7 +18,13 @@ async function mountReport(path = `/oncall/${PERIOD.id}/report`) {
   await router.push(path)
   await router.isReady()
 
-  const wrapper = mount(PeriodReportSegment, { global: { plugins: appPlugins([router]) } })
+  const periodId = Number(path.split('/')[2])
+
+  // The segment is handed its period by the workspace, which resolves it; `Current` has no `:id`.
+  const wrapper = mount(PeriodReportSegment, {
+    props: { periodId },
+    global: { plugins: appPlugins([router]) }
+  })
 
   await flushPromises()
 

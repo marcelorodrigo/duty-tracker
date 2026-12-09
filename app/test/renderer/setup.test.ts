@@ -104,7 +104,7 @@ describe('the first run', () => {
     const wrapper = await mountApp()
 
     expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
-    expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="current-workspace"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(false)
   })
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
 import type { StandbyRateType } from '../../../contract/earnings'
 import AppAlert from '~/components/AppAlert.vue'
 import AppBadge from '~/components/AppBadge.vue'
@@ -25,11 +24,9 @@ import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } 
  * The earnings figure belongs to the `Earnings` segment, so this one prints none: a total under a
  * report table would read as that table's (`docs/design/report.md`).
  */
-const route = useRoute()
+const props = defineProps<{ periodId: number }>()
 
-const periodId = computed(() => Number(route.params.id))
-
-const { report, pending, error, refetch } = useOnCallPeriodReport(periodId)
+const { report, pending, error, refetch } = useOnCallPeriodReport(() => props.periodId)
 
 /** The form's two standby options, in the order it offers them. */
 const RATE_TYPES: readonly StandbyRateType[] = ['WEEKDAY_SATURDAY', 'SUNDAY_HOLIDAY']

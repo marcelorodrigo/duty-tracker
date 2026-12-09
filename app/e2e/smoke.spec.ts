@@ -30,12 +30,12 @@ test('a packaged app takes a first run from the wizard to a period total', async
     await page.getByTestId('save-fresh').click()
 
     // The home screen, not the wizard: the record landed and the shell replaced the first run.
-    await expect(page.getByRole('button', { name: 'New on-call' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New period' })).toBeVisible()
     await expect(page.getByText('No on-call period yet')).toBeVisible()
   })
 
   await test.step('a period is created in the period sheet', async () => {
-    await page.getByRole('button', { name: 'New on-call' }).click()
+    await page.getByRole('button', { name: 'New period' }).click()
 
     await fillDateField(page, page.getByTestId('period-start'), {
       day: '01',

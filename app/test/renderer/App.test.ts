@@ -78,7 +78,7 @@ describe('the shell', () => {
 
     expect(band.text()).toBe('')
     expect(band.findAll('a, button, input, [tabindex]')).toHaveLength(0)
-    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('.app-shell > header').exists()).toBe(false)
     // The header's two buttons left with it: Settings is a destination, and the theme is a Settings
     // control, not a window button.
     expect(wrapper.find('a[aria-label="Settings"]').exists()).toBe(false)
@@ -112,6 +112,7 @@ describe('the shell', () => {
   it('renders the route inside the workspace', async () => {
     const { wrapper } = await mountApp()
 
-    expect(wrapper.get('.app-shell__workspace h1').text()).toBe('Duty Tracker')
+    // `Current` is the active period's workspace (#611), so the route's heading is its range.
+    expect(wrapper.get('.app-shell__workspace h1').text()).toBe('5 Jan 2026 – 12 Jan 2026')
   })
 })

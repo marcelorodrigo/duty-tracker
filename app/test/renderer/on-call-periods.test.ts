@@ -12,7 +12,7 @@ import { CLOCK_REFRESH_INTERVAL_MS } from '~/queries/clock'
 import { appRoutes } from '~/router'
 import { dateOf, dateTimeOf } from '~/utils/dates'
 import { withComposable } from './support/composable'
-import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW, PAST_PERIOD, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { failure, installMockBridge, recording, success, type BridgeHandler } from './support/mock-bridge'
 
 enableAutoUnmount(afterEach)
@@ -51,6 +51,44 @@ describe('useOnCallPeriods', () => {
     expect(result.pastPeriods.value.map((period) => period.id)).toEqual([2])
     // The one in progress wins over the one that has not started.
     expect(result.currentPeriod.value?.id).toBe(PERIOD.id)
+  })
+
+  it('walks the pages only for the destination that names one current period', async () => {
+    const pages = [
+      { ...HISTORY_PAGE, content: [SCHEDULED_PERIOD], totalElements: 3, totalPages: 2 },
+      {
+        ...HISTORY_PAGE,
+        content: [PERIOD, PAST_PERIOD],
+        page: 1,
+        totalElements: 3,
+        totalPages: 2
+      }
+    ]
+    const list = vi.fn<BridgeHandler>((payload) => {
+      const { page } = payload as { page: number }
+
+      return success(pages[page] ?? pages[0]!)
+    })
+
+    installMockBridge({
+      'clock:now': () => success(NOW),
+      'onCallPeriods:list': list
+    })
+
+    // `Current` cannot answer "which period is current" from one page when future periods fill it,
+    // so it keeps asking until an active or ended period decides the answer.
+    const current = await withComposable(() => useOnCallPeriods({ findCurrent: true }))
+
+    expect(current.result.currentPeriod.value?.id).toBe(PERIOD.id)
+    expect(list.mock.calls.length).toBe(2)
+
+    list.mockClear()
+
+    // The ledger reads a page and waits for the reader: it never walks the list on its own.
+    const ledger = await withComposable(() => useOnCallPeriods())
+
+    expect(list.mock.calls.length).toBe(1)
+    expect(ledger.result.periods.value.map((period) => period.id)).toEqual([SCHEDULED_PERIOD.id])
   })
 
   it('asks for the list again from the first page when the order changes', async () => {
