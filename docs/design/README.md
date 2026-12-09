@@ -49,7 +49,8 @@ before proposing a different shape; the contract above is the detail behind them
 The prototype sheets those tickets link live on throwaway branches (`prototype/identity-sheet`,
 `prototype/palette-type-sheet`, `prototype/screen-ia`, `prototype/state-vocabulary`,
 `prototype/report-walk`, `prototype/token-sheet`), never merged. They are evidence, not assets: no
-path under `app/` reads them.
+path under `app/` reads them. The `.html` files under `docs/prototypes/` on those branches are the
+sheets' source and are greppable; the `.png` files are renders of them.
 
 ## Outside this contract
 

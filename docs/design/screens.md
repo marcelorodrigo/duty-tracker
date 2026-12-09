@@ -34,7 +34,9 @@ native band, and a CSS drag region swallows clicks. The details are in [`shell.m
 Three rows, no status:
 
 - **`Current`** (`/`) — the workspace of the active period, or of the one that starts next; with
-  neither, the empty state ([`states.md`](states.md)).
+  neither, the empty state ([`states.md`](states.md)). `/` draws that workspace itself, with
+  `Incidents` selected: choosing another segment pushes `/oncall/:id/<segment>`, because that is the
+  address a reload, the tray and a deep link land on.
 - **`Periods`** (`/periods`) — every period, scheduled, active and ended, as one ledger, newest first.
   `Start ▾` in the header sorts; there is no sort select above the table. The row's range is the link;
   the row's `…` holds `Open`, `Edit…`, `Delete…`. No money column.
