@@ -73,9 +73,11 @@ describe('the Earnings segment', () => {
 
     const wrapper = await mountEarnings()
     const rows = wrapper.findAll('tbody tr')
+    const monday = rows.find((row) => row.text().includes('5 Jan 2026'))
+    const wednesday = rows.find((row) => row.text().includes('7 Jan 2026'))
 
-    expect(rows[0]?.text()).not.toContain('Capped at 15h')
-    expect(rows[2]?.text()).toContain('Capped at 15h')
+    expect(monday?.text()).not.toContain('Capped at 15h')
+    expect(wednesday?.text()).toContain('Capped at 15h')
   })
 
   it('says a period has no incident hours rather than showing an empty table', async () => {

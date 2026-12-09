@@ -27,10 +27,7 @@ const icon = computed(() => {
 </script>
 
 <template>
-  <AppBadge
-    :tone="tone"
-    :label="statusLabel(status)"
-  >
+  <AppBadge :tone="tone">
     <AppIcon :name="icon" />
     {{ statusLabel(status) }}
   </AppBadge>

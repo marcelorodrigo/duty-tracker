@@ -6,7 +6,15 @@ import type { OperationName } from '../../src/contract/operations'
 import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { INCIDENT, INCIDENT_OVERTIME, INCIDENT_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import {
+  INCIDENT,
+  INCIDENT_OVERTIME,
+  INCIDENT_PAGE,
+  NOW,
+  PAST_PERIOD,
+  PERIOD,
+  SCHEDULED_PERIOD
+} from './support/data'
 import {
   SET_UP,
   failure,
@@ -109,16 +117,16 @@ describe('the workspace header', () => {
     expect(wrapper.text()).toContain('Scheduled')
     expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="incidents-scheduled"]').text()).toContain(
-      'Incidents can be logged once the on-call period has started.'
+      'Incidents can be logged once the period has started.'
     )
   })
 
   it('names an ended period Ended, not Past', async () => {
-    installMockBridge(answers())
+    installMockBridge(answers(PAST_PERIOD))
 
-    const { wrapper } = await mountWorkspace(`/oncall/${PERIOD.id}/report`)
+    const { wrapper } = await mountWorkspace(`/oncall/${PAST_PERIOD.id}`)
 
-    // The fixture is active at `NOW`; this assertion is about the vocabulary used when it is not.
+    expect(wrapper.text()).toContain('Ended')
     expect(wrapper.text()).not.toContain('Past')
   })
 
@@ -281,6 +289,32 @@ describe('the period’s incidents', () => {
     expect(text).toContain('Choose the start date and time.')
     expect(text).toContain('Choose the end date and time.')
     expect(log).not.toHaveBeenCalled()
+  })
+
+  it('does not reopen the sheet when the segment is left and re-entered', async () => {
+    installMockBridge(answers())
+
+    const { wrapper, router } = await mountWorkspace()
+
+    await wrapper.get('[data-test="log-incident"]').trigger('click')
+    await flushPromises()
+
+    const cancel = [...document.body.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Cancel'
+    )
+
+    cancel?.click()
+    await flushPromises()
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+    await router.push(`/oncall/${PERIOD.id}/earnings`)
+    await flushPromises()
+    await router.push(`/oncall/${PERIOD.id}`)
+    await flushPromises()
+
+    // The request was consumed, not left armed by the module-level counter.
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('opens the edit dialog from the stored incident', async () => {

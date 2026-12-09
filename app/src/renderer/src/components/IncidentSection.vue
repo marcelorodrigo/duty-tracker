@@ -93,15 +93,23 @@ const rows = computed(() =>
  */
 const pendingOpen = ref(false)
 
-watch(
-  () => [request.value, props.autoOpenCreate ? 1 : 0] as const,
-  ([nextRequest, nextAuto], previous) => {
-    const asked =
-      previous === undefined
-        ? nextRequest > 0 || nextAuto > 0
-        : nextRequest > previous[0] || nextAuto > previous[1]
+// The request counter is module state, so a fresh list starts at whatever the last screen left it
+// on. It is the increment that matters, never the value: a mount must not reopen the sheet.
+const answeredRequest = ref(request.value)
 
-    if (asked) {
+watch(request, (next) => {
+  if (next <= answeredRequest.value) {
+    return
+  }
+
+  answeredRequest.value = next
+  pendingOpen.value = true
+})
+
+watch(
+  () => props.autoOpenCreate,
+  (asked, previous) => {
+    if (asked === true && previous !== true) {
       pendingOpen.value = true
     }
   },
@@ -155,7 +163,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         class="app-segment__note"
         data-test="incidents-scheduled"
       >
-        Incidents can be logged once the on-call period has started.
+        Incidents can be logged once the period has started.
       </p>
 
       <p

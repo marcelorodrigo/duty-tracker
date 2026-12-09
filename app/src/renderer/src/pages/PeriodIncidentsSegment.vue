@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import IncidentSection from '~/components/IncidentSection.vue'
-import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 
 /**
@@ -16,9 +15,10 @@ import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 const route = useRoute()
 const router = useRouter()
 
+defineProps<{ now: string | null }>()
+
 const periodId = computed(() => Number(route.params.id))
 const { period } = useOnCallPeriod(periodId)
-const { now } = useNow()
 
 const autoOpenIncident = computed(() => route.query.incident === 'new')
 

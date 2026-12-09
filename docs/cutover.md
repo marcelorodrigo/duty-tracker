@@ -139,12 +139,12 @@ convention inside components (the icon client bundle itself survives until step 
 
 ### Step 5 — The `App*` layer exists
 
-[`design/wrappers.md`](design/wrappers.md) defines eight wrappers and a toaster. Step 4 added
-`AppIcon`; build the other seven here, behind the old screens, each with its own suite.
+[`design/wrappers.md`](design/wrappers.md) defines nine wrappers and a toaster. Step 4 added
+`AppIcon`; build the other eight here, behind the old screens, each with its own suite.
 
 - `AppButton`, `AppField`, `AppAlert`, `AppBadge`, `AppDialog`, `AppDateTimeField`, `AppDataDisplay`,
-  and `createToaster()` + `ToastRegion`. Classes live in `assets/css/app.css`, which is committed but
-  not imported until step 6.
+  `AppSegmentedControl`, and `createToaster()` + `ToastRegion`. Classes live in `assets/css/app.css`,
+  which is committed but not imported until step 6.
 - `AppDateTimeField` joins a `DateInput` at day granularity with a `TimeInput` at minute granularity
   into the stored `YYYY-MM-DDTHH:MM`; it keeps the time when the date changes. It renders the two
   parts with `locale="en-GB"` and a 24-hour `hour-cycle` — internal detail, not new wrapper props

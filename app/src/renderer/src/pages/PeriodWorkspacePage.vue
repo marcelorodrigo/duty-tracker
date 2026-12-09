@@ -3,8 +3,8 @@ import { computed, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppAlert from '~/components/AppAlert.vue'
 import AppButton from '~/components/AppButton.vue'
+import AppSegmentedControl from '~/components/AppSegmentedControl.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
-import PeriodSegments from '~/components/PeriodSegments.vue'
 import { useIncidentSheet } from '~/composables/useIncidentSheet'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
@@ -31,8 +31,21 @@ const periodId = computed(() => Number(route.params.id))
 const showsIncidents = computed(() => route.name === 'period')
 
 const { period, pending, error, refetch } = useOnCallPeriod(periodId)
-const { now } = useNow()
+const { now, error: nowError, retry: retryNow } = useNow()
 const { openCreate: openIncident } = useIncidentSheet()
+
+/** The workspace's three child routes, in the order the control offers them. */
+const SEGMENTS = [
+  { value: 'period', label: 'Incidents' },
+  { value: 'period-earnings', label: 'Earnings' },
+  { value: 'period-report', label: 'Report' }
+] as const
+
+const selectedSegment = computed(() => (route.name === undefined ? 'period' : String(route.name)))
+
+function selectSegment(name: string): void {
+  void router.push({ name, params: { id: route.params.id } })
+}
 
 const status = computed(() =>
   period.value === undefined || now.value === null
@@ -125,10 +138,33 @@ function edit(): void {
         </div>
       </div>
 
-      <PeriodSegments v-if="period" />
+      <AppSegmentedControl
+        v-if="period"
+        label="The period’s segments"
+        :items="SEGMENTS"
+        :value="selectedSegment"
+        @change="selectSegment"
+      />
     </header>
 
     <div class="app-workspace__body">
+      <AppAlert
+        v-if="nowError"
+        tone="err"
+        title="The clock could not be read"
+        description="Nothing can be labelled until it answers."
+        data-test="clock-error"
+      >
+        <template #actions>
+          <AppButton
+            icon="refresh"
+            @click="() => retryNow()"
+          >
+            Try again
+          </AppButton>
+        </template>
+      </AppAlert>
+
       <p
         v-if="pending"
         class="app-loading"
@@ -152,7 +188,15 @@ function edit(): void {
         </template>
       </AppAlert>
 
-      <RouterView v-else />
+      <RouterView
+        v-else
+        v-slot="{ Component }"
+      >
+        <component
+          :is="Component"
+          :now="now"
+        />
+      </RouterView>
     </div>
   </div>
 </template>

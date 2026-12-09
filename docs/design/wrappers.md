@@ -6,7 +6,7 @@ Tailwind palette utility or a lucide import directly. A gap is filled from `@ui-
 a second UI library.
 
 Decided by [#577](https://github.com/marcelorodrigo/duty-tracker/issues/577), with the variants and
-their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Eight wrappers
+their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Nine wrappers
 and one toaster replace ~170 styled call sites across 15 files.
 
 Six rules hold for all of them:
@@ -59,6 +59,20 @@ Six rules hold for all of them:
 |---|---|
 | Props | `tone: 'ok' \| 'attention' \| 'err' \| 'neutral'`, `label` or the default slot |
 | Variants on tokens | `{severity}` ink on `{severity}-wash`; `neutral` is `muted` on `panel`. Label 11 px, radius 6, padding 4 × 6. |
+
+### `AppSegmentedControl` — from the `segmented-control` parts
+
+| | |
+|---|---|
+| Props | `items: { value, label }[]`, `value`, `label` (the control's accessible name) |
+| Emits | `change` with the chosen value; a choice that is already checked emits nothing |
+| Owns | one control with one tab stop, the sliding indicator, the 24 px items in a 28 px track |
+| Drops | the caller's markup: a screen names its choices and what choosing one means, never a part |
+
+A segment control is a radio group, not a row of links: `←`/`→` move between choices and `Enter`
+activates one. `docs/design/screens.md` makes it the only navigation inside a period workspace and
+Settings' shape; both are child routes, so the control pushes the route and the route decides the
+checked value.
 
 ### `AppDialog` — from the `dialog` parts
 
