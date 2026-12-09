@@ -87,8 +87,14 @@ describe('the first run', () => {
 
     expect(wrapper.text()).toContain('Welcome to Duty Tracker')
     expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
-    // No shell around an app that is not set up yet, and no empty home screen under it.
+    // No shell around an app that is not set up yet: no sidebar, and no empty home screen under it.
     expect(wrapper.find('.app-shell').exists()).toBe(false)
+    expect(wrapper.find('.app-shell__sidebar').exists()).toBe(false)
+    // The band is reserved so the window can still be dragged, and it holds no control.
+    const band = wrapper.get('[data-test="setup-band"]')
+
+    expect(band.text()).toBe('')
+    expect(band.findAll('a, button, input, [tabindex]')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('No on-call period yet')
   })
 

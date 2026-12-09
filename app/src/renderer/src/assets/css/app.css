@@ -509,6 +509,27 @@
   margin-right: 8px;
 }
 
+/* ---- The setup gate ------------------------------------------------------------------------ */
+
+/* The first run's frame (#608): the same empty band the shell draws, so a window without a native
+   title bar is still draggable and its content clears the traffic lights. No sidebar and no control
+   in the band; the shell mounts inside the body once the setup is recorded. */
+.app-setup {
+  display: grid;
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-setup__band {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.app-setup__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* ---- The shell ----------------------------------------------------------------------------- */
 
 /* The window's frame (#608): the empty band over a sidebar and one workspace. The band spans both
@@ -667,6 +688,13 @@
   gap: 4px;
 }
 
+/* The rail's copy of the action: the same glyph, icon-only, named for a reader. It sits outside the
+   text row so the 64 px source list does not have to fit a version and two words. */
+.app-update-notice__rail {
+  display: none;
+  margin-inline: auto;
+}
+
 /* Below 1080 px the source list becomes a 64 px icon rail in place: same rows, same accessible
    names, no drawer and no third state (`docs/design/screens.md`). The notice collapses to its
    action, because 64 px cannot hold the version and two words. */
@@ -700,16 +728,14 @@
     justify-content: center;
   }
 
-  /* 64 px cannot hold the version, the dismissal and the action. The row keeps the action, which is
-     the one thing a staged update asks for; the version stays in Settings → Data and `Not now`
+  /* 64 px cannot hold the glyph, the version, the dismissal and the action. The row collapses to the
+     icon-only action, which names itself; the version stays in Settings → Data and `Not now`
      returns with the full source list. */
   .app-update-notice {
-    justify-content: center;
-    padding: 0 4px;
+    display: none;
   }
 
-  .app-update-notice__label,
-  .app-update-notice .app-button--ghost {
-    display: none;
+  .app-update-notice__rail {
+    display: inline-flex;
   }
 }

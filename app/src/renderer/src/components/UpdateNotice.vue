@@ -11,6 +11,9 @@ import AppIcon from '~/components/AppIcon.vue'
  * the swap starts — and `Not now` is a session dismissal, not a settings write: cache cleanup must
  * not resurrect a notice someone put away. The subscription lives in `App.vue`, above the first-run
  * gate, so an update staged while the wizard is up is not lost.
+ *
+ * The 64 px rail cannot hold the glyph, the version and two words, so it shows the action alone: the
+ * vocabulary's update glyph as an icon-only control named `Restart to update`.
  */
 withDefaults(defineProps<{ version: string | null; restarting?: boolean }>(), {
   restarting: false
@@ -56,5 +59,17 @@ const emit = defineEmits<{ restart: []; dismiss: [] }>()
         </AppButton>
       </div>
     </div>
+
+    <AppButton
+      v-if="version !== null"
+      class="app-update-notice__rail"
+      size="compact"
+      icon="update"
+      aria-label="Restart to update"
+      :loading="restarting"
+      :disabled="restarting"
+      data-test="update-restart-rail"
+      @click="emit('restart')"
+    />
   </div>
 </template>

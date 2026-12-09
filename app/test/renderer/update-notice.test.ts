@@ -137,6 +137,19 @@ describe('the update notice', () => {
     expect(restart?.disabled).toBe(true)
   })
 
+  it('keeps an icon-only restart for the 64 px rail, named for a reader', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'update-ready', version: '1.1.0' })
+    await flushPromises()
+
+    const rail = document.body.querySelector('[data-test="update-restart-rail"]')
+
+    expect(rail?.getAttribute('aria-label')).toBe('Restart to update')
+    // Icon only: the glyph carries the meaning, so the control has no readable text of its own.
+    expect(rail?.textContent?.trim()).toBe('')
+  })
+
   it('can be dismissed for the session without touching the staged update', async () => {
     await mountApp()
 
