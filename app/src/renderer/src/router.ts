@@ -1,61 +1,61 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
-import CalendarFeedPage from '~/pages/CalendarFeedPage.vue'
-import EditOnCallPeriodPage from '~/pages/EditOnCallPeriodPage.vue'
+import CurrentPage from '~/pages/CurrentPage.vue'
 import EarningsPage from '~/pages/EarningsPage.vue'
-import HomePage from '~/pages/HomePage.vue'
-import NewOnCallPeriodPage from '~/pages/NewOnCallPeriodPage.vue'
 import NotFoundPage from '~/pages/NotFoundPage.vue'
-import OnCallPeriodPage from '~/pages/OnCallPeriodPage.vue'
-import PastPage from '~/pages/PastPage.vue'
+import PeriodWorkspacePage from '~/pages/PeriodWorkspacePage.vue'
+import PeriodsPage from '~/pages/PeriodsPage.vue'
 import ReportPage from '~/pages/ReportPage.vue'
 import SettingsAllowancePage from '~/pages/SettingsAllowancePage.vue'
 import SettingsDataPage from '~/pages/SettingsDataPage.vue'
+import SettingsFeedPage from '~/pages/SettingsFeedPage.vue'
 import SettingsLayout from '~/pages/SettingsLayout.vue'
 import SettingsProfilePage from '~/pages/SettingsProfilePage.vue'
 
 /**
- * Screens include the settings tab (#504) and calendar-feed preview (#505). The nested
- * routes keep their parent: `/settings` renders the tab layout, and
- * `oncall/[id].vue` is both the period screen and the parent of `edit`, `earnings` and `report`.
+ * The contract's route map (`docs/design/screens.md` § The route map), row by row.
  *
  * Hash history, not HTML5 history: the renderer is served from `app://`, where a deep path like
  * `/periods` has no file behind it. With a hash, every route is a request for `index.html`.
+ *
+ * The two form routes are gone rather than aliased: creating and editing a period are one sheet,
+ * opened from `?edit` on the workspace (and from `New period`), and the incident sheet from
+ * `?incident=new`. A deleted route falls through to `not-found`, because a stale link that still
+ * worked would be a second way into a screen the contract does not have.
  */
 export const appRoutes: RouteRecordRaw[] = [
-  { path: '/', name: 'home', component: HomePage },
-  { path: '/past', name: 'past', component: PastPage },
-  { path: '/calendar-feed', name: 'calendar-feed', component: CalendarFeedPage },
+  { path: '/', name: 'current', component: CurrentPage },
+  { path: '/periods', name: 'periods', component: PeriodsPage },
   {
     path: '/settings',
     name: 'settings',
     component: SettingsLayout,
+    // `/settings` is a destination, not a screen: the index redirects to the first pane.
+    redirect: { name: 'settings-profile' },
     children: [
-      // `/settings/index.vue` in the Nuxt tree: the index redirect, not a screen of its own.
-      { path: '', name: 'settings-index', redirect: { name: 'settings-profile' } },
       { path: 'profile', name: 'settings-profile', component: SettingsProfilePage },
       { path: 'allowance', name: 'settings-allowance', component: SettingsAllowancePage },
+      { path: 'feed', name: 'settings-feed', component: SettingsFeedPage },
       { path: 'data', name: 'settings-data', component: SettingsDataPage }
     ]
   },
-  { path: '/oncall/new', name: 'oncall-new', component: NewOnCallPeriodPage },
   {
-    // `oncall/[id].vue` in the Nuxt tree: the detail page is also the parent that renders its child
-    // screens, so `edit`, `earnings` and `report` stay inside it rather than beside it.
+    // `(\d+)` stays: a non-numeric id is not a period, so it falls to `not-found` instead of asking
+    // the store for something that cannot exist.
     path: '/oncall/:id(\\d+)',
-    name: 'oncall-detail',
-    component: OnCallPeriodPage,
+    name: 'period',
+    component: PeriodWorkspacePage,
     children: [
-      { path: 'edit', name: 'oncall-edit', component: EditOnCallPeriodPage },
-      { path: 'earnings', name: 'oncall-earnings', component: EarningsPage },
-      { path: 'report', name: 'oncall-report', component: ReportPage }
+      { path: 'earnings', name: 'period-earnings', component: EarningsPage },
+      { path: 'report', name: 'period-report', component: ReportPage }
     ]
   },
+  // Inside the shell, so the source list survives a dead address.
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundPage }
 ]
 
 /**
- * The routes the window mounts. The milestone-3 debug routes are gone: the calendar feed's preview
- * was the last one, and #505 replaced it with the screen in `appRoutes`.
+ * The routes the window mounts. `createAppRouter` and the tests build from this one list, so a
+ * route the tests visit is the route the window has.
  */
 export const routes: RouteRecordRaw[] = appRoutes
 

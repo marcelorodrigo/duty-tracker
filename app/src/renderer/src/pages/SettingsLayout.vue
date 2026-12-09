@@ -6,6 +6,7 @@ const route = useRoute()
 const tabs = [
   { label: 'Profile', to: '/settings/profile' },
   { label: 'Allowance', to: '/settings/allowance' },
+  { label: 'Calendar feed', to: '/settings/feed' },
   { label: 'Data', to: '/settings/data' }
 ]
 

@@ -30,12 +30,12 @@ test('a packaged app takes a first run from the wizard to a period total', async
     await page.getByTestId('save-fresh').click()
 
     // The home screen, not the wizard: the record landed and the shell replaced the first run.
-    await expect(page.getByRole('link', { name: 'New on-call' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New on-call' })).toBeVisible()
     await expect(page.getByText('No on-call period yet')).toBeVisible()
   })
 
-  await test.step('a period is created through the form', async () => {
-    await page.getByRole('link', { name: 'New on-call' }).click()
+  await test.step('a period is created in the period sheet', async () => {
+    await page.getByRole('button', { name: 'New on-call' }).click()
 
     await fillDateField(page, page.getByTestId('period-start'), {
       day: '01',
@@ -52,7 +52,7 @@ test('a packaged app takes a first run from the wizard to a period total', async
       minute: '00'
     })
 
-    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Create period' }).click()
 
     await expect(page).toHaveURL(/#\/oncall\/\d+$/)
     await expect(page.getByText('01 Jan 2024 08:00 → 01 Jan 2024 20:00')).toBeVisible()

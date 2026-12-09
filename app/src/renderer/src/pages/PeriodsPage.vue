@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { ref, type ComponentPublicInstance } from 'vue'
-import { useRouter } from 'vue-router'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import OnCallPeriodCard from '~/components/OnCallPeriodCard.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import { useOnCallPeriods, type OnCallPeriodSort } from '~/composables/useOnCallPeriods'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 
 /**
- * The past-period screen (#500): the paged list, newest or oldest first, each row opening its
- * period. The operation is not filtered by status, so the past ones are selected from the pages it
- * answers; the composable keeps asking for pages while none has turned up yet.
+ * `/periods` (#609): the ledger — every period, scheduled, active and ended, newest or oldest first,
+ * each row opening its period. It renders the unfiltered pages the operation answers rather than the
+ * ended subset: this is the whole ledger now, not `/past`. `Edit…` opens the period sheet, not a
+ * route.
  */
-const router = useRouter()
+const { openEdit } = usePeriodSheet()
 
 const sort = ref<OnCallPeriodSort>('newest')
 const sortItems = [
@@ -20,7 +21,7 @@ const sortItems = [
 ]
 
 const {
-  pastPeriods,
+  periods,
   pending,
   error,
   hasMore,
@@ -39,7 +40,7 @@ const {
 } = useOnCallPeriods({ sort })
 
 function edit(period: OnCallPeriod): void {
-  void router.push(`/oncall/${period.id}/edit`)
+  openEdit(period)
 }
 
 /**
@@ -55,29 +56,20 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
   <UContainer>
     <div class="py-6">
       <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <UButton
-            to="/"
-            icon="i-lucide-arrow-left"
-            variant="ghost"
-            color="neutral"
-            aria-label="Back to the current period"
-          />
-          <h1 class="text-2xl font-semibold text-highlighted">
-            Past on-call periods
-          </h1>
-        </div>
+        <h1 class="text-2xl font-semibold text-highlighted">
+          Periods
+        </h1>
 
         <USelect
           v-model="sort"
           :items="sortItems"
-          aria-label="Order the past periods"
+          aria-label="Order the periods"
           class="w-40"
         />
       </div>
 
       <div
-        v-if="pending && pastPeriods.length === 0"
+        v-if="pending && periods.length === 0"
         class="flex justify-center py-12"
       >
         <UIcon
@@ -117,11 +109,11 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       </UAlert>
 
       <div
-        v-else-if="pastPeriods.length === 0 && !hasMore"
+        v-else-if="periods.length === 0 && !hasMore"
         class="text-muted py-12 text-center text-sm"
         data-testid="no-past-periods"
       >
-        No past on-call periods.
+        No on-call periods.
       </div>
 
       <div
@@ -129,7 +121,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         class="space-y-3"
       >
         <OnCallPeriodCard
-          v-for="period in pastPeriods"
+          v-for="period in periods"
           :key="period.id"
           :period="period"
           :now="now"

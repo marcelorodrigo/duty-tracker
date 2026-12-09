@@ -1,25 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { computed, watch } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import IncidentSection from '~/components/IncidentSection.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { formatDateShort, formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
- * `oncall/[id].vue` (#500, #501): the period's own screen is also the parent of `edit`, `earnings`
- * and `report`, so it renders its body only when no child is matched. The range, the status, the
+ * `/oncall/:id(\d+)` (#609): the workspace is the parent of the `Earnings` and `Report` segments,
+ * so it renders its Incidents body only while no segment is matched. The range, the status, the
  * incidents and their overtime, and the holidays are here; the incidents have a component of their
- * own (`IncidentSection.vue`) so the dialog's state is only built while the detail body is shown.
+ * own (`IncidentSection.vue`) so the dialog's state is only built while that body is shown.
+ *
+ * `Edit` is not a route: it opens the period sheet, and `?edit` is the deep link the map names.
  */
 const route = useRoute()
 const router = useRouter()
 
 const periodId = computed(() => Number(route.params.id))
-const showsDetail = computed(() => route.name === 'oncall-detail')
+const showsIncidents = computed(() => route.name === 'period')
 
 const { period, pending, error } = useOnCallPeriod(periodId)
 const { now } = useNow()
@@ -60,15 +63,41 @@ const {
   }
 })
 
+const { openEdit } = usePeriodSheet()
+
+/**
+ * `?edit` is the deep link the route map names (`docs/design/screens.md`): the flag asks for the
+ * sheet on the period already on screen, and is cleared as soon as the sheet is open, so a reload
+ * or a later visit does not reopen it.
+ */
+watch(
+  () => [route.query.edit, period.value] as const,
+  ([edit, loaded]) => {
+    if (edit === undefined || loaded === undefined) {
+      return
+    }
+
+    openEdit(loaded)
+
+    const query = { ...route.query }
+    delete query.edit
+
+    void router.replace({ query })
+  },
+  { immediate: true }
+)
+
 function edit(): void {
-  void router.push(`/oncall/${periodId.value}/edit`)
+  if (period.value !== undefined) {
+    openEdit(period.value)
+  }
 }
 </script>
 
 <template>
   <UContainer>
     <div
-      v-if="showsDetail"
+      v-if="showsIncidents"
       class="py-6"
     >
       <div
@@ -183,14 +212,6 @@ function edit(): void {
           >
             No holidays for this period.
           </p>
-
-          <RouterLink
-            :to="`/oncall/${period.id}/edit`"
-            class="text-muted hover:text-default mt-3 inline-flex items-center gap-1 text-sm"
-          >
-            <UIcon name="i-lucide-pencil" />
-            <span>Edit the period and its holidays</span>
-          </RouterLink>
         </section>
       </template>
     </div>

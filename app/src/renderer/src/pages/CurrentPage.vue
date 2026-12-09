@@ -1,47 +1,32 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import type { OnCallPeriod } from '../../../contract/on-call-period'
-import OnCallPeriodCard from '~/components/OnCallPeriodCard.vue'
-import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { formatDateTime } from '~/utils/dates'
 
 /**
- * The home screen (#500): the period the handover is in, or the one that starts next, with the
- * links into its detail, earnings and report; then the most recent periods that have ended.
+ * `/` (#609): the current destination's screen — the period the handover is in, or the one that
+ * starts next, with the links into its detail, earnings and report. The recent-past strip and the
+ * Calendar-feed button leave with the route map: the ledger is its own destination and the feed is
+ * a Settings pane. `New` opens the period sheet rather than a route.
  */
-const router = useRouter()
+const { openCreate } = usePeriodSheet()
 
 const {
   currentPeriod,
-  pastPeriods,
   pending,
   error,
   now,
   nowError,
   retryNow,
-  statusOf,
-  deletion: {
-    open: deleteOpen,
-    period: deletingPeriod,
-    pending: deletePending,
-    request: requestDelete,
-    close: closeDelete,
-    confirm: confirmDelete
-  }
+  statusOf
 } = useOnCallPeriods()
 
 const currentStatus = computed(() =>
   currentPeriod.value === null ? null : statusOf(currentPeriod.value)
 )
 
-const recentPast = computed(() => pastPeriods.value.slice(0, 3))
-
-function edit(period: OnCallPeriod): void {
-  void router.push(`/oncall/${period.id}/edit`)
-}
 </script>
 
 <template>
@@ -53,21 +38,9 @@ function edit(period: OnCallPeriod): void {
         </h1>
         <UButton
           icon="i-lucide-plus"
-          to="/oncall/new"
+          @click="openCreate"
         >
           New on-call
-        </UButton>
-      </div>
-
-      <div class="mb-4 flex justify-end">
-        <UButton
-          to="/calendar-feed"
-          icon="i-lucide-calendar-days"
-          variant="ghost"
-          color="neutral"
-          size="sm"
-        >
-          Calendar feed
         </UButton>
       </div>
 
@@ -185,57 +158,13 @@ function edit(period: OnCallPeriod): void {
             Configure profile
           </UButton>
           <UButton
-            to="/oncall/new"
             icon="i-lucide-plus"
+            @click="openCreate"
           >
             Create on-call period
           </UButton>
         </div>
       </section>
-
-      <section
-        v-if="recentPast.length > 0"
-        class="mt-8 border-t border-default pt-6"
-      >
-        <div class="mb-4 flex items-center gap-2">
-          <UIcon
-            name="i-lucide-history"
-            class="text-muted size-4"
-          />
-          <h2 class="text-muted text-sm font-medium">
-            Past periods
-          </h2>
-        </div>
-
-        <div class="space-y-3">
-          <OnCallPeriodCard
-            v-for="period in recentPast"
-            :key="period.id"
-            :period="period"
-            :now="now"
-            @edit="edit"
-            @delete="requestDelete"
-          />
-        </div>
-
-        <div class="mt-3 flex items-center gap-3">
-          <RouterLink
-            to="/past"
-            class="text-muted hover:text-default inline-flex items-center gap-2 text-sm transition-colors"
-          >
-            <UIcon name="i-lucide-arrow-right" />
-            <span>View all past periods</span>
-          </RouterLink>
-        </div>
-      </section>
     </div>
-
-    <OnCallPeriodDeleteModal
-      :open="deleteOpen"
-      :period="deletingPeriod"
-      :pending="deletePending"
-      @close="closeDelete"
-      @confirm="confirmDelete"
-    />
   </UContainer>
 </template>

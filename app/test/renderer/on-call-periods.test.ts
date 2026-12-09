@@ -25,7 +25,7 @@ afterEach(() => {
 async function mountForm(mode: 'create' | 'edit', period?: OnCallPeriod) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
-  await router.push(mode === 'create' ? '/oncall/new' : `/oncall/${period?.id ?? 0}/edit`)
+  await router.push(mode === 'create' ? '/' : `/oncall/${period?.id ?? 0}`)
   await router.isReady()
 
   const host = await withComposable(

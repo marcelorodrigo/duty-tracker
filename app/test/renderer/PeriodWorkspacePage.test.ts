@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { OnCallPeriod } from '../../src/contract/on-call-period'
 import type { OperationName } from '../../src/contract/operations'
-import OnCallPeriodPage from '~/pages/OnCallPeriodPage.vue'
+import PeriodWorkspacePage from '~/pages/PeriodWorkspacePage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { INCIDENT, INCIDENT_OVERTIME, INCIDENT_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
@@ -43,7 +43,7 @@ async function mountPeriodPage(path = `/oncall/${PERIOD.id}`) {
   await router.push(path)
   await router.isReady()
 
-  const wrapper = mount(OnCallPeriodPage, {
+  const wrapper = mount(PeriodWorkspacePage, {
     global: { plugins: appPlugins([router]) },
     attachTo: document.body
   })
@@ -63,7 +63,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('OnCallPeriodPage', () => {
+describe('PeriodWorkspacePage', () => {
   it('shows the period, its status, its holidays and the links to its screens', async () => {
     installMockBridge(answers())
 
@@ -76,7 +76,9 @@ describe('OnCallPeriodPage', () => {
     expect(wrapper.text()).toContain('06/01/2026')
     expect(wrapper.find('a[href="/oncall/1/earnings"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/oncall/1/report"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/oncall/1/edit"]').exists()).toBe(true)
+    // `Edit` is the period sheet, not a route: there is no `/oncall/:id/edit` to link to.
+    expect(wrapper.find('a[href="/oncall/1/edit"]').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Edit')).toBe(true)
   })
 
   it('calls a period that has not started scheduled', async () => {

@@ -55,7 +55,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'log-incident', periodId: PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-detail')
+    expect(router.currentRoute.value.name).toBe('period')
     expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
     // The dialog itself is open, and the one-shot query that asked for it is gone so a reload is
     // quiet.
@@ -72,7 +72,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'log-incident', periodId: SCHEDULED_PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-detail')
+    expect(router.currentRoute.value.name).toBe('period')
     // No dialog: the domain refuses a window in the future. But the query is gone, so a reload does
     // not fire the request again.
     expect(router.currentRoute.value.query.incident).toBeUndefined()
@@ -86,7 +86,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'open-report', periodId: PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-report')
+    expect(router.currentRoute.value.name).toBe('period-report')
     expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
   })
 
@@ -97,6 +97,6 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'open-report', periodId: 'seven' } as never)
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('current')
   })
 })

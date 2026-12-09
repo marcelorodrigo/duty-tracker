@@ -3,6 +3,7 @@ import type { OnCallPeriod } from '../../../contract/on-call-period'
 import { useInfiniteList } from '~/composables/useInfiniteList'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
+import { usePeriodListRevision } from '~/composables/usePeriodListRevision'
 import { fetchOnCallPeriodsPage } from '~/queries/onCallPeriods'
 import { periodStatus, type PeriodStatus } from '~/utils/dates'
 
@@ -99,13 +100,14 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     void loadNext()
   })
 
-  // A deleted row leaves the accumulated pages stale, so the list starts again from the first page.
-  const deletion = useOnCallPeriodDelete({
-    onDeleted: async () => {
-      reset()
-      await loadNext()
-    }
+  // A period write — a deleted row, or a delete from the sheet above the list — leaves the
+  // accumulated pages stale, so the list starts again from the first page.
+  watch(usePeriodListRevision(), async () => {
+    reset()
+    await loadNext()
   })
+
+  const deletion = useOnCallPeriodDelete()
 
   return {
     periods,

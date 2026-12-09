@@ -2,19 +2,19 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { OnCallPeriodList } from '../../src/contract/on-call-period'
-import PastPage from '~/pages/PastPage.vue'
+import PeriodsPage from '~/pages/PeriodsPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
-async function mountPastPage() {
+async function mountPeriodsPage() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
-  await router.push('/past')
+  await router.push('/periods')
   await router.isReady()
 
-  const wrapper = mount(PastPage, { global: { plugins: appPlugins([router]) } })
+  const wrapper = mount(PeriodsPage, { global: { plugins: appPlugins([router]) } })
 
   await flushPromises()
 
@@ -32,34 +32,33 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('PastPage', () => {
-  it('lists the ended periods and leaves the current ones out', async () => {
+describe('PeriodsPage', () => {
+  it('lists every period, scheduled, active and ended', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const wrapper = await mountPastPage()
+    const wrapper = await mountPeriodsPage()
 
     expect(wrapper.text()).toContain('29 Dec 2025 14:00')
+    expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/oncall/2"]').exists()).toBe(true)
-    // The period in progress and the one scheduled are current, not past.
-    expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
-    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(true)
   })
 
   it('offers the two orders', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    expect((await mountPastPage()).text()).toContain('Newest first')
+    expect((await mountPeriodsPage()).text()).toContain('Newest first')
   })
 
-  it('shows the empty state only when no page holds a past period', async () => {
+  it('shows the empty state only when no page holds a period', async () => {
     installMockBridge(
-      answer({ ...HISTORY_PAGE, content: [PERIOD], totalElements: 1 })
+      answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
     )
 
-    const wrapper = await mountPastPage()
+    const wrapper = await mountPeriodsPage()
 
     expect(wrapper.get('[data-testid="no-past-periods"]').text()).toContain(
-      'No past on-call periods'
+      'No on-call periods'
     )
   })
 
@@ -69,7 +68,7 @@ describe('PastPage', () => {
       'onCallPeriods:list': () => failure('INTERNAL', 'The page could not be read')
     })
 
-    expect((await mountPastPage()).text()).toContain('The page could not be read')
+    expect((await mountPeriodsPage()).text()).toContain('The page could not be read')
   })
 
   it('says the clock could not be read, and reads it again on request', async () => {
@@ -84,9 +83,10 @@ describe('PastPage', () => {
       'onCallPeriods:list': () => success(HISTORY_PAGE)
     })
 
-    const wrapper = await mountPastPage()
+    const wrapper = await mountPeriodsPage()
 
-    // Nothing can be classified as past without the clock, so the empty state is not claimed.
+    // The clock decides the rows' states, so without it the screen says why instead of claiming
+    // the list is empty.
     expect(wrapper.get('[data-testid="clock-error"]').text()).toContain(
       'The clock could not be read'
     )

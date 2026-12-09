@@ -21,7 +21,7 @@ export function useAppCommands(router: Router): void {
     switch (parsed.data.type) {
       case 'log-incident':
         void router.push({
-          name: 'oncall-detail',
+          name: 'period',
           params: { id: parsed.data.periodId },
           // The detail screen opens its incident dialog and clears this, so a reload does not
           // reopen it.
@@ -31,7 +31,7 @@ export function useAppCommands(router: Router): void {
         return
       case 'open-report':
         void router.push({
-          name: 'oncall-report',
+          name: 'period-report',
           params: { id: parsed.data.periodId }
         })
     }
