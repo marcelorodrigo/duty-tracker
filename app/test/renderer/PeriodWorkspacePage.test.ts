@@ -141,6 +141,21 @@ describe('the workspace header', () => {
 
     expect(wrapper.text()).toContain('On-call period not found')
     expect(wrapper.text()).toContain('Try again')
+    // There is no incidents segment to mount the sheet, so the header offers no action that would
+    // only leave a request armed for a later mount.
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+  })
+
+  it('offers no incident action while the period read is pending', async () => {
+    installMockBridge({
+      ...answers(),
+      'onCallPeriods:get': () => new Promise(() => {})
+    })
+
+    const { wrapper } = await mountWorkspace()
+
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Loading…')
   })
 })
 
@@ -231,9 +246,11 @@ describe('the period’s incidents', () => {
 
     expect(row?.textContent).toContain(INCIDENT.name)
     expect(row?.textContent).toContain('7 Jan 2026 02:00 → 7 Jan 2026 04:00')
-    expect(row?.querySelector('[data-test="incident-overtime"]')?.textContent).toBe(
-      '2h overtime + 2h 50% allowance'
-    )
+    const overtime = row?.querySelector('[data-test="incident-overtime"]')
+
+    expect(overtime?.textContent).toBe('2h overtime + 2h 50% allowance')
+    // The cell truncates at one line, so the whole sentence is its tooltip.
+    expect(overtime?.getAttribute('title')).toBe('2h overtime + 2h 50% allowance')
 
     // The summary is the operation's answer for this incident, not a figure the window derived.
     expect(calculate).toHaveBeenCalledWith({ id: INCIDENT.id })

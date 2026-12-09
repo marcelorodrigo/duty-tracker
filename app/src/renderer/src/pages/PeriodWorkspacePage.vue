@@ -119,7 +119,7 @@ function edit(): void {
 
         <div class="app-workspace__actions">
           <AppButton
-            v-if="showsIncidents && canLog"
+            v-if="period && !pending && !error && showsIncidents && canLog"
             variant="primary"
             icon="create"
             data-test="log-incident"

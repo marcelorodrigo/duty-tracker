@@ -20,27 +20,34 @@ const summary = computed(() =>
 )
 
 const refusal = computed(() => overtimeRefusal(error.value))
+
+/**
+ * The one sentence the cell shows, also used as its tooltip: a 32 px row truncates rather than
+ * wraps, so the full summary has to stay readable without widening the column.
+ */
+const message = computed(() => {
+  if (pending.value) {
+    return 'Calculating overtime…'
+  }
+
+  if (refusal.value !== null) {
+    return refusal.value
+  }
+
+  if (error.value !== null) {
+    return `The overtime could not be calculated: ${error.value.message}`
+  }
+
+  return summary.value === '' ? 'No overtime was calculated for this incident.' : summary.value
+})
 </script>
 
 <template>
   <span
     class="app-incident-overtime"
     data-test="incident-overtime"
+    :title="message"
   >
-    <template v-if="pending">
-      Calculating overtime…
-    </template>
-    <template v-else-if="refusal">
-      {{ refusal }}
-    </template>
-    <template v-else-if="error">
-      The overtime could not be calculated: {{ error.message }}
-    </template>
-    <template v-else-if="summary === ''">
-      No overtime was calculated for this incident.
-    </template>
-    <template v-else>
-      {{ summary }}
-    </template>
+    {{ message }}
   </span>
 </template>
