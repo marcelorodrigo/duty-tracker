@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { fieldErrors, messageForError } from '~/api'
 import AppButton from '~/components/AppButton.vue'
 import {
@@ -40,6 +40,25 @@ type EditState = 'idle' | 'editing' | 'saving'
 const state = ref<EditState>('idle')
 const draft = ref('')
 const complaint = ref<string | null>(null)
+const editor = ref<HTMLInputElement | null>(null)
+
+/** The input's own id, so its label can name it: a cell has no room for a visible one. */
+const inputId = computed(() =>
+  props.cell === null ? `allowance-${props.dayType}-${props.timeFrom}` : `allowance-rate-${props.cell.id}`
+)
+
+const inputLabel = computed(
+  () => `Percentage for ${DAY_TYPE_LABELS[props.dayType]} ${props.timeFrom}–${props.timeTo}`
+)
+
+// `autofocus` is refused by the accessibility contract (Web:S9379); opening the editor is what
+// moves focus, once the input exists.
+watch(state, async (next) => {
+  if (next === 'editing') {
+    await nextTick()
+    editor.value?.focus()
+  }
+})
 
 const shown = computed(() =>
   props.cell === null ? '' : `${displayPercentage(props.cell.percentage)}%`
@@ -112,18 +131,25 @@ function cancel(): void {
       @click="add({ overtimeDayType: dayType, timeFrom, timeTo })"
     />
 
-    <input
-      v-else-if="state !== 'idle'"
-      v-model="draft"
-      class="app-allowance__input"
-      inputmode="decimal"
-      autofocus
-      :disabled="state === 'saving'"
-      :data-test="`edit-${cell.id}`"
-      @keyup.enter="commit"
-      @keydown.esc="cancel"
-      @blur="commit"
-    >
+    <template v-else-if="state !== 'idle'">
+      <label
+        :for="inputId"
+        class="app-allowance__label"
+      >{{ inputLabel }}</label>
+      <input
+        :id="inputId"
+        ref="editor"
+        v-model="draft"
+        class="app-allowance__input"
+        inputmode="decimal"
+        :aria-label="inputLabel"
+        :disabled="state === 'saving'"
+        :data-test="`edit-${cell.id}`"
+        @keyup.enter="commit"
+        @keydown.esc="cancel"
+        @blur="commit"
+      >
+    </template>
 
     <button
       v-else

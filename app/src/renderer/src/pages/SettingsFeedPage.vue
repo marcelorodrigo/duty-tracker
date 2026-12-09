@@ -161,7 +161,9 @@ function canLog(event: CalendarFeedEvent): boolean {
             :invalid="Boolean(urlError)"
           >
             <input
+              id="calendar-feed-url"
               v-model="feedUrl"
+              aria-label="Incident.io calendar feed URL"
               data-test="feed-url"
               type="url"
               placeholder="https://app.incident.io/…"

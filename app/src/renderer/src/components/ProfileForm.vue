@@ -96,7 +96,9 @@ const {
           :invalid="Boolean(fieldErrors.workStartTime)"
         >
           <input
+            id="work-start-time"
             v-model="workStartTime"
+            aria-label="Start time"
             type="time"
             :disabled="saving"
           >
@@ -115,7 +117,9 @@ const {
           :invalid="Boolean(fieldErrors.workEndTime)"
         >
           <input
+            id="work-end-time"
             v-model="workEndTime"
+            aria-label="End time"
             type="time"
             :disabled="saving"
           >
@@ -146,7 +150,9 @@ const {
         :invalid="Boolean(fieldErrors.hourlyRate)"
       >
         <input
+          id="hourly-rate"
           v-model="hourlyRate"
+          aria-label="Hourly rate"
           inputmode="decimal"
           placeholder="42.50"
           :disabled="saving"
@@ -177,7 +183,9 @@ const {
         :invalid="Boolean(fieldErrors.standbyWeekdaySaturdayPercentage)"
       >
         <input
+          id="standby-weekday-saturday"
           v-model="standbyWeekdaySaturdayPercentage"
+          aria-label="Weekday / Saturday"
           inputmode="decimal"
           placeholder="0.067"
           :disabled="saving"
@@ -197,7 +205,9 @@ const {
         :invalid="Boolean(fieldErrors.standbyWeekdaySundayHolidayPercentage)"
       >
         <input
+          id="standby-sunday-holiday"
           v-model="standbyWeekdaySundayHolidayPercentage"
+          aria-label="Sunday / Holiday"
           inputmode="decimal"
           placeholder="0.084"
           :disabled="saving"

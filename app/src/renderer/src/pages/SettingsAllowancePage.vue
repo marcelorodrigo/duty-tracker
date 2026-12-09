@@ -170,7 +170,9 @@ async function saveSlot(): Promise<void> {
             :invalid="Boolean(fieldErrors.timeFrom)"
           >
             <input
+              id="slot-time-from"
               v-model="timeFrom"
+              aria-label="From"
               type="time"
               :disabled="saving"
             >
@@ -189,7 +191,9 @@ async function saveSlot(): Promise<void> {
             :invalid="Boolean(fieldErrors.timeTo)"
           >
             <input
+              id="slot-time-to"
               v-model="timeTo"
+              aria-label="To"
               type="time"
               :disabled="saving"
             >
@@ -208,7 +212,9 @@ async function saveSlot(): Promise<void> {
             :invalid="Boolean(fieldErrors.percentage)"
           >
             <input
+              id="slot-percentage"
               v-model="percentage"
+              aria-label="Percentage"
               inputmode="decimal"
               placeholder="50"
               :disabled="saving"
