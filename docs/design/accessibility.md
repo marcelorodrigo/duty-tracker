@@ -10,7 +10,7 @@ the parts already own them. It adds no new design decision; every rule below fol
 
 - **Text: 4.5 : 1.** `--ink` and `--muted` on `--canvas`, `--panel` and `--field`; a badge label on its
   own wash; `--ink` on `--hover`. These are the measured pairs in [`tokens.md`](tokens.md), and the
-  guard test (`test/renderer/design/tokens.test.ts`) enforces them.
+  guard test (`test/main/renderer/tokens.test.ts`) enforces them.
 - **Non-text: 3 : 1.** `--rule-strong` for every control edge, `--focus` for the focus ring and the
   boundary of a non-text indicator. `--rule` is a divider, not a control.
 - **A figure and its label clear 4.5 : 1**, including an `--attention` overtime figure on `--canvas`

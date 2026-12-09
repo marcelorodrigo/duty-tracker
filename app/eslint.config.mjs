@@ -173,19 +173,6 @@ export default defineConfig([
     }
   },
   {
-    // The token guard (#615) reads the source as data: it parses `tokens.css` and scans the renderer
-    // tree for a leaked primitive or colour literal, which no DOM assertion can do. It is the same
-    // kind of check as `test/main/renderer/settings-panes.test.ts`, and the same Node rule does not
-    // apply to a suite that never mounts the window. Electron stays blocked, as everywhere.
-    files: ['test/renderer/design/**/*.ts'],
-    languageOptions: {
-      globals: globals.node
-    },
-    rules: {
-      'no-restricted-imports': ['error', { patterns: RENDERER_IMPORT_RULES.slice(1) }]
-    }
-  },
-  {
     // A suite's assertions are read by a person after a failure, so the sharper matcher wins.
     // Sonar's S5906 caught `expect(x.length).toBe(n)` in a pull request after the push, because
     // this rule was not in the lane that runs before it (`pnpm lint`). The rule is mechanical, so

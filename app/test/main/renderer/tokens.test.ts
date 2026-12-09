@@ -10,8 +10,9 @@ import { TITLEBAR_HEIGHT } from '../../../src/contract/window'
 // main and the renderer must agree on. It touches no component; it reads the source as text so a
 // comment cannot excuse a drift.
 //
-// Reading files is the one thing a renderer test does with Node (see `eslint.config.mjs`): the
-// window cannot read its own source, and this suite is the check that the source keeps the contract.
+// It reads the renderer's files, so it lives with the other source checks in `test/main/renderer/`:
+// the window has no Node and cannot read its own source, but `pnpm verify` can (`CODING_STANDARDS.md`
+// § Where a test lives).
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '../../../src/renderer')
 const STYLESHEETS = join(RENDERER, 'src/assets/css')
 const STYLESHEET_PREFIX = `${relative(RENDERER, STYLESHEETS)}/`
@@ -61,30 +62,30 @@ const BRIDGE: Record<string, string> = {
 // `docs/design/tokens.md` § The pairs the contract promises. Text clears 4.5 : 1; a control edge and
 // the focus ring clear 3 : 1. The scheme is measured separately, so a pair that passes in one and
 // fails in the other fails the test.
-const TEXT = 4.5
-const NON_TEXT = 3
+const TEXT_RATIO = 4.5
+const NON_TEXT_RATIO = 3
 
 type Pair = { foreground: string; background: string; minimum: number; what: string }
 
+const SURFACES = ['canvas', 'panel', 'field'] as const
+
 const PAIRS: Pair[] = [
-  ...['canvas', 'panel', 'field'].flatMap((background): Pair[] => [
-    { foreground: 'ink', background, minimum: TEXT, what: 'body text' },
-    { foreground: 'muted', background, minimum: TEXT, what: 'secondary text' }
+  ...SURFACES.flatMap((background): Pair[] => [
+    { foreground: 'ink', background, minimum: TEXT_RATIO, what: 'body text' },
+    { foreground: 'muted', background, minimum: TEXT_RATIO, what: 'secondary text' },
+    { foreground: 'rule-strong', background, minimum: NON_TEXT_RATIO, what: 'a control edge' },
+    { foreground: 'focus', background, minimum: NON_TEXT_RATIO, what: 'the focus ring' }
   ]),
-  { foreground: 'ink', background: 'hover', minimum: TEXT, what: 'a row under the pointer' },
-  { foreground: 'ink', background: 'attention-wash', minimum: TEXT, what: 'a label on an attention wash' },
-  { foreground: 'ink', background: 'ok-wash', minimum: TEXT, what: 'a label on an ok wash' },
-  { foreground: 'ink', background: 'err-wash', minimum: TEXT, what: 'a label on an err wash' },
-  { foreground: 'attention', background: 'attention-wash', minimum: TEXT, what: 'an attention badge' },
-  { foreground: 'ok', background: 'ok-wash', minimum: TEXT, what: 'an ok badge' },
-  { foreground: 'err', background: 'err-wash', minimum: TEXT, what: 'an err badge' },
-  { foreground: 'attention', background: 'canvas', minimum: TEXT, what: 'an attention figure' },
-  { foreground: 'ok', background: 'canvas', minimum: TEXT, what: 'an ok figure' },
-  { foreground: 'err', background: 'canvas', minimum: TEXT, what: 'an err figure' },
-  ...['canvas', 'panel', 'field'].flatMap((background): Pair[] => [
-    { foreground: 'rule-strong', background, minimum: NON_TEXT, what: 'a control edge' },
-    { foreground: 'focus', background, minimum: NON_TEXT, what: 'the focus ring' }
-  ])
+  { foreground: 'ink', background: 'hover', minimum: TEXT_RATIO, what: 'a row under the pointer' },
+  { foreground: 'ink', background: 'attention-wash', minimum: TEXT_RATIO, what: 'a label on an attention wash' },
+  { foreground: 'ink', background: 'ok-wash', minimum: TEXT_RATIO, what: 'a label on an ok wash' },
+  { foreground: 'ink', background: 'err-wash', minimum: TEXT_RATIO, what: 'a label on an err wash' },
+  { foreground: 'attention', background: 'attention-wash', minimum: TEXT_RATIO, what: 'an attention badge' },
+  { foreground: 'ok', background: 'ok-wash', minimum: TEXT_RATIO, what: 'an ok badge' },
+  { foreground: 'err', background: 'err-wash', minimum: TEXT_RATIO, what: 'an err badge' },
+  { foreground: 'attention', background: 'canvas', minimum: TEXT_RATIO, what: 'an attention figure' },
+  { foreground: 'ok', background: 'canvas', minimum: TEXT_RATIO, what: 'an ok figure' },
+  { foreground: 'err', background: 'canvas', minimum: TEXT_RATIO, what: 'an err figure' }
 ]
 
 // The primitives are what `:root` declares: everything except the measured title bar and the bridge.
@@ -97,7 +98,7 @@ const primitives = new Map(
 )
 
 const theme = blockOf(tokensCss, /@theme\s+inline\s*(?=\{)/)
-const semantics = new Map(
+const aliases = new Map(
   declarationsOf(theme).filter(
     ([name]) =>
       name.startsWith('--color-') && !['--color-*', '--color-transparent', '--color-current'].includes(name)
@@ -118,11 +119,11 @@ describe('the token guard', () => {
   })
 
   it('aliases every semantic to a primitive that exists', () => {
-    expect([...semantics.keys()].sort()).toEqual(
+    expect([...aliases.keys()].sort()).toEqual(
       SEMANTICS.map((name) => `--color-${name}`).sort()
     )
 
-    for (const [name, value] of semantics) {
+    for (const [name, value] of aliases) {
       const reference = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim())
       expect(reference, `${name} must alias a bare primitive, not ${value}`).not.toBeNull()
       expect(primitives.has(reference![1]!), `${name} aliases ${reference![1]}, which no primitive declares`).toBe(
@@ -213,16 +214,24 @@ describe('the token guard', () => {
 
 function filesOutsideStylesheets(): [string, string][] {
   return readdirSync(RENDERER, { recursive: true, encoding: 'utf8' })
-    .filter((path) => /\.(?:ts|vue|css)$/.test(path) && !path.startsWith(STYLESHEET_PREFIX))
+    .filter((path) => /\.(?:ts|vue|css|html)$/.test(path) && !path.startsWith(STYLESHEET_PREFIX))
     .map((path) => [path, readFileSync(join(RENDERER, path), 'utf8')])
 }
 
-// `#614` in a comment is an issue reference, not a colour: the contract's own prose is full of them.
+// A comment is not a colour use, and the contract's prose (and the code's own) names issues as
+// `#614` — the shape of a hex shorthand. Strip comments before looking for literals, so a real
+// `#000` fails while an issue reference does not.
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/(^|\s)\/\/[^\n]*/g, '$1')
+}
+
 function colourLiteralsIn(source: string): string[] {
-  const functions = [...source.matchAll(/\b(?:oklch|rgba?|hsla?)\(/g)].map((match) => match[0])
-  const hexes = [...source.matchAll(/#[0-9a-fA-F]{3,8}\b/g)]
-    .map((match) => match[0])
-    .filter((literal) => !/^#\d+$/.test(literal))
+  const code = withoutComments(source)
+  const functions = [...code.matchAll(/\b(?:oklch|rgba?|hsla?)\(/g)].map((match) => match[0])
+  const hexes = [...code.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((match) => match[0])
   return [...functions, ...hexes]
 }
 

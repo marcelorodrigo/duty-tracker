@@ -20,7 +20,7 @@ Two mechanisms make that true rather than aspirational:
   compile. `--color-transparent` and `--color-current` are re-declared because they are keywords, not
   palette. `--text-*` and `--radius-*` are cleared for the same reason: `text-3xl` and `rounded-xl` do
   not exist. `--spacing` stays at Tailwind's `0.25rem` — that is the 4 px rhythm.
-- **The guard test** (`test/renderer/design/tokens.test.ts`) parses `tokens.css` and pins, each
+- **The guard test** (`test/main/renderer/tokens.test.ts`) parses `tokens.css` and pins, each
   against the implementation it rejects: no primitive name outside `assets/css/**`; no raw `oklch(`,
   `#` or `rgb(` outside `assets/css/**`; every `--color-*` aliases a primitive that exists; every
   documented contrast pair meets its number; the bridge names exist and point at semantics; and
