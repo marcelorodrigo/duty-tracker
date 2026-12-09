@@ -6,7 +6,7 @@ import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
-import { SET_UP, installMockBridge, success } from './support/mock-bridge'
+import { SET_UP, installMockBridge, success, type BridgeHandler } from './support/mock-bridge'
 
 /**
  * The period sheet (#609): `New` and `Edit` are one surface, mounted through the shell the way the
@@ -47,14 +47,23 @@ async function openSheet(path: string, label: string) {
   return host
 }
 
-function answerPeriods() {
+function answerPeriods(extra: Record<string, BridgeHandler> = {}) {
   return {
     'setup:status': () => SET_UP,
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
     'onCallPeriods:get': () => success(PERIOD),
-    'incidents:list': () => success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    'onCallPeriods:update': () => success({ ...PERIOD, endDateTime: '2026-01-12T15:00:00' }),
+    'onCallPeriods:replaceHolidays': () => success(PERIOD.holidays),
+    'onCallPeriods:delete': () => success(null),
+    'incidents:list': () => success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+    ...extra
   }
+}
+
+/** The ledger row's edit action, named by the date the card shows. */
+function editControl(wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) {
+  return wrapper.get('[aria-label="Edit the period from 05/01/2026"]')
 }
 
 afterEach(() => {
@@ -130,5 +139,64 @@ describe('the period sheet', () => {
     await flushPromises()
 
     expect(sheet()).toBeNull()
+  })
+
+  it('leaves the ledger in place when an inline edit is saved', async () => {
+    installMockBridge(answerPeriods())
+
+    const { wrapper, router } = await mountApp('/periods')
+
+    await editControl(wrapper).trigger('click')
+    await flushPromises()
+
+    ;(sheet()?.querySelector('[data-test="period-save"]') as HTMLElement | null)?.click()
+    await flushPromises()
+
+    // The edit was asked for by the ledger, so the ledger is where the reader stays.
+    expect(router.currentRoute.value.path).toBe('/periods')
+    expect(sheet()).toBeNull()
+  })
+
+  it('reloads the ledger after a delete from the sheet', async () => {
+    let deletions = 0
+
+    installMockBridge(
+      answerPeriods({
+        'onCallPeriods:list': () => {
+          const page = deletions === 0
+            ? HISTORY_PAGE
+            : {
+                ...HISTORY_PAGE,
+                content: HISTORY_PAGE.content.filter((period) => period.id !== PERIOD.id),
+                totalElements: HISTORY_PAGE.totalElements - 1
+              }
+
+          return success(page)
+        },
+        'onCallPeriods:delete': () => {
+          deletions++
+
+          return success(null)
+        }
+      })
+    )
+
+    const { wrapper, router } = await mountApp('/periods')
+
+    await editControl(wrapper).trigger('click')
+    await flushPromises()
+
+    ;(sheet()?.querySelector('[data-test="period-delete"]') as HTMLElement | null)?.click()
+    await flushPromises()
+
+    ;(document.body.querySelector('[data-test="period-delete-confirm"]') as HTMLElement | null)
+      ?.click()
+    await flushPromises()
+
+    // The sheet closes, the reader stays on the ledger, and the accumulated page drops the row.
+    expect(sheet()).toBeNull()
+    expect(router.currentRoute.value.path).toBe('/periods')
+    expect(deletions).toBe(1)
+    expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
   })
 })

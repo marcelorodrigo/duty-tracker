@@ -5,7 +5,7 @@ import type { OnCallPeriodList } from '../../src/contract/on-call-period'
 import PeriodsPage from '~/pages/PeriodsPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
 async function mountPeriodsPage() {
@@ -33,16 +33,15 @@ afterEach(() => {
 })
 
 describe('PeriodsPage', () => {
-  it('lists the ended periods and leaves the current ones out', async () => {
+  it('lists every period, scheduled, active and ended', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
     const wrapper = await mountPeriodsPage()
 
     expect(wrapper.text()).toContain('29 Dec 2025 14:00')
+    expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/oncall/2"]').exists()).toBe(true)
-    // The period in progress and the one scheduled are current, not past.
-    expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
-    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(true)
   })
 
   it('offers the two orders', async () => {
@@ -51,15 +50,15 @@ describe('PeriodsPage', () => {
     expect((await mountPeriodsPage()).text()).toContain('Newest first')
   })
 
-  it('shows the empty state only when no page holds a past period', async () => {
+  it('shows the empty state only when no page holds a period', async () => {
     installMockBridge(
-      answer({ ...HISTORY_PAGE, content: [PERIOD], totalElements: 1 })
+      answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
     )
 
     const wrapper = await mountPeriodsPage()
 
     expect(wrapper.get('[data-testid="no-past-periods"]').text()).toContain(
-      'No past on-call periods'
+      'No on-call periods'
     )
   })
 
@@ -86,7 +85,8 @@ describe('PeriodsPage', () => {
 
     const wrapper = await mountPeriodsPage()
 
-    // Nothing can be classified as past without the clock, so the empty state is not claimed.
+    // The clock decides the rows' states, so without it the screen says why instead of claiming
+    // the list is empty.
     expect(wrapper.get('[data-testid="clock-error"]').text()).toContain(
       'The clock could not be read'
     )

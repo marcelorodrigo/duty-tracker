@@ -181,7 +181,12 @@ export function useOnCallPeriodForm(
       const id = await persistRange(range)
 
       await saveHolidaysMutation({ periodId: id, holidays: holidays.value })
-      await router.push(`/oncall/${id}`)
+
+      // A create opens the period it made; an edit stays where it was asked for — the ledger must
+      // not turn into the workspace under the sheet that edited one of its rows.
+      if (options.mode === 'create') {
+        await router.push(`/oncall/${id}`)
+      }
 
       return true
     } catch (error) {

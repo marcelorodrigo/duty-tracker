@@ -7,10 +7,10 @@ import { useOnCallPeriods, type OnCallPeriodSort } from '~/composables/useOnCall
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
 
 /**
- * `/periods` (#609): the ledger — the paged list, newest or oldest first, each row opening its
- * period. The operation is not filtered by status, so the past ones are selected from the pages it
- * answers; the composable keeps asking for pages while none has turned up yet. `Edit…` opens the
- * period sheet, not a route.
+ * `/periods` (#609): the ledger — every period, scheduled, active and ended, newest or oldest first,
+ * each row opening its period. It renders the unfiltered pages the operation answers rather than the
+ * ended subset: this is the whole ledger now, not `/past`. `Edit…` opens the period sheet, not a
+ * route.
  */
 const { openEdit } = usePeriodSheet()
 
@@ -21,7 +21,7 @@ const sortItems = [
 ]
 
 const {
-  pastPeriods,
+  periods,
   pending,
   error,
   hasMore,
@@ -63,13 +63,13 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         <USelect
           v-model="sort"
           :items="sortItems"
-          aria-label="Order the past periods"
+          aria-label="Order the periods"
           class="w-40"
         />
       </div>
 
       <div
-        v-if="pending && pastPeriods.length === 0"
+        v-if="pending && periods.length === 0"
         class="flex justify-center py-12"
       >
         <UIcon
@@ -109,11 +109,11 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       </UAlert>
 
       <div
-        v-else-if="pastPeriods.length === 0 && !hasMore"
+        v-else-if="periods.length === 0 && !hasMore"
         class="text-muted py-12 text-center text-sm"
         data-testid="no-past-periods"
       >
-        No past on-call periods.
+        No on-call periods.
       </div>
 
       <div
@@ -121,7 +121,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         class="space-y-3"
       >
         <OnCallPeriodCard
-          v-for="period in pastPeriods"
+          v-for="period in periods"
           :key="period.id"
           :period="period"
           :now="now"
