@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { StandbyRateType } from '../../../contract/earnings'
 import type { OnCallPeriodReport } from '../../../contract/report'
 import AppButton from '~/components/AppButton.vue'
 import AppDialog from '~/components/AppDialog.vue'
 import { useReportWalk } from '~/composables/useReportWalk'
-import { formatDate, formatDateLong } from '~/utils/dates'
+import { formatDate, formatDateLong, formatDateTime } from '~/utils/dates'
 import { plainDecimalText } from '~/utils/decimal'
-import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr'
+import {
+  OVERTIME_PLAN,
+  STANDBY_PLAN,
+  STANDBY_RATE_TYPES,
+  overtimeOptionLabel,
+  standbyOptionLabel
+} from '~/utils/myhr'
 
 /**
  * The walk (#613): one MyHR entry at a time, in the form's order. It reads the report answer the
@@ -24,9 +29,6 @@ const props = defineProps<{ report: OnCallPeriodReport }>()
 const { open, close } = useReportWalk()
 const index = ref(0)
 
-/** The form's two standby options, in the order it offers them. */
-const RATE_TYPES: readonly StandbyRateType[] = ['WEEKDAY_SATURDAY', 'SUNDAY_HOLIDAY']
-
 interface WalkEntry {
   plan: string
   option: string
@@ -38,7 +40,7 @@ interface WalkEntry {
 
 const entries = computed<WalkEntry[]>(() => {
   const holidays = new Map(props.report.holidays.map((holiday) => [holiday.date, holiday.name]))
-  const standby = RATE_TYPES.flatMap((rateType) =>
+  const standby = STANDBY_RATE_TYPES.flatMap((rateType) =>
     props.report.standbyLines
       .filter((line) => line.rateType === rateType)
       .sort((left, right) => left.date.localeCompare(right.date))
@@ -63,7 +65,8 @@ const entries = computed<WalkEntry[]>(() => {
 const entry = computed(() => entries.value[index.value] as WalkEntry)
 const last = computed(() => index.value === entries.value.length - 1)
 const period = computed(
-  () => `${formatDate(props.report.periodStart)} → ${formatDate(props.report.periodEnd)}`
+  () =>
+    `${formatDateTime(props.report.periodStart)} → ${formatDateTime(props.report.periodEnd)}`
 )
 
 const announcement = computed(() => {
@@ -177,6 +180,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
     <template #footer>
       <AppButton
         variant="ghost"
+        icon="back"
         data-test="walk-back"
         :disabled="index === 0"
         @click="back"
@@ -187,6 +191,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       <AppButton
         v-if="!last"
         variant="primary"
+        icon="forward"
         autofocus
         data-test="walk-next"
         @click="next"

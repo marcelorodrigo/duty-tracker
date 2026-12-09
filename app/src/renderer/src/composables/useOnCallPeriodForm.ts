@@ -18,7 +18,7 @@ export interface UseOnCallPeriodFormResult {
   startDateTime: ShallowRef<string>
   endDateTime: ShallowRef<string>
   holidays: Ref<Holiday[]>
-  newHolidayDate: ShallowRef<string | null>
+  newHolidayDate: ShallowRef<string>
   newHolidayName: Ref<string>
   customHolidayError: Ref<string | null>
   fieldErrors: Ref<Record<string, string>>
@@ -55,7 +55,7 @@ export function useOnCallPeriodForm(
     (options.period?.holidays ?? []).map((holiday) => ({ ...holiday }))
   )
 
-  const newHolidayDate = shallowRef<string | null>(null)
+  const newHolidayDate = shallowRef<string>('')
   const newHolidayName = ref('')
   const customHolidayError = ref<string | null>(null)
   const fieldErrors = ref<Record<string, string>>({})
@@ -89,7 +89,7 @@ export function useOnCallPeriodForm(
 
     const date = newHolidayDate.value
 
-    if (date === null || date === '') {
+    if (date === '') {
       customHolidayError.value = 'Choose the holiday date.'
 
       return
@@ -122,7 +122,7 @@ export function useOnCallPeriodForm(
     // The rows moved, so a complaint that named `holidays.<index>.date` now names another holiday.
     clearHolidayErrors()
 
-    newHolidayDate.value = null
+    newHolidayDate.value = ''
     newHolidayName.value = ''
   }
 

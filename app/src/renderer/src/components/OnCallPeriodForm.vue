@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { DateInput } from '@ui-sdk/vue/date-input'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import AppDateTimeField from '~/components/AppDateTimeField.vue'
 import {
@@ -65,7 +64,9 @@ defineExpose({ save, isSaving: () => saving.value })
           label="Start"
           class="flex-1"
           data-test="period-start"
+          required
           :invalid="Boolean(fieldErrors.startDateTime)"
+          :disabled="saving"
         >
           <template
             v-if="fieldErrors.startDateTime"
@@ -80,7 +81,9 @@ defineExpose({ save, isSaving: () => saving.value })
           label="End"
           class="flex-1"
           data-test="period-end"
+          required
           :invalid="Boolean(fieldErrors.endDateTime)"
+          :disabled="saving"
         >
           <template
             v-if="fieldErrors.endDateTime"
@@ -157,19 +160,23 @@ defineExpose({ save, isSaving: () => saving.value })
         </p>
 
         <div class="flex flex-col items-start gap-3 sm:flex-row">
-          <UFormField
+          <AppDateTimeField
+            v-model="newHolidayDate"
             label="Date"
             class="flex-1"
-            :error="customHolidayError ?? undefined"
+            granularity="day"
+            required
+            data-test="holiday-date"
+            :invalid="Boolean(customHolidayError)"
+            :disabled="saving"
           >
-            <DateInput
-              v-model="newHolidayDate"
-              locale="en-GB"
-              :disabled="saving"
-              data-test="holiday-date"
-              class="w-full"
-            />
-          </UFormField>
+            <template
+              v-if="customHolidayError"
+              #error
+            >
+              {{ customHolidayError }}
+            </template>
+          </AppDateTimeField>
 
           <UFormField
             label="Name (optional)"

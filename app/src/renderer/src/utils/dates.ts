@@ -57,16 +57,18 @@ export function apiTimestampOf(wallClock: string): string {
 
 /** `'2 Jun 2025'`: no leading zero, as the copy vocabulary writes a date. */
 export function formatDate(timestamp: string): string {
-  const [year, month, day] = dayPart(timestamp).split('-')
-
-  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`
+  return formattedDay(timestamp, MONTHS)
 }
 
 /** `'2 June 2025'`: the month spelled out, for a sentence a screen reader announces. */
 export function formatDateLong(timestamp: string): string {
+  return formattedDay(timestamp, MONTHS_LONG)
+}
+
+function formattedDay(timestamp: string, months: readonly string[]): string {
   const [year, month, day] = dayPart(timestamp).split('-')
 
-  return `${Number(day)} ${MONTHS_LONG[Number(month) - 1]} ${year}`
+  return `${Number(day)} ${months[Number(month) - 1]} ${year}`
 }
 
 /** `'02/06/2025'`, for the holiday rows and the compact lists. */

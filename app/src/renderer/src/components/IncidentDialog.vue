@@ -14,9 +14,12 @@ import type { IncidentChange } from '~/queries/incidents'
 /**
  * The log and edit sheet (#501, #609, #613): a name and a window, both validated on the input before
  * a payload leaves. The window's two fields bind wall-clock text, so the form imports no date
- * library (`docs/design/report.md` § What the walk deletes). It is the incident sheet the contract names — `AppDialog` at its `compact`
- * width — opened from `Log incident`, a row's edit, and the workspace's `?incident=new` flag. The state and rules are `useIncidentForm`'s; this component is the modal around them, and
- * the section that owns the list decides whether the save is a log or an update.
+ * library (`docs/design/report.md` § What the walk deletes).
+ *
+ * It is the incident sheet the contract names — `AppDialog` at its `compact` width — opened from
+ * `Log incident`, a row's edit, and the workspace's `?incident=new` flag. The state and rules are
+ * `useIncidentForm`'s; this component is the modal around them, and the section that owns the list
+ * decides whether the save is a log or an update.
  *
  * The dialog is mounted when it opens, not kept mounted and reset: its values are the incident it
  * was opened for, which is what `v-if` in the section guarantees.
@@ -85,7 +88,9 @@ const confirmLabel = computed(() =>
         v-model="startDateTime"
         label="Start"
         data-test="incident-start"
+        required
         :invalid="Boolean(fieldErrors.startDateTime)"
+        :disabled="saving"
       >
         <template
           v-if="fieldErrors.startDateTime"
@@ -99,7 +104,9 @@ const confirmLabel = computed(() =>
         v-model="endDateTime"
         label="End"
         data-test="incident-end"
+        required
         :invalid="Boolean(fieldErrors.endDateTime)"
+        :disabled="saving"
       >
         <template
           v-if="fieldErrors.endDateTime"

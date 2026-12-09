@@ -24,6 +24,12 @@ export const STANDBY_PLAN = 'NL Allowances - Standby allowance'
 
 export const OVERTIME_PLAN = 'NL Overtime Hours'
 
+/** The form's two standby options, in the order it offers them. */
+export const STANDBY_RATE_TYPES: readonly StandbyRateType[] = [
+  'WEEKDAY_SATURDAY',
+  'SUNDAY_HOLIDAY'
+]
+
 /** The form's standby options, in the guide's spelling, keyed by the rate type that earns them. */
 const STANDBY_OPTIONS = {
   WEEKDAY_SATURDAY: 'Monday-Saturday',

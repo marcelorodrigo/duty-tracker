@@ -87,7 +87,9 @@ describe('the walk', () => {
 
     expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('Enter in MyHR')
     expect(text('[data-test="walk-count"]')).toBe('Entry 1 of 16')
-    expect(text('[data-test="walk-period"]')).toBe('1 Dec 2025 → 8 Dec 2025')
+    expect(text('[data-test="walk-period"]')).toBe(
+      '1 Dec 2025 14:00 → 8 Dec 2025 14:00'
+    )
     // `7.0000` is the store's scale, not the figure the reader types.
     expect(text('[data-test="walk-hours"]')).toBe('7')
   })
@@ -147,6 +149,24 @@ describe('the walk', () => {
     // The next Sunday is not a holiday, so the option stands alone.
     expect(text('[data-test="walk-count"]')).toBe('Entry 8 of 16')
     expect(document.querySelector('[data-test="walk-holiday"]')).toBeNull()
+  })
+
+  it('starts focus on Next and walks with the arrow keys', async () => {
+    const { wrapper } = await mountReport()
+
+    await openWalk(wrapper)
+
+    expect(document.activeElement?.textContent?.trim()).toBe('Next')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await flushPromises()
+
+    expect(text('[data-test="walk-count"]')).toBe('Entry 2 of 16')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await flushPromises()
+
+    expect(text('[data-test="walk-count"]')).toBe('Entry 1 of 16')
   })
 
   it('keeps Back in place but disabled on entry 1, and turns Next into Done on the last', async () => {

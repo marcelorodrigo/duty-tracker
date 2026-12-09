@@ -331,9 +331,9 @@ export const CALENDAR_FEED: CalendarFeedPreview = {
 }
 
 /**
- * The walk's fixture from `docs/design/report.md` § The order: the full-week golden report, at the
- * scales the contract carries (`'7.0000'`, `'35.0000'`) rather than the JSON numbers the golden file
- * records.
+ * A transcription of the walk's fixture in `docs/design/report.md` § The order, at the scales the
+ * contract carries (`'7.0000'`, `'35.0000'`) rather than the JSON numbers the golden file records.
+ * The golden suite owns the fixture itself; this is the shape the walk reads.
  */
 export const FULL_WEEK_REPORT: OnCallPeriodReport = {
   periodId: 1,
