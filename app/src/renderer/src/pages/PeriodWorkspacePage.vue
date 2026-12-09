@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
-import IncidentSection from '~/components/IncidentSection.vue'
-import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
+import AppAlert from '~/components/AppAlert.vue'
+import AppButton from '~/components/AppButton.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
+import PeriodSegments from '~/components/PeriodSegments.vue'
+import { useIncidentSheet } from '~/composables/useIncidentSheet'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
-import { useOnCallPeriodDelete } from '~/composables/useOnCallPeriodDelete'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
-import { formatDateShort, formatDateTime, periodStatus } from '~/utils/dates'
+import { formatDate, formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
- * `/oncall/:id(\d+)` (#609): the workspace is the parent of the `Earnings` and `Report` segments,
- * so it renders its Incidents body only while no segment is matched. The range, the status, the
- * incidents and their overtime, and the holidays are here; the incidents have a component of their
- * own (`IncidentSection.vue`) so the dialog's state is only built while that body is shown.
+ * `/oncall/:id(\d+)` (#610): one workspace with a segment control, not nested screens behind back
+ * buttons.
+ *
+ * The header carries the range, the exact handover, the one state badge and the segment's actions;
+ * the `Incidents` | `Earnings` | `Report` control is the only navigation inside it. The segments are
+ * child routes, so a reload, the tray and a deep link land on one, and no segment has a header of
+ * its own.
  *
  * `Edit` is not a route: it opens the period sheet, and `?edit` is the deep link the map names.
+ * `Log incident` asks the mounted incidents segment to open its sheet through `useIncidentSheet`,
+ * because the action is the header's and the list's state is the segment's.
  */
 const route = useRoute()
 const router = useRouter()
@@ -24,8 +30,9 @@ const router = useRouter()
 const periodId = computed(() => Number(route.params.id))
 const showsIncidents = computed(() => route.name === 'period')
 
-const { period, pending, error } = useOnCallPeriod(periodId)
+const { period, pending, error, refetch } = useOnCallPeriod(periodId)
 const { now } = useNow()
+const { openCreate: openIncident } = useIncidentSheet()
 
 const status = computed(() =>
   period.value === undefined || now.value === null
@@ -33,42 +40,27 @@ const status = computed(() =>
     : periodStatus(period.value.startDateTime, period.value.endDateTime, now.value)
 )
 
-/**
- * The tray's "Log incident" (#506) arrives as `?incident=new`. The query is cleared as soon as the
- * dialog is open, so a reload or a later visit shows the screen without the dialog.
- */
-const autoOpenIncident = computed(() => route.query.incident === 'new')
+/** A scheduled period cannot hold an incident yet, so its header offers no action for one. */
+const canLog = computed(() => status.value !== 'scheduled')
 
-function incidentOpened(): void {
-  if (!autoOpenIncident.value) {
-    return
-  }
+const range = computed(() =>
+  period.value === undefined
+    ? ''
+    : `${formatDate(period.value.startDateTime)} – ${formatDate(period.value.endDateTime)}`
+)
 
-  const query = { ...route.query }
-  delete query.incident
-
-  void router.replace({ query })
-}
-
-const {
-  open: deleteOpen,
-  period: deletingPeriod,
-  pending: deletePending,
-  request: requestDelete,
-  close: closeDelete,
-  confirm: confirmDelete
-} = useOnCallPeriodDelete({
-  onDeleted: () => {
-    void router.push('/')
-  }
-})
+const handover = computed(() =>
+  period.value === undefined
+    ? ''
+    : `${formatDateTime(period.value.startDateTime)} → ${formatDateTime(period.value.endDateTime)}`
+)
 
 const { openEdit } = usePeriodSheet()
 
 /**
- * `?edit` is the deep link the route map names (`docs/design/screens.md`): the flag asks for the
- * sheet on the period already on screen, and is cleared as soon as the sheet is open, so a reload
- * or a later visit does not reopen it.
+ * `?edit` is the deep link the route map names: the flag asks for the sheet on the period already
+ * on screen, and is cleared as soon as the sheet is open, so a reload or a later visit does not
+ * reopen it.
  */
 watch(
   () => [route.query.edit, period.value] as const,
@@ -95,135 +87,72 @@ function edit(): void {
 </script>
 
 <template>
-  <UContainer>
-    <div
-      v-if="showsIncidents"
-      class="py-6"
-    >
-      <div
-        v-if="pending"
-        class="flex justify-center py-12"
-      >
-        <UIcon
-          name="i-lucide-loader-circle"
-          class="text-muted animate-spin text-2xl"
-        />
-      </div>
-
-      <UAlert
-        v-else-if="error"
-        color="error"
-        icon="i-lucide-alert-circle"
-        title="The period could not be read"
-        :description="error.message"
-      />
-
-      <template v-else-if="period">
-        <div class="mb-6 flex flex-wrap items-center gap-2">
-          <UButton
-            to="/"
-            icon="i-lucide-arrow-left"
-            variant="ghost"
-            color="neutral"
-            aria-label="Back to the periods"
-          />
-          <h1 class="flex-1 text-2xl font-semibold text-highlighted">
-            On-call period
+  <div class="app-workspace">
+    <header class="app-workspace__header">
+      <div class="app-workspace__title-row">
+        <div class="app-workspace__title">
+          <h1 class="app-workspace__range">
+            {{ range }}
           </h1>
+          <p class="app-workspace__handover">
+            Handover {{ handover }}
+          </p>
+        </div>
 
-          <UButton
-            :to="`/oncall/${period.id}/report`"
-            icon="i-lucide-file-text"
-            variant="outline"
-            color="neutral"
+        <OnCallPeriodStatusBadge
+          v-if="status"
+          :status="status"
+        />
+
+        <div class="app-workspace__actions">
+          <AppButton
+            v-if="showsIncidents && canLog"
+            variant="primary"
+            icon="create"
+            data-test="log-incident"
+            @click="openIncident"
           >
-            Generate Report
-          </UButton>
-          <UButton
-            :to="`/oncall/${period.id}/earnings`"
-            icon="i-lucide-coins"
-            variant="outline"
-            color="neutral"
-          >
-            My Earnings
-          </UButton>
-          <UButton
-            icon="i-lucide-pencil"
-            variant="outline"
-            color="neutral"
+            Log incident
+          </AppButton>
+          <AppButton
+            v-if="period"
+            icon="edit"
+            data-test="edit-period"
             @click="edit"
           >
             Edit
-          </UButton>
-          <UButton
-            icon="i-lucide-trash-2"
-            variant="outline"
-            color="error"
-            @click="requestDelete(period)"
-          >
-            Delete
-          </UButton>
+          </AppButton>
         </div>
+      </div>
 
-        <section class="mb-8 rounded-lg border border-default p-5">
-          <OnCallPeriodStatusBadge
-            v-if="status"
-            :status="status"
-            class="mb-3"
-          />
+      <PeriodSegments v-if="period" />
+    </header>
 
-          <p class="text-sm font-medium text-highlighted">
-            {{ formatDateTime(period.startDateTime) }} →
-            {{ formatDateTime(period.endDateTime) }}
-          </p>
-        </section>
+    <div class="app-workspace__body">
+      <p
+        v-if="pending"
+        class="app-loading"
+      >
+        Loading…
+      </p>
 
-        <IncidentSection
-          :key="period.id"
-          :period="period"
-          :now="now"
-          :auto-open-create="autoOpenIncident"
-          class="mb-8"
-          @opened="incidentOpened"
-        />
-
-        <section>
-          <h2 class="mb-3 text-lg font-semibold text-highlighted">
-            Holidays
-          </h2>
-
-          <ul
-            v-if="period.holidays.length > 0"
-            class="space-y-2"
+      <AppAlert
+        v-else-if="error"
+        tone="err"
+        title="The period could not be read"
+        :description="error.message"
+      >
+        <template #actions>
+          <AppButton
+            icon="refresh"
+            @click="() => refetch()"
           >
-            <li
-              v-for="holiday in period.holidays"
-              :key="holiday.date"
-              class="flex items-center justify-between rounded-lg border border-default p-3 text-sm"
-            >
-              <span class="text-highlighted">{{ holiday.name || 'Holiday' }}</span>
-              <span class="text-muted">{{ formatDateShort(holiday.date) }}</span>
-            </li>
-          </ul>
+            Try again
+          </AppButton>
+        </template>
+      </AppAlert>
 
-          <p
-            v-else
-            class="text-muted text-sm"
-          >
-            No holidays for this period.
-          </p>
-        </section>
-      </template>
+      <RouterView v-else />
     </div>
-
-    <RouterView />
-
-    <OnCallPeriodDeleteModal
-      :open="deleteOpen"
-      :period="deletingPeriod"
-      :pending="deletePending"
-      @close="closeDelete"
-      @confirm="confirmDelete"
-    />
-  </UContainer>
+  </div>
 </template>

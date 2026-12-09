@@ -4,7 +4,7 @@ import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
 import { overtimeRefusal, overtimeSummary } from '~/utils/overtime'
 
 /**
- * The overtime one incident contributes, as a line under its row (#501).
+ * The overtime one incident contributes, as the display's Overtime cell (#501).
  *
  * The segments are the calculation's answer, read per incident (`incidents:calculate`); the summary
  * wording is the report's, built by `utils/overtime.ts`. A refusal is the row's to show: an incident
@@ -23,8 +23,8 @@ const refusal = computed(() => overtimeRefusal(error.value))
 </script>
 
 <template>
-  <p
-    class="text-muted mt-1 text-xs"
+  <span
+    class="app-incident-overtime"
     data-test="incident-overtime"
   >
     <template v-if="pending">
@@ -42,5 +42,5 @@ const refusal = computed(() => overtimeRefusal(error.value))
     <template v-else>
       {{ summary }}
     </template>
-  </p>
+  </span>
 </template>

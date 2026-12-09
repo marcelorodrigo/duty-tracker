@@ -39,7 +39,7 @@ describe('CurrentPage', () => {
     const current = wrapper.get('[data-testid="current-period"]')
 
     expect(current.text()).toContain('Active')
-    expect(current.text()).toContain('05 Jan 2026 14:00')
+    expect(current.text()).toContain('5 Jan 2026 14:00')
     expect(current.find('a[href="/oncall/1"]').exists()).toBe(true)
     expect(current.find('a[href="/oncall/1/earnings"]').exists()).toBe(true)
     expect(current.find('a[href="/oncall/1/report"]').exists()).toBe(true)

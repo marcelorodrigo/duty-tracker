@@ -21,9 +21,10 @@ const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: 
   { path: '/settings/allowance', name: 'settings-allowance', heading: 'Settings', text: 'Time slot' },
   { path: '/settings/feed', name: 'settings-feed', heading: 'Calendar feed' },
   { path: '/settings/data', name: 'settings-data', heading: 'Settings', text: 'Start over' },
-  { path: '/oncall/1', name: 'period', heading: 'On-call period' },
-  { path: '/oncall/1/earnings', name: 'period-earnings', heading: 'My Earnings' },
-  { path: '/oncall/1/report', name: 'period-report', heading: 'On-call Period Report' },
+  // One workspace, one header: every segment renders the period's range as its title.
+  { path: '/oncall/1', name: 'period', heading: '5 Jan 2026 – 12 Jan 2026' },
+  { path: '/oncall/1/earnings', name: 'period-earnings', heading: '5 Jan 2026 – 12 Jan 2026' },
+  { path: '/oncall/1/report', name: 'period-report', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/does-not-exist', name: 'not-found', heading: 'Page not found' }
 ]
 

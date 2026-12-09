@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
 import { computed, useAttrs, useSlots } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '~/components/AppIcon.vue'
 import type { IconName } from '~/icons'
 

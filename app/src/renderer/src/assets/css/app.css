@@ -739,3 +739,292 @@
     display: inline-flex;
   }
 }
+
+/* ---- The period workspace ---------------------------------------------------------------- */
+
+/* One workspace, one segment control, no back buttons (#610). The shell's own padding and scrolling
+   belong to the destinations that are a document; this one is a fixed header over a body that
+   scrolls and, in `Earnings`, one 40 px total pinned to the bottom edge. */
+.app-shell__workspace:has(> .app-workspace) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.app-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.app-workspace__header {
+  flex: none;
+  padding: 14px 24px 10px;
+}
+
+.app-workspace__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 1100px;
+}
+
+.app-workspace__title {
+  min-width: 0;
+}
+
+.app-workspace__range {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-20);
+  font-weight: 600;
+  line-height: var(--text-20--line-height);
+  letter-spacing: -0.015em;
+}
+
+.app-workspace__handover {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-workspace__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.app-workspace__header > .app-segments {
+  margin-top: 10px;
+}
+
+.app-workspace__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 24px 0;
+  overflow: hidden;
+}
+
+.app-workspace__body > * {
+  width: 100%;
+  max-width: 1100px;
+}
+
+.app-workspace__body > .app-segment {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The segment control is the only navigation inside a period (#610). It is one control with three
+   choices, announced as one, and the indicator is the checked item's own fill. */
+.app-segments {
+  height: 28px;
+  padding: 1px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--field);
+  gap: 2px;
+}
+
+.app-segments [data-slot='segmented-control-item'] {
+  height: 24px;
+  padding-inline: 11px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-12);
+  line-height: 1;
+}
+
+.app-segments [data-slot='segmented-control-item']:is(:hover, [data-checked], [aria-checked='true']) {
+  color: var(--ink);
+}
+
+.app-segments [data-slot='segmented-control-item'][data-checked] {
+  font-weight: 500;
+}
+
+.app-segments [data-slot='segmented-control-indicator'] {
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--panel);
+}
+
+.app-segments [data-slot='segmented-control-indicator']:not([data-visible]) {
+  display: none;
+}
+
+/* ---- A segment's body and its group headings ---------------------------------------------- */
+
+.app-segment {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-segment__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding-bottom: 18px;
+  overflow-y: auto;
+}
+
+.app-segment--earnings .app-segment__body {
+  gap: 16px;
+  padding-bottom: 16px;
+}
+
+.app-segment__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-group__heading {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 600;
+  line-height: var(--text-13--line-height);
+}
+
+.app-group__hint {
+  margin: 2px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+}
+
+.app-loading {
+  margin: 0;
+  padding: 16px 0;
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-sentinel {
+  height: 1px;
+}
+
+.app-incident-name {
+  font-weight: 500;
+}
+
+.app-incident-overtime {
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+/* The one total in the workspace: the `Earnings` segment's, pinned to its bottom edge. It is the
+   display's total row promoted to the segment because two tables share it. */
+.app-pinned-total {
+  flex: none;
+  height: 40px;
+  border-top: 1px solid var(--rule);
+  background: var(--canvas);
+}
+
+.app-pinned-total__inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 1100px;
+  height: 100%;
+}
+
+.app-pinned-total__label {
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+}
+
+.app-pinned-total__figure {
+  margin-right: 8px;
+  margin-left: auto;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-15);
+  font-weight: 500;
+  line-height: var(--text-15--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The report's summary and its one note ------------------------------------------------ */
+
+.app-report-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1100px;
+}
+
+.app-report-summary__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.app-report-summary__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  min-height: 32px;
+  border-bottom: 1px solid var(--rule);
+  gap: 8px;
+}
+
+.app-report-summary__row dt {
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-report-summary__row dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-report-summary__holidays {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-report-summary__date {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+.app-report-note {
+  margin: 0;
+  max-width: 80ch;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
