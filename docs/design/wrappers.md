@@ -9,6 +9,10 @@ Decided by [#577](https://github.com/marcelorodrigo/duty-tracker/issues/577), wi
 their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Nine wrappers
 and one toaster replace ~170 styled call sites across 15 files.
 
+The inventory below is closed over every control a screen names. A screen that names a control it
+lacks is a defect in this contract, not an implementation choice: the row's menu and a table's
+sortable header are wrappers the way a button is.
+
 Six rules hold for all of them:
 
 - **A wrapper is the only place a component class is written.** Its classes live in `assets/css/app.css`
