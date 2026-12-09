@@ -15,6 +15,10 @@ import { formatDateShort } from '~/utils/dates'
  * unit — and the holiday set is edited row by row and replaced whole on save, which is what the
  * operation does.
  *
+ * The fields name `en-GB` and the 24-hour clock themselves: the shell has no locale provider (#608),
+ * and the app's stored wall clock is a day-first, 24-hour reading (`docs/design/density.md`).
+ * `AppDateTimeField` (#603) is the same decision for the screens #609 lands.
+ *
  * Inline complaints come from two places: the form's own rules (both ends present, the end after the
  * start, a holiday date inside the range and not listed twice) and the ones the boundary or the
  * domain names. The latter carry paths such as `holidays.2.date`, so they land on the row that has
@@ -81,6 +85,8 @@ const {
           >
             <UInputDate
               v-model="startDateTime"
+              locale="en-GB"
+              :hour-cycle="24"
               data-test="period-start"
               granularity="minute"
               :disabled="saving"
@@ -96,6 +102,8 @@ const {
           >
             <UInputDate
               v-model="endDateTime"
+              locale="en-GB"
+              :hour-cycle="24"
               data-test="period-end"
               granularity="minute"
               :disabled="saving"
@@ -177,6 +185,7 @@ const {
             >
               <UInputDate
                 v-model="newHolidayDate"
+                locale="en-GB"
                 granularity="day"
                 :disabled="saving"
                 class="w-full"
