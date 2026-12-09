@@ -58,7 +58,7 @@ const { close } = useQuickOpen()
 const query = ref('')
 const search = ref<HTMLInputElement | null>(null)
 
-const { periods, pending, error, hasLoaded, sentinelRef } = useOnCallPeriods()
+const { periods, pending, error, hasMore, hasLoaded, sentinelRef } = useOnCallPeriods()
 
 onMounted(() => {
   search.value?.focus()
@@ -84,8 +84,19 @@ const entries = computed(() => {
   }
 })
 
+/**
+ * Every period page has been read and the search can answer for the whole list. An unread page may
+ * still hold a match, so "nothing matches" is only true once this is.
+ */
+const periodSearchComplete = computed(
+  () => !pending.value && error.value === null && !hasMore.value
+)
+
 const isEmpty = computed(
-  () => entries.value.settings.length === 0 && entries.value.periods.length === 0
+  () =>
+    entries.value.settings.length === 0 &&
+    entries.value.periods.length === 0 &&
+    periodSearchComplete.value
 )
 
 function choose(entry: QuickOpenEntry): void {
@@ -127,32 +138,12 @@ function setSentinel(element: unknown): void {
     >
   </AppField>
 
-  <output
-    v-if="pending && !hasLoaded"
-    class="app-quick-open__status"
-  >
-    Loading…
-  </output>
-
-  <AppAlert
-    v-else-if="error !== null"
-    tone="err"
-    role="alert"
-    title="The periods could not be read"
-    description="Settings panes are still available."
-  />
-
-  <output
-    v-else-if="isEmpty"
-    class="app-quick-open__status"
-  >
-    Nothing matches “{{ query }}”.
-  </output>
-
-  <div
-    v-else
-    class="app-quick-open__groups"
-  >
+  <div class="app-quick-open__groups">
+    <!--
+      Settings do not depend on the period read: they are listed whether its first page is still
+      pending, has failed, or has not matched. `chooseFirst` therefore only ever picks something the
+      reader can see.
+    -->
     <section
       v-if="entries.settings.length > 0"
       class="app-quick-open__group"
@@ -191,6 +182,30 @@ function setSentinel(element: unknown): void {
       </AppButton>
     </section>
 
+    <output
+      v-if="pending && !hasLoaded"
+      class="app-quick-open__status"
+    >
+      Loading…
+    </output>
+
+    <AppAlert
+      v-else-if="error !== null"
+      tone="err"
+      role="alert"
+      title="The periods could not be read"
+      description="Settings panes are still available."
+    />
+
+    <output
+      v-else-if="isEmpty"
+      class="app-quick-open__status"
+    >
+      Nothing matches “{{ query }}”.
+    </output>
+
+    <!-- Kept mounted while pages remain: the observer asks for the next page from it, and the
+         empty state must not hide it before the search is complete. -->
     <div
       :ref="setSentinel"
       class="app-quick-open__sentinel"

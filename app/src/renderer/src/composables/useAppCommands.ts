@@ -25,7 +25,7 @@ const DESTINATION_ROUTES: Record<AppDestination, string> = {
 }
 
 export function useAppCommands(router: Router): void {
-  const { openCreate } = usePeriodSheet()
+  const { openCreate, savePending } = usePeriodSheet()
   const { openPalette } = useQuickOpen()
 
   const stop = window.api.commands.on((command) => {
@@ -41,7 +41,11 @@ export function useAppCommands(router: Router): void {
 
         return
       case 'new-period':
-        openCreate()
+        // An edit's save owns the shared sheet until it settles: replacing its period with a create
+        // would remount the form and throw away the write it is still showing.
+        if (!savePending.value) {
+          openCreate()
+        }
 
         return
       case 'quick-open':

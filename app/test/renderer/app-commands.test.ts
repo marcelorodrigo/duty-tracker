@@ -2,10 +2,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
-import { HISTORY_PAGE, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import { HISTORY_PAGE, HOLIDAYS, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 const EMPTY_INCIDENTS = {
@@ -45,6 +46,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  usePeriodSheet().close()
   document.body.innerHTML = ''
   document.documentElement.style.removeProperty('--titlebar-height')
   vi.unstubAllGlobals()
@@ -129,6 +131,43 @@ describe('the menu accelerators (#614)', () => {
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
       'New on-call period'
     )
+  })
+
+  it('leaves an edit that is still saving alone on ⌘N', async () => {
+    let release: (() => void) | undefined
+
+    installMockBridge({
+      'setup:status': () => SET_UP,
+      'clock:now': () => success({ now: '2026-01-07T09:00' }),
+      'onCallPeriods:list': () => success(HISTORY_PAGE),
+      'onCallPeriods:get': () => success(PERIOD),
+      'onCallPeriods:update': () => success(PERIOD),
+      'onCallPeriods:replaceHolidays': () =>
+        new Promise((resolve) => {
+          release = () => resolve(success(HOLIDAYS))
+        }),
+      'incidents:list': () => success(EMPTY_INCIDENTS)
+    })
+
+    await mountApp()
+
+    usePeriodSheet().openEdit(PERIOD)
+    await flushPromises()
+
+    document.body.querySelector<HTMLElement>('[data-test="period-save"]')?.click()
+    await flushPromises()
+
+    emitAppCommand({ type: 'new-period' })
+    await flushPromises()
+
+    // The shared sheet still shows the edit it is saving; a create would have remounted the form.
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Edit on-call period'
+    )
+    expect(document.body.textContent).not.toContain('New on-call period')
+
+    release?.()
+    await flushPromises()
   })
 
   it('opens Quick Open on ⌘K', async () => {
