@@ -10,7 +10,7 @@ import type { AppDestination, AppCommand } from '../../contract/commands'
  * menu item works when the window is closed and the app lives in the tray.
  */
 export interface ApplicationMenuContext {
-  /** `app.getName()`: the app menu's label, never a second literal for the same name. */
+  /** `app.getName()`, the app menu's label. */
   readonly appName: string
   /** Whether this is a packaged build; only then are the debugging items absent. */
   readonly isPackaged: boolean

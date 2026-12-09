@@ -1,6 +1,6 @@
 import { onScopeDispose } from 'vue'
 import type { Router } from 'vue-router'
-import { appCommandSchema } from '../../../contract/commands'
+import { appCommandSchema, type AppDestination } from '../../../contract/commands'
 import { TITLEBAR_HEIGHT } from '../../../contract/window'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { useQuickOpen } from '~/composables/useQuickOpen'
@@ -13,6 +13,17 @@ import { useQuickOpen } from '~/composables/useQuickOpen'
  * The payload is parsed rather than trusted: `app:command` is declared in the contract like an
  * operation, and a malformed command is ignored instead of navigating somewhere unintended.
  */
+/**
+ * The contract names a screen, never a route (`contract/commands.ts`); this is the one place the
+ * two vocabularies meet. They happen to spell the same names today, which is why the mapping is
+ * written once rather than assumed.
+ */
+const DESTINATION_ROUTES: Record<AppDestination, string> = {
+  current: 'current',
+  periods: 'periods',
+  settings: 'settings'
+}
+
 export function useAppCommands(router: Router): void {
   const { openCreate } = usePeriodSheet()
   const { openPalette } = useQuickOpen()
@@ -26,7 +37,7 @@ export function useAppCommands(router: Router): void {
 
     switch (parsed.data.type) {
       case 'navigate':
-        void router.push({ name: parsed.data.destination })
+        void router.push({ name: DESTINATION_ROUTES[parsed.data.destination] })
 
         return
       case 'new-period':

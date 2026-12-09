@@ -1520,36 +1520,16 @@
   letter-spacing: 0.04em;
 }
 
+/* Layout only: the row is `AppButton`'s ghost control, full width and reading from the start. Its
+   look, its hover and its focus ring are the wrapper's. */
 .app-quick-open__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: var(--text-13);
-  line-height: var(--text-13--line-height);
+  justify-content: flex-start;
   text-align: start;
-  cursor: pointer;
 }
 
-.app-quick-open__item:hover {
-  background: var(--hover);
-}
-
-.app-quick-open__item:focus-visible {
-  border-color: var(--focus);
-  outline: none;
-}
-
-.app-quick-open__icon {
-  flex: none;
-  color: var(--muted);
+.app-quick-open__sentinel {
+  height: 1px;
 }
 
 .app-quick-open__status {

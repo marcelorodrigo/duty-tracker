@@ -137,7 +137,7 @@ describe('the menu accelerators (#614)', () => {
     emitAppCommand({ type: 'quick-open' })
     await flushPromises()
 
-    expect(document.body.textContent).toContain('Quick Open')
+    expect(document.body.textContent).toContain('Quick open')
     expect(document.body.querySelector('[data-test="quick-open-search"]')).not.toBeNull()
   })
 
