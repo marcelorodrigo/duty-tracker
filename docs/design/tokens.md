@@ -25,8 +25,9 @@ Two mechanisms make that true rather than aspirational:
   `#` or `rgb(` outside `assets/css/**`; every `--color-*` aliases a primitive that exists; every
   documented contrast pair meets its number; the bridge names exist and point at semantics; and
   `--titlebar-height` equals the main-process constant the window's overlay uses. It touches no
-  component, but it lands with the cutover ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586))
-  because its title-bar assertion needs the main-process constant that ticket adds.
+  component, and it landed with the cutover
+  ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)) once the title-bar constant it
+  asserts against existed.
 
 ## The scheme switch
 
