@@ -208,7 +208,7 @@ describe('the workspace segments', () => {
     expect(report.wrapper.find('[data-test="grand-total"]').exists()).toBe(false)
   })
 
-  it('leaves the Report segment without its action yet', async () => {
+  it('puts Enter in MyHR in the Report segment’s action slot, before Edit', async () => {
     installMockBridge({
       ...answers(),
       'onCallPeriods:getReport': () => success({
@@ -224,9 +224,10 @@ describe('the workspace segments', () => {
     })
 
     const { wrapper } = await mountWorkspace(`/oncall/${PERIOD.id}/report`)
+    const actions = wrapper.findAll('.app-workspace__actions button')
 
     expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Enter in MyHR')
+    expect(actions.map((action) => action.text())).toEqual(['Enter in MyHR', 'Edit'])
   })
 })
 

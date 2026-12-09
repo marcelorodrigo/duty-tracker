@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { DateInput } from '@ui-sdk/vue/date-input'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
+import AppDateTimeField from '~/components/AppDateTimeField.vue'
 import {
   holidayDateError,
   holidayNameError,
@@ -9,15 +11,15 @@ import {
 import { formatDateShort } from '~/utils/dates'
 
 /**
- * The create and edit form (#500, #609): the body of the period sheet, not a screen. The range is
- * two `UInputDate`s at minute precision — the store's unit — and the holiday set is edited row by
- * row and replaced whole on save, which is what the operation does. The sheet owns the title, the
- * footer's actions and the delete that an edit offers, so this component owns the fields alone and
- * exposes the one call the footer needs.
+ * The create and edit form (#500, #609, #613): the body of the period sheet, not a screen. The range
+ * is two `AppDateTimeField`s at minute precision — the store's unit — and the holiday set is edited
+ * row by row and replaced whole on save, which is what the operation does. The sheet owns the title,
+ * the footer's actions and the delete that an edit offers, so this component owns the fields alone
+ * and exposes the one call the footer needs.
  *
- * The fields name `en-GB` and the 24-hour clock themselves: the shell has no locale provider (#608),
- * and the app's stored wall clock is a day-first, 24-hour reading (`docs/design/density.md`).
- * `AppDateTimeField` (#603) is the same decision for the screens #609 lands.
+ * The range fields and the holiday date bind wall-clock text, never a date library's value. The
+ * wrapper owns `en-GB` and the twenty-four-hour clock, so the form's models are the strings the
+ * operations take (`docs/design/report.md` § What the walk deletes).
  *
  * Inline complaints come from two places: the form's own rules (both ends present, the end after the
  * start, a holiday date inside the range and not listed twice) and the ones the boundary or the
@@ -58,39 +60,35 @@ defineExpose({ save, isSaving: () => saving.value })
       </h2>
 
       <div class="flex flex-col gap-4 sm:flex-row">
-        <UFormField
+        <AppDateTimeField
+          v-model="startDateTime"
           label="Start"
           class="flex-1"
-          required
-          :error="fieldErrors.startDateTime"
+          data-test="period-start"
+          :invalid="Boolean(fieldErrors.startDateTime)"
         >
-          <UInputDate
-            v-model="startDateTime"
-            locale="en-GB"
-            :hour-cycle="24"
-            data-test="period-start"
-            granularity="minute"
-            :disabled="saving"
-            class="w-full"
-          />
-        </UFormField>
+          <template
+            v-if="fieldErrors.startDateTime"
+            #error
+          >
+            {{ fieldErrors.startDateTime }}
+          </template>
+        </AppDateTimeField>
 
-        <UFormField
+        <AppDateTimeField
+          v-model="endDateTime"
           label="End"
           class="flex-1"
-          required
-          :error="fieldErrors.endDateTime"
+          data-test="period-end"
+          :invalid="Boolean(fieldErrors.endDateTime)"
         >
-          <UInputDate
-            v-model="endDateTime"
-            locale="en-GB"
-            :hour-cycle="24"
-            data-test="period-end"
-            granularity="minute"
-            :disabled="saving"
-            class="w-full"
-          />
-        </UFormField>
+          <template
+            v-if="fieldErrors.endDateTime"
+            #error
+          >
+            {{ fieldErrors.endDateTime }}
+          </template>
+        </AppDateTimeField>
       </div>
     </section>
 
@@ -164,11 +162,11 @@ defineExpose({ save, isSaving: () => saving.value })
             class="flex-1"
             :error="customHolidayError ?? undefined"
           >
-            <UInputDate
+            <DateInput
               v-model="newHolidayDate"
               locale="en-GB"
-              granularity="day"
               :disabled="saving"
+              data-test="holiday-date"
               class="w-full"
             />
           </UFormField>

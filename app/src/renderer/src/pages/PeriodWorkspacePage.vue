@@ -8,6 +8,7 @@ import { useIncidentSheet } from '~/composables/useIncidentSheet'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
+import { useReportWalk } from '~/composables/useReportWalk'
 import { periodStatus } from '~/utils/dates'
 
 /**
@@ -21,7 +22,8 @@ import { periodStatus } from '~/utils/dates'
  *
  * `Edit` is not a route: it opens the period sheet, and `?edit` is the deep link the map names.
  * `Log incident` asks the mounted incidents segment to open its sheet through `useIncidentSheet`,
- * because the action is the header's and the list's state is the segment's.
+ * because the action is the header's and the list's state is the segment's. `Enter in MyHR` opens
+ * the walk the mounted report segment draws from its own answer.
  */
 const route = useRoute()
 const router = useRouter()
@@ -32,6 +34,7 @@ const showsIncidents = computed(() => route.name === 'period')
 const { period, pending, error, refetch } = useOnCallPeriod(periodId)
 const { now, error: nowError, retry: retryNow } = useNow()
 const { openCreate: openIncident } = useIncidentSheet()
+const { openWalk, close: closeWalk } = useReportWalk()
 
 const selectedSegment = computed(() => (route.name === undefined ? 'period' : String(route.name)))
 
@@ -75,6 +78,19 @@ watch(
   { immediate: true }
 )
 
+/**
+ * Leaving `Report` closes the walk: the sheet reads that segment's answer and a walk is not a
+ * promise to resume later.
+ */
+watch(
+  () => route.name,
+  (name) => {
+    if (name !== 'period-report') {
+      closeWalk()
+    }
+  }
+)
+
 function edit(): void {
   if (period.value !== undefined) {
     openEdit(period.value)
@@ -91,6 +107,7 @@ function edit(): void {
       :can-log="showsIncidents && canLog"
       @select="selectSegment"
       @log="openIncident"
+      @walk="openWalk"
       @edit="edit"
     />
 

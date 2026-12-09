@@ -1,10 +1,9 @@
 import { ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref, type ShallowRef } from 'vue'
-import type { CalendarDateTime } from '@internationalized/date'
 import type { Incident } from '../../../contract/incident'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
 import type { IncidentChange } from '~/queries/incidents'
-import { dateTimeOf, minutePart, wallClockOf } from '~/utils/dates'
+import { minutePart } from '~/utils/dates'
 
 export type IncidentFormMode = 'create' | 'edit'
 
@@ -26,8 +25,8 @@ export interface UseIncidentFormOptions {
 
 export interface UseIncidentFormResult {
   name: Ref<string>
-  startDateTime: ShallowRef<CalendarDateTime | null>
-  endDateTime: ShallowRef<CalendarDateTime | null>
+  startDateTime: ShallowRef<string>
+  endDateTime: ShallowRef<string>
   fieldErrors: Ref<Record<string, string>>
   saving: Ref<boolean>
   submit: () => Promise<void>
@@ -50,11 +49,11 @@ export interface UseIncidentFormResult {
  */
 export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFormResult {
   const name = ref(options.incident?.name ?? '')
-  const startDateTime = shallowRef<CalendarDateTime | null>(
-    options.incident ? dateTimeOf(options.incident.startDateTime) : null
+  const startDateTime = shallowRef<string>(
+    options.incident ? minutePart(options.incident.startDateTime) : ''
   )
-  const endDateTime = shallowRef<CalendarDateTime | null>(
-    options.incident ? dateTimeOf(options.incident.endDateTime) : null
+  const endDateTime = shallowRef<string>(
+    options.incident ? minutePart(options.incident.endDateTime) : ''
   )
 
   const fieldErrors = ref<Record<string, string>>({})
@@ -65,22 +64,22 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
   const windowEnd = minutePart(options.period.endDateTime)
 
   /** The form's rules, in one pass. A field keeps the first complaint it earns. */
-  function localErrors(start: string | null, end: string | null): Record<string, string> {
+  function localErrors(start: string, end: string): Record<string, string> {
     const errors: Record<string, string> = {}
 
     if (name.value.trim() === '') {
       errors.name = 'Enter the incident’s name.'
     }
 
-    if (start === null) {
+    if (start === '') {
       errors.startDateTime = 'Choose the start date and time.'
     }
 
-    if (end === null) {
+    if (end === '') {
       errors.endDateTime = 'Choose the end date and time.'
     }
 
-    if (start === null || end === null) {
+    if (start === '' || end === '') {
       return errors
     }
 
@@ -115,13 +114,13 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
       return
     }
 
-    const start = startDateTime.value === null ? null : wallClockOf(startDateTime.value)
-    const end = endDateTime.value === null ? null : wallClockOf(endDateTime.value)
+    const start = startDateTime.value
+    const end = endDateTime.value
     const errors = localErrors(start, end)
 
     fieldErrors.value = errors
 
-    if (Object.keys(errors).length > 0 || start === null || end === null) {
+    if (Object.keys(errors).length > 0) {
       return
     }
 

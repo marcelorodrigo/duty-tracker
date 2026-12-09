@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Incident } from '../../../contract/incident'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import AppButton from '~/components/AppButton.vue'
+import AppDateTimeField from '~/components/AppDateTimeField.vue'
 import AppDialog from '~/components/AppDialog.vue'
 import {
   useIncidentForm,
@@ -11,8 +12,9 @@ import {
 import type { IncidentChange } from '~/queries/incidents'
 
 /**
- * The log and edit sheet (#501, #609): a name and a window, both validated on the input before a
- * payload leaves. It is the incident sheet the contract names — `AppDialog` at its `compact`
+ * The log and edit sheet (#501, #609, #613): a name and a window, both validated on the input before
+ * a payload leaves. The window's two fields bind wall-clock text, so the form imports no date
+ * library (`docs/design/report.md` § What the walk deletes). It is the incident sheet the contract names — `AppDialog` at its `compact`
  * width — opened from `Log incident`, a row's edit, and the workspace's `?incident=new` flag. The state and rules are `useIncidentForm`'s; this component is the modal around them, and
  * the section that owns the list decides whether the save is a log or an update.
  *
@@ -79,37 +81,33 @@ const confirmLabel = computed(() =>
         />
       </UFormField>
 
-      <UFormField
+      <AppDateTimeField
+        v-model="startDateTime"
         label="Start"
-        required
-        :error="fieldErrors.startDateTime"
+        data-test="incident-start"
+        :invalid="Boolean(fieldErrors.startDateTime)"
       >
-        <UInputDate
-          v-model="startDateTime"
-          locale="en-GB"
-          :hour-cycle="24"
-          data-test="incident-start"
-          granularity="minute"
-          :disabled="saving"
-          class="w-full"
-        />
-      </UFormField>
+        <template
+          v-if="fieldErrors.startDateTime"
+          #error
+        >
+          {{ fieldErrors.startDateTime }}
+        </template>
+      </AppDateTimeField>
 
-      <UFormField
+      <AppDateTimeField
+        v-model="endDateTime"
         label="End"
-        required
-        :error="fieldErrors.endDateTime"
+        data-test="incident-end"
+        :invalid="Boolean(fieldErrors.endDateTime)"
       >
-        <UInputDate
-          v-model="endDateTime"
-          locale="en-GB"
-          :hour-cycle="24"
-          data-test="incident-end"
-          granularity="minute"
-          :disabled="saving"
-          class="w-full"
-        />
-      </UFormField>
+        <template
+          v-if="fieldErrors.endDateTime"
+          #error
+        >
+          {{ fieldErrors.endDateTime }}
+        </template>
+      </AppDateTimeField>
     </form>
 
     <template #footer>

@@ -1184,6 +1184,109 @@
   line-height: var(--text-12--line-height);
 }
 
+/* ---- The walk's sheet (#613) --------------------------------------------------------------- */
+
+/* The sheet is `AppDialog`'s 560 px surface; this is what one entry looks like inside it. The two
+   chosen values sit at 13 px, the two typed values below a rule at 20 px mono, and the eyebrow is
+   the only position claim. */
+.app-walk {
+  position: relative;
+}
+
+.app-walk__close {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.app-walk__eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-right: 28px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.app-walk__period {
+  margin-left: auto;
+}
+
+.app-walk__chosen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.app-walk__row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.app-walk__row dt,
+.app-walk__label {
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+}
+
+.app-walk__row dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-walk__holiday {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+}
+
+.app-walk__typed {
+  display: flex;
+  gap: 40px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.app-walk__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.app-walk__figure {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-20);
+  line-height: var(--text-20--line-height);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The entry change is announced, not drawn: the eyebrow is the visible claim. */
+.app-walk__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---- Settings: one destination, four panes under a segment control ------------------------- */
 
 /* `/settings` is a document destination whose navigation is a segment control, not a second

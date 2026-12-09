@@ -94,7 +94,7 @@ describe('the Report segment', () => {
 
     expect(overtime.text()).toContain('7 Jan 2026')
     expect(overtime.text()).toContain('Overtime hours')
-    expect(overtime.text()).toContain('50% allowance')
+    expect(overtime.text()).toContain('Extra Hours 50% · Hours overtime all 50%')
     expect(overtime.text()).toContain('2')
     // The plan is the section's, not a column's: every line under it registers under the same one.
     expect(wrapper.text()).toContain('NL Overtime Hours')

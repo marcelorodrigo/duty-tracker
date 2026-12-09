@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/api'
 import { useIncidentForm } from '~/composables/useIncidentForm'
 import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
-import { dateTimeOf } from '~/utils/dates'
 import { withComposable } from './support/composable'
 import { INCIDENT, INCIDENT_OVERTIME, NOW, PERIOD } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
@@ -42,8 +41,8 @@ async function mountForm(
 /** A window well inside the period and before the clock, so only the rule under test refuses it. */
 function fillWindow(result: Awaited<ReturnType<typeof mountForm>>['result']): void {
   result.name.value = 'INC-1981 Database failover'
-  result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
-  result.endDateTime.value = dateTimeOf('2026-01-07T04:00:00')
+  result.startDateTime.value = '2026-01-07T02:00'
+  result.endDateTime.value = '2026-01-07T04:00'
 }
 
 describe('useIncidentForm', () => {
@@ -63,7 +62,7 @@ describe('useIncidentForm', () => {
     const { result, save } = await mountForm()
 
     result.name.value = 'INC-1981 Database failover'
-    result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+    result.startDateTime.value = '2026-01-07T02:00'
 
     await result.submit()
 
@@ -77,8 +76,8 @@ describe('useIncidentForm', () => {
     const { result, save } = await mountForm()
 
     result.name.value = 'INC-1981 Database failover'
-    result.startDateTime.value = dateTimeOf('2026-01-07T04:00:00')
-    result.endDateTime.value = dateTimeOf('2026-01-07T02:00:00')
+    result.startDateTime.value = '2026-01-07T04:00'
+    result.endDateTime.value = '2026-01-07T02:00'
 
     await result.submit()
 
@@ -92,8 +91,8 @@ describe('useIncidentForm', () => {
     const { result, save } = await mountForm({ now: null })
 
     fillWindow(result)
-    result.startDateTime.value = dateTimeOf('2026-01-05T13:59:00')
-    result.endDateTime.value = dateTimeOf('2026-01-12T14:01:00')
+    result.startDateTime.value = '2026-01-05T13:59'
+    result.endDateTime.value = '2026-01-12T14:01'
 
     await result.submit()
 
@@ -105,8 +104,8 @@ describe('useIncidentForm', () => {
     expect(save).not.toHaveBeenCalled()
 
     // A window that touches both bounds is inside them, as the domain compares it.
-    result.startDateTime.value = dateTimeOf('2026-01-05T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-01-12T14:00:00')
+    result.startDateTime.value = '2026-01-05T14:00'
+    result.endDateTime.value = '2026-01-12T14:00'
 
     await result.submit()
 
@@ -118,8 +117,8 @@ describe('useIncidentForm', () => {
     const { result, save } = await mountForm()
 
     result.name.value = 'INC-1981 Database failover'
-    result.startDateTime.value = dateTimeOf('2026-01-07T09:30:00')
-    result.endDateTime.value = dateTimeOf('2026-01-07T11:00:00')
+    result.startDateTime.value = '2026-01-07T09:30'
+    result.endDateTime.value = '2026-01-07T11:00'
 
     await result.submit()
 
@@ -144,8 +143,8 @@ describe('useIncidentForm', () => {
     const { result, save } = await mountForm()
 
     result.name.value = '  INC-1981 Database failover  '
-    result.startDateTime.value = dateTimeOf('2026-01-07T02:00:00')
-    result.endDateTime.value = dateTimeOf('2026-01-07T04:00:00')
+    result.startDateTime.value = '2026-01-07T02:00'
+    result.endDateTime.value = '2026-01-07T04:00'
 
     await result.submit()
 
@@ -191,8 +190,8 @@ describe('useIncidentForm', () => {
     const { result } = await mountForm({ incident: INCIDENT })
 
     expect(result.name.value).toBe(INCIDENT.name)
-    expect(result.startDateTime.value).toEqual(dateTimeOf(INCIDENT.startDateTime))
-    expect(result.endDateTime.value).toEqual(dateTimeOf(INCIDENT.endDateTime))
+    expect(result.startDateTime.value).toBe('2026-01-07T02:00')
+    expect(result.endDateTime.value).toBe('2026-01-07T04:00')
   })
 })
 

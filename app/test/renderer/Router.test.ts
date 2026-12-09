@@ -197,6 +197,10 @@ describe('the two sheets', () => {
     // The create has no period to delete and no stored range to show.
     expect(sheet()?.querySelector('[data-test="period-delete"]')).toBeNull()
     expect(sheet()?.textContent).toContain('No holidays for this period.')
-    expect(sheet()?.querySelectorAll('input')).toHaveLength(4)
+    // Two range fields carry a date and a time; the empty holiday list adds one day field and one
+    // name field, and no row of its own.
+    expect(sheet()?.querySelectorAll('[data-slot="date-input"]')).toHaveLength(3)
+    expect(sheet()?.querySelectorAll('[data-slot="time-input"]')).toHaveLength(2)
+    expect(sheet()?.querySelector('input[placeholder="e.g. Company day off"]')).not.toBeNull()
   })
 })
