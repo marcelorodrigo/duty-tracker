@@ -10,6 +10,17 @@ export interface DataDisplayColumn {
   width?: number
   align: 'start' | 'end'
   figure?: boolean
+  /** A header a screen can sort by: it renders a button and an indicator, never a select above the table. */
+  sortable?: boolean
+}
+
+/**
+ * The order a sortable display is drawn in. The display never decides it: the screen owns the sort
+ * and the operation applies it, so a click on the header is a request the screen answers.
+ */
+export interface DataDisplaySort {
+  key: string
+  direction: 'ascending' | 'descending'
 }
 
 /** The display's one footer line: the label word and the amount it closes with. */

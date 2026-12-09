@@ -16,8 +16,13 @@ const SORT_PARAMETER: Record<OnCallPeriodSort, string> = {
 }
 
 export interface UseOnCallPeriodsOptions {
-  /** Reactive because the past screen's order select changes it; a change reloads from page 0. */
+  /** Reactive because the ledger's column header changes it; a change reloads from page 0. */
   sort?: Ref<OnCallPeriodSort>
+  /**
+   * Walk the pages until the active-or-next period is decided. Only the destinations that name one
+   * period want this: the ledger loads a page at a time, as the reader scrolls.
+   */
+  findCurrent?: boolean
 }
 
 /**
@@ -37,6 +42,7 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     pending,
     error,
     hasMore,
+    hasLoaded,
     loadNext,
     reset,
     sentinelRef
@@ -66,10 +72,36 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     now.value === null ? [] : periods.value.filter((period) => statusOf(period) === 'past')
   )
 
+  // The operation is not filtered by status, so the active-or-next period can sit below a run of
+  // future ones. Keep asking for pages until an active period (it wins) or a past period (the walk
+  // has passed every candidate) turns up, or the list ends. The clock gates it: with no wall time
+  // nothing can be classified, so every page would look like it held no candidate and the loop would
+  // walk the whole list before the clock had answered.
+  const hasActive = computed(() =>
+    activePeriods.value.some((period) => statusOf(period) === 'active')
+  )
+
+  /**
+   * Whether the walk that answers "which period is current" has finished. An active period settles
+   * it; so does the first ended period, because every later page is older and cannot hold one; and
+   * so does the end of the list. A failure is not completion — the pages it left unread may still
+   * hold the active period — and neither is a page that only held future periods.
+   */
+  const currentLookupComplete = computed(
+    () =>
+      now.value !== null &&
+      error.value === null &&
+      !pending.value &&
+      (hasActive.value || pastPeriods.value.length > 0 || !hasMore.value)
+  )
+
   /**
    * The period the home screen calls "current": the one in progress, or — when none is — the next
    * handover. The operation orders newest first, so the next scheduled period is the last of its
    * group.
+   *
+   * The scheduled fallback is only offered once the lookup is complete: until then an unread page
+   * may still hold the period in progress, and naming the next handover would be wrong.
    */
   const currentPeriod = computed<OnCallPeriod | null>(() => {
     const active = activePeriods.value.filter((period) => statusOf(period) === 'active')
@@ -78,17 +110,33 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
       return active[0] ?? null
     }
 
+    if (options.findCurrent === true && !currentLookupComplete.value) {
+      return null
+    }
+
     return activePeriods.value.at(-1) ?? null
   })
 
-  // The operation is not filtered by status, so page 0 can hold only the current period while the
-  // past section is still empty. Keep asking for pages until a past period turns up or the list ends.
-  // The clock gates it: with no wall time nothing can be classified, so every page would look like it
-  // held no past period and the loop would walk the whole list before the clock had answered.
   watch(
-    () => [pending.value, error.value, hasMore.value, pastPeriods.value.length, now.value] as const,
-    async ([isPending, failure, more, pastCount, clock]) => {
-      if (!isPending && failure === null && clock !== null && more && pastCount === 0) {
+    () =>
+      [
+        pending.value,
+        error.value,
+        hasMore.value,
+        pastPeriods.value.length,
+        hasActive.value,
+        now.value
+      ] as const,
+    async ([isPending, failure, more, pastCount, active, clock]) => {
+      if (
+        options.findCurrent === true &&
+        !isPending &&
+        failure === null &&
+        clock !== null &&
+        more &&
+        pastCount === 0 &&
+        !active
+      ) {
         await loadNext()
       }
     }
@@ -114,9 +162,11 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     activePeriods,
     pastPeriods,
     currentPeriod,
+    currentLookupComplete,
     pending,
     error,
     hasMore,
+    hasLoaded,
     loadNext,
     reset,
     sentinelRef,

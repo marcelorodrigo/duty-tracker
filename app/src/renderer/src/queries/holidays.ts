@@ -1,6 +1,7 @@
 import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import type { Holiday } from '../../../contract/on-call-period'
 import { api, call, reportFailure, reportSuccess } from '~/api'
+import { periodListChanged } from '~/composables/usePeriodListRevision'
 import { QUERY_KEYS } from '~/queries/keys'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
 
@@ -67,6 +68,8 @@ export const useSaveHolidays = defineMutation(() => {
         key: QUERY_KEYS.onCallPeriods.byId(periodId),
         exact: true
       })
+      // The ledger names each row's holidays; only a landed set makes its pages stale.
+      periodListChanged()
       reportSuccess('Holidays saved')
     }
   })

@@ -61,9 +61,23 @@ function answerPeriods(extra: Record<string, BridgeHandler> = {}) {
   }
 }
 
-/** The ledger row's edit action, named by the date the card shows. */
-function editControl(wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) {
-  return wrapper.get('[aria-label="Edit the period from 05/01/2026"]')
+/** The ledger row's `Edit…`, reached through the row's own menu (#611). */
+async function openRowEdit(wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) {
+  const trigger = wrapper
+    .findAll('[data-slot="menu-trigger"]')
+    .find((button) => button.attributes('aria-label')?.includes('5 Jan 2026 14:00'))
+
+  expect(trigger).toBeDefined()
+  await trigger?.trigger('click')
+  await flushPromises()
+
+  const item = [...document.body.querySelectorAll<HTMLElement>('[data-slot="menu-item"]')].find(
+    (candidate) => candidate.textContent?.trim() === 'Edit…'
+  )
+
+  expect(item).toBeDefined()
+  item?.click()
+  await flushPromises()
 }
 
 afterEach(() => {
@@ -77,7 +91,7 @@ describe('the period sheet', () => {
   it('renders the create form with two minute-precision date fields in dd/mm/yyyy', async () => {
     installMockBridge(answerPeriods())
 
-    await openSheet('/', 'New on-call')
+    await openSheet('/periods', 'New period')
 
     const text = sheet()?.textContent ?? ''
 
@@ -117,7 +131,7 @@ describe('the period sheet', () => {
   it('keeps the sheet up when the form refuses the save, with the complaint on the input', async () => {
     installMockBridge(answerPeriods())
 
-    await openSheet('/', 'New on-call')
+    await openSheet('/periods', 'New period')
 
     ;(sheet()?.querySelector('[data-test="period-save"]') as HTMLElement | null)?.click()
     await flushPromises()
@@ -129,7 +143,7 @@ describe('the period sheet', () => {
   it('closes on Cancel without writing anything', async () => {
     installMockBridge(answerPeriods())
 
-    await openSheet('/', 'New on-call')
+    await openSheet('/periods', 'New period')
 
     const cancel = [...(sheet()?.querySelectorAll('button') ?? [])].find(
       (button) => button.textContent?.trim() === 'Cancel'
@@ -146,8 +160,7 @@ describe('the period sheet', () => {
 
     const { wrapper, router } = await mountApp('/periods')
 
-    await editControl(wrapper).trigger('click')
-    await flushPromises()
+    await openRowEdit(wrapper)
 
     ;(sheet()?.querySelector('[data-test="period-save"]') as HTMLElement | null)?.click()
     await flushPromises()
@@ -183,8 +196,7 @@ describe('the period sheet', () => {
 
     const { wrapper, router } = await mountApp('/periods')
 
-    await editControl(wrapper).trigger('click')
-    await flushPromises()
+    await openRowEdit(wrapper)
 
     ;(sheet()?.querySelector('[data-test="period-delete"]') as HTMLElement | null)?.click()
     await flushPromises()

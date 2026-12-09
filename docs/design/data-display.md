@@ -37,7 +37,7 @@ Every display is built from one flexible text column and fixed figure columns on
 
 | Display | Fixed columns | Flexible | Fits at 848 |
 |---|---|---|---|
-| Periods ledger | Range 150, Start 150, Status 110, actions 44 = **454** | Holidays 394 | yes |
+| Periods ledger | Start 150, End 150, Status 110, actions 44 = **454** | Holidays 394 | yes |
 | Standby (Earnings) | Date 96, Day 88, Hours 112, Rate 88, Amount 96 = **480** | Text 368 (452 at 932) | yes |
 | Incidents | Window 200, actions 44 = **244** | Name and hours summary split the remaining **604** | yes |
 | Report | the standby set above | the rate-type groups' own text | yes |

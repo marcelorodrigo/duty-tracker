@@ -3,13 +3,12 @@ import { computed, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppAlert from '~/components/AppAlert.vue'
 import AppButton from '~/components/AppButton.vue'
-import AppSegmentedControl from '~/components/AppSegmentedControl.vue'
-import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
+import PeriodWorkspaceHeader from '~/components/PeriodWorkspaceHeader.vue'
 import { useIncidentSheet } from '~/composables/useIncidentSheet'
 import { useNow } from '~/composables/useNow'
 import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
-import { formatDate, formatDateTime, periodStatus } from '~/utils/dates'
+import { periodStatus } from '~/utils/dates'
 
 /**
  * `/oncall/:id(\d+)` (#610): one workspace with a segment control, not nested screens behind back
@@ -18,7 +17,7 @@ import { formatDate, formatDateTime, periodStatus } from '~/utils/dates'
  * The header carries the range, the exact handover, the one state badge and the segment's actions;
  * the `Incidents` | `Earnings` | `Report` control is the only navigation inside it. The segments are
  * child routes, so a reload, the tray and a deep link land on one, and no segment has a header of
- * its own.
+ * its own. The header itself is `PeriodWorkspaceHeader`, shared with `Current` (#611).
  *
  * `Edit` is not a route: it opens the period sheet, and `?edit` is the deep link the map names.
  * `Log incident` asks the mounted incidents segment to open its sheet through `useIncidentSheet`,
@@ -34,13 +33,6 @@ const { period, pending, error, refetch } = useOnCallPeriod(periodId)
 const { now, error: nowError, retry: retryNow } = useNow()
 const { openCreate: openIncident } = useIncidentSheet()
 
-/** The workspace's three child routes, in the order the control offers them. */
-const SEGMENTS = [
-  { value: 'period', label: 'Incidents' },
-  { value: 'period-earnings', label: 'Earnings' },
-  { value: 'period-report', label: 'Report' }
-] as const
-
 const selectedSegment = computed(() => (route.name === undefined ? 'period' : String(route.name)))
 
 function selectSegment(name: string): void {
@@ -53,20 +45,11 @@ const status = computed(() =>
     : periodStatus(period.value.startDateTime, period.value.endDateTime, now.value)
 )
 
-/** A scheduled period cannot hold an incident yet, so its header offers no action for one. */
+/**
+ * A scheduled period cannot hold an incident yet, so its header offers no action for one. An unread
+ * clock does not hide the display or the action: the incident segment waits for the clock itself.
+ */
 const canLog = computed(() => status.value !== 'scheduled')
-
-const range = computed(() =>
-  period.value === undefined
-    ? ''
-    : `${formatDate(period.value.startDateTime)} – ${formatDate(period.value.endDateTime)}`
-)
-
-const handover = computed(() =>
-  period.value === undefined
-    ? ''
-    : `${formatDateTime(period.value.startDateTime)} → ${formatDateTime(period.value.endDateTime)}`
-)
 
 const { openEdit } = usePeriodSheet()
 
@@ -101,51 +84,15 @@ function edit(): void {
 
 <template>
   <div class="app-workspace">
-    <header class="app-workspace__header">
-      <div class="app-workspace__title-row">
-        <div class="app-workspace__title">
-          <h1 class="app-workspace__range">
-            {{ range }}
-          </h1>
-          <p class="app-workspace__handover">
-            Handover {{ handover }}
-          </p>
-        </div>
-
-        <OnCallPeriodStatusBadge
-          v-if="status"
-          :status="status"
-        />
-
-        <div class="app-workspace__actions">
-          <AppButton
-            v-if="period && !pending && !error && showsIncidents && canLog"
-            variant="primary"
-            icon="create"
-            data-test="log-incident"
-            @click="openIncident"
-          >
-            Log incident
-          </AppButton>
-          <AppButton
-            v-if="period"
-            icon="edit"
-            data-test="edit-period"
-            @click="edit"
-          >
-            Edit
-          </AppButton>
-        </div>
-      </div>
-
-      <AppSegmentedControl
-        v-if="period"
-        label="The period’s segments"
-        :items="SEGMENTS"
-        :value="selectedSegment"
-        @change="selectSegment"
-      />
-    </header>
+    <PeriodWorkspaceHeader
+      :period="period"
+      :now="now"
+      :selected="selectedSegment"
+      :can-log="showsIncidents && canLog"
+      @select="selectSegment"
+      @log="openIncident"
+      @edit="edit"
+    />
 
     <div class="app-workspace__body">
       <AppAlert
@@ -195,6 +142,7 @@ function edit(): void {
         <component
           :is="Component"
           :now="now"
+          :period-id="periodId"
         />
       </RouterView>
     </div>

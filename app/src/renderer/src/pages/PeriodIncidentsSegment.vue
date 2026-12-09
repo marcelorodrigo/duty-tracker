@@ -15,10 +15,13 @@ import { useOnCallPeriod } from '~/composables/useOnCallPeriod'
 const route = useRoute()
 const router = useRouter()
 
-defineProps<{ now: string | null }>()
+/**
+ * The workspace resolves the period — `Current` has no `:id` to read — so the segment is handed it
+ * and reads only the `?incident=new` flag from the address.
+ */
+const props = defineProps<{ now: string | null, periodId: number }>()
 
-const periodId = computed(() => Number(route.params.id))
-const { period } = useOnCallPeriod(periodId)
+const { period } = useOnCallPeriod(() => props.periodId)
 
 const autoOpenIncident = computed(() => route.query.incident === 'new')
 

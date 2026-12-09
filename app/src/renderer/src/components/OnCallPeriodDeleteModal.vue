@@ -43,17 +43,13 @@ const range = computed(() => {
 <template>
   <AppDialog
     v-model:open="isOpen"
-    title="Delete on-call period"
+    title="Delete period?"
     size="compact"
     :dismissible="!pending"
   >
-    <p
-      v-if="period"
-      class="text-sm text-default"
-    >
+    <p v-if="period">
       This permanently deletes the on-call period from
-      <strong>{{ range }}</strong>, together with its holidays and incidents. This action cannot be
-      undone.
+      <strong>{{ range }}</strong>, together with its holidays and incidents. This cannot be undone.
     </p>
 
     <template #footer>
@@ -71,7 +67,7 @@ const range = computed(() => {
         data-test="period-delete-confirm"
         @click="emit('confirm')"
       >
-        Delete
+        Delete period
       </AppButton>
     </template>
   </AppDialog>

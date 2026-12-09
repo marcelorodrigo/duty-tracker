@@ -6,7 +6,7 @@ Tailwind palette utility or a lucide import directly. A gap is filled from `@ui-
 a second UI library.
 
 Decided by [#577](https://github.com/marcelorodrigo/duty-tracker/issues/577), with the variants and
-their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Nine wrappers
+their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Ten wrappers
 and one toaster replace ~170 styled call sites across 15 files.
 
 The inventory below is closed over every control a screen names. A screen that names a control it
@@ -109,9 +109,10 @@ checked value.
 
 | | |
 |---|---|
-| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey` (the row property that identifies it), `total?: { label, amount }`, `empty?: string` |
+| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure?, sortable? }[]`, `rows`, `rowKey` (the row property that identifies it), `total?: { label, amount }`, `empty?: string`, `sort?: { key, direction }` |
 | Slots | `#cell-{key}` (scoped: the row and the cell's value), `#row-actions` (scoped: the row) |
-| Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, and `empty` as one line at row height |
+| Emits | `sort` with the column's key: a sortable header is a request, and the screen owns the order the operation applies |
+| Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, `empty` as one line at row height, and a sortable header's button and `aria-sort` |
 | Does not own | paging, virtualising or filtering: a long list is the screen's, per [`data-display.md`](data-display.md#long-lists) |
 | Semantics | a real `thead`/`tbody`/`tfoot` with `scope="col"` and no role overrides — the report's copy target and screen readers depend on it |
 
@@ -122,6 +123,15 @@ closes the display in the last column, and the row actions, when given, own thei
 it.
 
 Anatomy, column widths and the degradation rules are in [`data-display.md`](data-display.md).
+
+### `AppMenu` — from the `menu` parts
+
+| | |
+|---|---|
+| Props | `label` (the icon-only trigger's accessible name), `items: { value, label, destructive? }[]`, `icon?` (default `chevron-right`) |
+| Emits | `action` with the chosen item's value |
+| Owns | the trigger's compact ghost shape, the popup's surface and the 28 px item rhythm; the part owns focus, arrow keys, typeahead, `Escape` and dismissal |
+| Used by | a ledger row's `…`: `Open`, `Edit…`, `Delete…` (#611) |
 
 ### The toaster — `createToaster()` + `ToastRegion`
 
