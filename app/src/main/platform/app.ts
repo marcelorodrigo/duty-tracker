@@ -84,7 +84,11 @@ export function start(): void {
       )
     )
 
-    installApplicationMenu({ isPackaged: app.isPackaged, checkForUpdates })
+    installApplicationMenu({
+      isPackaged: app.isPackaged,
+      show: (command) => windows.show(command),
+      checkForUpdates
+    })
 
     tray = createTrayOrReport({
       readCurrent: currentOnCall(store.periods, clock),

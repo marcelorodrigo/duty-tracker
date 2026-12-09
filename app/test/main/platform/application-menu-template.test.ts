@@ -1,21 +1,49 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
+import type { AppCommand } from '../../../src/contract/commands'
 import { applicationMenuTemplate } from '../../../src/main/platform/application-menu-template'
 
 function context(isPackaged = true) {
-  return { isPackaged, checkForUpdates: vi.fn(), openHelp: vi.fn() }
+  return {
+    appName: 'Duty Tracker',
+    isPackaged,
+    show: vi.fn<(command: AppCommand) => void>(),
+    checkForUpdates: vi.fn(),
+    openHelp: vi.fn()
+  }
 }
 
 function submenu(item: MenuItemConstructorOptions): MenuItemConstructorOptions[] {
   return (item.submenu ?? []) as MenuItemConstructorOptions[]
 }
 
+/** Every item of the template, depth first, so an accelerator cannot hide in a submenu. */
+function items(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  return template.flatMap((item) => [item, ...items(submenu(item))])
+}
+
+function item(template: MenuItemConstructorOptions[], label: string): MenuItemConstructorOptions {
+  const found = items(template).find((candidate) => candidate.label === label)
+
+  if (found === undefined) {
+    throw new Error(`no menu item labelled ${label}`)
+  }
+
+  return found
+}
+
+/** What a click sends, without an Electron MenuItem to hand it. */
+function press(template: MenuItemConstructorOptions[], label: string): void {
+  item(template, label).click?.({} as never, undefined, {} as never)
+}
+
 describe('the application menu', () => {
-  it('has the standard macOS shape', () => {
+  it('has the standard macOS shape, labelled with the app name', () => {
     const template = applicationMenuTemplate(context())
 
-    expect(template.map((item) => item.label ?? item.role)).toEqual([
+    expect(template.map((entry) => entry.label ?? entry.role)).toEqual([
       'Duty Tracker',
+      'File',
       'editMenu',
       'View',
       'windowMenu',
@@ -24,28 +52,107 @@ describe('the application menu', () => {
   })
 
   it('puts About first and Check for Updates beside it', () => {
-    const template = applicationMenuTemplate(context())
+    const handlers = context()
+    const template = applicationMenuTemplate(handlers)
     const appMenu = submenu(template[0] ?? {})
 
     expect(appMenu[0]).toMatchObject({ role: 'about', label: 'About Duty Tracker' })
-    expect(appMenu[1]).toMatchObject({ label: 'Check for Updates…' })
 
-    const handlers = context()
-    const check = submenu(applicationMenuTemplate(handlers)[0] ?? {})[1]
-
-    check?.click?.({} as never, undefined, {} as never)
+    press(template, 'Check for Updates…')
     expect(handlers.checkForUpdates).toHaveBeenCalledOnce()
   })
 
-  it('keeps Quit in the app menu, as macOS expects', () => {
-    const appMenu = submenu(applicationMenuTemplate(context())[0] ?? {})
+  it('opens Settings from the app menu on the comma shortcut', () => {
+    const handlers = context()
+    const template = applicationMenuTemplate(handlers)
+    const settings = item(template, 'Settings…')
 
-    expect(appMenu.at(-1)).toMatchObject({ role: 'quit', label: 'Quit Duty Tracker' })
+    expect(settings.accelerator).toBe('CmdOrCtrl+,')
+    press(template, 'Settings…')
+
+    expect(handlers.show).toHaveBeenCalledWith({
+      type: 'navigate',
+      destination: 'settings'
+    } satisfies AppCommand)
+  })
+
+  it('opens the period sheet from New Period… on ⌘N', () => {
+    const handlers = context()
+    const template = applicationMenuTemplate(handlers)
+
+    expect(item(template, 'New Period…').accelerator).toBe('CmdOrCtrl+N')
+    press(template, 'New Period…')
+
+    expect(handlers.show).toHaveBeenCalledWith({ type: 'new-period' } satisfies AppCommand)
+  })
+
+  it('opens Quick Open… on ⌘K as a command, not a destination', () => {
+    const handlers = context()
+    const template = applicationMenuTemplate(handlers)
+
+    expect(item(template, 'Quick Open…').accelerator).toBe('CmdOrCtrl+K')
+    press(template, 'Quick Open…')
+
+    expect(handlers.show).toHaveBeenCalledWith({ type: 'quick-open' } satisfies AppCommand)
+  })
+
+  it('navigates to the three destinations on ⌘1, ⌘2 and ⌘3', () => {
+    const handlers = context()
+    const template = applicationMenuTemplate(handlers)
+
+    expect(item(template, 'Current').accelerator).toBe('CmdOrCtrl+1')
+    expect(item(template, 'Periods').accelerator).toBe('CmdOrCtrl+2')
+    expect(item(template, 'Settings').accelerator).toBe('CmdOrCtrl+3')
+
+    press(template, 'Current')
+    press(template, 'Periods')
+    press(template, 'Settings')
+
+    expect(handlers.show.mock.calls.map(([command]) => command)).toEqual([
+      { type: 'navigate', destination: 'current' },
+      { type: 'navigate', destination: 'periods' },
+      { type: 'navigate', destination: 'settings' }
+    ])
+  })
+
+  it('pins every shortcut, and nothing uses ⌘4', () => {
+    const accelerators = items(applicationMenuTemplate(context()))
+      .map((entry) => entry.accelerator)
+      .filter((accelerator): accelerator is string => accelerator !== undefined)
+
+    expect(accelerators.sort()).toEqual([
+      'CmdOrCtrl+,',
+      'CmdOrCtrl+1',
+      'CmdOrCtrl+2',
+      'CmdOrCtrl+3',
+      'CmdOrCtrl+K',
+      'CmdOrCtrl+N',
+      'CmdOrCtrl+Q',
+      'CmdOrCtrl+W'
+    ])
+    // Every accelerator above is on a row of the contract; `⌘4` has nothing behind it.
+    expect(accelerators).not.toContain('CmdOrCtrl+4')
+  })
+
+  it('closes the window on ⌘W and quits on ⌘Q, with no third quit-shaped item', () => {
+    const template = applicationMenuTemplate(context())
+
+    expect(item(template, 'Close')).toMatchObject({ role: 'close', accelerator: 'CmdOrCtrl+W' })
+    expect(item(template, 'Quit Duty Tracker')).toMatchObject({
+      role: 'quit',
+      accelerator: 'CmdOrCtrl+Q'
+    })
+
+    const quitShaped = items(template).filter(
+      (entry) => entry.role === 'quit' || entry.role === 'close'
+    )
+
+    expect(quitShaped).toHaveLength(2)
   })
 
   it('offers the zoom and full-screen roles in a packaged build, without the debug items', () => {
-    const view = submenu(applicationMenuTemplate(context(true))[2] ?? {})
-    const roles = view.map((item) => item.role)
+    const view = submenu(applicationMenuTemplate(context(true))[3] ?? {})
+    const roles = view.map((entry) => entry.role)
 
     expect(roles).toContain('zoomIn')
     expect(roles).toContain('togglefullscreen')
@@ -54,7 +161,8 @@ describe('the application menu', () => {
   })
 
   it('keeps Reload and Developer Tools for an unpackaged build', () => {
-    const roles = submenu(applicationMenuTemplate(context(false))[2] ?? {}).map((item) => item.role)
+    const view = submenu(applicationMenuTemplate(context(false))[3] ?? {})
+    const roles = view.map((entry) => entry.role)
 
     expect(roles).toContain('reload')
     expect(roles).toContain('toggleDevTools')
@@ -62,10 +170,9 @@ describe('the application menu', () => {
 
   it('opens the repository from Help', () => {
     const handlers = context()
-    const help = submenu(applicationMenuTemplate(handlers)[4] ?? {})
-    const link = help.find((item) => item.label === 'Duty Tracker on GitHub')
+    const template = applicationMenuTemplate(handlers)
 
-    link?.click?.({} as never, undefined, {} as never)
+    press(template, 'Duty Tracker on GitHub')
     expect(handlers.openHelp).toHaveBeenCalledOnce()
   })
 })

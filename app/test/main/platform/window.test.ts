@@ -39,6 +39,12 @@ class FakeWindow {
     return this
   }
 
+  on(event: string, listener: () => void): this {
+    this.handlers.set(event, listener)
+
+    return this
+  }
+
   isVisible(): boolean {
     return this.visible
   }
@@ -237,6 +243,26 @@ describe('the main window controller', () => {
     window.handlers.get('webContents:did-finish-load')?.()
 
     expect(window.sent).toEqual([{ type: 'open-report', periodId: 3 }])
+  })
+
+  it('tells the shell when the window enters and leaves full screen (#614)', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    const window = FakeWindow.instances[0]
+
+    if (window === undefined) {
+      throw new Error('no window was created')
+    }
+
+    window.handlers.get('enter-full-screen')?.()
+    window.handlers.get('leave-full-screen')?.()
+
+    expect(window.sent).toEqual([
+      { type: 'window-state', fullscreen: true },
+      { type: 'window-state', fullscreen: false }
+    ])
   })
 })
 

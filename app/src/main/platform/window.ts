@@ -50,6 +50,14 @@ export function createMainWindowController(): MainWindowController {
           created.focus()
         }
       })
+      // AppKit hides the title bar and the lights in full screen and no CSS media query reports
+      // it, so the shell learns the state here and collapses its band (#614).
+      created.on('enter-full-screen', () => {
+        sendWhenLoaded(created, { type: 'window-state', fullscreen: true })
+      })
+      created.on('leave-full-screen', () => {
+        sendWhenLoaded(created, { type: 'window-state', fullscreen: false })
+      })
       window = created
     }
 

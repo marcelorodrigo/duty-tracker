@@ -1,34 +1,41 @@
 import { app, Menu, shell } from 'electron'
+import type { AppCommand } from '../../contract/commands'
 import { REPOSITORY_URL } from '../../contract/links'
 import { applicationMenuTemplate } from './application-menu-template'
 
 export interface ApplicationMenuOptions {
   isPackaged: boolean
+  /** The window controller's `show`: creates a closed window and delivers the command. */
+  show(command: AppCommand): void
   checkForUpdates(): void
 }
 
 /**
- * Installs the application menu and the About panel it opens (#506). The panel reads the version
- * from the running app, so About and the bundle a user downloaded cannot disagree.
+ * Installs the application menu and the About panel it opens (#506, #614). The panel reads the
+ * version from the running app, so About and the bundle a user downloaded cannot disagree.
  *
- * About stays the native panel and names the version only: the project's address is in Help beside it
- * (#511), where it can be clicked, which a menu item can be and the panel's credits cannot.
+ * About stays the native panel and names one number: `applicationVersion` is the release version,
+ * and `version` — the build number — is dropped because this build has none. The repository link
+ * lives in Help, where it is clickable, and `credits` stays empty. electron-builder's `mac.icon`
+ * supplies the panel's icon, which is the same `build/icon.png` the Dock shows.
+ *
+ * `app.getName()` prefers `productName`, so the menu's first label and the panel's
+ * `applicationName` are the same name; `app.setName` is never called, because it moves `userData`.
  */
 export function installApplicationMenu(options: ApplicationMenuOptions): void {
-  const version = app.getVersion()
+  const name = app.getName()
 
   app.setAboutPanelOptions({
-    applicationName: 'Duty Tracker',
-    applicationVersion: version,
-    // macOS shows `applicationVersion` and, when a build number exists, `version` beside it; this
-    // build has one number, so both say it.
-    version
+    applicationName: name,
+    applicationVersion: app.getVersion()
   })
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       applicationMenuTemplate({
+        appName: name,
         isPackaged: options.isPackaged,
+        show: options.show,
         checkForUpdates: options.checkForUpdates,
         openHelp: () => {
           void shell.openExternal(REPOSITORY_URL)

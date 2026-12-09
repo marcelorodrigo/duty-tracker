@@ -1,16 +1,22 @@
 import { onScopeDispose } from 'vue'
 import type { Router } from 'vue-router'
 import { appCommandSchema } from '../../../contract/commands'
+import { TITLEBAR_HEIGHT } from '../../../contract/window'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
+import { useQuickOpen } from '~/composables/useQuickOpen'
 
 /**
- * The window's side of #506: the tray and the application menu send a command, and this turns it
- * into a route. The renderer owns the paths, so main names a screen ("log an incident for period
- * 7") and this decides where that lives.
+ * The window's side of #506 and #614: the tray and the application menu send a command, and this
+ * turns it into a route, a sheet or the shell's full-screen state. The renderer owns the paths, so
+ * main names a screen ("log an incident for period 7") and this decides where that lives.
  *
  * The payload is parsed rather than trusted: `app:command` is declared in the contract like an
  * operation, and a malformed command is ignored instead of navigating somewhere unintended.
  */
 export function useAppCommands(router: Router): void {
+  const { openCreate } = usePeriodSheet()
+  const { openPalette } = useQuickOpen()
+
   const stop = window.api.commands.on((command) => {
     const parsed = appCommandSchema.safeParse(command)
 
@@ -19,6 +25,22 @@ export function useAppCommands(router: Router): void {
     }
 
     switch (parsed.data.type) {
+      case 'navigate':
+        void router.push({ name: parsed.data.destination })
+
+        return
+      case 'new-period':
+        openCreate()
+
+        return
+      case 'quick-open':
+        openPalette()
+
+        return
+      case 'window-state':
+        setTitlebarHeight(parsed.data.fullscreen ? 0 : TITLEBAR_HEIGHT)
+
+        return
       case 'log-incident':
         void router.push({
           name: 'period',
@@ -38,4 +60,13 @@ export function useAppCommands(router: Router): void {
   })
 
   onScopeDispose(stop)
+}
+
+/**
+ * Full screen collapses the band and its leading pocket (`docs/design/screens.md` § Full screen):
+ * AppKit hides the title bar and the lights, and no media query reports it. The token is the one
+ * place the height lives, so a transition writes it rather than a second class.
+ */
+function setTitlebarHeight(height: number): void {
+  document.documentElement.style.setProperty('--titlebar-height', `${height}px`)
 }

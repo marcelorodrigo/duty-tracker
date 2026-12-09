@@ -16,6 +16,7 @@ const EMPTY_INCIDENTS = {
   totalPages: 0
 } as const
 
+
 async function mountApp() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
@@ -45,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = ''
+  document.documentElement.style.removeProperty('--titlebar-height')
   vi.unstubAllGlobals()
 })
 
@@ -98,5 +100,62 @@ describe('the commands the menu bar sends', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('current')
+  })
+})
+
+describe('the menu accelerators (#614)', () => {
+  it('navigates to each of the three destinations', async () => {
+    const { router } = await mountApp()
+
+    emitAppCommand({ type: 'navigate', destination: 'periods' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('periods')
+
+    emitAppCommand({ type: 'navigate', destination: 'settings' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('settings-profile')
+
+    emitAppCommand({ type: 'navigate', destination: 'current' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('current')
+  })
+
+  it('opens the period sheet in create mode on ⌘N', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'new-period' })
+    await flushPromises()
+
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'New on-call period'
+    )
+  })
+
+  it('opens Quick Open on ⌘K', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'quick-open' })
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Quick Open')
+    expect(document.body.querySelector('[data-test="quick-open-search"]')).not.toBeNull()
+  })
+
+  it('collapses the title-bar band in full screen and restores it on the way out', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'window-state', fullscreen: true })
+    await flushPromises()
+
+    expect(
+      document.documentElement.style.getPropertyValue('--titlebar-height')
+    ).toBe('0px')
+
+    emitAppCommand({ type: 'window-state', fullscreen: false })
+    await flushPromises()
+
+    expect(
+      document.documentElement.style.getPropertyValue('--titlebar-height')
+    ).toBe('44px')
   })
 })
