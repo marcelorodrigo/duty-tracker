@@ -1,33 +1,36 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { appRoutes, createAppRouter, routes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PERIOD, PROFILE, RATE_PAGE } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
- * The screen list the Nuxt tree had, as paths and the heading each one renders today. The heading
- * changes as #500–#505 fill the screens in; the route does not. The settings tabs share the layout's
- * heading, so they name a line of their own screen instead.
+ * The contract's route map, row by row (`docs/design/screens.md` § The route map): the path the
+ * window navigates to, the name the router and the tray's commands use, and the heading the screen
+ * renders. The heading changes as #610-#612 fill the screens in; the route does not.
  */
-const SCREENS: readonly { path: string, heading: string, text?: string }[] = [
-  { path: '/', heading: 'Duty Tracker' },
-  { path: '/past', heading: 'Past on-call periods' },
-  { path: '/calendar-feed', heading: 'Calendar feed' },
-  // `/settings` is the index redirect, not a screen of its own.
-  { path: '/settings', heading: 'Settings', text: 'Working days' },
-  { path: '/settings/profile', heading: 'Settings', text: 'Working days' },
-  { path: '/settings/allowance', heading: 'Settings', text: 'Time slot' },
-  { path: '/settings/data', heading: 'Settings', text: 'Start over' },
-  { path: '/oncall/new', heading: 'New on-call period' },
-  { path: '/oncall/1', heading: 'On-call period' },
-  { path: '/oncall/1/edit', heading: 'Edit on-call period' },
-  { path: '/oncall/1/earnings', heading: 'My Earnings' },
-  { path: '/oncall/1/report', heading: 'On-call Period Report' },
-  { path: '/does-not-exist', heading: 'Page not found' }
+const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: string }[] = [
+  { path: '/', name: 'current', heading: 'Duty Tracker' },
+  { path: '/periods', name: 'periods', heading: 'Periods' },
+  // `/settings` is the index redirect; the four panes are the reachable screens.
+  { path: '/settings/profile', name: 'settings-profile', heading: 'Settings', text: 'Working days' },
+  { path: '/settings/allowance', name: 'settings-allowance', heading: 'Settings', text: 'Time slot' },
+  { path: '/settings/feed', name: 'settings-feed', heading: 'Calendar feed' },
+  { path: '/settings/data', name: 'settings-data', heading: 'Settings', text: 'Start over' },
+  { path: '/oncall/1', name: 'period', heading: 'On-call period' },
+  { path: '/oncall/1/earnings', name: 'period-earnings', heading: 'My Earnings' },
+  { path: '/oncall/1/report', name: 'period-report', heading: 'On-call Period Report' },
+  { path: '/does-not-exist', name: 'not-found', heading: 'Page not found' }
 ]
+
+/** The routes the map deletes: gone, not aliased, not redirected. */
+const DELETED = ['/oncall/new', '/oncall/1/edit', '/calendar-feed', '/past']
+
+enableAutoUnmount(afterEach)
 
 async function mountAt(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -35,10 +38,19 @@ async function mountAt(path: string) {
   await router.push(path)
   await router.isReady()
 
-  const wrapper = mount(App, { global: { plugins: appPlugins([router]) } })
+  const wrapper = mount(App, {
+    global: { plugins: appPlugins([router]) },
+    attachTo: document.body
+  })
+
   await flushPromises()
 
   return { wrapper, router }
+}
+
+/** The sheet's own element: the part renders it as a popover in the top layer. */
+function sheet() {
+  return document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
 }
 
 beforeEach(() => {
@@ -47,45 +59,110 @@ beforeEach(() => {
     'clock:now': () => success(NOW),
     'onCallPeriods:list': () => success(HISTORY_PAGE),
     'onCallPeriods:get': () => success(PERIOD),
+    'incidents:list': () => success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
     'profile:get': () => success(PROFILE),
     'compensationRates:list': () => success(RATE_PAGE)
   })
 })
 
 afterEach(() => {
+  // The sheet's state belongs to the window, so a suite that leaves it open leaves it open for the
+  // next mount; closing is the reset.
+  usePeriodSheet().close()
   vi.unstubAllGlobals()
 })
 
-describe('router', () => {
+describe('the route map', () => {
   it('builds the same routes for the window and the tests', () => {
     const router = createAppRouter()
 
     expect(router.options.routes).toEqual(routes)
-    expect(router.getRoutes().some((route) => route.name === 'oncall-detail')).toBe(true)
   })
 
-  it('defines the routes the Nuxt tree had, plus the calendar feed and data screens', () => {
+  it.each(ROUTE_MAP)('names $path $name', async ({ path, name }) => {
     const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
-    // Two of them are the settings parent and its index redirect, and one is the catch-all; the
-    // screen list below covers the navigable ones.
-    expect(router.getRoutes()).toHaveLength(14)
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(name)
   })
 
-  it('redirects /settings to the profile tab', async () => {
+  it('redirects /settings to the profile pane', async () => {
     const { router } = await mountAt('/settings')
 
     expect(router.currentRoute.value.path).toBe('/settings/profile')
   })
 
-  it.each(SCREENS)('navigates to $path and renders "$heading"', async ({ path, heading, text }) => {
+  it.each(ROUTE_MAP)('renders $path at its heading', async ({ path, heading, text }) => {
     const { wrapper } = await mountAt(path)
 
-    // `/settings` renders the tab layout's heading and the tab's own; the screen is the last.
+    // `/settings` renders the destination's heading and the pane's own; the screen is the last.
     expect(wrapper.findAll('h1').at(-1)?.text()).toBe(heading)
 
     if (text !== undefined) {
       expect(wrapper.text()).toContain(text)
     }
+  })
+
+  it.each(DELETED)('deletes %s rather than aliasing it', async (path) => {
+    const { router, wrapper } = await mountAt(path)
+
+    expect(router.currentRoute.value.name).toBe('not-found')
+    // Still inside the shell: the source list survives a dead address.
+    expect(wrapper.find('.app-source-list').exists()).toBe(true)
+  })
+
+  it('falls to not-found for a non-numeric period id', async () => {
+    const { router } = await mountAt('/oncall/not-a-number')
+
+    expect(router.currentRoute.value.name).toBe('not-found')
+  })
+
+  it('lands on the segment a reload asks for', async () => {
+    // A reload is the router building from the address alone, so the deep link is mounted fresh.
+    const { router } = await mountAt(`/oncall/${PERIOD.id}/earnings`)
+
+    expect(router.currentRoute.value.name).toBe('period-earnings')
+    expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
+  })
+})
+
+describe('the two sheets', () => {
+  it('opens the period sheet from ?edit and clears the flag', async () => {
+    const { router } = await mountAt(`/oncall/${PERIOD.id}?edit`)
+
+    expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('Edit on-call period')
+
+    // The holiday names are input values, so they are read off the inputs.
+    const values = [...(sheet()?.querySelectorAll('input') ?? [])].map(
+      (input) => (input as HTMLInputElement).value
+    )
+
+    expect(values).toContain('Epiphany')
+    expect(router.currentRoute.value.query.edit).toBeUndefined()
+  })
+
+  it('opens the incident sheet from ?incident=new and clears the flag', async () => {
+    const { router } = await mountAt(`/oncall/${PERIOD.id}?incident=new`)
+
+    expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('Log incident')
+    expect(sheet()?.querySelector('[data-test="incident-name"]')).not.toBeNull()
+    expect(router.currentRoute.value.query.incident).toBeUndefined()
+  })
+
+  it('opens the create sheet from the current screen, with no period behind it', async () => {
+    const { wrapper } = await mountAt('/')
+
+    const create = wrapper.findAll('button').find((button) => button.text() === 'New on-call')
+
+    expect(create).toBeDefined()
+    await create?.trigger('click')
+    await flushPromises()
+
+    expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('New on-call period')
+    // The create has no period to delete and no stored range to show.
+    expect(sheet()?.querySelector('[data-test="period-delete"]')).toBeNull()
+    expect(sheet()?.textContent).toContain('No holidays for this period.')
+    expect(sheet()?.querySelectorAll('input')).toHaveLength(4)
   })
 })

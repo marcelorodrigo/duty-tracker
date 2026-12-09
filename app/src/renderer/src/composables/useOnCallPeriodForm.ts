@@ -26,7 +26,8 @@ export interface UseOnCallPeriodFormResult {
   saving: Ref<boolean>
   addHoliday: () => void
   removeHoliday: (date: string) => void
-  save: () => Promise<void>
+  /** Lands the range and the holiday set; `false` is a refusal that stays on the form. */
+  save: () => Promise<boolean>
 }
 
 /**
@@ -158,9 +159,9 @@ export function useOnCallPeriodForm(
     return errors
   }
 
-  async function save(): Promise<void> {
+  async function save(): Promise<boolean> {
     if (saving.value) {
-      return
+      return false
     }
 
     customHolidayError.value = null
@@ -171,7 +172,7 @@ export function useOnCallPeriodForm(
     fieldErrors.value = errors
 
     if (Object.keys(errors).length > 0 || range === null) {
-      return
+      return false
     }
 
     saving.value = true
@@ -181,10 +182,14 @@ export function useOnCallPeriodForm(
 
       await saveHolidaysMutation({ periodId: id, holidays: holidays.value })
       await router.push(`/oncall/${id}`)
+
+      return true
     } catch (error) {
       // A failure that names fields belongs on the inputs and rows; anything else was toasted when
       // the mutation settled and leaves the form as it is.
       fieldErrors.value = detailsOf(error)
+
+      return false
     } finally {
       saving.value = false
     }

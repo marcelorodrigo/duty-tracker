@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import OnCallPeriodCard from '~/components/OnCallPeriodCard.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { formatDateTime } from '~/utils/dates'
 
 /**
- * The home screen (#500): the period the handover is in, or the one that starts next, with the
- * links into its detail, earnings and report; then the most recent periods that have ended.
+ * `/` (#609): the current destination's screen — the period the handover is in, or the one that
+ * starts next, with the links into its detail, earnings and report; then the most recent periods
+ * that have ended. `New` and `Edit` open the period sheet rather than a route.
  */
-const router = useRouter()
+const { openCreate, openEdit } = usePeriodSheet()
 
 const {
   currentPeriod,
@@ -40,7 +42,7 @@ const currentStatus = computed(() =>
 const recentPast = computed(() => pastPeriods.value.slice(0, 3))
 
 function edit(period: OnCallPeriod): void {
-  void router.push(`/oncall/${period.id}/edit`)
+  openEdit(period)
 }
 </script>
 
@@ -53,7 +55,7 @@ function edit(period: OnCallPeriod): void {
         </h1>
         <UButton
           icon="i-lucide-plus"
-          to="/oncall/new"
+          @click="openCreate"
         >
           New on-call
         </UButton>
@@ -61,7 +63,7 @@ function edit(period: OnCallPeriod): void {
 
       <div class="mb-4 flex justify-end">
         <UButton
-          to="/calendar-feed"
+          to="/settings/feed"
           icon="i-lucide-calendar-days"
           variant="ghost"
           color="neutral"
@@ -185,8 +187,8 @@ function edit(period: OnCallPeriod): void {
             Configure profile
           </UButton>
           <UButton
-            to="/oncall/new"
             icon="i-lucide-plus"
+            @click="openCreate"
           >
             Create on-call period
           </UButton>
@@ -220,7 +222,7 @@ function edit(period: OnCallPeriod): void {
 
         <div class="mt-3 flex items-center gap-3">
           <RouterLink
-            to="/past"
+            to="/periods"
             class="text-muted hover:text-default inline-flex items-center gap-2 text-sm transition-colors"
           >
             <UIcon name="i-lucide-arrow-right" />

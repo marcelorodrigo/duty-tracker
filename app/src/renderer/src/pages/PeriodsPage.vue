@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { ref, type ComponentPublicInstance } from 'vue'
-import { useRouter } from 'vue-router'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import OnCallPeriodCard from '~/components/OnCallPeriodCard.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
 import { useOnCallPeriods, type OnCallPeriodSort } from '~/composables/useOnCallPeriods'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 
 /**
- * The past-period screen (#500): the paged list, newest or oldest first, each row opening its
+ * `/periods` (#609): the ledger — the paged list, newest or oldest first, each row opening its
  * period. The operation is not filtered by status, so the past ones are selected from the pages it
- * answers; the composable keeps asking for pages while none has turned up yet.
+ * answers; the composable keeps asking for pages while none has turned up yet. `Edit…` opens the
+ * period sheet, not a route.
  */
-const router = useRouter()
+const { openEdit } = usePeriodSheet()
 
 const sort = ref<OnCallPeriodSort>('newest')
 const sortItems = [
@@ -39,7 +40,7 @@ const {
 } = useOnCallPeriods({ sort })
 
 function edit(period: OnCallPeriod): void {
-  void router.push(`/oncall/${period.id}/edit`)
+  openEdit(period)
 }
 
 /**
@@ -64,7 +65,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
             aria-label="Back to the current period"
           />
           <h1 class="text-2xl font-semibold text-highlighted">
-            Past on-call periods
+            Periods
           </h1>
         </div>
 

@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import type { Incident } from '../../../contract/incident'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
+import AppButton from '~/components/AppButton.vue'
+import AppDialog from '~/components/AppDialog.vue'
 import {
   useIncidentForm,
   type IncidentFormMode
@@ -9,8 +11,9 @@ import {
 import type { IncidentChange } from '~/queries/incidents'
 
 /**
- * The log and edit dialog (#501): a name and a window, both validated on the input before a payload
- * leaves. The state and rules are `useIncidentForm`'s; this component is the modal around them, and
+ * The log and edit sheet (#501, #609): a name and a window, both validated on the input before a
+ * payload leaves. It is the incident sheet the contract names — `AppDialog` at its `compact`
+ * width — opened from `Log incident`, a row's edit, and the workspace's `?incident=new` flag. The state and rules are `useIncidentForm`'s; this component is the modal around them, and
  * the section that owns the list decides whether the save is a log or an update.
  *
  * The dialog is mounted when it opens, not kept mounted and reset: its values are the incident it
@@ -52,83 +55,80 @@ const confirmLabel = computed(() =>
 </script>
 
 <template>
-  <UModal
+  <AppDialog
     v-model:open="isOpen"
     :title="title"
+    size="compact"
     :dismissible="!saving"
-    :close="!saving"
   >
-    <template #body>
-      <form
-        class="space-y-4"
-        @submit.prevent="submit"
+    <form
+      class="space-y-4"
+      @submit.prevent="submit"
+    >
+      <UFormField
+        label="Name"
+        required
+        :error="fieldErrors.name"
       >
-        <UFormField
-          label="Name"
-          required
-          :error="fieldErrors.name"
-        >
-          <UInput
-            v-model="name"
-            placeholder="e.g. Database failover"
-            :disabled="saving"
-            data-test="incident-name"
-            class="w-full"
-          />
-        </UFormField>
+        <UInput
+          v-model="name"
+          placeholder="e.g. Database failover"
+          :disabled="saving"
+          data-test="incident-name"
+          class="w-full"
+        />
+      </UFormField>
 
-        <UFormField
-          label="Start"
-          required
-          :error="fieldErrors.startDateTime"
-        >
-          <UInputDate
-            v-model="startDateTime"
-            locale="en-GB"
-            :hour-cycle="24"
-            data-test="incident-start"
-            granularity="minute"
-            :disabled="saving"
-            class="w-full"
-          />
-        </UFormField>
+      <UFormField
+        label="Start"
+        required
+        :error="fieldErrors.startDateTime"
+      >
+        <UInputDate
+          v-model="startDateTime"
+          locale="en-GB"
+          :hour-cycle="24"
+          data-test="incident-start"
+          granularity="minute"
+          :disabled="saving"
+          class="w-full"
+        />
+      </UFormField>
 
-        <UFormField
-          label="End"
-          required
-          :error="fieldErrors.endDateTime"
-        >
-          <UInputDate
-            v-model="endDateTime"
-            locale="en-GB"
-            :hour-cycle="24"
-            data-test="incident-end"
-            granularity="minute"
-            :disabled="saving"
-            class="w-full"
-          />
-        </UFormField>
-      </form>
-    </template>
+      <UFormField
+        label="End"
+        required
+        :error="fieldErrors.endDateTime"
+      >
+        <UInputDate
+          v-model="endDateTime"
+          locale="en-GB"
+          :hour-cycle="24"
+          data-test="incident-end"
+          granularity="minute"
+          :disabled="saving"
+          class="w-full"
+        />
+      </UFormField>
+    </form>
 
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          variant="ghost"
-          color="neutral"
-          :disabled="saving"
-          @click="emit('close')"
-        >
-          Cancel
-        </UButton>
-        <UButton
-          :loading="saving"
-          data-test="incident-save"
-          @click="submit"
-        >
-          {{ confirmLabel }}
-        </UButton>
-      </div>
+      <AppButton
+        variant="ghost"
+        :disabled="saving"
+        @click="emit('close')"
+      >
+        Cancel
+      </AppButton>
+      <AppButton
+        variant="primary"
+        :loading="saving"
+        autofocus
+        data-test="incident-save"
+        @click="submit"
+      >
+        {{ confirmLabel }}
+      </AppButton>
     </template>
-  </UModal>
+  </AppDialog>
 </template>

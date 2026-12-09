@@ -9,7 +9,8 @@ import { calendarFeedEventName, calendarFeedFailure } from '~/utils/calendarFeed
 import { formatDateTime, minutePart } from '~/utils/dates'
 
 /**
- * `/calendar-feed` (#505): the profile's incident.io feed, previewed before anything is written.
+ * `/settings/feed` (#609, #505): the profile's incident.io feed, previewed before anything is
+ * written. It lives inside Settings rather than at a top-level route.
  *
  * The URL and the preview read the same field, so the screen owns the write too: saving the URL is
  * what makes the preview run, and a blank one clears it. The preview operation fetches and parses in

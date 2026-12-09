@@ -2,18 +2,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { OnCallPeriodList } from '../../src/contract/on-call-period'
-import HomePage from '~/pages/HomePage.vue'
+import CurrentPage from '~/pages/CurrentPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PAST_PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
-async function mountHomePage() {
+async function mountCurrentPage() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
   await router.push('/')
   await router.isReady()
 
-  const wrapper = mount(HomePage, { global: { plugins: appPlugins([router]) } })
+  const wrapper = mount(CurrentPage, { global: { plugins: appPlugins([router]) } })
 
   await flushPromises()
 
@@ -31,11 +31,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('HomePage', () => {
+describe('CurrentPage', () => {
   it('shows the period in progress with its status and the links into its three screens', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const { wrapper } = await mountHomePage()
+    const { wrapper } = await mountCurrentPage()
     const current = wrapper.get('[data-testid="current-period"]')
 
     expect(current.text()).toContain('Active')
@@ -50,7 +50,7 @@ describe('HomePage', () => {
       answer({ ...HISTORY_PAGE, content: [SCHEDULED_PERIOD], totalElements: 1 })
     )
 
-    const current = (await mountHomePage()).wrapper.get('[data-testid="current-period"]')
+    const current = (await mountCurrentPage()).wrapper.get('[data-testid="current-period"]')
 
     expect(current.text()).toContain('Scheduled')
     expect(current.text()).toContain('12 Jan 2026 14:00')
@@ -59,12 +59,12 @@ describe('HomePage', () => {
   it('lists the ended periods only, newest first, with a link to the full history', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const { wrapper } = await mountHomePage()
+    const { wrapper } = await mountCurrentPage()
 
     // The past section carries the ended period and not the one in progress or the one scheduled.
     expect(wrapper.text()).toContain('Past periods')
     expect(wrapper.text()).toContain('29 Dec 2025 14:00')
-    expect(wrapper.find('a[href="/past"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/periods"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(false)
   })
 
@@ -73,7 +73,7 @@ describe('HomePage', () => {
       answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
     )
 
-    const { wrapper } = await mountHomePage()
+    const { wrapper } = await mountCurrentPage()
 
     expect(wrapper.get('[data-testid="no-current-period"]').text()).toContain(
       'No on-call period yet'
@@ -86,7 +86,7 @@ describe('HomePage', () => {
       'onCallPeriods:list': () => failure('INTERNAL', 'The periods could not be read')
     })
 
-    const { wrapper } = await mountHomePage()
+    const { wrapper } = await mountCurrentPage()
 
     expect(wrapper.text()).toContain('The periods could not be read')
     expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
@@ -95,7 +95,7 @@ describe('HomePage', () => {
   it('does not navigate anywhere when a card\'s delete button is clicked', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const { wrapper, router } = await mountHomePage()
+    const { wrapper, router } = await mountCurrentPage()
     const remove = wrapper.get('[aria-label="Delete the period from 29/12/2025"]')
 
     // The action is the card's sibling, never a button inside its link.
@@ -119,7 +119,7 @@ describe('HomePage', () => {
       'onCallPeriods:list': () => success(HISTORY_PAGE)
     })
 
-    const { wrapper } = await mountHomePage()
+    const { wrapper } = await mountCurrentPage()
 
     // Nothing can be labelled without the clock, so the screen says why rather than showing an empty
     // page, and offers the read again.
@@ -137,7 +137,7 @@ describe('HomePage', () => {
   it('counts the current period\'s holidays and names the past ones', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
-    const text = (await mountHomePage()).wrapper.text()
+    const text = (await mountCurrentPage()).wrapper.text()
 
     expect(text).toContain('2 holidays')
     expect(text).toContain(PAST_PERIOD.holidays[0]!.name)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRouter } from 'vue-router'
 import AppLogo from '~/components/AppLogo.vue'
+import PeriodSheet from '~/components/PeriodSheet.vue'
 import SetupGate from '~/components/SetupGate.vue'
 import SourceList from '~/components/SourceList.vue'
 import ToastRegion from '~/components/ToastRegion.vue'
@@ -52,6 +53,10 @@ const { version, restarting, restart, dismiss } = useUpdateReady()
       </main>
     </div>
   </SetupGate>
+
+  <!-- The period sheet (#609), mounted once: the workspace's `?edit` flag and `New period` both
+       open the same surface, so it cannot belong to either route. -->
+  <PeriodSheet />
 
   <!-- The window's one toast surface (#605), mounted once so a failure outlives the sheet or the
        route that produced it — and the wizard, which shares the window. -->
