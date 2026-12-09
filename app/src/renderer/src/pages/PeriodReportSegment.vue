@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { StandbyRateType } from '../../../contract/earnings'
 import AppAlert from '~/components/AppAlert.vue'
 import AppBadge from '~/components/AppBadge.vue'
 import AppButton from '~/components/AppButton.vue'
 import AppDataDisplay from '~/components/AppDataDisplay.vue'
+import ReportWalkSheet from '~/components/ReportWalkSheet.vue'
 import { useOnCallPeriodReport } from '~/composables/useOnCallPeriodReport'
+import { useReportWalk } from '~/composables/useReportWalk'
 import type { DataDisplayColumn } from '~/types/data-display'
 import { formatDate, formatDateShort, formatDateTime } from '~/utils/dates'
 import { plainDecimalText } from '~/utils/decimal'
-import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } from '~/utils/myhr'
+import {
+  OVERTIME_PLAN,
+  STANDBY_PLAN,
+  STANDBY_RATE_TYPES,
+  overtimeOptionLabel,
+  standbyOptionLabel
+} from '~/utils/myhr'
 
 /**
- * The `Report` segment (#610): the minimal summary, the one fixed time-for-time note, and the
- * standby and overtime displays. No total and no action yet.
+ * The `Report` segment (#610, #613): the minimal summary, the one fixed time-for-time note, the
+ * standby and overtime displays, and the walk the header's `Enter in MyHR` opens. No total.
  *
  * The report is one answer from `onCallPeriods:getReport` — the day entries, the holidays the
  * calculation priced and the overtime lines already grouped by date, option and allowance
@@ -27,9 +34,7 @@ import { OVERTIME_PLAN, STANDBY_PLAN, overtimeOptionLabel, standbyOptionLabel } 
 const props = defineProps<{ periodId: number }>()
 
 const { report, pending, error, refetch } = useOnCallPeriodReport(() => props.periodId)
-
-/** The form's two standby options, in the order it offers them. */
-const RATE_TYPES: readonly StandbyRateType[] = ['WEEKDAY_SATURDAY', 'SUNDAY_HOLIDAY']
+const { open } = useReportWalk()
 
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
@@ -49,7 +54,7 @@ const OVERTIME_COLUMNS: DataDisplayColumn[] = [
  * forgot the others.
  */
 const standbyGroups = computed(() =>
-  RATE_TYPES.map((rateType) => ({
+  STANDBY_RATE_TYPES.map((rateType) => ({
     rateType,
     option: standbyOptionLabel(rateType),
     rows: (report.value?.standbyLines ?? [])
@@ -205,5 +210,10 @@ const NOTE =
         </section>
       </template>
     </div>
+
+    <ReportWalkSheet
+      v-if="open && report"
+      :report="report"
+    />
   </section>
 </template>

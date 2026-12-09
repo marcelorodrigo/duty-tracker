@@ -9,13 +9,15 @@ import { cloneVNode, defineComponent, useSlots } from 'vue'
  *
  * `name` is the control's `id` under the design contract, so the wrapper puts it there; the field
  * wires the label's `for`, the submitted name, the description and the error's `aria-describedby`,
- * and `invalid` marks the control `aria-invalid`.
+ * `invalid` marks the control `aria-invalid`, and `disabled` keeps a write in flight from being
+ * edited.
  */
 const props = defineProps<{
   label: string
   description?: string
   name: string
   invalid?: boolean
+  disabled?: boolean
 }>()
 
 const slots = useSlots()
@@ -38,6 +40,7 @@ const Control = defineComponent({
     class="app-field"
     :name="name"
     :invalid="invalid ? true : undefined"
+    :disabled="disabled ? true : undefined"
   >
     <FieldLabel class="app-field__label">
       {{ label }}

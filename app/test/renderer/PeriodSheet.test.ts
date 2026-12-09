@@ -98,10 +98,9 @@ describe('the period sheet', () => {
     expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('New on-call period')
     expect(text).toContain('Start')
     expect(text).toContain('End')
-    // The two range fields carry a time as well as the day: `granularity="minute"`.
-    expect(text.match(/dd\/mm\/yyyy,\s*––:––/g)).toHaveLength(2)
-    // The holiday row's date is a day: no time segments.
-    expect(text).toContain('dd/mm/yyyy')
+    // The two range fields carry a time as well as the day; the holiday date is a day alone.
+    expect(sheet()?.querySelectorAll('[data-slot="date-input"]')).toHaveLength(3)
+    expect(sheet()?.querySelectorAll('[data-slot="time-input"]')).toHaveLength(2)
     expect(text).toContain('Create period')
     expect(text).toContain('Cancel')
   })

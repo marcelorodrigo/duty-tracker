@@ -7,8 +7,9 @@ import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { formatDate, formatDateTime, periodStatus } from '~/utils/dates'
 
 /**
- * The period workspace's header (#610, #611): the range, the exact handover, the one state badge,
- * the segment's actions and the only navigation inside a period.
+ * The period workspace's header (#610, #611, #613): the range, the exact handover, the one state
+ * badge, the segment's actions and the only navigation inside a period. `Report` swaps the incident
+ * action for `Enter in MyHR`, the walk's keyboard-first primary control.
  *
  * It is one component because `Current` and `/oncall/:id` are one workspace: the current screen
  * resolves which period is current, this draws it, and the segment control is what tells the two
@@ -35,6 +36,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   select: [name: string]
   log: []
+  walk: []
   edit: []
 }>()
 
@@ -82,6 +84,15 @@ const handover = computed(() =>
       />
 
       <div class="app-workspace__actions">
+        <AppButton
+          v-if="period && selected === 'period-report'"
+          variant="primary"
+          icon="report"
+          data-test="enter-in-myhr"
+          @click="emit('walk')"
+        >
+          Enter in MyHR
+        </AppButton>
         <AppButton
           v-if="period && canLog"
           variant="primary"

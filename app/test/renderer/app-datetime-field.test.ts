@@ -157,4 +157,18 @@ describe('AppDateTimeField', () => {
 
     expect(wrapper.find('.app-field__error').exists()).toBe(false)
   })
+
+  it('binds a day alone for the holiday list', async () => {
+    const wrapper = render({ modelValue: '2026-01-06', granularity: 'day' })
+
+    expect(timeRoot(wrapper).exists()).toBe(false)
+    expect(valueOf(dateRoot(wrapper), 'day')).toBe('06')
+
+    wrapper.findComponent(DateInput).vm.$emit('update:value', '2026-12-24')
+    wrapper.findComponent(DateInput).vm.$emit('update:value', null)
+    await flushPromises()
+
+    // A day is the stored `YYYY-MM-DD`, never a wall clock with a midnight invented for it.
+    expect(wrapper.emitted('update:modelValue')).toEqual([['2026-12-24'], ['']])
+  })
 })

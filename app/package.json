@@ -36,7 +36,6 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.164",
-    "@internationalized/date": "3.12.4",
     "@lucide/vue": "^1.88.0",
     "@nuxt/ui": "^4.13.1",
     "@pinia/colada": "^2.0.1",

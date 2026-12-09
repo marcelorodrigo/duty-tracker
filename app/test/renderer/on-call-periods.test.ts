@@ -10,7 +10,6 @@ import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
 import { useNow } from '~/composables/useNow'
 import { CLOCK_REFRESH_INTERVAL_MS } from '~/queries/clock'
 import { appRoutes } from '~/router'
-import { dateOf, dateTimeOf } from '~/utils/dates'
 import { withComposable } from './support/composable'
 import { HISTORY_PAGE, NOW, PAST_PERIOD, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { failure, installMockBridge, recording, success, type BridgeHandler } from './support/mock-bridge'
@@ -260,9 +259,9 @@ describe('useOnCallPeriodForm', () => {
 
     const { result, router } = await mountForm('create')
 
-    result.startDateTime.value = dateTimeOf('2026-02-02T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-02-09T14:00:00')
-    result.newHolidayDate.value = dateOf('2026-02-04')
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
+    result.newHolidayDate.value = '2026-02-04'
     result.newHolidayName.value = 'Company day'
     result.addHoliday()
 
@@ -305,8 +304,8 @@ describe('useOnCallPeriodForm', () => {
 
     const { result } = await mountForm('create')
 
-    result.startDateTime.value = dateTimeOf('2026-02-09T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-02-02T14:00:00')
+    result.startDateTime.value = '2026-02-09T14:00'
+    result.endDateTime.value = '2026-02-02T14:00'
 
     await result.save()
 
@@ -324,8 +323,8 @@ describe('useOnCallPeriodForm', () => {
 
     const { result } = await mountForm('create')
 
-    result.startDateTime.value = dateTimeOf('2026-02-02T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-02-09T14:00:00')
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
 
     await result.save()
 
@@ -361,9 +360,9 @@ describe('useOnCallPeriodForm', () => {
 
     const { result, router } = await mountForm('create')
 
-    result.startDateTime.value = dateTimeOf('2026-02-02T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-02-09T14:00:00')
-    result.newHolidayDate.value = dateOf('2026-02-04')
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
+    result.newHolidayDate.value = '2026-02-04'
     result.newHolidayName.value = 'Company day'
     result.addHoliday()
 
@@ -375,7 +374,7 @@ describe('useOnCallPeriodForm', () => {
     expect(result.fieldErrors.value).toEqual({})
 
     // Shortening the period strands that holiday, and the operation refuses the set.
-    result.endDateTime.value = dateTimeOf('2026-02-03T14:00:00')
+    result.endDateTime.value = '2026-02-03T14:00'
 
     await result.save()
     await flushPromises()
@@ -406,21 +405,21 @@ describe('useOnCallPeriodForm', () => {
 
     const { result } = await mountForm('create')
 
-    result.startDateTime.value = dateTimeOf('2026-02-02T14:00:00')
-    result.endDateTime.value = dateTimeOf('2026-02-09T14:00:00')
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
 
-    result.newHolidayDate.value = dateOf('2026-02-20')
+    result.newHolidayDate.value = '2026-02-20'
     result.addHoliday()
     expect(result.customHolidayError.value).toBe(
       'The date must fall inside the on-call period.'
     )
 
-    result.newHolidayDate.value = dateOf('2026-02-04')
+    result.newHolidayDate.value = '2026-02-04'
     result.addHoliday()
     expect(result.customHolidayError.value).toBeNull()
     expect(result.holidays.value.map((holiday) => holiday.date)).toEqual(['2026-02-04'])
 
-    result.newHolidayDate.value = dateOf('2026-02-04')
+    result.newHolidayDate.value = '2026-02-04'
     result.addHoliday()
     expect(result.customHolidayError.value).toBe(
       'A holiday on this date is already in the list.'
@@ -478,7 +477,7 @@ describe('useOnCallPeriodForm', () => {
 
     const { result } = await mountForm('edit', PERIOD)
 
-    result.endDateTime.value = dateTimeOf('2026-01-13T14:00:00')
+    result.endDateTime.value = '2026-01-13T14:00'
 
     await result.save()
     await flushPromises()
@@ -512,7 +511,7 @@ describe('useOnCallPeriodForm', () => {
       'holidays.0.date': 'Holiday date must fall within the on-call period'
     })
 
-    result.newHolidayDate.value = dateOf('2026-01-08')
+    result.newHolidayDate.value = '2026-01-08'
     result.addHoliday()
 
     expect(result.fieldErrors.value).toEqual({})
