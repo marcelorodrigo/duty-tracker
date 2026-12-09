@@ -14,8 +14,11 @@ import { toggleWorkingDay } from '~/utils/working-days'
  * The profile form's state and rules (#503). The screen is the only writer of the one profile, so it
  * edits every field the update operation takes and sends them all; the operation still decides what
  * a value means, which is why the field complaints that need a rule — a window that does not
- * advance, a rate of one, a standby percentage below the floor, a feed URL that is not
- * `https://app.incident.io/…` — come back from it as `details` and land on the input they name.
+ * advance, a rate of one, a standby percentage below the floor — come back from it as `details`
+ * and land on the input they name.
+ *
+ * The calendar feed URL is not here: it left this form for Settings → Calendar feed (#612), which
+ * owns the one field that writes it.
  *
  * What is checked here is only what cannot leave the window: a missing time (an empty `type="time"`
  * input), a decimal that is not a number, and an empty set of working days. The first two would be
@@ -57,7 +60,6 @@ export interface UseProfileFormResult {
   hourlyRate: Ref<string>
   standbyWeekdaySaturdayPercentage: Ref<string>
   standbyWeekdaySundayHolidayPercentage: Ref<string>
-  calendarFeedUrl: Ref<string>
   fieldErrors: Ref<Record<string, string>>
   saving: Ref<boolean>
   /** A save that is waiting for the high-rate confirmation. */
@@ -79,7 +81,6 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   const standbyWeekdaySundayHolidayPercentage = ref(
     options.profile.standbyWeekdaySundayHolidayPercentage
   )
-  const calendarFeedUrl = ref(options.profile.calendarFeedUrl ?? '')
 
   const fieldErrors = ref<Record<string, string>>({})
   const saving = ref(false)
@@ -144,9 +145,7 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
       ),
       standbyWeekdaySundayHolidayPercentage: exactDecimalText(
         standbyWeekdaySundayHolidayPercentage.value
-      ),
-      // Sent as typed, blanks included: a blank URL is the one value that clears the stored one.
-      calendarFeedUrl: calendarFeedUrl.value.trim()
+      )
     }
   }
 
@@ -212,7 +211,6 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
     hourlyRate,
     standbyWeekdaySaturdayPercentage,
     standbyWeekdaySundayHolidayPercentage,
-    calendarFeedUrl,
     fieldErrors,
     saving,
     confirming,

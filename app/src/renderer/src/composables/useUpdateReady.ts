@@ -1,5 +1,7 @@
+import { useQueryCache } from '@pinia/colada'
 import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 import { appCommandSchema } from '../../../contract/commands'
+import { QUERY_KEYS } from '~/queries/keys'
 import { useRestartForUpdate } from '~/queries/update'
 
 export interface UpdateReady {
@@ -21,12 +23,17 @@ export interface UpdateReady {
 export function useUpdateReady(): UpdateReady {
   const version = ref<string | null>(null)
   const { mutateAsync: restartForUpdate, isLoading } = useRestartForUpdate()
+  const queryCache = useQueryCache()
 
   const stop = window.api.commands.on((command) => {
     const parsed = appCommandSchema.safeParse(command)
 
     if (parsed.success && parsed.data.type === 'update-ready') {
       version.value = parsed.data.version
+      // Settings → Data (#612) reads the same fact as a query. A check staged this build while the
+      // pane was open, so its `1.4.0 is ready` line waits for the re-read rather than a notice it
+      // may have dismissed.
+      void queryCache.invalidateQueries({ key: QUERY_KEYS.update.root() })
     }
   })
 

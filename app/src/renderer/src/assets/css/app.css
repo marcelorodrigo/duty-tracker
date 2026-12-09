@@ -1167,3 +1167,189 @@
   font-size: var(--text-12);
   line-height: var(--text-12--line-height);
 }
+
+/* ---- Settings: one destination, four panes under a segment control ------------------------- */
+
+/* `/settings` is a document destination whose navigation is a segment control, not a second
+   sidebar (#612). The panes share one rhythm: a section is a heading and its hint above the thing
+   it names, and the actions close the section rather than floating. */
+.app-settings__nav {
+  align-self: flex-start;
+  margin: 4px 0 20px;
+}
+
+.app-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 720px;
+}
+
+.app-pane__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-pane__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-pane__label {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-pane__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-pane__row--fields {
+  align-items: flex-start;
+}
+
+.app-pane__field {
+  flex: 1 1 0;
+  min-width: 160px;
+}
+
+.app-pane__field--short {
+  flex: 0 1 200px;
+}
+
+/* A control that closes a row the section's own content starts: the update line's button and the
+   feed's Refresh sit at the row's end, not in a second row of their own. */
+.app-pane__push {
+  margin-left: auto;
+}
+
+.app-pane__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* An external reference: the one link the app draws, in the body's own ink rather than a colour
+   of its own, because the contract has no accent that is not a state. */
+.app-pane__link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.app-pane__section > p:not([class]) {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+/* ---- The allowance grid's cells ------------------------------------------------------------ */
+
+/* A cell is the percentage the table edits, or the add sheet's `+`. The input is the one input in
+   the app outside `AppField`, so it carries the field's own edge and focus here. */
+.app-allowance__cell-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 96px;
+}
+
+.app-allowance__cell {
+  width: 100%;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-allowance__cell:hover {
+  border-color: var(--rule-strong);
+}
+
+.app-allowance__input {
+  width: 80px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+}
+
+.app-allowance__input:focus-visible {
+  border-color: var(--focus);
+  outline: none;
+}
+
+.app-allowance__error {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--text-11);
+  line-height: var(--text-11--line-height);
+}
+
+/* ---- The calendar feed's two lists --------------------------------------------------------- */
+
+.app-feed__events {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-feed__event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.app-feed__event-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-feed__event-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The sentence the updater can promise: `1.4.0 is ready` or `1.3.0 is the latest version`. */
+.app-update-line {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}

@@ -8,9 +8,9 @@ import { PROFILE } from './support/data'
 import { SET_UP, failure, installMockBridge, success, type BridgeHandler } from './support/mock-bridge'
 
 /**
- * The data screen (#504): the reset that returns the app to its first run. Mounted through `App` so
- * the reset is proved where it matters — the shell hands the window back to the wizard the moment the
- * store answers "due again".
+ * The data pane (#504, #612): the version, the update line, and the reset that returns the app to
+ * its first run. Mounted through `App` so the reset is proved where it matters — the shell hands the
+ * window back to the wizard the moment the store answers "due again".
  */
 const DUE = success({ completed: false, completedAt: null })
 
@@ -19,7 +19,12 @@ type Wrapper = Awaited<ReturnType<typeof mount>>
 async function mountDataScreen(
   answers: Parameters<typeof installMockBridge>[0] = {}
 ): Promise<Wrapper> {
-  installMockBridge({ 'setup:status': () => SET_UP, 'profile:get': () => success(PROFILE), ...answers })
+  installMockBridge({
+    'setup:status': () => SET_UP,
+    'profile:get': () => success(PROFILE),
+    'update:status': () => success({ version: '1.3.0', staged: null }),
+    ...answers
+  })
 
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
@@ -44,6 +49,62 @@ function inModal(selector: string): HTMLElement | null {
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
+})
+
+describe('the update line', () => {
+  it('names the running version and offers the check', async () => {
+    const wrapper = await mountDataScreen()
+
+    expect(wrapper.get('[data-test="update-version"]').text()).toBe('Version 1.3.0')
+    expect(wrapper.get('[data-test="check-updates"]').text()).toBe('Check for updates')
+    expect(wrapper.find('[data-test="update-staged"]').exists()).toBe(false)
+  })
+
+  it('names a staged build and offers the restart, even if the footer notice was dismissed', async () => {
+    const restart = vi.fn<BridgeHandler>(() => success(undefined))
+    const wrapper = await mountDataScreen({
+      'update:status': () => success({ version: '1.3.0', staged: '1.4.0' }),
+      'update:restart': restart
+    })
+
+    expect(wrapper.get('[data-test="update-staged"]').text()).toBe('1.4.0 is ready')
+    // The staged version is the status read's, not a notification this pane may have missed.
+    expect(wrapper.find('[data-test="check-updates"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="update-restart"]').trigger('click')
+    await flushPromises()
+
+    expect(restart).toHaveBeenCalledOnce()
+  })
+
+  it('says the version is the latest only once a check has answered', async () => {
+    const check = vi.fn<BridgeHandler>(() => success({ kind: 'up-to-date', version: '1.3.0' }))
+    const wrapper = await mountDataScreen({ 'update:check': check })
+
+    expect(wrapper.find('[data-test="update-latest"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="check-updates"]').trigger('click')
+    await flushPromises()
+
+    expect(check).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-test="update-latest"]').text()).toBe('1.3.0 is the latest version')
+  })
+
+  it('prints a failed check inline, with the reason and the one way back', async () => {
+    const wrapper = await mountDataScreen({
+      'update:check': () =>
+        success({ kind: 'failed', message: 'The update source could not be reached.' })
+    })
+
+    await wrapper.get('[data-test="check-updates"]').trigger('click')
+    await flushPromises()
+
+    const alert = wrapper.get('[data-test="update-error"]')
+
+    expect(alert.text()).toContain('Could not check for updates.')
+    expect(alert.text()).toContain('The update source could not be reached.')
+    expect(alert.text()).toContain('Try again')
+  })
 })
 
 describe('the data screen', () => {

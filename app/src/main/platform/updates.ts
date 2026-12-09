@@ -271,9 +271,18 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
   return {
     check({ interactive = true } = {}) {
-      void run(interactive).catch((error: unknown) => {
+      return run(interactive).catch((error: unknown) => {
         log('[updates] the update check failed unexpectedly', error)
+
+        return {
+          kind: 'failed',
+          message: 'The update check failed unexpectedly.'
+        } satisfies UpdateOutcome
       })
+    },
+
+    status() {
+      return { version: options.currentVersion, staged: staged?.version ?? null }
     },
 
     restart() {

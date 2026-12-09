@@ -126,7 +126,7 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
   })
 
-  it('shows a spinner while the preview is on its way', async () => {
+  it('says it is fetching while the preview is on its way', async () => {
     let release: ((result: Result<unknown>) => void) | undefined
 
     const wrapper = await mountSettingsFeedPage({
@@ -146,16 +146,36 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Primary on-call')
   })
 
-  it('says the feed held no events when both lists are empty', async () => {
+  it('says both lists are empty in the state vocabulary’s own words', async () => {
     const wrapper = await mountSettingsFeedPage({
       'calendarFeed:preview': () => success(EMPTY_FEED)
     })
 
     await vi.waitFor(() =>
-      expect(wrapper.get('[data-test="feed-empty"]').text()).toContain(
-        'The feed held no events in its window'
+      expect(wrapper.get('[data-test="feed-empty"]').text()).toBe(
+        'No upcoming events. No events in the past year.'
       )
     )
+  })
+
+  it('offers `Refresh` exactly once, and the failure as `Try again`', async () => {
+    const wrapper = await mountSettingsFeedPage()
+    const refreshes = wrapper.findAll('button').filter((button) => button.text() === 'Refresh')
+
+    expect(refreshes).toHaveLength(1)
+
+    const failed = await mountSettingsFeedPage({
+      'calendarFeed:preview': () => failure('CALENDAR_FEED_FETCH', 'Failed to fetch calendar feed')
+    })
+
+    await vi.waitFor(() =>
+      expect(failed.get('[data-test="retry-feed"]').text()).toBe('Try again')
+    )
+    // The one word belongs to the feed, and the failure's own action is the vocabulary's sentence
+    // for a failed read, not a second `Refresh`.
+    expect(
+      failed.findAll('button').filter((button) => button.text() === 'Refresh')
+    ).toHaveLength(1)
   })
 
   it('tells an authentication failure apart from a fetch failure', async () => {
@@ -272,8 +292,8 @@ describe('the calendar feed screen', () => {
       'calendarFeed:preview': preview
     })
 
-    expect(wrapper.get('[data-test="no-feed-url"]').text()).toContain(
-      'No calendar feed URL is saved'
+    expect(wrapper.get('[data-test="no-feed-url"]').text()).toBe(
+      'Save a calendar feed URL to preview its events.'
     )
     expect(preview).not.toHaveBeenCalled()
   })
