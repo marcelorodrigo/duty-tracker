@@ -115,6 +115,7 @@ function setSentinel(element: unknown): void {
     name="quick-open-search"
   >
     <input
+      id="quick-open-search"
       ref="search"
       v-model="query"
       type="text"
@@ -125,14 +126,12 @@ function setSentinel(element: unknown): void {
     >
   </AppField>
 
-  <p
+  <output
     v-if="pending && !hasLoaded"
     class="app-quick-open__status"
-    role="status"
-    aria-live="polite"
   >
     Loading…
-  </p>
+  </output>
 
   <AppAlert
     v-else-if="error !== null"
@@ -142,14 +141,12 @@ function setSentinel(element: unknown): void {
     description="Settings panes are still available."
   />
 
-  <p
+  <output
     v-else-if="isEmpty"
     class="app-quick-open__status"
-    role="status"
-    aria-live="polite"
   >
     Nothing matches “{{ query }}”.
-  </p>
+  </output>
 
   <div
     v-else

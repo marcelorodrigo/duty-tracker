@@ -1533,6 +1533,7 @@
 }
 
 .app-quick-open__status {
+  display: block;
   margin: 12px 0 0;
   color: var(--muted);
   font-size: var(--text-13);
