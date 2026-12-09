@@ -15,7 +15,10 @@ const period = ref<OnCallPeriod | null>(null)
 export function usePeriodSheet() {
   const mode = computed<'create' | 'edit'>(() => (period.value === null ? 'create' : 'edit'))
 
-  /** `New period`, `⌘N` and the empty states: the sheet with no period to start from. */
+  /**
+   * The empty states' `Create on-call period`, and what the menu's `New period`/`⌘N` will call once
+   * #614 wires the command: the sheet with no period to start from.
+   */
   function openCreate(): void {
     period.value = null
     open.value = true

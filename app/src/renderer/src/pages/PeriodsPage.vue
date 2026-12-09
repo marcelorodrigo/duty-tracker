@@ -56,18 +56,9 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
   <UContainer>
     <div class="py-6">
       <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <UButton
-            to="/"
-            icon="i-lucide-arrow-left"
-            variant="ghost"
-            color="neutral"
-            aria-label="Back to the current period"
-          />
-          <h1 class="text-2xl font-semibold text-highlighted">
-            Periods
-          </h1>
-        </div>
+        <h1 class="text-2xl font-semibold text-highlighted">
+          Periods
+        </h1>
 
         <USelect
           v-model="sort"

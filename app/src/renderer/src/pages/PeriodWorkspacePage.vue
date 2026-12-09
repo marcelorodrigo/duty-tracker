@@ -22,7 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const periodId = computed(() => Number(route.params.id))
-const showsDetail = computed(() => route.name === 'period')
+const showsIncidents = computed(() => route.name === 'period')
 
 const { period, pending, error } = useOnCallPeriod(periodId)
 const { now } = useNow()
@@ -97,7 +97,7 @@ function edit(): void {
 <template>
   <UContainer>
     <div
-      v-if="showsDetail"
+      v-if="showsIncidents"
       class="py-6"
     >
       <div

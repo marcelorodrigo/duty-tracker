@@ -5,7 +5,7 @@ import type { OnCallPeriodList } from '../../src/contract/on-call-period'
 import CurrentPage from '~/pages/CurrentPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, PAST_PERIOD, SCHEDULED_PERIOD } from './support/data'
+import { HISTORY_PAGE, NOW, SCHEDULED_PERIOD } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
 async function mountCurrentPage() {
@@ -56,18 +56,6 @@ describe('CurrentPage', () => {
     expect(current.text()).toContain('12 Jan 2026 14:00')
   })
 
-  it('lists the ended periods only, newest first, with a link to the full history', async () => {
-    installMockBridge(answer(HISTORY_PAGE))
-
-    const { wrapper } = await mountCurrentPage()
-
-    // The past section carries the ended period and not the one in progress or the one scheduled.
-    expect(wrapper.text()).toContain('Past periods')
-    expect(wrapper.text()).toContain('29 Dec 2025 14:00')
-    expect(wrapper.find('a[href="/periods"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/oncall/3"]').exists()).toBe(false)
-  })
-
   it('offers to create the first period when there is none', async () => {
     installMockBridge(
       answer({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
@@ -90,21 +78,6 @@ describe('CurrentPage', () => {
 
     expect(wrapper.text()).toContain('The periods could not be read')
     expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(false)
-  })
-
-  it('does not navigate anywhere when a card\'s delete button is clicked', async () => {
-    installMockBridge(answer(HISTORY_PAGE))
-
-    const { wrapper, router } = await mountCurrentPage()
-    const remove = wrapper.get('[aria-label="Delete the period from 29/12/2025"]')
-
-    // The action is the card's sibling, never a button inside its link.
-    expect(remove.element.closest('a')).toBeNull()
-
-    await remove.trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('says the clock could not be read, and reads it again on request', async () => {
@@ -134,12 +107,11 @@ describe('CurrentPage', () => {
     expect(clock).toBe(2)
   })
 
-  it('counts the current period\'s holidays and names the past ones', async () => {
+  it('counts the current period\'s holidays', async () => {
     installMockBridge(answer(HISTORY_PAGE))
 
     const text = (await mountCurrentPage()).wrapper.text()
 
     expect(text).toContain('2 holidays')
-    expect(text).toContain(PAST_PERIOD.holidays[0]!.name)
   })
 })

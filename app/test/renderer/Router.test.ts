@@ -87,6 +87,12 @@ describe('the route map', () => {
     expect(router.currentRoute.value.name).toBe(name)
   })
 
+  it('keeps the settings name on /settings, which redirects to its first pane', () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+
+    expect(router.resolve('/settings').name).toBe('settings')
+  })
+
   it('redirects /settings to the profile pane', async () => {
     const { router } = await mountAt('/settings')
 

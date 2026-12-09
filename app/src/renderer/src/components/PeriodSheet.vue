@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppButton from '~/components/AppButton.vue'
 import AppDialog from '~/components/AppDialog.vue'
 import OnCallPeriodDeleteModal from '~/components/OnCallPeriodDeleteModal.vue'
@@ -19,6 +19,7 @@ import { usePeriodSheet } from '~/composables/usePeriodSheet'
  * state is `usePeriodSheet`'s; this component is the surface around it.
  */
 const { open, period, mode, close } = usePeriodSheet()
+const route = useRoute()
 const router = useRouter()
 
 /** What the body exposes: the footer presses it, the body owns the state. */
@@ -43,10 +44,14 @@ const {
   close: closeDelete,
   confirm: confirmDelete
 } = useOnCallPeriodDelete({
-  onDeleted: () => {
+  onDeleted: (deleted) => {
     close()
-    // The period that was on screen is gone, so the workspace cannot stay on it.
-    void router.push('/')
+
+    // Only the workspace showing the deleted period has to leave: a delete asked for from the
+    // ledger reloads the list instead, and navigating would throw the reader out of it.
+    if (route.name === 'period' && route.params.id === String(deleted.id)) {
+      void router.push('/')
+    }
   }
 })
 
