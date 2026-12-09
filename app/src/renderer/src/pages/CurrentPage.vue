@@ -29,9 +29,9 @@ const { openCreate: openIncident } = useIncidentSheet()
 const {
   periods,
   currentPeriod,
+  currentLookupComplete,
   pending,
   error,
-  hasMore,
   loadNext,
   now,
   nowError,
@@ -107,8 +107,11 @@ function edit(): void {
         Loading…
       </p>
 
+      <!-- A page that fails after earlier ones landed still hides the answer: the walk stopped
+           before it reached the active period, so the failure stays visible and offers the read
+           again rather than letting the rows already read pass for the whole list. -->
       <AppAlert
-        v-else-if="!nowError && error && periods.length === 0"
+        v-else-if="!nowError && error"
         tone="err"
         title="The periods could not be read"
         :description="error.message"
@@ -117,7 +120,7 @@ function edit(): void {
         <template #actions>
           <AppButton
             icon="refresh"
-            @click="loadNext"
+            @click="() => loadNext()"
           >
             Try again
           </AppButton>
@@ -125,7 +128,7 @@ function edit(): void {
       </AppAlert>
 
       <div
-        v-else-if="!nowError && currentPeriod === null && !hasMore && now !== null"
+        v-else-if="!nowError && currentLookupComplete && currentPeriod === null"
         class="app-empty"
         data-test="no-current-period"
       >

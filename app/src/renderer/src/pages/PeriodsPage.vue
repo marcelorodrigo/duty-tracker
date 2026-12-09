@@ -11,7 +11,7 @@ import OnCallPeriodStatusBadge from '~/components/OnCallPeriodStatusBadge.vue'
 import { useOnCallPeriods, type OnCallPeriodSort } from '~/composables/useOnCallPeriods'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import type { DataDisplayColumn, DataDisplaySort } from '~/types/data-display'
-import { formatDateTime } from '~/utils/dates'
+import { formatDate, formatDateTime } from '~/utils/dates'
 
 /**
  * `/periods` (#611): every period, scheduled, active and ended, as one ledger.
@@ -37,6 +37,7 @@ const {
   pending,
   error,
   hasMore,
+  hasLoaded,
   loadNext,
   sentinelRef,
   nowError,
@@ -81,7 +82,10 @@ const rows = computed(() =>
     status: statusOf(period),
     startLabel: formatDateTime(period.startDateTime),
     endLabel: formatDateTime(period.endDateTime),
-    holidaysLabel: period.holidays.map((holiday) => holiday.name).join(', ') || undefined
+    holidaysLabel:
+      period.holidays
+        .map((holiday) => holiday.name || `Holiday ${formatDate(holiday.date)}`)
+        .join(', ') || undefined
   }))
 )
 
@@ -147,8 +151,10 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
       </template>
     </AppAlert>
 
+    <!-- Only the ledger's first read replaces the table. A reload after sorting keeps the header
+         — and the sort control that has focus — mounted while the new page arrives. -->
     <p
-      v-if="pending && periods.length === 0"
+      v-if="pending && periods.length === 0 && !hasLoaded"
       class="app-loading"
     >
       Loading…

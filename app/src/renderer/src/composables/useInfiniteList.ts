@@ -12,6 +12,11 @@ export interface UseInfiniteListResult<Item> {
   pending: Ref<boolean>
   error: Ref<Error | null>
   hasMore: Ref<boolean>
+  /**
+   * True once a first page has landed; unlike `initialized` it survives a reload, so a screen can
+   * tell its first load from the one a sort or a write starts.
+   */
+  hasLoaded: Ref<boolean>
   loadNext: () => Promise<void>
   reset: () => void
   sentinelRef: Ref<HTMLElement | null>
@@ -33,6 +38,7 @@ export function useInfiniteList<Item>(
   const pending = ref(false)
   const error = ref<Error | null>(null)
   const initialized = ref(false)
+  const hasLoaded = ref(false)
   const sentinelRef = ref<HTMLElement | null>(null)
 
   // Monotonic counter that identifies the current "logical" list. Every reset, filter change, or
@@ -105,6 +111,7 @@ export function useInfiniteList<Item>(
     totalPages.value = page.totalPages
     loadedPages.value = page.page + 1
     initialized.value = true
+    hasLoaded.value = true
   }
 
   // Releases the in-flight slot and fires a queued reload once settled. This runs for every request
@@ -181,5 +188,5 @@ export function useInfiniteList<Item>(
     }
   })
 
-  return { items, pending, error, hasMore, loadNext, reset, sentinelRef }
+  return { items, pending, error, hasMore, hasLoaded, loadNext, reset, sentinelRef }
 }

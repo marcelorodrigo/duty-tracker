@@ -9,7 +9,6 @@ import { HISTORY_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import {
   failure,
   installMockBridge,
-  recording,
   success,
   type BridgeHandler
 } from './support/mock-bridge'
@@ -46,6 +45,15 @@ async function mountPeriodsPage(extra: Partial<Record<string, BridgeHandler>> = 
 
 function rowOf(wrapper: Awaited<ReturnType<typeof mountPeriodsPage>>['wrapper'], id: number) {
   return wrapper.get(`a[href="/oncall/${id}"]`).element.closest('tr')
+}
+
+/** The period ids in the order the table draws them. */
+function renderedPeriodIds(
+  wrapper: Awaited<ReturnType<typeof mountPeriodsPage>>['wrapper']
+): number[] {
+  return wrapper
+    .findAll('tbody tr a[href^="/oncall/"]')
+    .map((link) => Number(link.attributes('href')?.slice('/oncall/'.length)))
 }
 
 /** A menu item lives in the popup, which the part renders in the top layer. */
@@ -111,12 +119,21 @@ describe('the ledger', () => {
   })
 
   it('sorts from the Start header, and has no sort control above the table', async () => {
-    const list = recording(success(HISTORY_PAGE))
+    const list = vi.fn<BridgeHandler>((payload) => {
+      const { sort } = payload as { sort: string }
+
+      return success(
+        sort === 'startDateTime'
+          ? { ...HISTORY_PAGE, content: [...HISTORY_PAGE.content].reverse() }
+          : HISTORY_PAGE
+      )
+    })
 
     const { wrapper } = await mountPeriodsPage({ 'onCallPeriods:list': list })
 
     expect(list.mock.calls[0]?.[0]).toMatchObject({ page: 0, sort: '-startDateTime' })
     expect(wrapper.find('select').exists()).toBe(false)
+    expect(renderedPeriodIds(wrapper)).toEqual([3, 1, 2])
 
     const start = wrapper.get('thead th')
     const control = wrapper.get('[data-test="sort-startLabel"]')
@@ -130,6 +147,43 @@ describe('the ledger', () => {
     // The header asks the screen, and the screen asks the operation in the operation's own syntax.
     expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ page: 0, sort: 'startDateTime' })
     expect(wrapper.get('thead th').attributes('aria-sort')).toBe('ascending')
+    // The answer to the second order is what the table draws, not the first page it still held.
+    expect(renderedPeriodIds(wrapper)).toEqual([2, 1, 3])
+  })
+
+  it('keeps the Start header mounted while the new order loads', async () => {
+    let release: (() => void) | undefined
+    let calls = 0
+
+    const { wrapper } = await mountPeriodsPage({
+      'onCallPeriods:list': () => {
+        calls++
+
+        if (calls === 1) {
+          return success(HISTORY_PAGE)
+        }
+
+        return new Promise((resolve) => {
+          release = () =>
+            resolve(success({ ...HISTORY_PAGE, content: [...HISTORY_PAGE.content].reverse() }))
+        })
+      }
+    })
+
+    const control = wrapper.get<HTMLElement>('[data-test="sort-startLabel"]')
+
+    control.element.focus()
+    await control.trigger('click')
+    await flushPromises()
+
+    // The reload empties the rows, but not the header: the control keeps its place and its focus.
+    expect(wrapper.find('[data-test="sort-startLabel"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(control.element)
+
+    release?.()
+    await flushPromises()
+
+    expect(renderedPeriodIds(wrapper)).toEqual([2, 1, 3])
   })
 
   it('never paginates on its own: no pager, no page count and no “12 of 47”', async () => {
@@ -152,6 +206,26 @@ describe('the ledger', () => {
       'The periods could not be read'
     )
     expect(wrapper.text()).toContain('Try again')
+  })
+
+  it('gives a holiday with no name a visible label that includes its date', async () => {
+    const { wrapper } = await mountPeriodsPage({
+      'onCallPeriods:list': () =>
+        success({
+          ...HISTORY_PAGE,
+          content: [
+            {
+              ...PERIOD,
+              holidays: [{ date: '2026-01-06', name: '' }]
+            }
+          ],
+          totalElements: 1
+        })
+    })
+
+    const row = rowOf(wrapper, PERIOD.id)
+
+    expect(row?.textContent).toContain('Holiday 6 Jan 2026')
   })
 
   it('names the empty state instead of drawing a blank table', async () => {
