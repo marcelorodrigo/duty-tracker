@@ -118,6 +118,7 @@ function setSentinel(element: unknown): void {
       id="quick-open-search"
       ref="search"
       v-model="query"
+      aria-label="Search periods and Settings panes"
       type="text"
       autocomplete="off"
       spellcheck="false"
