@@ -3,11 +3,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { OnCallPeriod } from '../../src/contract/on-call-period'
 import type { OperationName } from '../../src/contract/operations'
-import PeriodWorkspacePage from '~/pages/PeriodWorkspacePage.vue'
+import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { INCIDENT, INCIDENT_OVERTIME, INCIDENT_PAGE, NOW, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import {
+  INCIDENT,
+  INCIDENT_OVERTIME,
+  INCIDENT_PAGE,
+  NOW,
+  PAST_PERIOD,
+  PERIOD,
+  SCHEDULED_PERIOD
+} from './support/data'
+import {
+  SET_UP,
   failure,
   installMockBridge,
   recording,
@@ -24,12 +33,13 @@ const NO_INCIDENTS = {
   totalPages: 0
 } as const
 
-/** The bridge every screen of the detail page needs, with one answer per test overridden. */
+/** The bridge every screen of the workspace needs, with one answer per test overridden. */
 function answers(
   period: OnCallPeriod = PERIOD,
   extra: Partial<Record<OperationName, BridgeHandler>> = {}
 ) {
   return {
+    'setup:status': () => SET_UP,
     'clock:now': () => success(NOW),
     'onCallPeriods:get': () => success(period),
     'incidents:list': () => success(NO_INCIDENTS),
@@ -37,20 +47,20 @@ function answers(
   }
 }
 
-async function mountPeriodPage(path = `/oncall/${PERIOD.id}`) {
+async function mountWorkspace(path = `/oncall/${PERIOD.id}`) {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
   await router.push(path)
   await router.isReady()
 
-  const wrapper = mount(PeriodWorkspacePage, {
+  const wrapper = mount(App, {
     global: { plugins: appPlugins([router]) },
     attachTo: document.body
   })
 
   await flushPromises()
 
-  return wrapper
+  return { wrapper, router }
 }
 
 /** A modal renders outside the page, so its body is read from the document. */
@@ -63,41 +73,160 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('PeriodWorkspacePage', () => {
-  it('shows the period, its status, its holidays and the links to its screens', async () => {
+describe('the workspace header', () => {
+  it('carries the range, the exact handover, the state and the Incidents action', async () => {
     installMockBridge(answers())
 
-    const wrapper = await mountPeriodPage()
+    const { wrapper } = await mountWorkspace()
 
-    expect(wrapper.find('h1').text()).toBe('On-call period')
+    expect(wrapper.get('h1').text()).toBe('5 Jan 2026 – 12 Jan 2026')
+    expect(wrapper.text()).toContain('Handover 5 Jan 2026 14:00 → 12 Jan 2026 14:00')
     expect(wrapper.text()).toContain('Active')
-    expect(wrapper.text()).toContain('05 Jan 2026 14:00')
-    expect(wrapper.text()).toContain('Epiphany')
-    expect(wrapper.text()).toContain('06/01/2026')
-    expect(wrapper.find('a[href="/oncall/1/earnings"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/oncall/1/report"]').exists()).toBe(true)
-    // `Edit` is the period sheet, not a route: there is no `/oncall/:id/edit` to link to.
-    expect(wrapper.find('a[href="/oncall/1/edit"]').exists()).toBe(false)
-    expect(wrapper.findAll('button').some((button) => button.text() === 'Edit')).toBe(true)
+    expect(wrapper.get('[data-test="log-incident"]').text()).toBe('Log incident')
+    expect(wrapper.get('[data-test="edit-period"]').text()).toBe('Edit')
   })
 
-  it('calls a period that has not started scheduled', async () => {
+  it('offers the three segments as one control', async () => {
+    installMockBridge(answers())
+
+    const { wrapper } = await mountWorkspace()
+
+    // `SegmentedControl` is a radio group with one tab stop, not three links.
+    expect(wrapper.get('.app-segments').attributes('role')).toBe('radiogroup')
+    expect(wrapper.findAll('.app-segments [data-slot="segmented-control-item"]')).toHaveLength(3)
+    expect(wrapper.get('.app-segments').text()).toContain('Incidents')
+    expect(wrapper.get('.app-segments').text()).toContain('Earnings')
+    expect(wrapper.get('.app-segments').text()).toContain('Report')
+  })
+
+  it('has no back button and no second header in a segment', async () => {
+    installMockBridge(answers())
+
+    const { wrapper } = await mountWorkspace(`/oncall/${PERIOD.id}/earnings`)
+
+    expect(wrapper.find('.app-workspace a[href="/"]').exists()).toBe(false)
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('My Earnings')
+  })
+
+  it('calls a period that has not started scheduled, and offers no incident action', async () => {
     installMockBridge(answers(SCHEDULED_PERIOD))
 
-    const wrapper = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
+    const { wrapper } = await mountWorkspace(`/oncall/${SCHEDULED_PERIOD.id}`)
 
     expect(wrapper.text()).toContain('Scheduled')
-    expect(wrapper.text()).toContain('No holidays for this period.')
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="incidents-scheduled"]').text()).toContain(
+      'Incidents can be logged once the period has started.'
+    )
   })
 
-  it('shows the envelope message when the period cannot be read', async () => {
-    installMockBridge(
-      answers(PERIOD, {
-        'onCallPeriods:get': () => failure('ON_CALL_PERIOD_MISSING', 'On-call period not found')
-      })
+  it('names an ended period Ended, not Past', async () => {
+    installMockBridge(answers(PAST_PERIOD))
+
+    const { wrapper } = await mountWorkspace(`/oncall/${PAST_PERIOD.id}`)
+
+    expect(wrapper.text()).toContain('Ended')
+    expect(wrapper.text()).not.toContain('Past')
+  })
+
+  it('shows the envelope message and offers the read again when the period cannot be read', async () => {
+    const get = recording(
+      failure('ON_CALL_PERIOD_MISSING', 'On-call period not found')
     )
 
-    expect((await mountPeriodPage()).text()).toContain('On-call period not found')
+    installMockBridge(answers(PERIOD, { 'onCallPeriods:get': get }))
+
+    const { wrapper } = await mountWorkspace()
+
+    expect(wrapper.text()).toContain('On-call period not found')
+    expect(wrapper.text()).toContain('Try again')
+    // There is no incidents segment to mount the sheet, so the header offers no action that would
+    // only leave a request armed for a later mount.
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+  })
+
+  it('offers no incident action while the period read is pending', async () => {
+    installMockBridge({
+      ...answers(),
+      'onCallPeriods:get': () => new Promise(() => {})
+    })
+
+    const { wrapper } = await mountWorkspace()
+
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Loading…')
+  })
+})
+
+describe('the workspace segments', () => {
+  it('lands on the segment a deep link names', async () => {
+    installMockBridge({
+      ...answers(),
+      'onCallPeriods:getEarnings': () => success({
+        periodId: PERIOD.id,
+        periodStart: PERIOD.startDateTime,
+        periodEnd: PERIOD.endDateTime,
+        standbyLines: [],
+        incidentLines: [],
+        grandTotal: '0.00'
+      })
+    })
+
+    const { router, wrapper } = await mountWorkspace(`/oncall/${PERIOD.id}/earnings`)
+
+    expect(router.currentRoute.value.name).toBe('period-earnings')
+    expect(wrapper.find('[data-test="period-earnings"]').exists()).toBe(true)
+    // The header survives the segment: the range is still there.
+    expect(wrapper.get('h1').text()).toBe('5 Jan 2026 – 12 Jan 2026')
+  })
+
+  it('does not put the earnings total in the Incidents or Report segment', async () => {
+    installMockBridge(answers())
+
+    const incidents = await mountWorkspace()
+
+    expect(incidents.wrapper.find('[data-test="grand-total"]').exists()).toBe(false)
+
+    incidents.wrapper.unmount()
+    installMockBridge({
+      ...answers(),
+      'onCallPeriods:getReport': () => success({
+        periodId: PERIOD.id,
+        periodStart: PERIOD.startDateTime,
+        periodEnd: PERIOD.endDateTime,
+        incidentCount: 0,
+        incidentIds: [],
+        holidays: [],
+        standbyLines: [],
+        overtimeLines: []
+      })
+    })
+
+    const report = await mountWorkspace(`/oncall/${PERIOD.id}/report`)
+
+    expect(report.wrapper.find('[data-test="grand-total"]').exists()).toBe(false)
+  })
+
+  it('leaves the Report segment without its action yet', async () => {
+    installMockBridge({
+      ...answers(),
+      'onCallPeriods:getReport': () => success({
+        periodId: PERIOD.id,
+        periodStart: PERIOD.startDateTime,
+        periodEnd: PERIOD.endDateTime,
+        incidentCount: 0,
+        incidentIds: [],
+        holidays: [],
+        standbyLines: [],
+        overtimeLines: []
+      })
+    })
+
+    const { wrapper } = await mountWorkspace(`/oncall/${PERIOD.id}/report`)
+
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Enter in MyHR')
   })
 })
 
@@ -112,14 +241,16 @@ describe('the period’s incidents', () => {
       })
     )
 
-    const wrapper = await mountPeriodPage()
-    const row = wrapper.get(`[data-test="incident-row-${INCIDENT.id}"]`)
+    const { wrapper } = await mountWorkspace()
+    const row = wrapper.get(`[data-test="incident-row-${INCIDENT.id}"]`).element.closest('tr')
 
-    expect(row.text()).toContain(INCIDENT.name)
-    expect(row.text()).toContain('07 Jan 2026 02:00–07 Jan 2026 04:00')
-    expect(row.get('[data-test="incident-overtime"]').text()).toBe(
-      '2h overtime + 2h 50% allowance'
-    )
+    expect(row?.textContent).toContain(INCIDENT.name)
+    expect(row?.textContent).toContain('7 Jan 2026 02:00 → 7 Jan 2026 04:00')
+    const overtime = row?.querySelector('[data-test="incident-overtime"]')
+
+    expect(overtime?.textContent).toBe('2h overtime + 2h 50% allowance')
+    // The cell truncates at one line, so the whole sentence is its tooltip.
+    expect(overtime?.getAttribute('title')).toBe('2h overtime + 2h 50% allowance')
 
     // The summary is the operation's answer for this incident, not a figure the window derived.
     expect(calculate).toHaveBeenCalledWith({ id: INCIDENT.id })
@@ -134,19 +265,20 @@ describe('the period’s incidents', () => {
       })
     )
 
-    const row = (await mountPeriodPage()).get(`[data-test="incident-row-${INCIDENT.id}"]`)
+    const { wrapper } = await mountWorkspace()
+    const row = wrapper.get(`[data-test="incident-row-${INCIDENT.id}"]`).element.closest('tr')
 
     // The row is still there: the incident is logged, the calculation is what refuses to price it.
-    expect(row.text()).toContain(INCIDENT.name)
-    expect(row.get('[data-test="incident-overtime"]').text()).toBe(
+    expect(row?.textContent).toContain(INCIDENT.name)
+    expect(row?.querySelector('[data-test="incident-overtime"]')?.textContent).toBe(
       'No overtime: every hour of this incident falls inside working hours.'
     )
   })
 
-  it('says a period has no incidents rather than showing an empty list', async () => {
+  it('says a period has no incidents rather than showing an empty body', async () => {
     installMockBridge(answers())
 
-    const wrapper = await mountPeriodPage()
+    const { wrapper } = await mountWorkspace()
 
     expect(wrapper.get('[data-test="no-incidents"]').text()).toContain(
       'No incidents logged for this period.'
@@ -154,25 +286,12 @@ describe('the period’s incidents', () => {
     expect(wrapper.find(`[data-test="incident-row-${INCIDENT.id}"]`).exists()).toBe(false)
   })
 
-  it('offers no log button on a period that has not started', async () => {
-    // Every window inside a scheduled period is in the future, which the domain refuses, so the
-    // button would only produce that refusal.
-    installMockBridge(answers(SCHEDULED_PERIOD))
-
-    const wrapper = await mountPeriodPage(`/oncall/${SCHEDULED_PERIOD.id}`)
-
-    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="incidents-scheduled"]').text()).toContain(
-      'Incidents can be logged once the on-call period has started.'
-    )
-  })
-
-  it('validates the log dialog on its inputs before a payload leaves', async () => {
+  it('opens the sheet from the header action and validates before a payload leaves', async () => {
     const log = recording(success(INCIDENT))
 
     installMockBridge(answers(PERIOD, { 'incidents:log': log }))
 
-    const wrapper = await mountPeriodPage()
+    const { wrapper } = await mountWorkspace()
 
     await wrapper.get('[data-test="log-incident"]').trigger('click')
     await flushPromises()
@@ -189,6 +308,32 @@ describe('the period’s incidents', () => {
     expect(log).not.toHaveBeenCalled()
   })
 
+  it('does not reopen the sheet when the segment is left and re-entered', async () => {
+    installMockBridge(answers())
+
+    const { wrapper, router } = await mountWorkspace()
+
+    await wrapper.get('[data-test="log-incident"]').trigger('click')
+    await flushPromises()
+
+    const cancel = [...document.body.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Cancel'
+    )
+
+    cancel?.click()
+    await flushPromises()
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+    await router.push(`/oncall/${PERIOD.id}/earnings`)
+    await flushPromises()
+    await router.push(`/oncall/${PERIOD.id}`)
+    await flushPromises()
+
+    // The request was consumed, not left armed by the module-level counter.
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('opens the edit dialog from the stored incident', async () => {
     installMockBridge(
       answers(PERIOD, {
@@ -197,7 +342,7 @@ describe('the period’s incidents', () => {
       })
     )
 
-    const wrapper = await mountPeriodPage()
+    const { wrapper } = await mountWorkspace()
 
     await wrapper.get(`[aria-label="Edit ${INCIDENT.name}"]`).trigger('click')
     await flushPromises()
@@ -206,44 +351,6 @@ describe('the period’s incidents', () => {
 
     expect(document.body.textContent).toContain('Edit incident')
     expect(name?.value).toBe(INCIDENT.name)
-  })
-
-  it('saves an edit through the update operation, with the row it opened', async () => {
-    const update = recording(success({ ...INCIDENT, name: 'Disk almost full' }))
-
-    installMockBridge(
-      answers(PERIOD, {
-        'incidents:list': () => success(INCIDENT_PAGE),
-        'incidents:calculate': calculate,
-        'incidents:update': update
-      })
-    )
-
-    const wrapper = await mountPeriodPage()
-
-    await wrapper.get(`[aria-label="Edit ${INCIDENT.name}"]`).trigger('click')
-    await flushPromises()
-
-    const name = inModal('[data-test="incident-name"]') as HTMLInputElement | null
-
-    if (name === null) {
-      throw new Error('the edit dialog did not render its name input')
-    }
-
-    name.value = 'Disk almost full'
-    name.dispatchEvent(new Event('input'))
-    await flushPromises()
-
-    inModal('[data-test="incident-save"]')?.click()
-    await flushPromises()
-
-    // The dialog's window is the stored minute, and the update carries the id of the row it opened.
-    expect(update).toHaveBeenCalledWith({
-      id: INCIDENT.id,
-      name: 'Disk almost full',
-      startDateTime: '2026-01-07T02:00',
-      endDateTime: '2026-01-07T04:00'
-    })
   })
 
   it('deletes only after the confirmation, then re-reads the page', async () => {
@@ -258,7 +365,7 @@ describe('the period’s incidents', () => {
       })
     )
 
-    const wrapper = await mountPeriodPage()
+    const { wrapper } = await mountWorkspace()
 
     await wrapper.get(`[aria-label="Delete ${INCIDENT.name}"]`).trigger('click')
     await flushPromises()

@@ -22,6 +22,9 @@ const { open, period, mode, close } = usePeriodSheet()
 const route = useRoute()
 const router = useRouter()
 
+/** The three child routes of the workspace; leaving it is the same decision from any of them. */
+const PERIOD_SEGMENTS = new Set(['period', 'period-earnings', 'period-report'])
+
 /** What the body exposes: the footer presses it, the body owns the state. */
 interface PeriodFormHandle {
   isSaving: () => boolean
@@ -48,8 +51,9 @@ const {
     close()
 
     // Only the workspace showing the deleted period has to leave: a delete asked for from the
-    // ledger reloads the list instead, and navigating would throw the reader out of it.
-    if (route.name === 'period' && route.params.id === String(deleted.id)) {
+    // ledger reloads the list instead, and navigating would throw the reader out of it. Edit is in
+    // every segment's header, so all three of its routes count.
+    if (PERIOD_SEGMENTS.has(String(route.name)) && route.params.id === String(deleted.id)) {
       void router.push('/')
     }
   }

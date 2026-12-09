@@ -93,9 +93,9 @@ describe('the calendar feed screen', () => {
     const wrapper = await mountSettingsFeedPage()
 
     expect((feedUrlInput(wrapper).element as HTMLInputElement).value).toBe(FEED_URL)
-    expect(wrapper.text()).toContain('07 Jan 2026 02:00')
+    expect(wrapper.text()).toContain('7 Jan 2026 02:00')
     expect(wrapper.text()).toContain('Primary on-call')
-    expect(wrapper.text()).toContain('05 Jan 2026 16:00')
+    expect(wrapper.text()).toContain('5 Jan 2026 16:00')
     expect(wrapper.text()).toContain('Backup')
   })
 

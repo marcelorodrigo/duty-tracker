@@ -1,10 +1,11 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import CurrentPage from '~/pages/CurrentPage.vue'
-import EarningsPage from '~/pages/EarningsPage.vue'
 import NotFoundPage from '~/pages/NotFoundPage.vue'
+import PeriodEarningsSegment from '~/pages/PeriodEarningsSegment.vue'
+import PeriodIncidentsSegment from '~/pages/PeriodIncidentsSegment.vue'
+import PeriodReportSegment from '~/pages/PeriodReportSegment.vue'
 import PeriodWorkspacePage from '~/pages/PeriodWorkspacePage.vue'
 import PeriodsPage from '~/pages/PeriodsPage.vue'
-import ReportPage from '~/pages/ReportPage.vue'
 import SettingsAllowancePage from '~/pages/SettingsAllowancePage.vue'
 import SettingsDataPage from '~/pages/SettingsDataPage.vue'
 import SettingsFeedPage from '~/pages/SettingsFeedPage.vue'
@@ -42,11 +43,13 @@ export const appRoutes: RouteRecordRaw[] = [
     // `(\d+)` stays: a non-numeric id is not a period, so it falls to `not-found` instead of asking
     // the store for something that cannot exist.
     path: '/oncall/:id(\\d+)',
-    name: 'period',
     component: PeriodWorkspacePage,
     children: [
-      { path: 'earnings', name: 'period-earnings', component: EarningsPage },
-      { path: 'report', name: 'period-report', component: ReportPage }
+      // The workspace's own address is the `Incidents` segment: an empty path, so `/oncall/:id`
+      // is one route with the segment selected rather than a fourth address.
+      { path: '', name: 'period', component: PeriodIncidentsSegment },
+      { path: 'earnings', name: 'period-earnings', component: PeriodEarningsSegment },
+      { path: 'report', name: 'period-report', component: PeriodReportSegment }
     ]
   },
   // Inside the shell, so the source list survives a dead address.

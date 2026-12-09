@@ -55,7 +55,7 @@ test('a packaged app takes a first run from the wizard to a period total', async
     await page.getByRole('button', { name: 'Create period' }).click()
 
     await expect(page).toHaveURL(/#\/oncall\/\d+$/)
-    await expect(page.getByText('01 Jan 2024 08:00 → 01 Jan 2024 20:00')).toBeVisible()
+    await expect(page.getByText('1 Jan 2024 08:00 → 1 Jan 2024 20:00')).toBeVisible()
   })
 
   await test.step('an incident is logged in that period', async () => {
@@ -79,14 +79,16 @@ test('a packaged app takes a first run from the wizard to a period total', async
 
     await page.getByTestId('incident-save').click()
 
-    const row = page.locator('[data-test^="incident-row-"]')
+    // The row is a designed display row (#610); its name cell carries the row's test id.
+    const row = page.locator('.app-data-display tbody tr', { hasText: 'Database failover' })
 
     await expect(row).toContainText('Database failover')
     await expect(row).toContainText('1h overtime + 1h 35% allowance')
   })
 
   await test.step('the earnings screen answers the expected total', async () => {
-    await page.getByRole('link', { name: 'My Earnings' }).click()
+    // The two destinations are one segment control now (#610), not links in a header.
+    await page.locator('.app-segments [data-slot="segmented-control-item"]', { hasText: 'Earnings' }).click()
 
     await expect(page).toHaveURL(/#\/oncall\/\d+\/earnings$/)
     await expect(page.getByTestId('grand-total')).toContainText('€263.64')

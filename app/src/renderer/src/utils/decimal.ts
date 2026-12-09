@@ -1,4 +1,4 @@
-import type Decimal from 'decimal.js'
+import Decimal from 'decimal.js'
 
 /**
  * `bigdecimal.stripTrailingZeros().toPlainString()`: the value without the scale it arrived with —
@@ -10,6 +10,11 @@ import type Decimal from 'decimal.js'
  */
 export function plainDecimal(value: Decimal): string {
   return value.toFixed()
+}
+
+/** The same dropped scale, from the text an operation answered (`'7.0000'` reads `7`). */
+export function plainDecimalText(text: string): string {
+  return plainDecimal(new Decimal(text))
 }
 
 /**

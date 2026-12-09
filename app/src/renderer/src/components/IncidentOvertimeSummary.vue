@@ -4,7 +4,7 @@ import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
 import { overtimeRefusal, overtimeSummary } from '~/utils/overtime'
 
 /**
- * The overtime one incident contributes, as a line under its row (#501).
+ * The overtime one incident contributes, as the display's Overtime cell (#501).
  *
  * The segments are the calculation's answer, read per incident (`incidents:calculate`); the summary
  * wording is the report's, built by `utils/overtime.ts`. A refusal is the row's to show: an incident
@@ -20,27 +20,34 @@ const summary = computed(() =>
 )
 
 const refusal = computed(() => overtimeRefusal(error.value))
+
+/**
+ * The one sentence the cell shows, also used as its tooltip: a 32 px row truncates rather than
+ * wraps, so the full summary has to stay readable without widening the column.
+ */
+const message = computed(() => {
+  if (pending.value) {
+    return 'Calculating overtime…'
+  }
+
+  if (refusal.value !== null) {
+    return refusal.value
+  }
+
+  if (error.value !== null) {
+    return `The overtime could not be calculated: ${error.value.message}`
+  }
+
+  return summary.value === '' ? 'No overtime was calculated for this incident.' : summary.value
+})
 </script>
 
 <template>
-  <p
-    class="text-muted mt-1 text-xs"
+  <span
+    class="app-incident-overtime"
     data-test="incident-overtime"
+    :title="message"
   >
-    <template v-if="pending">
-      Calculating overtime…
-    </template>
-    <template v-else-if="refusal">
-      {{ refusal }}
-    </template>
-    <template v-else-if="error">
-      The overtime could not be calculated: {{ error.message }}
-    </template>
-    <template v-else-if="summary === ''">
-      No overtime was calculated for this incident.
-    </template>
-    <template v-else>
-      {{ summary }}
-    </template>
-  </p>
+    {{ message }}
+  </span>
 </template>

@@ -50,11 +50,11 @@ export function apiTimestampOf(wallClock: string): string {
   return wallClock.length === 16 ? `${wallClock}:00` : wallClock
 }
 
-/** `'02 Jun 2025'`, as the period cards and the report headings had it. */
+/** `'2 Jun 2025'`: no leading zero, as the copy vocabulary writes a date. */
 export function formatDate(timestamp: string): string {
   const [year, month, day] = dayPart(timestamp).split('-')
 
-  return `${day} ${MONTHS[Number(month) - 1]} ${year}`
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`
 }
 
 /** `'02/06/2025'`, for the holiday rows and the compact lists. */
@@ -64,7 +64,7 @@ export function formatDateShort(timestamp: string): string {
   return `${day}/${month}/${year}`
 }
 
-/** `'02 Jun 2025 14:00'`. */
+/** `'2 Jun 2025 14:00'`. */
 export function formatDateTime(timestamp: string): string {
   return `${formatDate(timestamp)} ${minutePart(timestamp).slice(11)}`
 }
@@ -100,7 +100,7 @@ export function statusLabel(status: PeriodStatus): string {
     case 'scheduled':
       return 'Scheduled'
     default:
-      return 'Past'
+      return 'Ended'
   }
 }
 

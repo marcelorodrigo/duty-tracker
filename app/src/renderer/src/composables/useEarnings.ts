@@ -11,11 +11,12 @@ export function useEarnings(periodId: MaybeRefOrGetter<number>) {
   const {
     state: earningsState,
     data: earnings,
-    asyncStatus
+    asyncStatus,
+    refetch
   } = useQuery(() => ({ ...earningsQuery(toValue(periodId)) }))
 
   const pending = computed(() => asyncStatus.value === 'loading')
   const error = computed(() => earningsState.value.error as Error | null)
 
-  return { earnings, pending, error }
+  return { earnings, pending, error, refetch }
 }

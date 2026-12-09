@@ -11,11 +11,12 @@ export function useOnCallPeriodReport(periodId: MaybeRefOrGetter<number>) {
   const {
     state: reportState,
     data: report,
-    asyncStatus
+    asyncStatus,
+    refetch
   } = useQuery(() => ({ ...onCallPeriodReportQuery(toValue(periodId)) }))
 
   const pending = computed(() => asyncStatus.value === 'loading')
   const error = computed(() => reportState.value.error as Error | null)
 
-  return { report, pending, error }
+  return { report, pending, error, refetch }
 }
