@@ -515,10 +515,13 @@
    columns and is the only drag region; the sidebar and the workspace both begin below it, so no
    control ever sits under AppKit's traffic lights (`docs/design/shell.md`). */
 .app-shell {
+  /* The shell is the window, not a document that scrolls: fixed to the viewport so a pane scrolls
+     inside it and nothing else does. */
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
-  height: 100vh;
   background: var(--canvas);
 }
 
