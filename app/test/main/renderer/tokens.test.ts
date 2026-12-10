@@ -109,12 +109,25 @@ const aliases = new Map(
 // by name above. `--titlebar-height` is the one measured constant, compared with main's.
 const titlebar = rootDeclarations.find(([name]) => name === '--titlebar-height')?.[1]
 
+// Every custom-property declaration in the file, wherever it sits. A later block (or a second
+// line in this one) redeclaring a primitive or the title-bar height would silently win the
+// cascade over the `:root` block parsed above, so the guard counts all of them, not just the
+// first block's. The scheme blocks below `:root` declare only `color-scheme` and match nothing.
+const allDeclarationNames = [...tokensCss.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((match) => match[1]!)
+const titlebarDeclarations = [...tokensCss.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;}]+)/g)]
+  .filter((match) => match[1] === '--titlebar-height')
+  .map((match) => match[2]!.trim())
+
 describe('the token guard', () => {
   it('declares each primitive as one light-dark() pair', () => {
     expect([...primitives.keys()].sort()).toEqual([...SEMANTICS].map((name) => `--${name}`).sort())
 
     for (const [name, value] of primitives) {
       expect(lightDarkOf(value, name)).toHaveLength(2)
+      expect(
+        allDeclarationNames.filter((declared) => declared === name),
+        `${name} is declared more than once in tokens.css; the later declaration wins`
+      ).toHaveLength(1)
     }
   })
 
@@ -156,6 +169,11 @@ describe('the token guard', () => {
   })
 
   it('keeps the title-bar height equal to the constant main passes to the overlay', () => {
+    // Exactly one declaration, file-wide: a duplicate (in this block or a later one) would be the
+    // effective value, and the first one is not necessarily it.
+    expect(titlebarDeclarations, `--titlebar-height is declared ${titlebarDeclarations.length} times`).toHaveLength(1)
+    expect(titlebar, '--titlebar-height is missing from the :root block').toBe(titlebarDeclarations[0])
+
     const declared = /^(\d+(?:\.\d+)?)px$/.exec(titlebar?.trim() ?? '')
 
     expect(declared, `--titlebar-height is ${titlebar}, not a px length`).not.toBeNull()
@@ -191,8 +209,10 @@ describe('the token guard', () => {
     // one (`SourceList.vue` explains that the current row is `--ink`) is documentation, not a tier
     // violation. The scan therefore reads the two forms that reach the cascade.
     const offenders = filesOutsideStylesheets().flatMap(([path, source]) =>
-      [...source.matchAll(/var\(\s*(--[a-z0-9-]+)\s*\)|(--[a-z0-9-]+)\s*:/g)]
-        .map((match) => match[1] ?? match[2])
+      [...withoutComments(source).matchAll(
+          /(?:var\(\s*(--[a-z0-9-]+)|(['"])(--[a-z0-9-]+)\2\s*:|(--[a-z0-9-]+)\s*:|\.setProperty\(\s*(['"])(--[a-z0-9-]+)\5)/g
+        )]
+        .map((match) => match[1] ?? match[3] ?? match[4] ?? match[6])
         .filter((name): name is string => name !== undefined && primitives.has(name))
         .map((name) => `${path}: ${name}`)
     )
@@ -222,10 +242,76 @@ function filesOutsideStylesheets(): [string, string][] {
 // `#614` — the shape of a hex shorthand. Strip comments before looking for literals, so a real
 // `#000` fails while an issue reference does not.
 function withoutComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/(^|\s)\/\/[^\n]*/g, '$1')
+  let output = ''
+  let stringQuote: string | null = null
+  let inTemplate = false
+  const expressionDepths: number[] = []
+
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at]!
+    const next = source[at + 1] ?? ''
+
+    if (stringQuote) {
+      output += char
+      if (char === '\\') output += source[++at] ?? ''
+      else if (char === stringQuote) stringQuote = null
+      continue
+    }
+    if (inTemplate) {
+      output += char
+      if (char === '\\') output += source[++at] ?? ''
+      else if (char === '`') inTemplate = false
+      else if (char === '$' && next === '{') {
+        output += source[++at]
+        expressionDepths.push(1)
+        inTemplate = false
+      }
+      continue
+    }
+
+    // Code (top level, or inside a template expression).
+    if (char === '/' && next === '*') {
+      const end = source.indexOf('*/', at + 2)
+      at = end < 0 ? source.length : end + 1
+      output += ' '
+      continue
+    }
+    if (char === '<' && source.startsWith('<!--', at)) {
+      const end = source.indexOf('-->', at + 4)
+      at = end < 0 ? source.length : end + 2
+      output += ' '
+      continue
+    }
+    if (char === '/' && next === '/') {
+      const end = source.indexOf('\n', at + 2)
+      at = end < 0 ? source.length - 1 : end - 1
+      continue
+    }
+    if (char === '"' || char === "'") {
+      stringQuote = char
+      output += char
+      continue
+    }
+    if (char === '`') {
+      inTemplate = true
+      output += char
+      continue
+    }
+    if (expressionDepths.length > 0) {
+      if (char === '{') expressionDepths[expressionDepths.length - 1]++
+      if (char === '}') {
+        const depth = expressionDepths[expressionDepths.length - 1]! - 1
+        if (depth === 0) {
+          expressionDepths.pop()
+          inTemplate = true
+        } else {
+          expressionDepths[expressionDepths.length - 1] = depth
+        }
+      }
+    }
+    output += char
+  }
+  return output
 }
 
 function colourLiteralsIn(source: string): string[] {
@@ -272,7 +358,9 @@ function lightDarkOf(value: string, name: string): string[] {
   const pair = /^light-dark\(([\s\S]*)\)$/.exec(value.trim())
   if (!pair) throw new Error(`${name} is not a light-dark() pair: ${value}`)
   const parts = splitTopLevel(pair[1]!, ',')
-  if (parts.length !== 2) throw new Error(`${name} has ${parts.length} light-dark() values, not two`)
+  if (parts.length !== 2 || parts.some((part) => part === '')) {
+    throw new Error(`${name} must be a light-dark() pair of two nonempty values: ${value}`)
+  }
   return parts
 }
 
@@ -305,7 +393,9 @@ function splitTopLevel(value: string, separator: string): string[] {
     current += char
   }
 
-  if (current.trim() !== '') parts.push(current.trim())
+  // The final part is pushed even when empty, so `light-dark(#fff,)` reads as two parts with an
+  // empty second one rather than one part; callers that split declarations filter the empties.
+  parts.push(current.trim())
   return parts
 }
 
@@ -317,7 +407,12 @@ function parseColor(value: string): Linear {
 
   const oklch = /^oklch\(([\s\S]*)\)$/.exec(colour)
   if (oklch) {
-    const [channels] = splitTopLevel(oklch[1]!, '/')
+    const [channels, alpha] = splitTopLevel(oklch[1]!, '/')
+    // As with hex, a nonopaque alpha has no backdrop to composite against in a contrast pair.
+    // `--scrim` carries alpha and is measured nowhere, so it never reaches this parser.
+    if (alpha !== undefined && alpha.trim() !== '1' && alpha.trim() !== '100%') {
+      throw new Error(`${colour} carries alpha; a contrast pair needs an opaque value`)
+    }
     const [lightness, chroma, hue] = channels!.trim().split(/\s+/).map(Number)
     return oklchToLinear(lightness!, chroma!, hue!)
   }
