@@ -9,23 +9,46 @@ set -euo pipefail
 GIT_CLIFF="${GIT_CLIFF:-git-cliff}"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$ROOT"
-CFG="docs/research/prototype-656/cliff.toml"
+CFG="$ROOT/docs/research/prototype-656/cliff.toml"
 OUT="docs/research/prototype-656/outputs"
 mkdir -p "$OUT"
 
 # --- 1. Generated sections -------------------------------------------------
 # Full window since v0.0.1, cut just before the manual 0.0.2 release commit
 # (#648 is chore(release): and contributes nothing under #654 anyway).
-"$GIT_CLIFF" --config "$CFG" --tag 0.1.0 v0.0.1..52fb3cf 2>/dev/null \
+# The heading version is DERIVED from --bump, not hardcoded (review fix):
+FULL_TAG="$("$GIT_CLIFF" --config "$CFG" --bump --tag-pattern 'v[0-9]*' \
+  v0.0.1..52fb3cf 2>/dev/null | grep -o '## \[v[0-9.]*\]' | head -1 \
+  | sed 's/## \[v\(.*\)\]/\1/' || true)"
+: "${FULL_TAG:=derived-failed}"
+"$GIT_CLIFF" --config "$CFG" --tag "$FULL_TAG" v0.0.1..52fb3cf 2>/dev/null \
   | awk 'NR==1 && /^$/ {next} {print}' > "$OUT/changelog-v0.0.1-to-0.1.0.md"
 
 # First feat alone (#622): one PR, one minor, 0.0.1 -> 0.1.0.
-"$GIT_CLIFF" --config "$CFG" --tag 0.1.0 v0.0.1..3f1f81f 2>/dev/null \
+"$GIT_CLIFF" --config "$CFG" --tag "$FULL_TAG" v0.0.1..3f1f81f 2>/dev/null \
   | awk 'NR==1 && /^$/ {next} {print}' > "$OUT/changelog-slice-first-feat-622.md"
 
 # No releasable PR in range (#620 test + #621 refactor): section is empty.
-"$GIT_CLIFF" --config "$CFG" --tag 0.0.3 8f4ef35..807c68b 2>/dev/null \
+# No version is forced: under #654 there is no release to head.
+"$GIT_CLIFF" --config "$CFG" --tag "no release" 8f4ef35..807c68b 2>/dev/null \
   | awk 'NR==1 && /^$/ {next} {print}' > "$OUT/changelog-slice-no-release.md"
+
+# Destination artefacts a real preparation would write (#652 item 1.9, #655):
+# the same section bytes at the head of CHANGELOG.md, and the version bump.
+{
+  echo "# Changelog"
+  echo
+  cat "$OUT/changelog-v0.0.1-to-0.1.0.md"
+} > "$OUT/CHANGELOG.md"
+CUR="$(grep -m1 '"version"' app/package.json | sed 's/.*"version": *"\([^"]*\)".*/\1/')"
+{
+  echo "# app/package.json bump a preparation would commit (prototype #656)"
+  echo
+  echo '```diff'
+  echo "-  \"version\": \"$CUR\","
+  echo "+  \"version\": \"$FULL_TAG\","
+  echo '```'
+} > "$OUT/package-json-bump.md"
 
 # --- 2. Version at each point ----------------------------------------------
 # Replay every merge since v0.0.1. Column 3: git-cliff --bump from v0.0.1.
@@ -76,7 +99,9 @@ PY
 python3 - <<'PY'
 from pathlib import Path
 section = Path("docs/research/prototype-656/outputs/changelog-v0.0.1-to-0.1.0.md").read_text().rstrip() + "\n"
-body = f"""# Duty Tracker 0.1.0
+import re
+ver = re.search(r"## \[(.+)\]", section).group(1)
+body = f"""# Duty Tracker {ver}
 
 <!-- PROTOTYPE (#656): what app-release.yml would publish as the GitHub
      Release body if preparation had gone through git-cliff. Curated blocks
@@ -128,4 +153,52 @@ rm -rf ~/Library/Application\\ Support/Duty\\ Tracker   # optional: this deletes
 Path("docs/research/prototype-656/outputs/release-body-v0.1.0.md").write_text(body)
 PY
 
-echo "wrote $OUT/{changelog-*.md,version-at-each-point.md,release-body-v0.1.0.md}"
+# --- 4. Synthetic policy cells ----------------------------------------------
+# Cells absent from real history (no fix(app):, no breaking title in the
+# window). Each gets a one-commit scratch repo on tag v0.0.2; the artefact
+# records git-cliff --bump AND the rendered section, so finding 1 in the
+# research doc is verifiable output, not prose.
+SYN="$(mktemp -d)"
+trap 'rm -rf "$SYN"' EXIT
+{
+  echo "# Synthetic policy cells (prototype #656)"
+  echo
+  echo "One commit on top of v0.0.2 in a scratch repo, git-cliff 2.14.2."
+  echo
+} > "$OUT/synthetic-cells.md"
+git -C "$SYN" init -q -b master
+git -C "$SYN" config user.email t@t
+git -C "$SYN" config user.name T
+echo seed > "$SYN/a"
+git -C "$SYN" add a
+git -C "$SYN" commit -qm "chore(release): 0.0.2"
+git -C "$SYN" tag -a v0.0.2 -m v0.0.2
+run_cell() {
+  local title="$1"; shift
+  echo "x" >> "$SYN/a"
+  git -C "$SYN" add a
+  git -C "$SYN" commit -qm "$title" "$@"
+  local bump rendered
+  bump="$(cd "$SYN" && "$GIT_CLIFF" --config "$CFG" --bump --tag-pattern 'v[0-9]*' v0.0.2..HEAD 2>/dev/null | grep -o '## \[v[0-9.]*\]' | head -1 || true)"
+  rendered="$(cd "$SYN" && "$GIT_CLIFF" --config "$CFG" --tag probe v0.0.2..HEAD 2>/dev/null | awk 'NR==1 && /^$/ {next} {print}' | grep -v '^## \[' | sed 's/^/    /' || true)"
+  {
+    echo "## \`$title\`"
+    echo
+    echo "- git-cliff --bump: \`$bump\`"
+    echo "- rendered section (heading stripped):"
+    echo '```'
+    echo "${rendered:-    (empty)}"
+    echo '```'
+    echo
+  } >> "$OUT/synthetic-cells.md"
+  git -C "$SYN" reset -q --hard v0.0.2
+}
+run_cell "fix(ci): sonar format"
+run_cell "feat(app)!: breaking feat"
+run_cell "refactor(app)!: breaking refactor"
+run_cell "refactor(app): rework the store" -m "Body." -m "BREAKING CHANGE: the store file moved."
+run_cell "fix(app): a fix"
+run_cell "feat(ci): scoped feat"
+run_cell "docs: unscoped docs"
+
+echo "wrote $OUT/{changelog-*.md,CHANGELOG.md,package-json-bump.md,version-at-each-point.md,release-body-v0.1.0.md,synthetic-cells.md}"
