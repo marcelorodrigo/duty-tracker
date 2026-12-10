@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppCommand } from '../../../src/contract/commands'
 import { applicationMenuTemplate } from '../../../src/main/platform/application-menu-template'
 
-function context(isPackaged = true) {
+function context(isPackaged = true, sidebarOpen: boolean | null = true) {
   return {
     appName: 'Duty Tracker',
     isPackaged,
     show: vi.fn<(command: AppCommand) => void>(),
+    toggleSidebar: vi.fn<() => void>(),
+    sidebarOpen,
     checkForUpdates: vi.fn(),
     openHelp: vi.fn()
   }
@@ -60,6 +62,31 @@ describe('the application menu', () => {
 
     press(template, 'Check for Updates…')
     expect(handlers.checkForUpdates).toHaveBeenCalledOnce()
+  })
+
+  it('toggles the sidebar from View on ⌃⌘S, labelled from the reported state (#675)', () => {
+    const handlers = context(true, true)
+    const template = applicationMenuTemplate(handlers)
+    const toggle = item(template, 'Hide Sidebar')
+
+    expect(toggle.id).toBe('toggle-sidebar')
+    expect(toggle.accelerator).toBe('Control+Command+S')
+    expect(toggle.enabled).toBe(true)
+    press(template, 'Hide Sidebar')
+    expect(handlers.toggleSidebar).toHaveBeenCalledOnce()
+    expect(handlers.show).not.toHaveBeenCalled()
+  })
+
+  it('says Show Sidebar when the renderer reports the sidebar hidden', () => {
+    const template = applicationMenuTemplate(context(true, false))
+
+    expect(item(template, 'Show Sidebar').enabled).toBe(true)
+  })
+
+  it('disables Toggle Sidebar while the renderer reports no decision', () => {
+    const template = applicationMenuTemplate(context(true, null))
+
+    expect(item(template, 'Toggle Sidebar').enabled).toBe(false)
   })
 
   it('opens Settings from the app menu on the comma shortcut', () => {
@@ -128,7 +155,8 @@ describe('the application menu', () => {
       'CmdOrCtrl+K',
       'CmdOrCtrl+N',
       'CmdOrCtrl+Q',
-      'CmdOrCtrl+W'
+      'CmdOrCtrl+W',
+      'Control+Command+S'
     ])
     // Every accelerator above is on a row of the contract; `⌘4` has nothing behind it.
     expect(accelerators).not.toContain('CmdOrCtrl+4')

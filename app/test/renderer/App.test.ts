@@ -73,12 +73,13 @@ describe('the shell', () => {
     expect(rows.every((row) => row.element.children.length === 2)).toBe(true)
   })
 
-  it('draws an empty title-bar band and no header', async () => {
+  it('draws a title-bar band holding only the sidebar toggle, and no header', async () => {
     const { wrapper } = await mountApp()
     const band = wrapper.get('[data-test="titlebar-band"]')
 
-    expect(band.text()).toBe('')
-    expect(band.findAll('a, button, input, [tabindex]')).toHaveLength(0)
+    const controls = band.findAll('a, button, input, [tabindex]')
+    expect(controls).toHaveLength(1)
+    expect(controls[0]?.attributes('data-test')).toBe('sidebar-collapse')
     expect(wrapper.find('.app-shell > header').exists()).toBe(false)
     // The header's two buttons left with it: Settings is a destination, and the theme is a Settings
     // control, not a window button.

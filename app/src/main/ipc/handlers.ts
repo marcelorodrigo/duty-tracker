@@ -53,7 +53,8 @@ export function createHandlers(
   clock: Clock,
   calendarFeed: CalendarFeedGateway,
   applyTheme: ThemeApplier,
-  updates: UpdateService = noUpdateService()
+  updates: UpdateService = noUpdateService(),
+  onSidebarState: (open: boolean | null) => void = () => {}
 ): OperationHandlers {
   return {
     'profile:create': createProfile(store.profile, clock),
@@ -139,7 +140,10 @@ export function createHandlers(
     // Settings → Data prints the one line the state vocabulary gives it. The check is asked for
     // here as a quiet one: the pane answers on screen, so a dialog over it would say it twice.
     'update:status': () => updates.status(),
-    'update:check': async () => updateCheckResult(await updates.check({ interactive: false }))
+    'update:check': async () => updateCheckResult(await updates.check({ interactive: false })),
+    'sidebar:set': ({ open }) => {
+      onSidebarState(open)
+    }
   }
 }
 

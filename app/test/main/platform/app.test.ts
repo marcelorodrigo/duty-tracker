@@ -48,7 +48,9 @@ const { fakeApp, openStore, createAppTray, trayDestroy, showWindow, toggleWindow
       trayDestroy: vi.fn(),
       showWindow: vi.fn(),
       toggleWindow: vi.fn(),
-      installApplicationMenu: vi.fn(),
+      installApplicationMenu: vi.fn<
+        (_options: unknown) => { reportSidebarState: (open: boolean | null) => void }
+      >(() => ({ reportSidebarState: vi.fn() })),
       showErrorBox: vi.fn(),
       updateChecker: {
         check: vi.fn(),

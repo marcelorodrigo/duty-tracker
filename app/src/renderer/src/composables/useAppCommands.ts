@@ -4,6 +4,7 @@ import { appCommandSchema, type AppDestination } from '../../../contract/command
 import { TITLEBAR_HEIGHT } from '../../../contract/window'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { useQuickOpen } from '~/composables/useQuickOpen'
+import { useSidebar } from '~/composables/useSidebar'
 
 /**
  * The window's side of #506 and #614: the tray and the application menu send a command, and this
@@ -27,6 +28,7 @@ const DESTINATION_ROUTES: Record<AppDestination, string> = {
 export function useAppCommands(router: Router): void {
   const { openCreate, savePending } = usePeriodSheet()
   const { openPalette } = useQuickOpen()
+  const sidebar = useSidebar()
 
   const stop = window.api.commands.on((command) => {
     const parsed = appCommandSchema.safeParse(command)
@@ -54,6 +56,14 @@ export function useAppCommands(router: Router): void {
         return
       case 'window-state':
         setTitlebarHeight(parsed.data.fullscreen ? 0 : TITLEBAR_HEIGHT)
+        sidebar.setFullscreen(parsed.data.fullscreen)
+
+        return
+
+      case 'toggle-sidebar':
+        if (document.querySelector('[aria-modal="true"]') === null) {
+          sidebar.toggleSidebar(false)
+        }
 
         return
       case 'log-incident':

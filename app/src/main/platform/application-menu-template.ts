@@ -15,6 +15,8 @@ export interface ApplicationMenuContext {
   /** Whether this is a packaged build; only then are the debugging items absent. */
   readonly isPackaged: boolean
   show(command: AppCommand): void
+  readonly sidebarOpen: boolean | null
+  toggleSidebar(): void
   checkForUpdates(): void
   openHelp(): void
 }
@@ -41,6 +43,14 @@ function destinationItem(
 export function applicationMenuTemplate(
   context: ApplicationMenuContext
 ): MenuItemConstructorOptions[] {
+  let sidebarLabel = 'Toggle Sidebar'
+
+  if (context.sidebarOpen === true) {
+    sidebarLabel = 'Hide Sidebar'
+  } else if (context.sidebarOpen === false) {
+    sidebarLabel = 'Show Sidebar'
+  }
+
   return [
     {
       label: context.appName,
@@ -84,6 +94,13 @@ export function applicationMenuTemplate(
       // exist only in an unpackaged build.
       label: 'View',
       submenu: [
+        {
+          label: sidebarLabel,
+          id: 'toggle-sidebar',
+          accelerator: 'Control+Command+S',
+          enabled: context.sidebarOpen !== null,
+          click: () => context.toggleSidebar()
+        },
         {
           label: 'Quick Open…',
           accelerator: 'CmdOrCtrl+K',

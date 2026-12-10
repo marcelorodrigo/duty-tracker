@@ -22,6 +22,7 @@ export interface MainWindowController {
    * becoming ready in the background must not pop the window in front of someone.
    */
   send(command: AppCommand): void
+  ownsSender(sender: unknown): boolean
 }
 
 export function createMainWindowController(): MainWindowController {
@@ -111,6 +112,10 @@ export function createMainWindowController(): MainWindowController {
       open()
     },
 
+    ownsSender(sender) {
+      return window !== null && !window.isDestroyed() && window.webContents === sender
+    },
+
     send(command) {
       if (command.type === 'update-ready') {
         pendingUpdate = command
@@ -148,12 +153,8 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
-    // The app draws the whole shell (#608). `hiddenInset` keeps AppKit's traffic lights, and the
-    // overlay height sizes their container to the renderer's band and vertically centres them. No
-    // `trafficLightPosition`: Electron 45 fixes the inset at (12, 11), and a second number to keep in
-    // step is exactly what `TITLEBAR_HEIGHT` exists to avoid. No vibrancy, no transparency — the
-    // palette's contrast targets only hold over a solid window (`docs/design/shell.md`).
     titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 18, y: 15 },
     titleBarOverlay: { height: TITLEBAR_HEIGHT },
     backgroundColor: currentWindowCanvas(),
     webPreferences: {

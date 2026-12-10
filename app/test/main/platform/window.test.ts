@@ -364,8 +364,21 @@ describe('the window chrome (#608)', () => {
 
     expect(options.titleBarStyle).toBe('hiddenInset')
     expect(options.titleBarOverlay).toEqual({ height: TITLEBAR_HEIGHT })
-    // AppKit's inset is fixed by Electron 45; a second number would be one to drift.
-    expect(options.trafficLightPosition).toBeUndefined()
+    expect(options.trafficLightPosition).toEqual({ x: 18, y: 15 })
+  })
+
+  it('owns only its own window as a sidebar-state sender (#675)', () => {
+    const controller = createMainWindowController()
+
+    expect(controller.ownsSender({})).toBe(false)
+
+    controller.show()
+
+    const created = FakeWindow.instances.at(-1)
+
+    expect(created).toBeDefined()
+    expect(controller.ownsSender(created?.webContents)).toBe(true)
+    expect(controller.ownsSender({})).toBe(false)
   })
 
   it('shares the band height with the stylesheet', () => {

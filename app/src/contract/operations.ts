@@ -201,6 +201,10 @@ export const operations = {
   'update:restart': {
     input: z.void(),
     output: z.void()
+  },
+  'sidebar:set': {
+    input: z.object({ open: z.boolean().nullable() }),
+    output: z.void()
   }
 } as const
 
