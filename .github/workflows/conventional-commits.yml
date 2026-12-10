@@ -24,6 +24,9 @@ jobs:
     name: Conventional Commits Compliance
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    env:
+      # Enable colored output in GitHub Actions
+      FORCE_COLOR: 3
     steps:
       # `include-commits` is what selects the strategy: left unset, the action asks whether the
       # repository allows rebase merges, which needs `contents: write`. This repository is
