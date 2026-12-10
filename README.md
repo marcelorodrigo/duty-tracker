@@ -91,7 +91,7 @@ Windows and Linux builds are not released yet (#514, #515).
 
 ## Develop
 
-Node 26 (the root `.nvmrc`) and pnpm 11.6.0. Everything happens inside `app/`; there is no root
+Node 26 (the root `.nvmrc`) and pnpm 12.28.0. Everything happens inside `app/`; there is no root
 `package.json` and nothing builds from the repo root.
 
 ```bash

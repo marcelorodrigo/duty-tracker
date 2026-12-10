@@ -1,6 +1,6 @@
 # app (Electron)
 
-The desktop app: Electron 45, Vue 3, electron-vite, Node 26 (root `.nvmrc`), pnpm 11.6.0. This file
+The desktop app: Electron 45, Vue 3, electron-vite, Node 26 (root `.nvmrc`), pnpm 12.28.0. This file
 is the binding summary. `app/README.md` is the long form; reach it by branch:
 
 - a calculation, money, hours, time → README § *The domain core*, § *The calculations*, § *The golden

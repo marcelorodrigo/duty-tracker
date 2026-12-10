@@ -13,7 +13,7 @@ packaging, updater.
 ## Layout
 
 - `app/` — the Electron app (Electron 45, Vue 3, electron-vite, Vitest, Node 26 from the root
-  `.nvmrc`, pnpm 11.6.0). The only place a build runs; there is no root `package.json`.
+  `.nvmrc`, pnpm 12.28.0). The only place a build runs; there is no root `package.json`.
 - `fixtures/` — artefacts that outlive a build. `fixtures/golden/` holds the golden fixtures the
   app's golden suite replays, so they live at the repo root and CI is path-filtered on `fixtures/**`.
 - `.agents/skills/` — vendored agent skills (`tailwindcss`, `vitest`, `vue-best-practices`,
