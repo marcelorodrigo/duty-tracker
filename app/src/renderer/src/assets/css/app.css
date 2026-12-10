@@ -131,7 +131,11 @@
   line-height: var(--text-11--line-height);
 }
 
-.app-field :where(input, textarea, select) {
+/* The field's own control, and only that: a descendant combinator would reach into a part's
+   internals — `AppDateTimeField`'s date and time segments are inputs too — and crush the segments
+   into 20 px boxes with the year clipped. The control is the slot's direct node, so `>` is the
+   scope (`AppField` clones the node and adds nothing around it). */
+.app-field > :where(input, textarea, select) {
   min-height: 28px;
   padding: 0 8px;
   border: 1px solid var(--rule-strong);
@@ -143,14 +147,14 @@
   line-height: var(--text-13--line-height);
 }
 
-.app-field :where(input, textarea, select):focus-visible {
+.app-field > :where(input, textarea, select):focus-visible {
   border-color: var(--focus);
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.app-field [data-invalid] :where(input, textarea, select),
-.app-field :where(input, textarea, select)[aria-invalid='true'] {
+.app-field [data-invalid] > :where(input, textarea, select),
+.app-field > :where(input, textarea, select)[aria-invalid='true'] {
   border-color: var(--err);
 }
 
@@ -1340,8 +1344,12 @@
   min-width: 160px;
 }
 
+/* A short field is *narrow*, not tall. Every use of it sits directly in a section, and a section is
+   a column: `flex-basis` there is a height, which drew the hourly rate and the two standby
+   percentages as 200 px boxes with the label stranded at the top (#617's visual pass). */
 .app-pane__field--short {
-  flex: 0 1 200px;
+  flex: 0 0 auto;
+  max-width: 200px;
 }
 
 /* A complaint about a group of fields rather than one input: the working-day set, the allowance

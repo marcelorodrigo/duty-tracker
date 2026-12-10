@@ -26,7 +26,12 @@ const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
   { key: 'dayLabel', label: 'Day', width: 88, align: 'start' },
   { key: 'compensationLabel', label: 'Compensation', align: 'start' },
-  { key: 'hours', label: 'Hours', width: 112, align: 'end', figure: true },
+  // 132, not the contract's 112: the column carries the figure *and* `Capped at 15h` on one line,
+  // which is 112 px inside the cell's own 8 px of padding — 4 px more than 112 fits, and exactly
+  // 112 at 128, where one step of rounding is enough for the cell's ellipsis to eat the badge. The
+  // one grid step of slack is what makes it hold. `docs/design/data-display.md` § Column widths
+  // records the correction.
+  { key: 'hours', label: 'Hours', width: 132, align: 'end', figure: true },
   { key: 'amount', label: 'Amount', width: 96, align: 'end', figure: true }
 ]
 
