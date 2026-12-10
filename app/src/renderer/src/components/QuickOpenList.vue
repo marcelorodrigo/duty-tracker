@@ -7,6 +7,7 @@ import AppButton from '~/components/AppButton.vue'
 import AppField from '~/components/AppField.vue'
 import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
 import { useQuickOpen } from '~/composables/useQuickOpen'
+import { SETTINGS_PANES } from '~/destinations'
 import type { IconName } from '~/icons'
 import { formatDateTime } from '~/utils/dates'
 
@@ -25,32 +26,13 @@ interface QuickOpenEntry {
   readonly to: RouteLocationRaw
 }
 
-const SETTINGS_PANES: readonly QuickOpenEntry[] = [
-  {
-    key: 'settings-profile',
-    label: 'Settings: Profile',
-    icon: 'settings',
-    to: { name: 'settings-profile' }
-  },
-  {
-    key: 'settings-allowance',
-    label: 'Settings: Allowance',
-    icon: 'settings',
-    to: { name: 'settings-allowance' }
-  },
-  {
-    key: 'settings-feed',
-    label: 'Settings: Calendar feed',
-    icon: 'settings',
-    to: { name: 'settings-feed' }
-  },
-  {
-    key: 'settings-data',
-    label: 'Settings: Data',
-    icon: 'settings',
-    to: { name: 'settings-data' }
-  }
-]
+/** The palette's Settings rows, built from the one list of panes (#676): `Settings: Profile`… */
+const SETTINGS_ENTRIES: readonly QuickOpenEntry[] = SETTINGS_PANES.map((pane) => ({
+  key: pane.name,
+  label: `Settings: ${pane.label}`,
+  icon: 'settings',
+  to: { name: pane.name }
+}))
 
 const router = useRouter()
 const { close } = useQuickOpen()
@@ -79,7 +61,7 @@ const entries = computed(() => {
     needle === '' || entry.label.toLowerCase().includes(needle)
 
   return {
-    settings: SETTINGS_PANES.filter(matches),
+    settings: SETTINGS_ENTRIES.filter(matches),
     periods: periodEntries.value.filter(matches)
   }
 })

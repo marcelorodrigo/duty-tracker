@@ -56,11 +56,13 @@ describe('the shell', () => {
     expect(wrapper.get('.app-source-list a[href="/periods"]').attributes('aria-current')).toBeUndefined()
   })
 
-  it('keeps a destination current on the screens beneath it', async () => {
+  it('hands the sidebar to Settings while a pane is open (#676)', async () => {
     const { wrapper } = await mountApp('/settings/profile')
 
-    expect(wrapper.get('.app-source-list a[href="/settings"]').attributes('aria-current')).toBe('page')
-    expect(wrapper.get('.app-source-list a[href="/"]').attributes('aria-current')).toBeUndefined()
+    // One navigation surface at a time: the destination that owns the panes is not a row beside them.
+    expect(wrapper.find('.app-source-list').exists()).toBe(false)
+    expect(wrapper.findAll('.app-shell__sidebar nav')).toHaveLength(1)
+    expect(wrapper.find('nav[aria-label="Settings"]').exists()).toBe(true)
   })
 
   it('hangs no state on a row: no badge, no count', async () => {

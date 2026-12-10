@@ -1,58 +1,32 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterView, useRoute, useRouter } from 'vue-router'
-import AppSegmentedControl from '~/components/AppSegmentedControl.vue'
+import { RouterView, useRoute } from 'vue-router'
+import { SETTINGS_PANES } from '~/destinations'
 
 /**
- * `/settings` (#612): a destination with four panes, not a second sidebar. The segment control is
- * the only navigation — the same control the period workspace uses — and the routes survive
- * underneath it, so a leaky reload or a deep link lands on a pane rather than on a picker.
+ * `/settings` (#612, #676): a destination of four panes whose navigation is the shell's sidebar, not
+ * this document. The panes are `SETTINGS_PANES`, and the sidebar draws the same list, so a pane is
+ * named in exactly one place.
  *
- * The choices are panes, not screens: each has its own name and its own suite, and none has a
- * title of its own. `Settings` is the one heading the window shows.
+ * The workspace carries one `h1` — the pane's own name — because the sidebar already says Settings:
+ * a second heading over the pane would be a tab strip floating in the document. The routes survive
+ * underneath, so a reload or a deep link lands on a pane rather than on a picker.
  */
-const PANES = [
-  { value: 'profile', label: 'Profile', route: 'settings-profile' },
-  { value: 'allowance', label: 'Allowance', route: 'settings-allowance' },
-  { value: 'feed', label: 'Calendar feed', route: 'settings-feed' },
-  { value: 'data', label: 'Data', route: 'settings-data' }
-] as const
-
 const route = useRoute()
-const router = useRouter()
-
-const ITEMS = PANES.map((pane) => ({ value: pane.value, label: pane.label }))
 
 /** The pane the address names; the index redirect means a render always has one. */
-const active = computed(
-  () => PANES.find((pane) => pane.route === route.name)?.value ?? PANES[0].value
+const title = computed(
+  () => SETTINGS_PANES.find((pane) => pane.name === route.name)?.label ?? 'Settings'
 )
-
-function choose(value: string): void {
-  const pane = PANES.find((candidate) => candidate.value === value)
-
-  if (pane !== undefined && pane.route !== route.name) {
-    void router.push({ name: pane.route })
-  }
-}
 </script>
 
 <template>
-  <div class="app-page app-settings">
+  <div class="app-page">
     <header class="app-page__header">
       <h1 class="app-page__title">
-        Settings
+        {{ title }}
       </h1>
     </header>
-
-    <AppSegmentedControl
-      class="app-settings__nav"
-      :items="ITEMS"
-      :value="active"
-      label="Settings"
-      data-test="settings-panes"
-      @change="choose"
-    />
 
     <RouterView />
   </div>

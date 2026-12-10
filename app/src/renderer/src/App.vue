@@ -6,6 +6,7 @@ import AppLogo from '~/components/AppLogo.vue'
 import AppTooltip from '~/components/AppTooltip.vue'
 import PeriodSheet from '~/components/PeriodSheet.vue'
 import QuickOpenSheet from '~/components/QuickOpenSheet.vue'
+import SettingsSourceList from '~/components/SettingsSourceList.vue'
 import SetupGate from '~/components/SetupGate.vue'
 import SourceList from '~/components/SourceList.vue'
 import ToastRegion from '~/components/ToastRegion.vue'
@@ -14,6 +15,7 @@ import { useAppCommands } from '~/composables/useAppCommands'
 import { useSetup } from '~/composables/useSetup'
 import { useSidebar, SIDEBAR_WIDTH } from '~/composables/useSidebar'
 import { useUpdateReady } from '~/composables/useUpdateReady'
+import { isSettingsRoute } from '~/destinations'
 
 // The tray and the application menu reach the window as commands (#506); this is where the shell
 // subscribes, once, for as long as it is mounted.
@@ -48,7 +50,23 @@ watch(
   { immediate: true }
 )
 
-watch(route, () => sidebar.clearPeek())
+const settings = computed(() => isSettingsRoute(route.name))
+
+// The one thing Back to app needs from the shell (#676): the last destination that was not
+// Settings. A deep link or a reload has none, and the nav falls back to Current.
+const returnTo = ref<string | null>(null)
+
+watch(
+  route,
+  (to) => {
+    sidebar.clearPeek()
+
+    if (!isSettingsRoute(to.name)) {
+      returnTo.value = to.fullPath
+    }
+  },
+  { immediate: true }
+)
 
 const sidebarTrack = computed(() => {
   if (!sidebar.visible.value) {
@@ -205,12 +223,22 @@ onBeforeUnmount(() => {
         @pointerenter="sidebar.cancelPeekTimer()"
         @pointerleave="sidebar.leavePeek()"
       >
-        <div class="app-shell__sidebar-inner">
-          <div class="app-shell__lockup">
-            <AppLogo />
-          </div>
+        <div
+          class="app-shell__sidebar-inner"
+          :class="{ 'app-shell__sidebar-inner--settings': settings }"
+        >
+          <SettingsSourceList
+            v-if="settings"
+            :return-to="returnTo"
+          />
 
-          <SourceList />
+          <template v-else>
+            <div class="app-shell__lockup">
+              <AppLogo />
+            </div>
+
+            <SourceList />
+          </template>
 
           <UpdateNotice
             :version="version"

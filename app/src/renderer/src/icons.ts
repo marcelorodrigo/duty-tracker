@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   Coins,
+  Database,
   Download,
   Ellipsis,
   FileQuestion,
@@ -22,6 +23,7 @@ import {
   Settings,
   Trash2,
   TriangleAlert,
+  User,
   X
 } from '@lucide/vue'
 import type { LucideIcon } from '@lucide/vue'
@@ -39,6 +41,8 @@ export const ICONS = {
   currentPeriod: Clock,
   periods: CalendarRange,
   settings: Settings,
+  profile: User,
+  database: Database,
   sidebarToggle: PanelLeft,
   create: Plus,
   edit: Pencil,

@@ -18,10 +18,11 @@ const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: 
   { path: '/', name: 'current', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/periods', name: 'periods', heading: 'Periods' },
   // `/settings` is the index redirect; the four panes are the reachable screens.
-  { path: '/settings/profile', name: 'settings-profile', heading: 'Settings', text: 'Working days' },
-  { path: '/settings/allowance', name: 'settings-allowance', heading: 'Settings', text: 'Time slot' },
-  { path: '/settings/feed', name: 'settings-feed', heading: 'Settings', text: 'Incident.io calendar feed URL' },
-  { path: '/settings/data', name: 'settings-data', heading: 'Settings', text: 'Start over' },
+  // Each pane names itself: the sidebar says Settings, so the workspace's `h1` is the pane (#676).
+  { path: '/settings/profile', name: 'settings-profile', heading: 'Profile', text: 'Working days' },
+  { path: '/settings/allowance', name: 'settings-allowance', heading: 'Allowance', text: 'Time slot' },
+  { path: '/settings/feed', name: 'settings-feed', heading: 'Calendar feed', text: 'Incident.io calendar feed URL' },
+  { path: '/settings/data', name: 'settings-data', heading: 'Data', text: 'Start over' },
   // One workspace, one header: every segment renders the period's range as its title.
   { path: '/oncall/1', name: 'period', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/oncall/1/earnings', name: 'period-earnings', heading: '5 Jan 2026 – 12 Jan 2026' },
@@ -97,17 +98,18 @@ describe('the route map', () => {
     expect(router.resolve('/settings').name).toBe('settings')
   })
 
-  it('redirects /settings to the profile pane', async () => {
-    const { router } = await mountAt('/settings')
+  it('redirects /settings to the profile pane, whose row the sidebar marks', async () => {
+    const { wrapper, router } = await mountAt('/settings')
 
     expect(router.currentRoute.value.path).toBe('/settings/profile')
+    expect(wrapper.get('nav[aria-label="Settings"] a[aria-current="page"]').text()).toBe('Profile')
   })
 
   it.each(ROUTE_MAP)('renders $path at its heading', async ({ path, heading, text }) => {
     const { wrapper } = await mountAt(path)
 
-    // `/settings` renders the destination's heading and the pane's own; the screen is the last.
-    expect(wrapper.findAll('h1').at(-1)?.text()).toBe(heading)
+    // Every screen has one `h1`; on Settings it names the pane the address opened.
+    expect(wrapper.findAll('h1').map((title) => title.text())).toEqual([heading])
 
     if (text !== undefined) {
       expect(wrapper.text()).toContain(text)
