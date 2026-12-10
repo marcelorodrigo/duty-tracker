@@ -50,13 +50,8 @@ jobs:
       - name: shellcheck
         run: |
           set -eu
-          # Every shell script a build or a user runs is linted at warning level, along with the
-          # release publish script and its test below; a new `*.sh` is picked up here without an edit.
+          # Every shell script a build or a user runs is linted at warning level — today that is only
+          # the installer a user pipes into `sh`; a new `*.sh` is picked up here without an edit.
           git ls-files -- '*.sh' | while read -r script; do
             shellcheck --severity=warning "$script"
           done
-
-      # The release publish decision (draft hand-off, stale-draft guard, re-run semantics) is
-      # exercised logic, not YAML reading: stubbed-gh cases must pass before a tag depends on it.
-      - name: Test the release publish script
-        run: .github/scripts/test-publish-release.sh
