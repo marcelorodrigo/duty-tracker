@@ -4,9 +4,12 @@ name: Conventional Commits
 # release-please derives the next version from it. So the title is what gets validated: the commits
 # on the branch are work-in-progress and are deliberately not gated — they are not what ships.
 
+# `synchronize` looks redundant — a push cannot change a title — but a status lives on a commit:
+# without it, a push leaves the head commit with no verdict at all, which is a hang rather than a
+# pass once this check is required.
 on:
   pull_request:
-    types: [opened, edited, reopened]
+    types: [opened, edited, synchronize, reopened]
 
 # One run per pull request: editing a title twice in a row should leave one verdict, not two.
 concurrency:
