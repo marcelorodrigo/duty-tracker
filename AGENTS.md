@@ -76,7 +76,14 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   to `ubuntu-26.04`, except the e2e job that needs `macos-26` for `codesign`; the tag workflow is not
   path-filtered (`app-release.yml` on `v*`, also on `macos-26`). The Sonar job skips Dependabot PRs. `actionlint`
   does not know the `ubuntu-26.04` label; `.github/actionlint.yaml` declares it.
-- Commit messages follow Conventional Commits (`feat(app):`, `fix(app):`, `chore(deps):`).
+- `conventional-commits.yml`: on every pull request, `dev-build-deploy/commit-me` validates the
+  **title** and nothing else. The squash merge makes that title the single commit `master` receives,
+  and release-please reads it to cut the next version; the commits on the branch never land. Hence
+  `include-commits: false` (no token, no `contents: write`), `update-labels: false` (labels are triage
+  state, so the job needs no `pull-requests: write`) and no path filter: a title is wrong whatever
+  the diff touches.
+- Commit messages follow Conventional Commits (`feat(app):`, `fix(app):`, `chore(deps):`). Since the
+  merge is squash-only, the pull request title is the one that is enforced.
 - There is no pre-commit hook. The one that existed ran in `frontend/`, which #512 removed; `pnpm
   verify` is the gate and CI enforces it.
 - **Wait for CI; don't poll it.** After a push, `gh pr checks <n> --watch --interval 30` blocks until
