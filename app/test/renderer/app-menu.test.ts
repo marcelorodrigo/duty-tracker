@@ -47,6 +47,24 @@ describe('AppMenu', () => {
     expect(items().map((item) => item.textContent?.trim())).toEqual(['Open', 'Edit…', 'Delete…'])
   })
 
+  it('draws an ellipsis trigger and pins it open while its menu stands', async () => {
+    const wrapper = mountMenu()
+    const trigger = wrapper.get('[data-slot="menu-trigger"]')
+
+    expect(trigger.find('svg').exists()).toBe(true)
+    expect(trigger.classes()).toContain('app-menu__trigger')
+    expect(trigger.classes()).not.toContain('app-menu__trigger--open')
+
+    await trigger.trigger('click')
+    await flushPromises()
+
+    expect(trigger.classes()).toContain('app-menu__trigger--open')
+
+    const content = document.body.querySelector('[data-slot="menu-content"]')
+    expect(content).not.toBeNull()
+    expect(content?.classList.contains('app-menu__trigger')).toBe(false)
+  })
+
   it('reports the chosen value rather than acting on it', async () => {
     const wrapper = mountMenu()
 

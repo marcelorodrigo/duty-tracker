@@ -516,27 +516,45 @@
   text-decoration: underline;
 }
 
-/* One 24 px control, in its own 44 px column: it appears on hover and on focus-within, and it is
-   reachable by Tab because opacity is not a state. */
+/* A stretched link: its programme covers the row, so anywhere on the row follows it. */
+.app-data-display__row:has(.app-periods-link) {
+  position: relative;
+}
+
+.app-periods-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.app-periods-link {
+  cursor: pointer;
+}
+
+/* The trigger fades in on hover/focus; the popup never fades with the row. */
 .app-data-display__actions-column {
   width: 44px;
 }
 
 .app-data-display__actions {
+  position: relative;
   width: 44px;
   padding: 0;
   border-bottom: 1px solid var(--rule);
   text-align: center;
 }
 
-.app-data-display__row .app-data-display__actions > * {
+.app-data-display__row .app-data-display__actions > *:not([data-slot='menu-content']) {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms;
 }
 
-.app-data-display__row:hover .app-data-display__actions > *,
-.app-data-display__row:focus-within .app-data-display__actions > * {
+.app-data-display__row:hover .app-data-display__actions > *:not([data-slot='menu-content']),
+.app-data-display__row:focus-within .app-data-display__actions > *:not([data-slot='menu-content']),
+.app-data-display__row .app-data-display__actions .app-menu__trigger--open {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .app-data-display__total-actions {

@@ -5,11 +5,11 @@ import {
   CalendarOff,
   CalendarRange,
   ChevronDown,
-  ChevronRight,
   ClipboardList,
   Clock,
   Coins,
   Download,
+  Ellipsis,
   FileQuestion,
   FileText,
   History,
@@ -58,8 +58,7 @@ export const ICONS = {
   notFound: FileQuestion,
   /** Disclosure a reader opens in place, as a select does. */
   chevronDown: ChevronDown,
-  /** Disclosure that opens sideways, as a row's menu does. */
-  chevronRight: ChevronRight,
+  more: Ellipsis,
   close: X,
   back: ArrowLeft,
   forward: ArrowRight

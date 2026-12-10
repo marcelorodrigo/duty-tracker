@@ -95,6 +95,7 @@ function keyOf(row: Row, index: number): string {
 
   return typeof key === 'string' || typeof key === 'number' ? `row-${key}` : `index-${index}`
 }
+
 </script>
 
 <template>

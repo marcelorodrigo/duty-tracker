@@ -320,6 +320,21 @@ describe('the ledger', () => {
     expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
   })
 
+  it('carries the stretched link that makes the whole row open the period', async () => {
+    const { wrapper } = await mountPeriodsPage()
+
+    expect(wrapper.find('a.app-periods-link[href="/oncall/1"]').exists()).toBe(true)
+  })
+
+  it('opens the `…` menu without opening the row', async () => {
+    const { wrapper, router } = await mountPeriodsPage()
+
+    await openRowMenu(wrapper, PERIOD.id)
+
+    expect(router.currentRoute.value.path).toBe('/periods')
+    expect(menuItem('Open')).toBeDefined()
+  })
+
   it('opens the row’s period from the same menu', async () => {
     const { wrapper, router } = await mountPeriodsPage()
 
