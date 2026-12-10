@@ -14,6 +14,8 @@ import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 const sidebarReports = vi.fn<(payload: unknown) => ReturnType<typeof success>>()
 
+const mounted: { unmount: () => void }[] = []
+
 async function mountApp(path = '/') {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
 
@@ -24,6 +26,7 @@ async function mountApp(path = '/') {
     global: { plugins: appPlugins([router]) },
     attachTo: document.body
   })
+  mounted.push(wrapper)
 
   await flushPromises()
 
@@ -45,6 +48,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const wrapper of mounted.splice(0)) {
+    wrapper.unmount()
+  }
   useSidebar().reset()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -129,5 +135,461 @@ describe('the title-bar toggle (#675)', () => {
     expect(wrapper.get('#app-sidebar').attributes('inert')).toBeUndefined()
     expect(visible.value).toBe(false)
     expect(wrapper.get('[data-test="sidebar-expand"]').attributes('aria-expanded')).toBe('true')
+  })
+})
+
+function sidebarDom(): { outside: HTMLElement; toggle: HTMLElement; panel: HTMLElement } {
+  document.body.innerHTML =
+    '<button id="outside">Outside</button><button id="sidebar-toggle-button">Toggle</button>' +
+    '<div id="app-sidebar"><button>First</button><a href="/">Link</a></div>'
+
+  return {
+    outside: document.getElementById('outside') as HTMLElement,
+    toggle: document.getElementById('sidebar-toggle-button') as HTMLElement,
+    panel: document.getElementById('app-sidebar') as HTMLElement
+  }
+}
+
+function pointerAt(
+  type: string,
+  init: PointerEventInit & { pointerId?: number }
+): PointerEvent {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init })
+
+  if (init.pointerId !== undefined) {
+    Object.defineProperty(event, 'pointerId', { value: init.pointerId })
+  }
+
+  return event as PointerEvent
+}
+
+describe('useSidebar peek paths (#675)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('toggles with motion only when asked, clearing the flag after 200ms', () => {
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar(true)
+    expect(sidebar.visible.value).toBe(false)
+    expect(sidebar.motion.value).toBe(true)
+
+    vi.advanceTimersByTime(200)
+    expect(sidebar.motion.value).toBe(false)
+
+    sidebar.toggleSidebar()
+    expect(sidebar.visible.value).toBe(true)
+    expect(sidebar.motion.value).toBe(false)
+  })
+
+  it('moves focus to the toggle when hiding focus that sat in the panel', () => {
+    const { panel, toggle } = sidebarDom()
+    const first = panel.querySelector('button') as HTMLElement
+    const sidebar = useSidebar()
+
+    first.focus()
+    sidebar.toggleSidebar()
+
+    expect(sidebar.visible.value).toBe(false)
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('refuses to toggle while forced visible and clears any peek', () => {
+    sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.revealPeek('button')
+    expect(sidebar.peekMode.value).toBe('button')
+
+    sidebar.setForcedVisible(true)
+    expect(sidebar.peekMode.value).toBeNull()
+    expect(sidebar.sidebarVisible.value).toBe(true)
+
+    sidebar.toggleSidebar(true)
+    expect(sidebar.visible.value).toBe(false)
+    expect(sidebar.motion.value).toBe(false)
+  })
+
+  it('records fullscreen and reports state once per change, swallowing failures', async () => {
+    const sidebar = useSidebar()
+
+    sidebar.setFullscreen(true)
+    expect(sidebar.fullscreen.value).toBe(true)
+
+    await sidebar.reportSidebarState(true)
+    await sidebar.reportSidebarState(true)
+    expect(sidebarReports).toHaveBeenCalledTimes(1)
+
+    await sidebar.reportSidebarState(null)
+    expect(sidebarReports).toHaveBeenLastCalledWith({ open: null })
+  })
+
+  it('restores the pre-peek focus on dismiss and clears after the closing motion', () => {
+    const { outside, panel, toggle } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    outside.focus()
+    sidebar.revealPeek('button')
+
+    const first = panel.querySelector('button') as HTMLElement
+    first.focus()
+    sidebar.dismissPeek(true)
+
+    expect(document.activeElement).toBe(outside)
+    expect(sidebar.peekClosing.value).toBe(true)
+
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+    expect(toggle).toBeDefined()
+  })
+
+  it('dismisses without the closing wait under reduced motion', () => {
+    sidebarDom()
+    const sidebar = useSidebar()
+
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('reduce'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+          onchange: null
+        }) as MediaQueryList
+    )
+
+    sidebar.toggleSidebar()
+    sidebar.revealPeek('button')
+    sidebar.dismissPeek()
+
+    expect(sidebar.peekMode.value).toBeNull()
+    expect(sidebar.peekClosing.value).toBe(false)
+  })
+
+  it('keyboard peek focuses the first panel item and dismisses instantly', async () => {
+    const { panel } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.keyboardPeek()
+    await Promise.resolve()
+
+    expect(sidebar.peekMode.value).toBe('keyboard')
+    expect(panel.contains(document.activeElement)).toBe(true)
+
+    sidebar.dismissPeek()
+    expect(sidebar.peekMode.value).toBeNull()
+  })
+
+  it('suppresses a scheduled peek while a popup is open or the sidebar is docked', () => {
+    const { panel } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.schedulePeek(100, 'edge')
+    vi.advanceTimersByTime(100)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.toggleSidebar()
+    panel.insertAdjacentHTML('beforeend', '<div aria-modal="true"></div>')
+    sidebar.schedulePeek(100, 'button')
+    vi.advanceTimersByTime(100)
+    expect(sidebar.peekMode.value).toBeNull()
+    panel.querySelector('[aria-modal="true"]')?.remove()
+
+    sidebar.schedulePeek(100, 'button')
+    sidebar.schedulePeek(500, 'edge')
+    vi.advanceTimersByTime(100)
+    expect(sidebar.peekMode.value).toBe('button')
+  })
+
+  it('closes an open peek instead of leaving it stuck when a popup appears', () => {
+    const { panel } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.revealPeek('button')
+    panel.insertAdjacentHTML('beforeend', '<div aria-modal="true"></div>')
+    sidebar.closePeekAfter(80)
+    vi.advanceTimersByTime(80)
+
+    expect(sidebar.peekMode.value).toBeNull()
+  })
+
+  it('leavePeek keeps a button peek, closes an edge peek, and spares a keyboard peek', () => {
+    sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.revealPeek('button')
+    sidebar.leavePeek()
+    vi.advanceTimersByTime(500)
+    expect(sidebar.peekMode.value).toBe('button')
+
+    sidebar.clearPeek()
+    sidebar.revealPeek('edge')
+    sidebar.leavePeek()
+    vi.advanceTimersByTime(80)
+    expect(sidebar.peekClosing.value).toBe(true)
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.revealPeek('keyboard')
+    sidebar.leavePeek()
+    vi.advanceTimersByTime(500)
+    expect(sidebar.peekMode.value).toBe('keyboard')
+  })
+
+  it('trackEdge opens from the 16px edge and cancels over interactive content or a press', () => {
+    const { panel } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    panel.addEventListener('pointermove', (event) => {
+      sidebar.trackEdge(event as PointerEvent)
+    })
+
+    panel.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100 }))
+    vi.advanceTimersByTime(100)
+    expect(sidebar.peekMode.value).toBe('edge')
+    sidebar.clearPeek()
+
+    panel.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 30 }))
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    panel.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100, buttons: 1 }))
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    const first = panel.querySelector('button') as HTMLElement
+    first.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100 }))
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.setForcedVisible(true)
+    panel.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100 }))
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+  })
+
+  it('trackButtonPath keeps the peek inside the joined path and closes outside it', () => {
+    const { toggle } = sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.revealPeek('button')
+    toggle.getBoundingClientRect = () =>
+      ({ left: 0, right: 300, top: 0, bottom: 44, width: 300, height: 44, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+
+    sidebar.trackButtonPath(pointerAt('pointermove', { clientX: 40, clientY: 10 }))
+    vi.advanceTimersByTime(1000)
+    expect(sidebar.peekMode.value).toBe('button')
+
+    sidebar.trackButtonPath(pointerAt('pointermove', { clientX: 400, clientY: 100 }))
+    vi.advanceTimersByTime(80)
+    expect(sidebar.peekClosing.value).toBe(true)
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.revealPeek('button')
+    sidebar.trackButtonPath(pointerAt('pointermove', { clientX: 400, clientY: 10 }))
+    vi.advanceTimersByTime(80)
+    expect(sidebar.peekMode.value).toBe('button')
+    vi.advanceTimersByTime(280)
+    expect(sidebar.peekClosing.value).toBe(true)
+  })
+
+  it('trackButtonPath tolerates a missing panel', () => {
+    const sidebar = useSidebar()
+
+    expect(() =>
+      sidebar.trackButtonPath(pointerAt('pointermove', { clientX: 1, clientY: 1 }))
+    ).not.toThrow()
+  })
+
+  it('cancelPendingReveal only cancels while no peek is open', () => {
+    sidebarDom()
+    const sidebar = useSidebar()
+
+    sidebar.toggleSidebar()
+    sidebar.schedulePeek(100, 'edge')
+    sidebar.cancelPendingReveal()
+    vi.advanceTimersByTime(200)
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.revealPeek('edge')
+    sidebar.cancelPendingReveal()
+    expect(sidebar.peekMode.value).toBe('edge')
+  })
+})
+
+describe('sidebar width persistence and the separator (#675)', () => {
+  it('reads a clamped stored width and falls back to the initial on junk or failure', () => {
+    window.localStorage.setItem('duty-tracker.sidebarWidth', '999')
+    useSidebar().reset()
+    expect(useSidebar().preferredWidth.value).toBe(320)
+
+    window.localStorage.setItem('duty-tracker.sidebarWidth', 'junk')
+    useSidebar().reset()
+    expect(useSidebar().preferredWidth.value).toBe(220)
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('unavailable')
+    })
+    useSidebar().reset()
+    expect(useSidebar().preferredWidth.value).toBe(220)
+    vi.restoreAllMocks()
+  })
+
+  it('commits a clamped width and survives a failing store', () => {
+    const sidebar = useSidebar()
+
+    sidebar.commitWidth(999)
+    expect(sidebar.preferredWidth.value).toBe(320)
+    expect(window.localStorage.getItem('duty-tracker.sidebarWidth')).toBe('320')
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('unavailable')
+    })
+    expect(() => sidebar.commitWidth(240)).not.toThrow()
+    expect(sidebar.preferredWidth.value).toBe(240)
+    vi.restoreAllMocks()
+  })
+
+  it('steps the width from the separator keyboard handler', () => {
+    const sidebar = useSidebar()
+    sidebar.reset()
+
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
+
+    sidebar.onSeparatorKeyDown(key({ key: 'ArrowRight' }))
+    expect(sidebar.preferredWidth.value).toBe(236)
+
+    sidebar.onSeparatorKeyDown(key({ key: 'End' }))
+    expect(sidebar.preferredWidth.value).toBe(320)
+
+    sidebar.onSeparatorKeyDown(key({ key: 'x' }))
+    expect(sidebar.preferredWidth.value).toBe(320)
+
+    sidebar.onSeparatorKeyDown(key({ key: 'ArrowLeft', ctrlKey: true }))
+    expect(sidebar.preferredWidth.value).toBe(320)
+  })
+
+  it('drags the width from the separator edge and persists on release', () => {
+    const sidebar = useSidebar()
+    sidebar.reset()
+
+    const edge = document.createElement('div')
+    const capture = vi.fn()
+    const release = vi.fn()
+    edge.setPointerCapture = capture
+    edge.releasePointerCapture = release
+    edge.hasPointerCapture = () => true
+    document.body.appendChild(edge)
+    edge.addEventListener('pointerdown', (event) => {
+      sidebar.onSeparatorPointerDown(event as PointerEvent)
+    })
+
+    const down = pointerAt('pointerdown', { clientX: 220, button: 0, pointerId: 7 })
+    Object.defineProperty(down, 'isPrimary', { value: true })
+    edge.dispatchEvent(down)
+    expect(sidebar.resizing.value).toBe(true)
+
+    const move = pointerAt('pointermove', { clientX: 260, pointerId: 7 })
+    edge.dispatchEvent(move)
+    expect(sidebar.preferredWidth.value).toBe(260)
+
+    const other = pointerAt('pointermove', { clientX: 300, pointerId: 9 })
+    edge.dispatchEvent(other)
+    expect(sidebar.preferredWidth.value).toBe(260)
+
+    edge.dispatchEvent(pointerAt('pointerup', { pointerId: 7 }))
+    expect(sidebar.resizing.value).toBe(false)
+    expect(window.localStorage.getItem('duty-tracker.sidebarWidth')).toBe('260')
+  })
+
+  it('ignores a separator drag that is not a primary press', () => {
+    const sidebar = useSidebar()
+    sidebar.reset()
+
+    const edge = document.createElement('div')
+    edge.setPointerCapture = vi.fn()
+    edge.hasPointerCapture = () => false
+    document.body.appendChild(edge)
+    edge.addEventListener('pointerdown', (event) => {
+      sidebar.onSeparatorPointerDown(event as PointerEvent)
+    })
+
+    const down = pointerAt('pointerdown', { clientX: 220, button: 0, pointerId: 3 })
+    Object.defineProperty(down, 'isPrimary', { value: false })
+    edge.dispatchEvent(down)
+
+    expect(sidebar.resizing.value).toBe(false)
+  })
+})
+
+describe('shell peek gestures (#675)', () => {
+  it('opens a keyboard peek from ArrowDown on the toggle and closes it on Escape', async () => {
+    const { wrapper } = await mountApp()
+    const sidebar = useSidebar()
+
+    await wrapper.get('[data-test="sidebar-collapse"]').trigger('click')
+    await wrapper.get('[data-test="sidebar-expand"]').trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+
+    expect(sidebar.peekMode.value).toBe('keyboard')
+    expect(wrapper.get('#app-sidebar').element.contains(document.activeElement)).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(sidebar.peekMode.value).toBeNull()
+  })
+
+  it('closes a peek on an outside pointerdown and on focus leaving the panel', async () => {
+    const { wrapper } = await mountApp()
+    const sidebar = useSidebar()
+
+    await wrapper.get('[data-test="sidebar-collapse"]').trigger('click')
+    sidebar.keyboardPeek()
+    await flushPromises()
+    expect(sidebar.peekMode.value).toBe('keyboard')
+
+    const outside = document.createElement('button')
+    outside.textContent = 'Elsewhere'
+    document.body.appendChild(outside)
+    outside.focus()
+    await flushPromises()
+    expect(sidebar.peekMode.value).toBeNull()
+
+    sidebar.keyboardPeek()
+    await flushPromises()
+    expect(sidebar.peekMode.value).toBe('keyboard')
+
+    wrapper.get('.app-shell__workspace').element.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true })
+    )
+    await flushPromises()
+    expect(sidebar.peekMode.value).toBeNull()
+  })
+
+  it('steps the width from the rendered separator', async () => {
+    const { wrapper } = await mountApp()
+    const sidebar = useSidebar()
+    const before = sidebar.preferredWidth.value
+
+    await wrapper.get('.app-sidebar-resize').trigger('keydown', { key: 'ArrowRight' })
+
+    expect(sidebar.preferredWidth.value).toBe(before + 16)
   })
 })

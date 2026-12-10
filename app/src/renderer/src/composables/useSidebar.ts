@@ -138,10 +138,12 @@ function revealPeek(mode: PeekMode): void {
   peekMode.value = mode
 
   if (mode === 'keyboard') {
-    document
-      .getElementById(PANEL_ID)
-      ?.querySelector<HTMLElement>('button, a[href]')
-      ?.focus({ preventScroll: true })
+    queueMicrotask(() => {
+      document
+        .getElementById(PANEL_ID)
+        ?.querySelector<HTMLElement>('button, a[href]')
+        ?.focus({ preventScroll: true })
+    })
   }
 }
 
