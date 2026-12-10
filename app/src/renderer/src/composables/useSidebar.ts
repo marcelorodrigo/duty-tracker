@@ -66,7 +66,6 @@ function childPopupOpen(): boolean {
 }
 
 const visible = ref(true)
-const forcedVisible = ref(false)
 const fullscreen = ref(false)
 const motion = ref(false)
 const resizing = ref(false)
@@ -155,7 +154,7 @@ function schedulePeek(delay: number, mode: PeekMode): void {
   peekTimer = setTimeout(() => {
     peekTimer = undefined
 
-    if (!childPopupOpen() && !visible.value && !forcedVisible.value) {
+    if (!childPopupOpen() && !visible.value) {
       revealPeek(mode)
     }
   }, delay)
@@ -193,18 +192,12 @@ async function reportSidebarState(open: boolean | null): Promise<void> {
 }
 
 export function useSidebar() {
-  const sidebarVisible = computed(
-    () => forcedVisible.value || visible.value || peekMode.value !== null
-  )
-  const peekOpen = computed(() => peekMode.value !== null && !visible.value && !forcedVisible.value)
-  const dockedVisible = computed(() => forcedVisible.value || visible.value)
+  const sidebarVisible = computed(() => visible.value || peekMode.value !== null)
+  const peekOpen = computed(() => peekMode.value !== null && !visible.value)
+  const dockedVisible = computed(() => visible.value)
   const maxWidth = computed(() => availableMax())
 
   function toggleSidebar(animate = false): void {
-    if (forcedVisible.value) {
-      return
-    }
-
     const panel = document.getElementById(PANEL_ID)
     const hideFocus = panel?.contains(document.activeElement) ?? false
 
@@ -225,14 +218,6 @@ export function useSidebar() {
         motion.value = false
         motionTimer = undefined
       }, 200)
-    }
-  }
-
-  function setForcedVisible(forced: boolean): void {
-    forcedVisible.value = forced
-
-    if (forced) {
-      clearPeek()
     }
   }
 
@@ -264,7 +249,6 @@ export function useSidebar() {
     }
 
     visible.value = true
-    forcedVisible.value = false
     fullscreen.value = false
     motion.value = false
     resizing.value = false
@@ -274,7 +258,7 @@ export function useSidebar() {
   }
 
   function trackEdge(event: PointerEvent): void {
-    if (visible.value || forcedVisible.value || peekMode.value !== null) {
+    if (visible.value || peekMode.value !== null) {
       return
     }
 
@@ -393,7 +377,6 @@ export function useSidebar() {
 
   return {
     visible,
-    forcedVisible,
     fullscreen,
     motion,
     resizing,
@@ -404,7 +387,6 @@ export function useSidebar() {
     peekOpen,
     maxWidth,
     toggleSidebar,
-    setForcedVisible,
     setFullscreen,
     reportSidebarState,
     cancelPendingReveal,

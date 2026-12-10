@@ -33,4 +33,11 @@ test('the title-bar toggle hides and shows the sidebar in the packaged window', 
     .locator('#app-sidebar')
     .evaluate((element) => element.hasAttribute('inert'))
   expect(shown).toBe(false)
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByTestId('sidebar-collapse')).toBeVisible()
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('sidebar-expand')).toBeVisible()
+  await page.getByTestId('sidebar-expand').click()
+  await expect(page.getByTestId('sidebar-collapse')).toBeVisible()
 })

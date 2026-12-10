@@ -35,12 +35,9 @@ function syncRail(): void {
   rail.value = railQuery.matches
 }
 
-const settingsMode = computed(() => String(route.name ?? '').startsWith('settings'))
 const shellReady = computed(() => status.value?.completed === true)
 const reportedOpen = computed(() =>
-  !shellReady.value || settingsMode.value || sidebar.fullscreen.value
-    ? null
-    : sidebar.visible.value
+  !shellReady.value || sidebar.fullscreen.value ? null : sidebar.visible.value
 )
 
 watch(
@@ -51,11 +48,10 @@ watch(
   { immediate: true }
 )
 
-watch(settingsMode, (forced) => sidebar.setForcedVisible(forced), { immediate: true })
 watch(route, () => sidebar.clearPeek())
 
 const sidebarTrack = computed(() => {
-  if (!sidebar.visible.value && !sidebar.forcedVisible.value) {
+  if (!sidebar.visible.value) {
     return '0px'
   }
 
@@ -160,7 +156,7 @@ onBeforeUnmount(() => {
     <div
       class="app-shell"
       :class="{
-        'app-shell--sidebar-hidden': !sidebar.visible.value && !sidebar.forcedVisible.value,
+        'app-shell--sidebar-hidden': !sidebar.visible.value,
         'app-shell--resizing': sidebar.resizing.value
       }"
       :data-sidebar-motion="sidebar.motion.value || undefined"
@@ -176,7 +172,7 @@ onBeforeUnmount(() => {
       >
         <div class="app-shell__band-drag" />
         <AppTooltip
-          v-if="!settingsMode && !sidebar.fullscreen.value"
+          v-if="!sidebar.fullscreen.value"
           id="sidebar-toggle-button"
           class="app-button app-button--ghost app-button--icon app-sidebar-toggle"
           :data-test="sidebar.dockedVisible.value ? 'sidebar-collapse' : 'sidebar-expand'"
@@ -224,9 +220,10 @@ onBeforeUnmount(() => {
           />
         </div>
         <hr
-          v-if="sidebar.visible.value && !settingsMode"
+          v-if="sidebar.visible.value"
           class="app-sidebar-resize"
           aria-orientation="vertical"
+          role="separator"
           aria-label="Resize sidebar"
           aria-controls="app-sidebar"
           tabindex="0"

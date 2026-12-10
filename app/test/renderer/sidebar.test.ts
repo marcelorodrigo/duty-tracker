@@ -108,17 +108,18 @@ describe('the title-bar toggle (#675)', () => {
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
   })
 
-  it('reports no decision while on Settings', async () => {
-    const { wrapper, router } = await mountApp('/settings/profile')
-    await flushPromises()
-
-    expect(sidebarReports).toHaveBeenLastCalledWith({ open: null })
-    expect(wrapper.find('[data-test="sidebar-collapse"]').exists()).toBe(false)
-
-    await router.push('/')
+  it('toggles in Settings like anywhere else', async () => {
+    const { wrapper } = await mountApp('/settings/profile')
     await flushPromises()
 
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
+    expect(wrapper.find('[data-test="sidebar-collapse"]').exists()).toBe(true)
+
+    await wrapper.get('[data-test="sidebar-collapse"]').trigger('click')
+    await flushPromises()
+
+    expect(sidebarReports).toHaveBeenLastCalledWith({ open: false })
+    expect(wrapper.get('#app-sidebar').attributes('inert')).toBeDefined()
   })
 
   it('peeks on a rested hover over the toggle without undocking', async () => {
@@ -199,7 +200,7 @@ describe('useSidebar peek paths (#675)', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
-  it('refuses to toggle while forced visible and clears any peek', () => {
+  it('toggling clears any open peek', () => {
     sidebarDom()
     const sidebar = useSidebar()
 
@@ -207,13 +208,10 @@ describe('useSidebar peek paths (#675)', () => {
     sidebar.revealPeek('button')
     expect(sidebar.peekMode.value).toBe('button')
 
-    sidebar.setForcedVisible(true)
-    expect(sidebar.peekMode.value).toBeNull()
-    expect(sidebar.sidebarVisible.value).toBe(true)
-
     sidebar.toggleSidebar(true)
-    expect(sidebar.visible.value).toBe(false)
-    expect(sidebar.motion.value).toBe(false)
+    expect(sidebar.peekMode.value).toBeNull()
+    expect(sidebar.visible.value).toBe(true)
+    expect(sidebar.motion.value).toBe(true)
   })
 
   it('records fullscreen and reports state once per change, swallowing failures', async () => {
@@ -373,11 +371,6 @@ describe('useSidebar peek paths (#675)', () => {
 
     const first = panel.querySelector('button') as HTMLElement
     first.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100 }))
-    vi.advanceTimersByTime(200)
-    expect(sidebar.peekMode.value).toBeNull()
-
-    sidebar.setForcedVisible(true)
-    panel.dispatchEvent(pointerAt('pointermove', { clientX: 10, clientY: 100 }))
     vi.advanceTimersByTime(200)
     expect(sidebar.peekMode.value).toBeNull()
   })
