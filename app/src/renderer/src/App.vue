@@ -52,9 +52,8 @@ watch(
 
 const settings = computed(() => isSettingsRoute(route.name))
 
-// Settings is the one destination that navigates inside the window's sidebar (#676): the source list
-// gives way to the panes and Back returns to where the person was, so the shell remembers the last
-// destination that was not Settings. A deep link or a reload has none, and Back falls to Current.
+// The one thing Back to app needs from the shell (#676): the last destination that was not
+// Settings. A deep link or a reload has none, and the nav falls back to Current.
 const returnTo = ref<string | null>(null)
 
 watch(

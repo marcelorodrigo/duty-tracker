@@ -40,9 +40,9 @@ export const SETTINGS_PANES: readonly SettingsPane[] = [
 ]
 
 /**
- * Whether a route is Settings' own. The sidebar is the app's navigation, so entering Settings swaps
- * its rows for the panes rather than leaving the source list beside a second nav (#676).
+ * Whether a route is Settings' own, asked of the list so a pane the list gains cannot be missing
+ * from the sidebar (#676). `/settings` is the parent the index redirect leaves from.
  */
 export function isSettingsRoute(name: unknown): boolean {
-  return typeof name === 'string' && (name === 'settings' || name.startsWith('settings-'))
+  return name === 'settings' || SETTINGS_PANES.some((pane) => pane.name === name)
 }

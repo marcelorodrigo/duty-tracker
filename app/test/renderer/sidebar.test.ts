@@ -131,6 +131,24 @@ describe('the title-bar toggle (#675)', () => {
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
   })
 
+  it('peeks the Settings navigation back into view while it is hidden', async () => {
+    vi.useFakeTimers()
+    const { wrapper } = await mountApp('/settings/allowance')
+    const { visible } = useSidebar()
+
+    await wrapper.get('[data-test="sidebar-collapse"]').trigger('click')
+    expect(visible.value).toBe(false)
+
+    await wrapper.get('[data-test="sidebar-expand"]').trigger('pointerenter')
+    await vi.advanceTimersByTimeAsync(180)
+
+    const sidebar = wrapper.get('#app-sidebar')
+
+    expect(sidebar.attributes('inert')).toBeUndefined()
+    expect(visible.value).toBe(false)
+    expect(sidebar.get('nav[aria-label="Settings"]').text()).toContain('Allowance')
+  })
+
   it('peeks on a rested hover over the toggle without undocking', async () => {
     vi.useFakeTimers()
     const { wrapper } = await mountApp()

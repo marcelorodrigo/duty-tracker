@@ -7,15 +7,9 @@ import { SETTINGS_PANES } from '~/destinations'
  * Settings' navigation (#676), drawn in the shell's sidebar in place of the source list while a pane
  * is open: Back to app, the nav's name, and the four panes.
  *
- * The panes are not a way into a screen, they are the screen's subject, so they are links with the
- * source list's row geometry rather than a second kind of row: a deep link, a reload and
- * open-in-new-window all keep working, and the current pane is `--ink` at weight 500 like a current
- * destination. The rows are `SETTINGS_PANES` and nowhere else.
- *
- * Back returns to the destination the window was on before Settings took the sidebar. The entry
- * behind it is that destination unless the person moved between panes first, so a matching history
- * entry is walked back to and anything else pushes it; a deep link or a reload has no destination
- * behind it at all, and Current is the app.
+ * A pane is a link, not a mode: a deep link, a reload and open-in-new-window all keep working, and
+ * the current one is `--ink` at weight 500 like a current destination — the source list's row, so
+ * both sidebars are the same height rhythm.
  */
 const props = defineProps<{ returnTo: string | null }>()
 
@@ -29,6 +23,11 @@ function previousAddress(): string | null {
   return typeof back === 'string' ? back.replace(/^#/, '') : null
 }
 
+/**
+ * Back returns to the destination the window was on before Settings took the sidebar. The entry
+ * behind is that destination unless the person moved between panes first, so a matching history
+ * entry is walked back to and anything else pushes it; a deep link has no destination at all.
+ */
 function backToApp(): void {
   if (props.returnTo === null) {
     void router.push('/')

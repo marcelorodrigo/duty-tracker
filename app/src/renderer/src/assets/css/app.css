@@ -921,16 +921,11 @@
 /* ---- SourceList ---------------------------------------------------------------------------- */
 
 /* Three rows, 32 px, a 16 px glyph and a 13 px label. A row carries no state; the current
-   destination is weight 500 on ink, not a wash (`docs/design/density.md`). */
-.app-source-list {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding-top: 8px;
-}
+   destination is weight 500 on ink, not a wash (`docs/design/density.md`).
 
-/* Settings' navigation (#676) reuses the source list's rows: one height rhythm in both modes, and a
-   row that is a glyph, a label and a path whether it names a destination or a pane. */
+   Settings' navigation (#676) is the same column under another name: one height rhythm in both
+   modes, and a row that is a glyph, a label and a path whether it names a destination or a pane. */
+.app-source-list,
 .app-settings-nav {
   display: grid;
   align-content: start;

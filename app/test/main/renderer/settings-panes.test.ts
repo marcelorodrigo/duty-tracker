@@ -29,6 +29,19 @@ const SCREENS: readonly { file: string, path: string }[] = [
   { file: 'AllowanceCell.vue', path: join(COMPONENTS, 'AllowanceCell.vue') }
 ]
 
+/** Every source file the renderer ships: a component and the modules beside it. */
+function rendererFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+
+    if (entry.isDirectory()) {
+      return rendererFiles(path)
+    }
+
+    return /\.(vue|ts)$/.test(entry.name) ? [path] : []
+  })
+}
+
 function vueFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name)
@@ -67,6 +80,16 @@ describe('the one list of panes (#676)', () => {
   ])('%s names no pane route of its own', (_file, source) => {
     expect(source).toContain("from '~/destinations'")
     expect(source).not.toMatch(/settings-(profile|allowance|feed|data)/)
+  })
+
+  it('names the four pane routes in the route map and the list only', () => {
+    // The palette, the shell and the sidebar read the list; only the router may spell a route out.
+    const naming = rendererFiles(join(PAGES, '..'))
+      .filter((file) => /settings-(profile|allowance|feed|data)/.test(readFileSync(file, 'utf8')))
+      .map((file) => file.slice(file.lastIndexOf('/') + 1))
+      .sort()
+
+    expect(naming).toEqual(['destinations.ts', 'router.ts'])
   })
 })
 

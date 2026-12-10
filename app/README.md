@@ -196,9 +196,10 @@ correct seed from 75 rows of the wrong percentages, so the second line reads the
 **Settings** (`#/settings`, which
 redirects to `#/settings/profile`) is four panes whose navigation is the sidebar itself: while a pane
 is open the source list gives way to `Back to app`, a `Settings` heading and the four rows, and the
-pane's own name is the workspace's title. It edits the one profile — the working days, the work window, the
-hourly rate, both standby percentages and the calendar-feed URL. The work window, both standby
-percentages and the feed URL are still the seed's: `09:00`–`17:00`, `0.06700`, `0.08400` and an empty
+pane's own name is the workspace's title. It edits the one profile — the working days, the work
+window, the hourly rate, both standby percentages and the calendar-feed URL. The work window, both
+standby percentages and the feed URL are still the seed's: `09:00`–`17:00`, `0.06700`, `0.08400` and
+an empty
 URL. The rate and working days depend on the setup: a launch whose wizard was skipped reads back
 `1.00` and Monday–Friday, while a finished fresh setup reads back what you entered, such as `42.50`,
 and the days you left pressed. **Allowance** lists the 72
