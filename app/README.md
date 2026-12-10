@@ -782,12 +782,12 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   `SETTINGS_PANES` too, marks the current pane and navigates by route name, so the footer is a
   shortcut into Settings rather than a second navigation. Settings is the one destination that
   navigates in that column (#676): while a pane is open `SettingsSourceList` replaces the lockup and
-  the source list with
-  `Back to app`, the nav's name and the four rows of `SETTINGS_PANES`, the same list the layout reads
-  for its `h1`. Back returns to the destination the window was on before Settings took the sidebar,
-  and to `Current` when the pane was its first address. The update subscription lives above the gate, so an
-  update staged while the wizard is up is not lost. The theme is main's; the renderer never computes
-  one, and `AppLogo` draws the mark as one inline SVG in `currentColor`.
+  the source list with `Back to app`, the nav's name and the four rows of `SETTINGS_PANES`, the same
+  list the layout reads for its `h1`. Back returns to the destination the window was on before
+  Settings took the sidebar, and to `Current` when the pane was its first address. The update
+  subscription lives above the gate, so an update staged while the wizard is up is not lost. The
+  theme is main's; the renderer never computes one, and `AppLogo` draws the mark as one inline SVG
+  in `currentColor`.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;
   there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
   result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying

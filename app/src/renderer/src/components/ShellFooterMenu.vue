@@ -1,30 +1,31 @@
 <script setup lang="ts">
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from '@ui-sdk/vue/menu'
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuTrigger,
+  type MenuOpenChangeReason
+} from '@ui-sdk/vue/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '~/components/AppIcon.vue'
 import { useSidebar } from '~/composables/useSidebar'
 import { SETTINGS_PANES } from '~/destinations'
 
 /**
- * The sidebar footer's shortcut into Settings (#677): one 28 px ghost control under the update
- * notice that opens the four panes upward.
- *
- * It is a shortcut and nothing else — no update row, no version, no external link — so the list is
- * `SETTINGS_PANES`, read rather than restated. The menu part owns the pattern (arrows, typeahead,
- * `Escape`, outside press); this component owns the upward placement, the pane glyphs and current
- * marker, and the focus lifecycle the contract asks for.
- *
- * Focus is deliberate: the menu never returns focus to the trigger on the way to a pane, because a
- * keyboard reader would land on a footer button after the screen changed. `Escape` and an outside
- * press do come back, which is what the menu pattern promises.
+ * The sidebar footer's shortcut into Settings (#677): one ghost control under the update notice that
+ * opens `SETTINGS_PANES` upward. The part owns the menu pattern; the focus lifecycle is this file's:
+ * an item press navigates without returning to the trigger, `Escape` and an outside press do return.
  */
 const route = useRoute()
 const router = useRouter()
 const sidebar = useSidebar()
 
 const TRIGGER_ID = 'settings-menu-trigger'
+
+const currentPane = computed(() => SETTINGS_PANES.find((pane) => pane.name === route.name) ?? null)
 
 const open = ref(false)
 /** Suppresses the hover wash while the popup rises, so no item flashes under a resting cursor. */
@@ -36,27 +37,22 @@ function focusTrigger(): void {
   document.getElementById(TRIGGER_ID)?.focus({ preventScroll: true })
 }
 
-/**
- * Where focus lands on open: the pane the window is already on, so a reader who came to Settings does
- * not walk four rows to find the one that is current. Everywhere else the part's first item is right.
- */
+// Opening on the current pane: a reader who came to Settings should not walk four rows to find it.
 function focusCurrentPane(): void {
-  const current = SETTINGS_PANES.find((pane) => pane.name === route.name)
+  const name = currentPane.value?.name
 
-  if (current === undefined) {
+  if (name === undefined) {
     return
   }
 
   void nextTick(() => {
     document
-      .querySelector<HTMLElement>(`[data-slot="menu-content"] [data-pane="${current.name}"]`)
+      .querySelector<HTMLElement>(`[data-slot="menu-content"] [data-pane="${name}"]`)
       ?.focus({ preventScroll: true })
   })
 }
 
-function onOpenChange(value: boolean, details: { reason: string }): void {
-  open.value = value
-
+function onOpenChange(value: boolean, details: { reason: MenuOpenChangeReason }): void {
   if (value) {
     entering.value = true
     focusCurrentPane()
@@ -73,14 +69,9 @@ function onOpenChange(value: boolean, details: { reason: string }): void {
 }
 
 function onOpenChangeComplete(value: boolean): void {
-  if (value) {
-    // The rise is done; a resting cursor is no longer mid-animation.
-    entering.value = false
-
-    return
+  if (!value) {
+    instant.value = false
   }
-
-  instant.value = false
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -90,17 +81,19 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function choose(name: string): void {
-  if (route.name === name) {
+  if (currentPane.value?.name === name) {
     return
   }
 
   void router.push({ name })
 }
 
-// Hiding the docked sidebar takes the trigger with it, so an open menu closes at once. A peek keeps
-// the footer mounted and the menu open.
-watch(sidebar.dockedVisible, (visible) => {
-  if (visible || !open.value) {
+// The trigger leaves the screen when the sidebar hides or a peek starts closing, so an open menu
+// closes at once rather than floating over an anchor that is no longer there.
+const anchored = computed(() => sidebar.sidebarVisible.value && !sidebar.peekClosing.value)
+
+watch(anchored, (shown) => {
+  if (shown || !open.value) {
     return
   }
 
@@ -117,6 +110,8 @@ watch(sidebar.dockedVisible, (visible) => {
       @open-change="onOpenChange"
       @open-change-complete="onOpenChangeComplete"
     >
+      <!-- One element, two behaviors: the menu's trigger is the tooltip's trigger, which `AppTooltip`
+           cannot render because it owns its button. -->
       <Tooltip
         :delay="180"
         :disabled="open"
@@ -161,8 +156,8 @@ watch(sidebar.dockedVisible, (visible) => {
           :value="pane.name"
           :data-pane="pane.name"
           class="app-menu__item"
-          :class="{ 'app-menu__item--current': route.name === pane.name }"
-          :aria-current="route.name === pane.name ? 'true' : undefined"
+          :class="{ 'app-menu__item--current': currentPane?.name === pane.name }"
+          :aria-current="currentPane?.name === pane.name ? 'true' : undefined"
           @select="choose(pane.name)"
         >
           <MenuItemIcon>

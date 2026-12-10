@@ -40,6 +40,15 @@ function items(): HTMLElement[] {
   return [...document.body.querySelectorAll<HTMLElement>('[data-slot="menu-item"]')]
 }
 
+/** This control's tooltip: the page holds the sidebar toggle's too, and both start hidden. */
+function settingsTooltip(): HTMLElement | null {
+  return (
+    [...document.body.querySelectorAll<HTMLElement>('[data-slot="tooltip-content"]')].find(
+      (node) => node.textContent?.trim() === 'Settings'
+    ) ?? null
+  )
+}
+
 beforeEach(() => {
   installMockBridge({
     'setup:status': () => SET_UP,
@@ -218,6 +227,11 @@ describe('the menu is a shortcut into Settings (#677)', () => {
     await flushPromises()
     expect(items()).toHaveLength(4)
     expect(sidebar.visible.value).toBe(false)
+
+    // Dropping the peek (a route change does it, as does a press outside) takes the anchor away.
+    sidebar.clearPeek()
+    await flushPromises()
+    expect(items()).toHaveLength(0)
   })
 })
 
@@ -227,14 +241,6 @@ describe('the footer control’s tooltip and entry (#677)', () => {
     const { wrapper } = await mountApp()
 
     // The toggle's tooltip is already in the page; this one answers to `Settings` and starts hidden.
-    function settingsTooltip(): HTMLElement | null {
-      return (
-        [...document.body.querySelectorAll<HTMLElement>('[data-slot="tooltip-content"]')].find(
-          (node) => node.textContent?.trim() === 'Settings'
-        ) ?? null
-      )
-    }
-
     expect(settingsTooltip()?.hasAttribute('hidden')).toBe(true)
 
     await trigger(wrapper).trigger('pointerenter')
@@ -249,14 +255,6 @@ describe('the footer control’s tooltip and entry (#677)', () => {
     vi.useFakeTimers()
     const { wrapper } = await mountApp()
     const control = trigger(wrapper)
-
-    function settingsTooltip(): HTMLElement | null {
-      return (
-        [...document.body.querySelectorAll<HTMLElement>('[data-slot="tooltip-content"]')].find(
-          (node) => node.textContent?.trim() === 'Settings'
-        ) ?? null
-      )
-    }
 
     await control.trigger('pointerenter')
     await vi.advanceTimersByTimeAsync(200)

@@ -593,7 +593,6 @@
 .app-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
@@ -612,10 +611,12 @@
   color: var(--err);
 }
 
-/* A pane's glyph is a marker beside the word, not a second label: muted like the sidebar's. */
+/* A pane's glyph is a marker beside the word, not a second label: muted like the sidebar's. The
+   margin is the glyph's own, so a text-only menu keeps its exact #611 rhythm. */
 .app-menu__item [data-slot='menu-item-icon'] {
   display: inline-flex;
   flex: 0 0 auto;
+  margin-inline-end: 8px;
   color: var(--muted);
 }
 
