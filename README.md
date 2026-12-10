@@ -108,19 +108,21 @@ fixtures, and how to verify the app by hand. `pnpm verify` is what a commit has 
 
 ## Release
 
-`docs/releases/README.md` is the checklist. `v*` tags are the desktop line and are built by
-`app-release.yml`; `app/package.json`'s version has to equal the tag. A published tag is immutable —
-a correction is a new tag or an edited release body, never a re-pointed tag.
+`docs/releases/README.md` is the checklist. Releases are cut by release-please: merging its standing
+release PR creates the `v*` tag and a draft release, and the tag-triggered `app-release.yml` packages,
+signs and publishes that draft as `latest`. `app/package.json`'s version has to equal the tag. A
+published tag is immutable — a correction is a new tag or an edited release body, never a re-pointed
+tag.
 
-`fixtures/` and `docs/` are read by the app's tests, so they live at the repo root rather than inside
-`app/`; `doc/` is the compensation rules, which bind the code.
+`fixtures/` is read by the app's tests, so it lives at the repo root rather than inside `app/`;
+`doc/` is the compensation rules, which bind the code.
 
 ---
 
 ## Documentation
 
 - **[`doc/`](./doc/)** — the compensation rules this tool implements: [overview](./doc/overview.md), [standby](./doc/on-call-compensation.md), [overtime and allowance percentages](./doc/overtime-compensation.md), [edge cases](./doc/edge-cases.md), [the MyHR submission walkthrough](./doc/hr-submission-guide.md)
-- **[`docs/releases/`](./docs/releases/)** — release notes and the release checklist
+- **[`docs/releases/`](./docs/releases/)** — the release checklist and the archived 0.0.1/0.0.2 notes
 - **[`app/README.md`](./app/README.md)** — how the desktop app is built and what it guarantees
 
 ---

@@ -8,7 +8,7 @@ name: Release Please
 # The token must not be GITHUB_TOKEN: resources created with it trigger no further
 # workflows, so the release PR would get no CI and the tag would not trigger
 # app-release.yml (#650). RELEASE_PLEASE_TOKEN is a maintainer-owned PAT scoped to
-# this repo (#659); its expiry is tracked on that ticket.
+# this repo (#659).
 
 on:
   push:

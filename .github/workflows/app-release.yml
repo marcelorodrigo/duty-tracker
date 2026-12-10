@@ -214,9 +214,8 @@ jobs:
               upload_missing
             fi
           else
-            notes_args=(--generate-notes)
-            if [ -f "../docs/releases/$TAG.md" ]; then
-              notes_args=(--notes-file "../docs/releases/$TAG.md")
-            fi
-            gh release create "$TAG" --verify-tag --latest --title "Duty Tracker $VERSION" "${notes_args[@]}" "${assets[@]}"
+            # A hand-cut tag (the emergency hatch in docs/releases/README.md) has no draft to
+            # publish, so this run creates the release itself, with release-please's format:
+            # generated notes as the body (#658). There is no curated-notes file to render.
+            gh release create "$TAG" --verify-tag --latest --title "Duty Tracker $VERSION" --generate-notes "${assets[@]}"
           fi
