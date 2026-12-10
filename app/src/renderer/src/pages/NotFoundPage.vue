@@ -1,26 +1,38 @@
+<script setup lang="ts">
+import AppButton from '~/components/AppButton.vue'
+import AppIcon from '~/components/AppIcon.vue'
+
+/**
+ * The address no screen answers (#609): a dead link, or a stale one the route map deleted. It is a
+ * route inside the shell, so the source list survives it and the reader can still reach a
+ * destination — the panel offers the one way back rather than a second wallet of links.
+ *
+ * The glyph is the vocabulary's `notFound` and the title is the `h1` the route map names, because
+ * this is a destination and not an empty state inside one.
+ */
+</script>
+
 <template>
-  <UContainer>
-    <div class="space-y-6 py-12 text-center">
-      <UIcon
-        name="i-lucide-file-question"
-        class="text-muted mx-auto text-6xl"
+  <div class="app-page">
+    <div class="app-empty">
+      <AppIcon
+        name="notFound"
+        :size="32"
       />
-
-      <div class="space-y-2">
-        <h1 class="text-2xl font-semibold text-highlighted">
-          Page not found
-        </h1>
-        <p class="text-muted mx-auto max-w-md text-sm">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
+      <h1 class="app-empty__title">
+        Page not found
+      </h1>
+      <p class="app-empty__description">
+        The page you're looking for doesn't exist or has been moved.
+      </p>
+      <div class="app-empty__actions">
+        <AppButton
+          to="/"
+          icon="back"
+        >
+          Go to Dashboard
+        </AppButton>
       </div>
-
-      <UButton
-        to="/"
-        icon="i-lucide-arrow-left"
-      >
-        Go to Dashboard
-      </UButton>
     </div>
-  </UContainer>
+  </div>
 </template>

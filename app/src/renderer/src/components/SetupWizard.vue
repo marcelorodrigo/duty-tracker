@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import AppButton from '~/components/AppButton.vue'
 import AppLogo from '~/components/AppLogo.vue'
 import FreshSetupStep from '~/components/FreshSetupStep.vue'
 import { useSetup } from '~/composables/useSetup'
+import { ref } from 'vue'
 
 /**
  * The first thing a new user sees (#504). It is not a route — the shell decides between this and the
@@ -57,8 +58,11 @@ async function finish(): Promise<void> {
           Your history lives in one file on this computer. Choose how to start.
         </p>
 
-        <UCard
-          class="mt-6"
+        <!-- The contract has no card wrapper, and the wizard's words and fields are its own ticket
+             (#504); this is the one bordered group in the column, in the same shape a pane's section
+             takes. -->
+        <div
+          class="mt-6 rounded-lg border border-default p-4"
           data-test="path-fresh"
         >
           <h2 class="text-highlighted font-medium">
@@ -68,25 +72,25 @@ async function finish(): Promise<void> {
             Set your hourly rate and working days. The allowance table the app ships with stays as it
             is.
           </p>
-          <UButton
+          <AppButton
             class="mt-4"
+            variant="primary"
             data-test="choose-fresh"
             @click="step = 'fresh'"
           >
             Set up my profile
-          </UButton>
-        </UCard>
+          </AppButton>
+        </div>
 
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
-          <UButton
+          <AppButton
             variant="ghost"
-            color="neutral"
             data-test="skip"
             :loading="completing"
             @click="finish"
           >
             Skip for now
-          </UButton>
+          </AppButton>
           <p class="text-muted text-xs">
             Skipping keeps the default profile and the shipped rate table; both screens in Settings can
             change them later.

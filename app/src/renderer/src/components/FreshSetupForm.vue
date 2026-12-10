@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { DAYS_OF_WEEK, type EngineerProfile, type EngineerProfileInput } from '../../../contract/profile'
+import AppButton from '~/components/AppButton.vue'
+import AppField from '~/components/AppField.vue'
 import { useFreshSetup } from '~/composables/useFreshSetup'
 import { DAY_LABELS } from '~/composables/useProfileForm'
 
@@ -11,6 +13,9 @@ import { DAY_LABELS } from '~/composables/useProfileForm'
  *
  * The wizard mounts this once the profile read has answered, the way `/settings/profile` mounts its
  * form: the days start as the stored ones rather than as a guess that fills itself in later.
+ *
+ * The rate is an `AppField` around a native input, as the profile pane's fields are; the working days
+ * are pressed buttons, and the pressed one is the answer (`aria-pressed`), not a colour.
  */
 const props = defineProps<{
   profile: EngineerProfile
@@ -46,21 +51,28 @@ async function onSave(): Promise<void> {
       </p>
     </div>
 
-    <UFormField
+    <AppField
       label="Hourly rate"
-      required
-      :error="fieldErrors.hourlyRate"
+      name="setup-hourly-rate"
+      :invalid="Boolean(fieldErrors.hourlyRate)"
     >
-      <UInput
+      <input
         id="setup-hourly-rate"
         v-model="hourlyRate"
-        data-test="hourly-rate"
+        aria-label="Hourly rate"
         inputmode="decimal"
         placeholder="42.50"
-        :disabled="saving"
         class="w-48"
-      />
-    </UFormField>
+        :disabled="saving"
+        data-test="hourly-rate"
+      >
+      <template
+        v-if="fieldErrors.hourlyRate"
+        #error
+      >
+        {{ fieldErrors.hourlyRate }}
+      </template>
+    </AppField>
 
     <fieldset class="space-y-2 border-0 p-0">
       <legend class="text-default text-sm font-medium">
@@ -68,20 +80,19 @@ async function onSave(): Promise<void> {
       </legend>
 
       <div class="flex flex-wrap gap-2">
-        <UButton
+        <AppButton
           v-for="day in DAYS_OF_WEEK"
           :key="day"
           type="button"
-          size="sm"
-          :color="workingDays.includes(day) ? 'primary' : 'neutral'"
-          :variant="workingDays.includes(day) ? 'solid' : 'outline'"
+          size="compact"
+          :variant="workingDays.includes(day) ? 'primary' : 'secondary'"
           :aria-pressed="workingDays.includes(day)"
           :disabled="saving"
           :data-test="`day-${day}`"
           @click="toggleDay(day)"
         >
           {{ DAY_LABELS[day] }}
-        </UButton>
+        </AppButton>
       </div>
 
       <p
@@ -93,22 +104,22 @@ async function onSave(): Promise<void> {
     </fieldset>
 
     <div class="flex items-center gap-2">
-      <UButton
+      <AppButton
         type="submit"
+        variant="primary"
         data-test="save-fresh"
         :loading="saving"
       >
         Save and finish
-      </UButton>
-      <UButton
+      </AppButton>
+      <AppButton
         type="button"
         variant="ghost"
-        color="neutral"
         :disabled="saving"
         @click="emit('back')"
       >
         Back
-      </UButton>
+      </AppButton>
     </div>
   </form>
 </template>
