@@ -593,6 +593,7 @@
 .app-menu__item {
   display: flex;
   align-items: center;
+  gap: 8px;
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
@@ -609,6 +610,84 @@
 
 .app-menu__item--destructive {
   color: var(--err);
+}
+
+/* A pane's glyph is a marker beside the word, not a second label: muted like the sidebar's. */
+.app-menu__item [data-slot='menu-item-icon'] {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+/* The pane the window is on (#677): ink at weight 500, the same treatment a current source-list
+   row carries, so the shortcut says where it will not take you. */
+.app-menu__item--current {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---- ShellFooterMenu ----------------------------------------------------------------------- */
+
+/* The footer's one chrome row (#677): a 28 px ghost control under the update notice, pinned to the
+   bottom edge. The row keeps its height whether or not a build is staged, so the list never moves. */
+.app-shell__footer-menu {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 4px;
+}
+
+.app-shell__footer-trigger {
+  flex: 0 0 auto;
+}
+
+/* The popup grows out of its trigger: from the bottom-start corner, rising the last 36 px into
+   place. The part has already put it in the top layer, above the shell, so the sidebar's own scroll
+   area cannot clip it. */
+.app-menu--corner {
+  transform-origin: bottom left;
+  transition: transform 180ms ease-out, opacity 120ms ease-out;
+}
+
+.app-menu--corner[data-starting-style] {
+  opacity: 0;
+  transform: translateY(36px);
+}
+
+/* Shorter on the way out, and non-interactive while it leaves, so a closing menu never eats a
+   click meant for what is under it. */
+.app-menu--corner[data-ending-style] {
+  opacity: 0;
+  transform: translateY(36px);
+  pointer-events: none;
+  transition: transform 150ms ease-out, opacity 120ms ease-out;
+}
+
+/* A resting cursor must not flash a hover wash on whichever item the rise passes over: the
+   entering flag clears on the first real pointer movement inside the menu. */
+.app-menu--corner[data-entering] .app-menu__item:is(:hover, [data-highlighted]) {
+  background: transparent;
+}
+
+/* The anchor is leaving the screen (the sidebar is being hidden): no exit to watch, and no gesture
+   eaten by a popup that is already gone. */
+.app-menu--corner.app-menu--instant,
+.app-menu--corner.app-menu--instant[data-ending-style] {
+  pointer-events: none;
+  transition: none;
+}
+
+/* Reduced motion carries no translate at all, not even a near-zero one: only the fade is left. */
+@media (prefers-reduced-motion: reduce) {
+  .app-menu--corner,
+  .app-menu--corner[data-ending-style] {
+    transition: opacity 120ms ease-out;
+  }
+
+  .app-menu--corner[data-starting-style],
+  .app-menu--corner[data-ending-style] {
+    transform: none;
+  }
 }
 
 /* ---- A document destination and its empty pane ---------------------------------------------- */
@@ -799,7 +878,7 @@
 
 .app-shell__sidebar-inner {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   width: var(--sidebar-width, 220px);
   height: 100%;
   min-height: 0;
@@ -807,10 +886,10 @@
   overflow-y: auto;
 }
 
-/* Settings (#676) is a nav and the notice, not a lockup, a list and the notice: two rows, and the
-   last of them is the footer the other mode keeps. */
+/* Settings (#676) is a nav and the footer, not a lockup, a list and the footer: one content row and
+   the two rows the other mode keeps at the bottom. */
 .app-shell__sidebar-inner--settings {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
 .app-shell__sidebar--peek {
@@ -1062,6 +1141,12 @@
 
   .app-source-list__link {
     justify-content: center;
+  }
+
+  /* The rail keeps the footer control, centred, with the same accessible name. */
+  .app-shell__footer-menu {
+    justify-content: center;
+    padding-inline: 0;
   }
 
   /* 64 px cannot hold the glyph, the version, the dismissal and the action. The row collapses to the
