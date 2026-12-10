@@ -2,8 +2,6 @@
 app/out/
 app/dist/
 app/coverage/
-app/auto-imports.d.ts
-app/components.d.ts
 
 # Node
 node_modules/

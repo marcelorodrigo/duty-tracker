@@ -103,6 +103,5 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, plus the binding
 
 ### Skills in `.agents/skills/`
 
-`nuxt-ui`, `tailwindcss`, `vitest` and `vue-best-practices` are vendored from their upstream
-repositories (`skills-lock.json`); they apply to the renderer. This repository carries no other
-skills.
+`tailwindcss`, `vitest` and `vue-best-practices` are vendored from their upstream repositories
+(`skills-lock.json`); they apply to the renderer.

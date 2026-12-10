@@ -91,7 +91,7 @@ const CLOCK_SYNTAX = [
 
 export default defineConfig([
   // `test/fixtures` is deliberately wrong code: dependency-cruiser is what judges it.
-  globalIgnores(['out/**', 'coverage/**', 'components.d.ts', 'test/fixtures/**']),
+  globalIgnores(['out/**', 'coverage/**', 'test/fixtures/**']),
   js.configs.recommended,
   tseslint.configs.recommended,
   pluginVue.configs['flat/recommended'],
@@ -135,10 +135,10 @@ export default defineConfig([
       globals: globals.browser
     },
     rules: {
-      // The renderer is sandboxed and its program declares no Node typings (tsconfig.web.json).
-      // This rule is the enforcement, because Nuxt UI's type graph - `Locale` re-exports every
-      // component, whose prop types import `@nuxt/schema` - drags `@types/node` into that program
-      // whatever the config says.
+      // The renderer is sandboxed and its program declares no Node typings (`types: []` in
+      // tsconfig.web.json, and no dependency's types pull them in, so `import fs` fails to
+      // typecheck). This rule is the second guard: it also catches the import that never reaches
+      // the program.
       'no-restricted-imports': [
         'error',
         {

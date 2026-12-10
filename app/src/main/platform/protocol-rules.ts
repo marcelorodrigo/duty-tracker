@@ -36,7 +36,8 @@ export function contentSecurityPolicy(devServerUrl?: string): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
-    // Nuxt UI and Vue's runtime write style tags; blocking inline styles breaks the theme.
+    // Vue's `:style` bindings and `v-show` reach the DOM as style attributes; blocking inline
+    // styles breaks them.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self' data:",

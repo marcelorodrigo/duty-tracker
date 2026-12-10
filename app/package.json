@@ -35,9 +35,7 @@
     "icons:tray": "node scripts/make-tray-icons.mjs"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.164",
     "@lucide/vue": "^1.88.0",
-    "@nuxt/ui": "^4.13.1",
     "@pinia/colada": "^2.0.1",
     "@ui-sdk/core": "0.1.0-beta.24",
     "@ui-sdk/vue": "0.1.0-beta.24",
@@ -52,6 +50,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
