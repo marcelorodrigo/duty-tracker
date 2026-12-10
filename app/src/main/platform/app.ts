@@ -76,7 +76,7 @@ export function start(): void {
     let reportSidebarState: (open: boolean | null) => void = () => {}
 
     registerOperations(
-      electronRegistrar(),
+      electronRegistrar((sender) => windows.ownsSender(sender)),
       createHandlers(
         store,
         clock,

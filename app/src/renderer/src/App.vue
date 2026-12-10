@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
-import { api } from '~/api'
 import AppIcon from '~/components/AppIcon.vue'
 import AppLogo from '~/components/AppLogo.vue'
 import AppTooltip from '~/components/AppTooltip.vue'
@@ -44,24 +43,10 @@ const reportedOpen = computed(() =>
     : sidebar.visible.value
 )
 
-let lastReported: boolean | null | undefined
-
 watch(
   reportedOpen,
   (open) => {
-    if (open === lastReported) {
-      return
-    }
-
-    lastReported = open
-
-    try {
-      void api()
-        .sidebar.set({ open })
-        .catch(() => {})
-    } catch {
-      return
-    }
+    void sidebar.reportSidebarState(open)
   },
   { immediate: true }
 )
@@ -83,7 +68,7 @@ const shellStyle = computed(() => ({
 }))
 
 const toggleLabel = computed(() =>
-  sidebar.visible.value || sidebar.forcedVisible.value ? 'Hide sidebar' : 'Show sidebar'
+  sidebar.dockedVisible.value ? 'Hide sidebar' : 'Show sidebar'
 )
 
 function onToggleClick(event: MouseEvent): void {
@@ -119,6 +104,23 @@ function onPeekKeyDown(event: KeyboardEvent): void {
 
 function onPeekPointerDown(event: PointerEvent): void {
   if (sidebar.peekMode.value === null) {
+    sidebar.cancelPendingReveal()
+
+    return
+  }
+
+  const target = event.target as HTMLElement
+
+  if (
+    target.closest('#app-sidebar, #sidebar-toggle-button, dialog, [role="dialog"], [role="menu"]') ===
+    null
+  ) {
+    sidebar.dismissPeek()
+  }
+}
+
+function onPeekFocusIn(event: FocusEvent): void {
+  if (sidebar.peekMode.value === null) {
     return
   }
 
@@ -137,12 +139,16 @@ onMounted(() => {
   railQuery.addEventListener('change', syncRail)
   document.addEventListener('keydown', onPeekKeyDown, true)
   document.addEventListener('pointerdown', onPeekPointerDown)
+  document.addEventListener('focusin', onPeekFocusIn)
+  document.addEventListener('wheel', sidebar.cancelPendingReveal)
 })
 
 onBeforeUnmount(() => {
   railQuery.removeEventListener('change', syncRail)
   document.removeEventListener('keydown', onPeekKeyDown, true)
   document.removeEventListener('pointerdown', onPeekPointerDown)
+  document.removeEventListener('focusin', onPeekFocusIn)
+  document.removeEventListener('wheel', sidebar.cancelPendingReveal)
 })
 </script>
 
@@ -172,11 +178,7 @@ onBeforeUnmount(() => {
           v-if="!settingsMode && !sidebar.fullscreen.value"
           id="sidebar-toggle-button"
           class="app-button app-button--ghost app-button--icon app-sidebar-toggle"
-          :data-test="
-            sidebar.visible.value || sidebar.forcedVisible.value
-              ? 'sidebar-collapse'
-              : 'sidebar-expand'
-          "
+          :data-test="sidebar.dockedVisible.value ? 'sidebar-collapse' : 'sidebar-expand'"
           :aria-expanded="sidebar.sidebarVisible.value"
           aria-controls="app-sidebar"
           :aria-label="toggleLabel"
@@ -231,8 +233,8 @@ onBeforeUnmount(() => {
           aria-controls="app-sidebar"
           tabindex="0"
           :aria-valuemin="SIDEBAR_WIDTH.min"
-          :aria-valuemax="sidebar.maxWidth.value"
-          :aria-valuenow="sidebar.preferredWidth.value"
+          :aria-valuemax="SIDEBAR_WIDTH.max"
+          :aria-valuenow="Math.min(sidebar.preferredWidth.value, sidebar.maxWidth.value)"
           @pointerdown="sidebar.onSeparatorPointerDown"
           @keydown="sidebar.onSeparatorKeyDown"
         />

@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { api, call } from '~/api'
 
 export const SIDEBAR_WIDTH = { min: 180, max: 320, initial: 220, step: 16 } as const
 
@@ -53,9 +54,15 @@ function availableMax(): number {
 }
 
 function childPopupOpen(): boolean {
-  return (
-    document.querySelector('[aria-modal="true"], [role="menu"]:not([inert])') !== null
-  )
+  if (document.querySelector('[aria-modal="true"], [role="menu"]:not([inert])') !== null) {
+    return true
+  }
+
+  try {
+    return document.querySelector('dialog:modal') !== null
+  } catch {
+    return false
+  }
 }
 
 const visible = ref(true)
@@ -69,6 +76,7 @@ const peekClosing = ref(false)
 const peekPointerMotion = ref(false)
 
 let peekTimer: ReturnType<typeof setTimeout> | undefined
+let lastReported: boolean | null | undefined
 let motionTimer: ReturnType<typeof setTimeout> | undefined
 let previousFocus: HTMLElement | null = null
 
@@ -104,7 +112,9 @@ function dismissPeek(restoreFocus = false): void {
     target?.focus({ preventScroll: true })
   }
 
-  if (peekPointerMotion.value) {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  if (peekPointerMotion.value && !reducedMotion) {
     peekClosing.value = true
     peekTimer = setTimeout(() => {
       peekMode.value = null
@@ -157,7 +167,10 @@ function closePeekAfter(delay: number): void {
   peekTimer = setTimeout(() => {
     peekTimer = undefined
 
-    if (!childPopupOpen()) {
+    if (childPopupOpen()) {
+      peekMode.value = null
+      peekClosing.value = false
+    } else {
       dismissPeek()
     }
   }, delay)
@@ -168,6 +181,7 @@ export function useSidebar() {
     () => forcedVisible.value || visible.value || peekMode.value !== null
   )
   const peekOpen = computed(() => peekMode.value !== null && !visible.value && !forcedVisible.value)
+  const dockedVisible = computed(() => forcedVisible.value || visible.value)
   const maxWidth = computed(() => availableMax())
 
   function toggleSidebar(animate = false): void {
@@ -210,6 +224,26 @@ export function useSidebar() {
     fullscreen.value = value
   }
 
+  async function reportSidebarState(open: boolean | null): Promise<void> {
+    if (open === lastReported) {
+      return
+    }
+
+    lastReported = open
+
+    try {
+      await call(() => api().sidebar.set({ open }))
+    } catch {
+      return
+    }
+  }
+
+  function cancelPendingReveal(): void {
+    if (peekMode.value === null) {
+      cancelPeekTimer()
+    }
+  }
+
   function setPreferredWidth(width: number): void {
     preferredWidth.value = Math.min(clampSidebarWidth(width), availableMax())
   }
@@ -234,6 +268,7 @@ export function useSidebar() {
     resizing.value = false
     preferredWidth.value = readPreferredWidth()
     previousFocus = null
+    lastReported = undefined
   }
 
   function trackEdge(event: PointerEvent): void {
@@ -288,7 +323,7 @@ export function useSidebar() {
     if (event.clientX >= left && event.clientX < right) {
       cancelPeekTimer()
     } else {
-      closePeekAfter(80)
+      closePeekAfter(event.clientY < 52 ? 360 : 80)
     }
   }
 
@@ -363,14 +398,15 @@ export function useSidebar() {
     preferredWidth,
     peekMode,
     peekClosing,
-    peekPointerMotion,
     sidebarVisible,
     peekOpen,
     maxWidth,
     toggleSidebar,
     setForcedVisible,
     setFullscreen,
-    setPreferredWidth,
+    reportSidebarState,
+    cancelPendingReveal,
+    dockedVisible,
     commitWidth,
     reset,
     revealPeek,

@@ -367,6 +367,20 @@ describe('the window chrome (#608)', () => {
     expect(options.trafficLightPosition).toEqual({ x: 18, y: 15 })
   })
 
+  it('owns only its own window as a sidebar-state sender (#675)', () => {
+    const controller = createMainWindowController()
+
+    expect(controller.ownsSender({})).toBe(false)
+
+    controller.show()
+
+    const created = FakeWindow.instances.at(-1)
+
+    expect(created).toBeDefined()
+    expect(controller.ownsSender(created?.webContents)).toBe(true)
+    expect(controller.ownsSender({})).toBe(false)
+  })
+
   it('shares the band height with the stylesheet', () => {
     const tokens = readFileSync(
       new URL('../../../src/renderer/src/assets/css/tokens.css', import.meta.url),

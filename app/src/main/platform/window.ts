@@ -22,6 +22,7 @@ export interface MainWindowController {
    * becoming ready in the background must not pop the window in front of someone.
    */
   send(command: AppCommand): void
+  ownsSender(sender: unknown): boolean
 }
 
 export function createMainWindowController(): MainWindowController {
@@ -109,6 +110,10 @@ export function createMainWindowController(): MainWindowController {
       }
 
       open()
+    },
+
+    ownsSender(sender) {
+      return window !== null && !window.isDestroyed() && window.webContents === sender
     },
 
     send(command) {
