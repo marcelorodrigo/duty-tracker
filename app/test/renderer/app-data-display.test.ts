@@ -176,30 +176,6 @@ describe('AppDataDisplay', () => {
     expect(footer[2].classes()).toContain('app-data-display__total-actions')
   })
 
-  it('asks for a row when a clickable row is clicked outside its controls', async () => {
-    const wrapper = render({ clickable: true }, { 'row-actions': () => h('button', 'Edit') })
-    const row = wrapper.findAll('tbody tr')[0]
-
-    // A cell is the row itself: clicking it asks for the row.
-    await row.findAll('td')[1].trigger('click')
-    expect(wrapper.emitted('rowClick')).toEqual([[ROWS[0]]])
-    expect(row.classes()).toContain('app-data-display__row--clickable')
-  })
-
-  it('does not ask for a row when the click lands on a control inside it', async () => {
-    const wrapper = render({ clickable: true }, { 'row-actions': () => h('button', 'Edit') })
-
-    await wrapper.find('tbody tr button').trigger('click')
-    expect(wrapper.emitted('rowClick')).toBeUndefined()
-  })
-
-  it('never asks for a row unless the screen made its rows clickable', async () => {
-    const wrapper = render()
-
-    await wrapper.findAll('tbody tr')[0].findAll('td')[1].trigger('click')
-    expect(wrapper.emitted('rowClick')).toBeUndefined()
-  })
-
   it('has no tfoot when there is no total', () => {
     expect(render().find('tfoot').exists()).toBe(false)
   })

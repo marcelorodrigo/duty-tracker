@@ -7,9 +7,7 @@ import type { IconName } from '~/icons'
 /**
  * The row's own menu (#611), from the `menu` parts: one compact `…` control that opens a list of
  * actions, so a ledger row offers `Open`, `Edit…` and `Delete…` without three controls in its 44 px
- * column. The trigger is revealed on the row's hover or focus (the display's CSS) and stays drawn
- * while its menu is open (`--open`), so the pointer can travel from the trigger to the popup —
- * which sits below the row — without the control vanishing under it.
+ * column.
  *
  * It owns the trigger's look, the popup's surface and the item rhythm; the caller owns the choices
  * and what choosing one means. Focus, arrow keys, typeahead, `Escape` and dismissal are the part's,
@@ -28,7 +26,6 @@ withDefaults(
 
 const emit = defineEmits<{ action: [value: string] }>()
 
-/** Whether the popup stands open, so the trigger keeps its `--open` pin after the row loses hover. */
 const open = ref(false)
 </script>
 

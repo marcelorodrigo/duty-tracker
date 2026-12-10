@@ -58,7 +58,6 @@ export const ICONS = {
   notFound: FileQuestion,
   /** Disclosure a reader opens in place, as a select does. */
   chevronDown: ChevronDown,
-  /** More actions for one row: the ellipsis a row's menu opens from, revealed on hover. */
   more: Ellipsis,
   close: X,
   back: ArrowLeft,

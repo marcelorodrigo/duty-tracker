@@ -51,7 +51,6 @@ describe('AppMenu', () => {
     const wrapper = mountMenu()
     const trigger = wrapper.get('[data-slot="menu-trigger"]')
 
-    // The `…` is the point: an svg glyph, no chevron suggesting the row itself opens sideways.
     expect(trigger.find('svg').exists()).toBe(true)
     expect(trigger.classes()).toContain('app-menu__trigger')
     expect(trigger.classes()).not.toContain('app-menu__trigger--open')
@@ -59,12 +58,8 @@ describe('AppMenu', () => {
     await trigger.trigger('click')
     await flushPromises()
 
-    // Pinned open, the trigger stays drawn after the pointer leaves the row for the popup below
-    // it — the journey that used to fade the whole menu out from under the pointer.
     expect(trigger.classes()).toContain('app-menu__trigger--open')
 
-    // The popup is exempt from the display's row-hover fade: it is a `menu-content` part, and
-    // `app.css` scopes the fade away from it, so it never carries the trigger's class.
     const content = document.body.querySelector('[data-slot="menu-content"]')
     expect(content).not.toBeNull()
     expect(content?.classList.contains('app-menu__trigger')).toBe(false)

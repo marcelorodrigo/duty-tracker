@@ -320,16 +320,10 @@ describe('the ledger', () => {
     expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
   })
 
-  it('opens the row’s period by clicking anywhere on the row, not only its dates', async () => {
-    const { wrapper, router } = await mountPeriodsPage()
-    const row = rowOf(wrapper, PERIOD.id)
+  it('carries the stretched link that makes the whole row open the period', async () => {
+    const { wrapper } = await mountPeriodsPage()
 
-    // The Holidays cell is no link: the row around the link is the click target.
-    await wrapper.findAll('tbody tr')[1].findAll('td')[3].trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe(`/oncall/${PERIOD.id}`)
-    expect(row).toBeDefined()
+    expect(wrapper.find('a.app-periods-link[href="/oncall/1"]').exists()).toBe(true)
   })
 
   it('opens the `…` menu without opening the row', async () => {

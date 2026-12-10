@@ -149,8 +149,6 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     const row = page.getByRole('row', { name: /1 Jan 2024 08:00/ })
     const trigger = row.getByRole('button', { name: /Actions for the period/ })
 
-    // Hover reveals the `…`, and the pointer's own journey from it down to a menu item — below the
-    // row, outside its hover — is the one that used to fade the menu out from under the pointer.
     await row.hover()
     await expect(trigger).toHaveCSS('opacity', '1')
     await trigger.click()
@@ -171,8 +169,10 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     await expect(sheet).toBeHidden()
     await expect(page).toHaveURL(/#\/periods$/)
 
-    // Clicking the row itself — a cell that is no link — opens the period.
-    await row.getByText('1 Jan 2024 20:00').click()
+    const endCell = row.getByText('1 Jan 2024 20:00')
+    const endBox = await endCell.boundingBox()
+    expect(endBox).not.toBeNull()
+    await page.mouse.click(endBox!.x + endBox!.width / 2, endBox!.y + endBox!.height / 2)
     await expect(page).toHaveURL(/#\/oncall\/\d+$/)
   })
 
