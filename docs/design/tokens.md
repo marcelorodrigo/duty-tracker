@@ -39,8 +39,8 @@ Two mechanisms make that true rather than aspirational:
 - **No `.dark` class.** A class resolves *light* on a light-mode OS; the attribute and `color-scheme`
   cannot.
 - **`@custom-variant dark` is re-added in ui-sdk's two-branch form** — `:root[data-color-scheme="dark"]`
-  and a `system` that resolves dark — because that is the only form correct for both. Nuxt UI's
-  class-based variant leaves with Nuxt UI.
+  and a `system` that resolves dark — because that is the only form correct for both. The UI library's
+  class-based variant is not in the tree (#618).
 - **Every attribute rule is scoped to `:root`.** The attribute lives on `<html>`, so a bare
   `[data-color-scheme]` match is an unscoped attribute selector; `:root[data-color-scheme="…"]` says the
   same thing about the same element and is the form a static analyser accepts.
@@ -98,8 +98,8 @@ the size utilities the old screens use, which is why the flip is one step of
 unimported ([#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)), as were `fonts.css`
 (step 4) and `app.css` (step 5); #607 imports all four once, authors `base.css`, and names the order
 in `main.css` so the order is readable where it is applied. Step 6 is complete only when every screen
-renders against it (#617); until then the window is half-flipped by design. Tailwind still compiles
-through the UI library's Vite plugin until step 7 replaces it with `@tailwindcss/vite`.
+renders against it (#617). Tailwind compiles through `@tailwindcss/vite` since #618, when the UI
+library's plugin and the library itself left the build.
 
 ## The primitives, both schemes
 

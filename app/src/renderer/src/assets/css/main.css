@@ -18,9 +18,9 @@
    is base.css's reduced-motion reset, which has to reach an unlayered transition.
 
    Tailwind compiles through its own Vite plugin (`tailwindcss()` in `electron.vite.config.mts` and
-   `vitest.config.mts`); no UI library stylesheet is imported. One used to be: Nuxt UI declared the
-   class-based `dark` variant and owned the --color-*, --text-*, --radius-* and --font-* namespaces
-   tokens.css clears, so the two could never be loaded together. It left with #618. */
+   `vitest.config.mts`). No UI library stylesheet is imported, and none may be: one that owned the
+   --color-*, --text-*, --radius-* and --font-* namespaces tokens.css clears could not be loaded with
+   it. */
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);

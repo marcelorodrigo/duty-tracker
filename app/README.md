@@ -802,11 +802,10 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   other refusal is a toast. The holidays are replaced whole, as the operation is, and a created
   period's id is remembered so a rejected holiday set is retried against that period rather than
   creating a second one. A save that does not move the displayed minute range sends no range update
-  at all, so a stored row's sub-minute part survives an edit that only changed its holidays. Dates are
-  `UInputDate` with
-  `granularity="minute"`, rendered `dd/mm/yyyy` by the `en_gb`
-  locale `UApp` installs, and `utils/dates.ts` formats the wall-clock text without building a
-  `Date`.
+  at all, so a stored row's sub-minute part survives an edit that only changed its holidays. The two
+  range fields are the `AppDateTimeField` wrapper: a day control and a minute control, joined into
+  the stored wall-clock text, in `dd/mm/yyyy` and on a 24-hour clock. `utils/dates.ts` formats that
+  text without building a `Date`.
 - **The incident screens.** `IncidentSection.vue` is the period detail's incident list: it
   pages through `useInfiniteList` like the past list, keeps the log/edit dialog and the delete
   confirmation, and prints each row's overtime from `incidents:calculate` (`useIncidentOvertime`),

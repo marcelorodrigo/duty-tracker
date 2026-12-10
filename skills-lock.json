@@ -1,13 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "nuxt-ui": {
-      "source": "nuxt/ui",
-      "sourceType": "github",
-      "skillPath": "skills/nuxt-ui/SKILL.md",
-      "computedHash": "b1163ed2a9609b0ed9a32ad21f721d5b2b2b0adb8f8b7e5facf049af75d3a98b",
-      "commit": "2af2eb873e25ace7943e93e6e2e93da945a35516"
-    },
     "tailwindcss": {
       "source": "hairyf/skills",
       "sourceType": "github",
