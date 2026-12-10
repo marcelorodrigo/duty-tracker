@@ -3,12 +3,10 @@ import AppButton from '~/components/AppButton.vue'
 import AppIcon from '~/components/AppIcon.vue'
 
 /**
- * The address no screen answers (#609): a dead link, or a stale one the route map deleted. It is a
- * route inside the shell, so the source list survives it and the reader can still reach a
- * destination — the panel offers the one way back rather than a second wallet of links.
- *
- * The glyph is the vocabulary's `notFound` and the title is the `h1` the route map names, because
- * this is a destination and not an empty state inside one.
+ * An address that is not a route (`docs/design/states.md` § Empty, tier 1): a stale link, a shortcut
+ * from an older build, or a route the map deleted. It is a pane inside the shell, so the source list
+ * survives it and the reader can still reach a destination — the words and the one action are the
+ * state table's, and there is no second "Dashboard" the contract does not have.
  */
 </script>
 
@@ -20,17 +18,17 @@ import AppIcon from '~/components/AppIcon.vue'
         :size="32"
       />
       <h1 class="app-empty__title">
-        Page not found
+        There is no page at that address
       </h1>
       <p class="app-empty__description">
-        The page you're looking for doesn't exist or has been moved.
+        It may have moved, or the shortcut may be out of date.
       </p>
       <div class="app-empty__actions">
         <AppButton
           to="/"
-          icon="back"
+          icon="currentPeriod"
         >
-          Go to Dashboard
+          Go to Current
         </AppButton>
       </div>
     </div>

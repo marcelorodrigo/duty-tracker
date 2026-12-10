@@ -56,7 +56,7 @@ defineExpose({ save, isSaving: () => saving.value })
 <template>
   <div>
     <section class="mb-8">
-      <h2 class="mb-3 text-sm font-medium text-highlighted">
+      <h2 class="mb-3 text-12 font-medium text-ink">
         Date and time
       </h2>
 
@@ -98,7 +98,7 @@ defineExpose({ save, isSaving: () => saving.value })
     </section>
 
     <section class="mb-8">
-      <h2 class="mb-3 text-sm font-medium text-highlighted">
+      <h2 class="mb-3 text-12 font-medium text-ink">
         Holidays
       </h2>
 
@@ -109,23 +109,22 @@ defineExpose({ save, isSaving: () => saving.value })
         <div
           v-for="(holiday, index) in holidays"
           :key="holiday.date"
-          class="rounded-lg border border-default p-3"
+          class="rounded-lg border border-rule p-3"
         >
           <div class="flex items-center gap-3">
-            <span class="text-muted w-28 shrink-0 text-sm">
+            <span class="text-muted w-28 shrink-0 text-12">
               {{ formatDateShort(holiday.date) }}
             </span>
 
             <AppField
               class="flex-1"
-              label="Name"
+              label="Holiday name"
               :name="`holiday-name-${index}`"
               :invalid="Boolean(holidayNameError(fieldErrors, index))"
             >
               <input
                 :id="`holiday-name-${index}`"
                 v-model="holiday.name"
-                aria-label="Holiday name"
                 placeholder="Holiday name (optional)"
                 :disabled="saving"
               >
@@ -149,7 +148,7 @@ defineExpose({ save, isSaving: () => saving.value })
 
           <p
             v-if="holidayDateError(fieldErrors, index)"
-            class="text-error mt-2 text-xs"
+            class="app-pane__error mt-2"
           >
             {{ holidayDateError(fieldErrors, index) }}
           </p>
@@ -158,13 +157,13 @@ defineExpose({ save, isSaving: () => saving.value })
 
       <p
         v-else
-        class="text-muted mb-4 text-sm"
+        class="text-muted mb-4 text-12"
       >
         No holidays for this period.
       </p>
 
-      <div class="rounded-lg border border-default p-4">
-        <p class="mb-3 text-sm font-medium text-highlighted">
+      <div class="rounded-lg border border-rule p-4">
+        <p class="mb-3 text-12 font-medium text-ink">
           Add a holiday
         </p>
 
@@ -195,7 +194,6 @@ defineExpose({ save, isSaving: () => saving.value })
             <input
               id="holiday-name"
               v-model="newHolidayName"
-              aria-label="Holiday name"
               placeholder="e.g. Company day off"
               :disabled="saving"
             >

@@ -74,7 +74,6 @@ watch(
           <template #actions>
             <AppButton
               icon="refresh"
-              data-test="setup-retry"
               @click="retry"
             >
               Try again

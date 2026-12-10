@@ -39,13 +39,13 @@ const { open } = useReportWalk()
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
   { key: 'dayLabel', label: 'Day', width: 88, align: 'start' },
-  { key: 'hours', label: 'Hours', width: 112, align: 'end', figure: true }
+  { key: 'hours', label: 'Hours', width: 132, align: 'end', figure: true }
 ]
 
 const OVERTIME_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
   { key: 'option', label: 'Option', align: 'start' },
-  { key: 'hours', label: 'Hours', width: 112, align: 'end', figure: true }
+  { key: 'hours', label: 'Hours', width: 132, align: 'end', figure: true }
 ]
 
 /**

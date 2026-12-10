@@ -42,10 +42,10 @@ async function onSave(): Promise<void> {
     @submit.prevent="onSave"
   >
     <div>
-      <h2 class="text-highlighted text-lg font-semibold">
+      <h2 class="text-ink text-15 font-semibold">
         Start from scratch
       </h2>
-      <p class="text-muted mt-1 text-sm">
+      <p class="text-muted mt-1 text-12">
         Two values are yours to set. The allowance table and the standby percentages ship with the
         app, and both settings screens can change them later.
       </p>
@@ -75,7 +75,7 @@ async function onSave(): Promise<void> {
     </AppField>
 
     <fieldset class="space-y-2 border-0 p-0">
-      <legend class="text-default text-sm font-medium">
+      <legend class="text-ink text-12 font-medium">
         Working days
       </legend>
 
@@ -97,7 +97,7 @@ async function onSave(): Promise<void> {
 
       <p
         v-if="fieldErrors.workingDays"
-        class="text-error text-xs"
+        class="app-pane__error"
       >
         {{ fieldErrors.workingDays }}
       </p>

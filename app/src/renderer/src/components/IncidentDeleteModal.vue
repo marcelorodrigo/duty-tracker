@@ -39,7 +39,7 @@ const isOpen = computed({
   >
     <p
       v-if="incident"
-      class="text-sm text-default"
+      class="text-12 text-ink"
     >
       This permanently deletes
       <strong>{{ incident.name }}</strong>
