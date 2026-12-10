@@ -209,13 +209,13 @@ await evaluate(`location.hash = '#/settings/profile'`)
 await evaluate(`location.hash = '#/settings/allowance'`)
 ```
 
-Open a period, then **My Earnings** (`#/oncall/<id>/earnings`)
-for the standby hours, the incident subtotals and the grand total, or **Generate Report**
-(`#/oncall/<id>/report`) for the day entries, the grouped overtime lines, the holidays the
-calculation priced and the copied MyHR sheet. A period has to exist first, and an incident wholly
+Open a period, then its **Earnings** segment (`#/oncall/<id>/earnings`) for the standby hours, the
+incident subtotals and the grand total, or its **Report** segment (`#/oncall/<id>/report`) for the day
+entries, the grouped overtime lines, the holidays the calculation priced and the walk **Enter in
+MyHR** opens. A period has to exist first, and an incident wholly
 inside 09:00–17:00 is absent from the earnings lines rather than priced at zero.
 
-The calendar feed screen, `#/calendar-feed`, pre-fills the profile's feed
+The calendar feed pane, `#/settings/feed`, pre-fills the profile's feed
 URL, saves a new one and previews the events the app would propose, split into what is upcoming and
 what happened in the past year. Pick a finished event and **Add incident** logs it against the
 active period at the store's minute precision; the operation refuses a window outside that period or one that
@@ -225,7 +225,7 @@ says which failure it met: a feed that refused the URL is not the same as one th
 fetched.
 
 ```js
-await evaluate(`location.hash = '#/calendar-feed'`)
+await evaluate(`location.hash = '#/settings/feed'`)
 ```
 
 Once every reader prints what is described above, stop the window this recipe launched and delete
@@ -774,7 +774,7 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   to `titleBarOverlay.height` (`src/contract/window.ts`, `docs/design/shell.md`), and it holds no
   control: a drag region swallows clicks. The source list is the three stateless destinations from
   `destinations.ts` — `Current`, `Periods`, `Settings` — and its footer reserves 44 px for the one
-  app-level notice, today the staged update. The update subscription lives above the gate, so an
+  app-level notice, the staged update. The update subscription lives above the gate, so an
   update staged while the wizard is up is not lost. The theme is main's; the renderer never computes
   one, and `AppLogo` draws the mark as one inline SVG in `currentColor`.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;
@@ -787,11 +787,10 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
 - **The query layer.** `queries/` holds the `defineQueryOptions`/`defineMutation` definitions for
   the cached reads and every write, plus the paged fetchers a list composable needs, keyed by
   `queries/keys.ts`; `composables/` wraps them with `data`/`pending`/`error` so a component never
-  calls `useQuery` or `useMutation`. The transport is the only thing that changed: a query is
-  `call(() => api().profile.get())`. Pinia Colada owns
-  caching and invalidation; the optimistic writes and the generation guard are the frontend's, now
-  in `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one),
-  and the data flow is queries, composables, then components.
+  calls `useQuery` or `useMutation`. A query is one call: `call(() => api().profile.get())`. Pinia
+  Colada owns caching and invalidation; the optimistic writes and the generation guard live in
+  `utils/mutationGuard.ts` (`reconcileWrite` refuses to let a stale write overwrite a newer one), and
+  the data flow is queries, composables, then components.
 - **The period screens.** `useOnCallPeriods` pages the list through `useInfiniteList` and
   splits it with `clock:now` into the period in progress (or the next handover), the scheduled ones
   and the ended ones; the past screen re-asks from page 0 when its order changes and keeps loading
@@ -815,9 +814,10 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   the input rather than toasted after the dialog accepted it. A scheduled period offers no log
   button, because every window inside it is in the future; an incident wholly inside working hours
   is a valid row the calculation refuses, and its row says why instead of showing a figure.
-- **The money screens.** `EarningsPage.vue` prints `onCallPeriods:getEarnings` as it answers
-  it — each standby line's hours at scale 4 and amount at scale 2, each incident's overtime summary
-  and subtotal, and the grand total — and adds no figure of its own. `ReportPage.vue` prints
+- **The money screens.** `PeriodEarningsSegment.vue` prints `onCallPeriods:getEarnings` as it
+  answers it — each standby line's hours at scale 4 and amount at scale 2, each incident's overtime
+  summary and subtotal, and the grand total — and adds no figure of its own.
+  `PeriodReportSegment.vue` prints
   `onCallPeriods:getReport`: the day entries under one heading per **rate type** (the option MyHR
   prices the day with, `WEEKDAY_SATURDAY` → *Monday-Saturday*, `SUNDAY_HOLIDAY` → *Sunday/Holiday*),
   the grouped overtime lines with the incidents each summed, and the holidays the calculation used.
@@ -826,8 +826,8 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   options come from `utils/myhr.ts`: the standby options are in the form's own spelling
   (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader matches against a dropdown,
   and an allowance line keeps the screen's `50% allowance`, because MyHR offers two option names for
-  a bracket and the report does not know which one a reader's form shows. The action slot stays
-  empty until the report's walk (#594) puts `Enter in MyHR` there.
+  a bracket and the report does not know which one a reader's form shows. The action slot holds
+  `Enter in MyHR`, which opens the report's walk.
 - **The settings screens.** `ProfileForm` edits the one profile and `useProfileForm` holds its
   state: the days as toggles, the window as two `type="time"` inputs, the three decimals as text so
   they stay exact, and the feed URL as typed. The rules that need a value — the window advancing, the
@@ -844,7 +844,7 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   Either write reconciles its `QUERY_KEYS` entry and invalidates `earnings`, `onCallPeriodReport` and
   `incidents` — a percentage prices the hours those screens show — and a profile save invalidates the
   calendar feed's preview too, because the preview reads the profile's URL.
-- **The calendar feed.** `CalendarFeedPage` is the URL field and the two event lists, with
+- **The calendar feed.** `SettingsFeedPage` is the URL field and the two event lists, with
   `useCalendarFeed` holding the preview query and the one write. The URL is the profile's own field,
   so saving it sends `profile:update` with that field alone; the save's `details` land under the
   input, and a landed save flips the query's `enabled` so the preview runs — entering a URL is the

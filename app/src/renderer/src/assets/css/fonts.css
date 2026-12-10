@@ -1,5 +1,5 @@
 /* fonts.css — the Plex faces tokens.css names in --font-sans and --font-mono.
-   Imported by main.css, after tokens.css and before base.css.
+   Imported by main.css, after web.css and before tokens.css.
    The weights are the ramp's three — 400 body, 500 labels and figures, 600 titles
    (docs/design/identity.md). The sans file is variable, so its face declares the 400–600 span they
    occupy and a weight inside that span interpolates; the mono files are static and carry one weight

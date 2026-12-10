@@ -52,7 +52,7 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 |---|---|---|
 | A rate group with no day at that rate, in the report | **none** | The group is absent, not empty: an empty table would read as a calculation that produced nothing. |
 | An allowance slot that pays nothing | **none** | Every cell is drawn; an empty slot is a `+` that opens the add sheet. |
-| A period with no holidays | **none** | The ledger's Holidays cell shows `—`; the sheet shows only its add-holiday row. `No holidays for this period` disappears with the section that carried it. |
+| A period with no holidays | **none** | The ledger's Holidays cell shows `—`; the sheet shows only its add-holiday row. |
 | A clock tick, a selection, a control's own value | **none** | These are controls, not states. |
 
 ## Errors — reads
@@ -61,7 +61,7 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 |---|---|---|
 | A first read fails (periods, a period, incidents, earnings, report, profile, rate table) | pane | Solid panel: `The periods could not be read` / the store's own sentence / `Try again`. Titles vary by object only. |
 | A later page or a re-read fails while rows are on screen | inline | A strip above the surviving rows: `More incidents could not be read` / `Try again`. The rows below are not removed. |
-| The clock cannot be read | inline | One strip at the top of the workspace body: `The clock could not be read. Nothing can be labelled until it answers.` / `Try again`. Status badges and clock-derived figures are not drawn; rows, dates and clock-independent figures stay. |
+| The clock cannot be read | inline | An alert at the top of the surface, on `Current`, `Periods` and the workspace alike: `The clock could not be read` / `Nothing can be labelled until it answers.` / `Try again`. Status badges and clock-derived figures are not drawn; rows, dates and clock-independent figures stay. |
 | The feed preview fails | pane | Inside the pane, where the preview was: `The feed could not be read` / the message / `Try again`; the URL field keeps its value. |
 | An update check or download fails | inline | In the Settings update line: `Could not check for updates.` / `Try again`. No toast — nothing was lost. |
 | Whether setup is finished cannot be read | full-window | `Duty Tracker could not tell whether setup is finished` / the message / `Try again`. No reset offered. Never the wizard as a guess. |
@@ -120,13 +120,12 @@ only for the feed; `Restart` for an update; `Not now` to dismiss; `1 Dec 2025 14
 `35%` — no padding; British spelling.
 
 The vocabulary is carried in code: `statusLabel` says `Ended`, never `Past`; `formatDate` does not pad
-the day; one shell strip reports a failed clock read; `reportSuccess` is called by the three acts
-above; and every empty-state and read-failure sentence is a constant, not a per-screen literal.
+the day; `reportSuccess` is called by the three acts above; and every empty-state and read-failure
+sentence is a constant, not a per-screen literal.
 
 ## Refused
 
 - **Skeletons for the tables**, and **a delayed spinner** instead of a line.
-- **Keeping the per-screen clock alerts**: one read, one retry, one place.
 - **An undo toast instead of delete confirmation**: the store has no undo, so the lane would need a new
   operation and a resurrection state — not a presentation decision.
 - **A download percentage**: it would need main-process events that do not exist.

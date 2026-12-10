@@ -48,7 +48,7 @@ The app has no background read that could make an unread marker true, and the on
 can have (a skipped first run) is not knowable once the skip is recorded. The period's state lives in
 the workspace header, where it is read.
 
-The source list is 220 px wide — 1200 − 932 − 48 — and becomes a
+The source list is 220 px wide and becomes a
 **64 px icon rail** below 1080 px, in place: same rows, 16 px glyphs, tooltips and accessible
 names. There is no drawer, no hamburger, no hover-reveal and no
 toggle — the width is a function of the window, so there is no third state and no `⌥⌘S`. The
@@ -123,7 +123,8 @@ Hash history, and `(\d+)` on `:id`, so a non-numeric id falls to `not-found`. `?
 | `/oncall/:id(\d+)/earnings` | `period-earnings` | The workspace, `Earnings` selected, the pinned total. |
 | `/oncall/:id(\d+)/report` | `period-report` | The workspace, `Report` selected. |
 | `/:pathMatch(.*)*` | `not-found` | A dead address, rendered inside the shell so the sidebar survives it. |
-| no route | — | The first run: `SetupGate` decides before any route renders. |
+
+`SetupGate` decides the first run before any route renders, so the wizard has no route.
 
 ## Every page in `app/src/renderer/src/pages/`
 

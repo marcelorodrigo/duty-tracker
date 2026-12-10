@@ -34,8 +34,8 @@ Rules that hold at every size:
 - **No fill inside the ring.** The hand stops short of the ring's inner edge — 1.05 units on the
   64-grid, 0.91 on the tray grid — so it reads as a needle in a dial, not as a stroke welded to a
   circle. The empty inside is also why the drawing survives a mask and a tint.
-- **One hand.** The mark has the 2 o'clock hand only: 4 units long and no thinner than a 12 o'clock
-  hand would be.
+- **One hand.** The mark has the 2 o'clock hand only: 4 units on the 16-point tray grid, the same
+  drawing scaled on the 64-point icon grid.
 - **One artwork for the bundle icon.** A full-bleed field with the dial drawn in ink, centred in the
   central 600 of 1024 so it never comes near the macOS squircle's mask. It is not appearance-specific:
   the same artwork is legible on a light and a dark desktop. Whether macOS 26 wants per-appearance
@@ -63,7 +63,7 @@ The rules that sit above the values:
   [`states.md`](states.md) maps onto one of them, and a fourth is a new decision, not a token.
 - **`--attention` is the only amber.** Overtime hours, the capped-day mark and an inline warning strip
   take it; nothing else does. The accent is never a primary fill: a primary button is `--ink` on
-  `--canvas`, which is why the scheduled state of the period badge moves off amber and onto the ink.
+  `--canvas`, which is why the scheduled state of the period badge is ink rather than amber.
 - **Red stays error and green stays done.** They are wash-backed badges and alerts, never text on the
   canvas.
 - **The light amber is not the dark amber.** `--attention` in the light scheme is a darker,

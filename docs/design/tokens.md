@@ -85,11 +85,10 @@ unlayered, so `tokens.css` and `app.css` win over `components.ui-sdk` and over `
 which cannot be replaced by a layer edge: it has to switch off a transition `app.css` declares in the
 unlayered part of the cascade.
 
-**One import list.** `main.css` is the only file that names the four authored stylesheets, and it
-names them in the order the cascade needs: ui-sdk's layer, Tailwind, the rethemed parts, then fonts,
-tokens, base and app. `tokens.css` is imported after Tailwind and after the parts it overrides, so
-the cleared `--color-*` and `--text-*` namespaces are the ones every screen compiles against. Tailwind
-compiles through `@tailwindcss/vite`.
+`main.css` is the only file that names the four authored stylesheets, in the order the cascade needs.
+`tokens.css` comes after Tailwind and after the parts it overrides, so the cleared `--color-*` and
+`--text-*` namespaces are the ones every screen compiles against. Tailwind compiles through
+`@tailwindcss/vite`.
 
 ## The primitives, both schemes
 
