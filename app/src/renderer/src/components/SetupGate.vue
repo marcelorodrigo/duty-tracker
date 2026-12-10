@@ -35,44 +35,61 @@ watch(
 </script>
 
 <template>
+  <!-- The window has no native title bar (#608), so the band is reserved before the shell exists:
+       the first run can still be dragged, and its content clears the traffic lights. It is empty,
+       like the shell's, and the gate adds no sidebar. Once the setup is recorded the shell replaces
+       the whole frame, this wrapper included. -->
   <div
-    v-if="status === undefined && pending"
-    class="flex min-h-screen items-center justify-center"
+    v-if="status === undefined || wizardUp"
+    class="app-setup"
   >
-    <UIcon
-      name="i-lucide-loader-circle"
-      class="text-muted animate-spin text-2xl"
+    <div
+      class="app-setup__band"
+      data-test="setup-band"
+      aria-hidden="true"
     />
-  </div>
 
-  <div
-    v-else-if="status === undefined"
-    class="mx-auto max-w-xl px-6 py-16"
-  >
-    <UAlert
-      color="error"
-      icon="i-lucide-alert-circle"
-      title="Duty Tracker could not tell whether setup is finished"
-      :description="error?.message ?? 'The read answered nothing.'"
-      data-test="setup-error"
-    >
-      <template #actions>
-        <UButton
-          icon="i-lucide-refresh-cw"
-          variant="outline"
-          color="neutral"
-          @click="retry"
+    <div class="app-setup__body">
+      <div
+        v-if="status === undefined && pending"
+        class="flex min-h-full items-center justify-center"
+      >
+        <UIcon
+          name="i-lucide-loader-circle"
+          class="text-muted animate-spin text-2xl"
+        />
+      </div>
+
+      <div
+        v-else-if="status === undefined"
+        class="mx-auto max-w-xl px-6 py-16"
+      >
+        <UAlert
+          color="error"
+          icon="i-lucide-alert-circle"
+          title="Duty Tracker could not tell whether setup is finished"
+          :description="error?.message ?? 'The read answered nothing.'"
+          data-test="setup-error"
         >
-          Try again
-        </UButton>
-      </template>
-    </UAlert>
-  </div>
+          <template #actions>
+            <UButton
+              icon="i-lucide-refresh-cw"
+              variant="outline"
+              color="neutral"
+              @click="retry"
+            >
+              Try again
+            </UButton>
+          </template>
+        </UAlert>
+      </div>
 
-  <SetupWizard
-    v-else-if="wizardUp"
-    @finished="wizardUp = false"
-  />
+      <SetupWizard
+        v-else
+        @finished="wizardUp = false"
+      />
+    </div>
+  </div>
 
   <slot v-else />
 </template>

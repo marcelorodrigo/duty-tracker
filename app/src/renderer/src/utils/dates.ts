@@ -1,20 +1,10 @@
-import {
-  parseDate,
-  parseDateTime,
-  toCalendarDateTime,
-  type CalendarDate,
-  type CalendarDateTime,
-  type DateValue
-} from '@internationalized/date'
-
 /**
  * The renderer's formatting, over the wall-clock text the app means: the operations answer
  * `'YYYY-MM-DDTHH:MM:SS'` and `clock:now` answers `'YYYY-MM-DDTHH:MM'`.
  *
  * Nothing here builds a `Date`. The text is already the Europe/Amsterdam wall clock, so formatting
  * is a slice and a month name, and the machine's zone can never shift a period into the wrong day.
- * The values `UInputDate` binds to come from `@internationalized/date`, which is the same library
- * the component models.
+ * The forms bind wall-clock text and `AppDateTimeField` owns the two controls that write it.
  */
 
 const MONTHS = [
@@ -30,6 +20,21 @@ const MONTHS = [
   'Oct',
   'Nov',
   'Dec'
+] as const
+
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
 ] as const
 
 /** A period's status, read from the clock the main process answers (#500). */
@@ -50,11 +55,20 @@ export function apiTimestampOf(wallClock: string): string {
   return wallClock.length === 16 ? `${wallClock}:00` : wallClock
 }
 
-/** `'02 Jun 2025'`, as the period cards and the report headings had it. */
+/** `'2 Jun 2025'`: no leading zero, as the copy vocabulary writes a date. */
 export function formatDate(timestamp: string): string {
+  return formattedDay(timestamp, MONTHS)
+}
+
+/** `'2 June 2025'`: the month spelled out, for a sentence a screen reader announces. */
+export function formatDateLong(timestamp: string): string {
+  return formattedDay(timestamp, MONTHS_LONG)
+}
+
+function formattedDay(timestamp: string, months: readonly string[]): string {
   const [year, month, day] = dayPart(timestamp).split('-')
 
-  return `${day} ${MONTHS[Number(month) - 1]} ${year}`
+  return `${Number(day)} ${months[Number(month) - 1]} ${year}`
 }
 
 /** `'02/06/2025'`, for the holiday rows and the compact lists. */
@@ -64,7 +78,7 @@ export function formatDateShort(timestamp: string): string {
   return `${day}/${month}/${year}`
 }
 
-/** `'02 Jun 2025 14:00'`. */
+/** `'2 Jun 2025 14:00'`. */
 export function formatDateTime(timestamp: string): string {
   return `${formatDate(timestamp)} ${minutePart(timestamp).slice(11)}`
 }
@@ -100,32 +114,6 @@ export function statusLabel(status: PeriodStatus): string {
     case 'scheduled':
       return 'Scheduled'
     default:
-      return 'Past'
+      return 'Ended'
   }
-}
-
-/** The editable value for a stored timestamp, which is what `UInputDate` binds at minute precision. */
-export function dateTimeOf(timestamp: string): CalendarDateTime {
-  return parseDateTime(minutePart(timestamp))
-}
-
-/** The editable value for a stored day, which is what the holiday rows bind at day precision. */
-export function dateOf(day: string): CalendarDate {
-  return parseDate(dayPart(day))
-}
-
-/** A bound value back to the operation's `'YYYY-MM-DDTHH:MM'`, at minute precision. */
-export function wallClockOf(value: DateValue): string {
-  const dateTime = toCalendarDateTime(value)
-
-  return `${pad(dateTime.year, 4)}-${pad(dateTime.month)}-${pad(dateTime.day)}T${pad(dateTime.hour)}:${pad(dateTime.minute)}`
-}
-
-/** A bound day back to `'YYYY-MM-DD'`. */
-export function dayOf(value: DateValue): string {
-  return `${pad(value.year, 4)}-${pad(value.month)}-${pad(value.day)}`
-}
-
-function pad(value: number, length = 2): string {
-  return String(value).padStart(length, '0')
 }

@@ -37,8 +37,12 @@ export const operationNames = [
   'compensationRates:update',
   'compensationRates:delete',
   'calendarFeed:preview',
-  // The self-updater's one operation (#507): the window asks main to swap the staged bundle and
-  // relaunch. Checking stays in main; the menu, the tray and the launch timer all call it there.
+  // Settings → Data (#612): the version line, the check it asks for, and the swap the staged build
+  // offers. The menu, the tray and the launch timer keep checking in main.
+  'update:status',
+  'update:check',
+  // The self-updater's one write (#507): the window asks main to swap the staged bundle and
+  // relaunch.
   'update:restart'
 ] as const satisfies readonly OperationName[]
 

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import { useDeleteOnCallPeriod } from '~/queries/onCallPeriods'
+import { periodListChanged } from './usePeriodListRevision'
 
 export interface UseOnCallPeriodDeleteOptions {
   /** Runs after the delete landed: a list reloads itself, the detail screen navigates away. */
@@ -37,6 +38,8 @@ export function useOnCallPeriodDelete(options: UseOnCallPeriodDeleteOptions = {}
     try {
       await deleteMutation(target.id)
       close()
+      // The pages a ledger has already accumulated still hold the row; this is what makes it reload.
+      periodListChanged()
       await options.onDeleted?.(target)
     } catch {
       // The refusal was toasted by the mutation; the modal stays open for a retry.

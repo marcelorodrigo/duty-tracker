@@ -1,6 +1,12 @@
 <script setup lang="ts" generic="Row extends object">
 import { computed, useSlots } from 'vue'
-import type { DataDisplayColumn, DataDisplayRowKey, DataDisplayTotal } from '~/types/data-display'
+import AppIcon from '~/components/AppIcon.vue'
+import type {
+  DataDisplayColumn,
+  DataDisplayRowKey,
+  DataDisplaySort,
+  DataDisplayTotal
+} from '~/types/data-display'
 
 /**
  * The designed table every list becomes (#604), from `docs/design/data-display.md`. It owns the
@@ -25,7 +31,11 @@ const props = defineProps<{
   rowKey: DataDisplayRowKey<Row>
   total?: DataDisplayTotal
   empty?: string
+  /** The order the rows are already in; a sortable header is a request, never the sort itself. */
+  sort?: DataDisplaySort
 }>()
+
+const emit = defineEmits<{ sort: [key: string] }>()
 
 const slots = useSlots()
 
@@ -36,6 +46,19 @@ const columnCount = () => props.columns.length + (hasActions() ? 1 : 0)
 
 /** The amount closes the display: the label spans every column before it, the actions stay last. */
 const totalLabelSpan = computed(() => props.columns.length - 1)
+
+/** The header's own state: `aria-sort` is what a reader hears on a sortable column. */
+function ariaSortOf(column: DataDisplayColumn): 'ascending' | 'descending' | 'none' | undefined {
+  if (!column.sortable) {
+    return undefined
+  }
+
+  return props.sort?.key === column.key ? props.sort.direction : 'none'
+}
+
+function isSortedBy(column: DataDisplayColumn): boolean {
+  return column.sortable === true && props.sort?.key === column.key
+}
 
 function valueOf(row: Row, key: string): unknown {
   return (row as Record<string, unknown>)[key]
@@ -95,8 +118,25 @@ function keyOf(row: Row, index: number): string {
           scope="col"
           class="app-data-display__head"
           :data-align="column.align"
+          :aria-sort="ariaSortOf(column)"
         >
-          {{ column.label }}
+          <button
+            v-if="column.sortable"
+            type="button"
+            class="app-data-display__sort"
+            :data-test="`sort-${column.key}`"
+            @click="emit('sort', column.key)"
+          >
+            {{ column.label }}
+            <AppIcon
+              name="chevronDown"
+              class="app-data-display__sort-icon"
+              :data-direction="isSortedBy(column) ? sort?.direction : undefined"
+            />
+          </button>
+          <template v-else>
+            {{ column.label }}
+          </template>
         </th>
         <th
           v-if="hasActions()"

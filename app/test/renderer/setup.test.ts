@@ -87,8 +87,18 @@ describe('the first run', () => {
 
     expect(wrapper.text()).toContain('Welcome to Duty Tracker')
     expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
-    // No navigation into an app that is not set up yet, and no empty home screen under it.
-    expect(wrapper.find('header').exists()).toBe(false)
+    // No shell around an app that is not set up yet: no sidebar, and no empty home screen under it.
+    expect(wrapper.find('.app-shell').exists()).toBe(false)
+    expect(wrapper.find('.app-shell__sidebar').exists()).toBe(false)
+    // The contract's geometry (#612): one 560 px column with the mark at its top, and no shell.
+    expect(wrapper.find('.app-wizard__column').exists()).toBe(true)
+    expect(wrapper.find('.app-wizard__column .app-lockup').exists()).toBe(true)
+
+    // The band is reserved so the window can still be dragged, and it holds no control.
+    const band = wrapper.get('[data-test="setup-band"]')
+
+    expect(band.text()).toBe('')
+    expect(band.findAll('a, button, input, [tabindex]')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('No on-call period yet')
   })
 
@@ -97,8 +107,8 @@ describe('the first run', () => {
 
     const wrapper = await mountApp()
 
-    expect(wrapper.get('header').text()).toContain('Duty Tracker')
-    expect(wrapper.find('[data-testid="current-period"]').exists()).toBe(true)
+    expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
+    expect(wrapper.find('[data-test="current-workspace"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(false)
   })
 
@@ -117,7 +127,7 @@ describe('the first run', () => {
     // Mon–Fri 09:00–17:00. Skipping writes the record and nothing else.
     expect(complete).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(false)
-    expect(wrapper.get('header').text()).toContain('Duty Tracker')
+    expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
   })
 
   it('sends the rate and the working days, then records the setup', async () => {
@@ -157,7 +167,7 @@ describe('the first run', () => {
       hourlyRate: '42.5'
     })
     expect(complete).toHaveBeenCalledOnce()
-    expect(wrapper.get('header').text()).toContain('Duty Tracker')
+    expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
   })
 
   it('stays on the wizard when the setup could not be recorded', async () => {
@@ -177,7 +187,7 @@ describe('the first run', () => {
     // A record that did not land must not show the app: the store still says the first run is due, and
     // the toast is the only thing that can explain a window that stayed put.
     expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(true)
-    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('.app-shell').exists()).toBe(false)
   })
 
   it('does not finish the setup when the profile write is refused', async () => {
@@ -204,7 +214,7 @@ describe('the first run', () => {
 
     expect(complete).not.toHaveBeenCalled()
     expect(wrapper.find('[data-test="hourly-rate"]').exists()).toBe(true)
-    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('.app-shell').exists()).toBe(false)
   })
 
   it('asks for the rate before it writes anything', async () => {

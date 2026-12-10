@@ -145,6 +145,18 @@ describe('start()', () => {
     expect(showWindow).toHaveBeenCalledWith({ type: 'log-incident', periodId: 7 })
   })
 
+  it('hands the application menu a command path through the window controller', async () => {
+    await started()
+
+    const options = installApplicationMenu.mock.calls[0]?.[0] as {
+      show: (command: { type: 'new-period' }) => void
+    }
+
+    options.show({ type: 'new-period' })
+
+    expect(showWindow).toHaveBeenCalledWith({ type: 'new-period' })
+  })
+
   it('keeps running when the last window closes while a tray exists', async () => {
     await started()
 

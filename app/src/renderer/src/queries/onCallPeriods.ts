@@ -2,6 +2,7 @@ import { defineMutation, defineQueryOptions, useMutation, useQueryCache } from '
 import type { OnCallPeriod, OnCallPeriodList } from '../../../contract/on-call-period'
 import type { OperationInput } from '../../../contract/operations'
 import { api, call, reportFailure, reportSuccess } from '~/api'
+import { periodListChanged } from '~/composables/usePeriodListRevision'
 import { QUERY_KEYS } from '~/queries/keys'
 import { apiTimestampOf } from '~/utils/dates'
 import { nextGeneration, reconcileWrite } from '~/utils/mutationGuard'
@@ -82,6 +83,9 @@ export const useUpdateOnCallPeriod = defineMutation(() => {
       reconcileWrite(queryCache, QUERY_KEYS.onCallPeriods.byId(vars.id), context.generation, {
         confirmed: updated
       })
+      // The ledger's accumulated pages still hold the old range; a later holiday refusal must not
+      // undo this signal, so it is sent by the write that landed, not by the form that called it.
+      periodListChanged()
       reportSuccess('On-call period updated')
     }
   })

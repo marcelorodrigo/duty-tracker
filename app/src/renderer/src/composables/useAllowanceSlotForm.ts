@@ -40,9 +40,12 @@ export interface UseAllowanceSlotFormResult {
   /** A refusal the form has to print itself, because it names no input. */
   formError: Ref<string | null>
   saving: Ref<boolean>
-  /** Fills the slot from a missing cell, so the add form starts from the row it was clicked on. */
+  /** Fills the slot from a missing cell, so the add sheet starts from the row it was clicked on. */
   fill: (draft: SlotDraft) => void
-  submit: () => Promise<void>
+  /** Empties the form, so a slot the table is missing entirely starts from nothing. */
+  clear: () => void
+  /** Answers whether the write landed; a refusal keeps the sheet and its complaints up. */
+  submit: () => Promise<boolean>
 }
 
 export function useAllowanceSlotForm(
@@ -120,15 +123,15 @@ export function useAllowanceSlotForm(
     )
   }
 
-  async function submit(): Promise<void> {
+  async function submit(): Promise<boolean> {
     if (saving.value) {
-      return
+      return false
     }
 
     const input = build()
 
     if (input === null) {
-      return
+      return false
     }
 
     saving.value = true
@@ -136,6 +139,8 @@ export function useAllowanceSlotForm(
     try {
       await options.save(input)
       reset()
+
+      return true
     } catch (error) {
       const errors = detailsOf(error)
 
@@ -146,6 +151,8 @@ export function useAllowanceSlotForm(
             ? duplicateComplaint()
             : messageForError(error)
           : null
+
+      return false
     } finally {
       saving.value = false
     }
@@ -160,6 +167,7 @@ export function useAllowanceSlotForm(
     formError,
     saving,
     fill,
+    clear: reset,
     submit
   }
 }

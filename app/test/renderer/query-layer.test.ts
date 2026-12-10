@@ -2,7 +2,9 @@ import { useQuery, type QueryCache } from '@pinia/colada'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/api'
+import { usePeriodListRevision } from '~/composables/usePeriodListRevision'
 import { nowQuery } from '~/queries/clock'
+import { useSaveHolidays } from '~/queries/holidays'
 import {
   fetchOnCallPeriodsPage,
   onCallPeriodQuery,
@@ -55,14 +57,17 @@ describe('the period operations', () => {
     expect(create).toHaveBeenCalledWith(createInput)
   })
 
-  it('updates a period through the bridge', async () => {
+  it('updates a period through the bridge and signals the ledger', async () => {
     const update = recording(success(PERIOD))
     installMockBridge({ 'onCallPeriods:update': update })
 
     const { result } = await withComposable(() => useUpdateOnCallPeriod())
+    const revision = usePeriodListRevision()
+    const before = revision.value
 
     await expect(result.mutateAsync({ id: PERIOD.id, ...createInput })).resolves.toEqual(PERIOD)
     expect(update).toHaveBeenCalledWith({ id: PERIOD.id, ...createInput })
+    expect(revision.value).toBe(before + 1)
   })
 
   it('deletes a period through the bridge', async () => {
@@ -88,17 +93,44 @@ describe('the period operations', () => {
     await expect(result.mutateAsync(createInput)).rejects.toBeInstanceOf(ApiError)
   })
 
-  it('rejects an update the domain refused', async () => {
+  it('rejects an update the domain refused without signalling the ledger', async () => {
     installMockBridge({
       'onCallPeriods:update': () =>
         failure('ON_CALL_PERIOD_MISSING', 'On-call period not found')
     })
 
     const { result } = await withComposable(() => useUpdateOnCallPeriod())
+    const revision = usePeriodListRevision()
+    const before = revision.value
 
     await expect(
       result.mutateAsync({ id: PERIOD.id, ...createInput })
     ).rejects.toBeInstanceOf(ApiError)
+    expect(revision.value).toBe(before)
+  })
+
+  it('signals the ledger when the holiday set lands, but not when it is refused', async () => {
+    const revision = usePeriodListRevision()
+    const before = revision.value
+    const vars = { periodId: PERIOD.id, holidays: PERIOD.holidays }
+
+    installMockBridge({ 'onCallPeriods:replaceHolidays': () => success(PERIOD.holidays) })
+
+    const { result } = await withComposable(() => useSaveHolidays())
+
+    await expect(result.mutateAsync(vars)).resolves.toEqual(PERIOD.holidays)
+    expect(revision.value).toBe(before + 1)
+
+    installMockBridge({
+      'onCallPeriods:replaceHolidays': () =>
+        failure('HOLIDAY_DATE_OUT_OF_PERIOD', 'Holiday date must fall within the on-call period')
+    })
+
+    const refused = await withComposable(() => useSaveHolidays())
+    const landed = revision.value
+
+    await expect(refused.result.mutateAsync(vars)).rejects.toBeInstanceOf(ApiError)
+    expect(revision.value).toBe(landed)
   })
 
   it('rejects a delete the domain refused', async () => {

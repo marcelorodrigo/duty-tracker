@@ -329,3 +329,133 @@ export const CALENDAR_FEED: CalendarFeedPreview = {
   ],
   past: []
 }
+
+/**
+ * A transcription of the walk's fixture in `docs/design/report.md` § The order, at the scales the
+ * contract carries (`'7.0000'`, `'35.0000'`) rather than the JSON numbers the golden file records.
+ * The golden suite owns the fixture itself; this is the shape the walk reads.
+ */
+export const FULL_WEEK_REPORT: OnCallPeriodReport = {
+  periodId: 1,
+  periodStart: '2025-12-01T14:00:00',
+  periodEnd: '2025-12-08T14:00:00',
+  incidentCount: 3,
+  incidentIds: [1, 2, 3],
+  holidays: [{ date: '2025-12-04', name: 'Company day' }],
+  standbyLines: [
+    {
+      date: '2025-12-01',
+      dayLabel: 'Monday',
+      hours: '7.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    },
+    {
+      date: '2025-12-02',
+      dayLabel: 'Tuesday',
+      hours: '15.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: true
+    },
+    {
+      date: '2025-12-03',
+      dayLabel: 'Wednesday',
+      hours: '15.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: true
+    },
+    {
+      date: '2025-12-04',
+      dayLabel: 'Holiday',
+      hours: '24.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: false
+    },
+    {
+      date: '2025-12-05',
+      dayLabel: 'Friday',
+      hours: '15.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: true
+    },
+    {
+      date: '2025-12-06',
+      dayLabel: 'Saturday',
+      hours: '24.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    },
+    {
+      date: '2025-12-07',
+      dayLabel: 'Sunday',
+      hours: '24.0000',
+      rateType: 'SUNDAY_HOLIDAY',
+      capped: false
+    },
+    {
+      date: '2025-12-08',
+      dayLabel: 'Monday',
+      hours: '9.0000',
+      rateType: 'WEEKDAY_SATURDAY',
+      capped: false
+    }
+  ],
+  overtimeLines: [
+    {
+      date: '2025-12-01',
+      isAllowanceEntry: false,
+      allowancePercentage: null,
+      hours: '3.0000',
+      incidentIds: [1]
+    },
+    {
+      date: '2025-12-01',
+      isAllowanceEntry: true,
+      allowancePercentage: '35.0000',
+      hours: '3.0000',
+      incidentIds: [1]
+    },
+    {
+      date: '2025-12-04',
+      isAllowanceEntry: false,
+      allowancePercentage: null,
+      hours: '1.0000',
+      incidentIds: [2]
+    },
+    {
+      date: '2025-12-04',
+      isAllowanceEntry: true,
+      allowancePercentage: '100.0000',
+      hours: '1.0000',
+      incidentIds: [2]
+    },
+    {
+      date: '2025-12-05',
+      isAllowanceEntry: false,
+      allowancePercentage: null,
+      hours: '1.0000',
+      incidentIds: [3]
+    },
+    {
+      date: '2025-12-05',
+      isAllowanceEntry: true,
+      allowancePercentage: '50.0000',
+      hours: '1.0000',
+      incidentIds: [3]
+    },
+    {
+      date: '2025-12-06',
+      isAllowanceEntry: false,
+      allowancePercentage: null,
+      hours: '1.0000',
+      incidentIds: [3]
+    },
+    {
+      date: '2025-12-06',
+      isAllowanceEntry: true,
+      allowancePercentage: '50.0000',
+      hours: '1.0000',
+      incidentIds: [3]
+    }
+  ]
+}

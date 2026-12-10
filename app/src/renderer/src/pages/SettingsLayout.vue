@@ -1,44 +1,59 @@
 <script setup lang="ts">
-import { useRoute, RouterLink, RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
+import AppSegmentedControl from '~/components/AppSegmentedControl.vue'
+
+/**
+ * `/settings` (#612): a destination with four panes, not a second sidebar. The segment control is
+ * the only navigation — the same control the period workspace uses — and the routes survive
+ * underneath it, so a leaky reload or a deep link lands on a pane rather than on a picker.
+ *
+ * The choices are panes, not screens: each has its own name and its own suite, and none has a
+ * title of its own. `Settings` is the one heading the window shows.
+ */
+const PANES = [
+  { value: 'profile', label: 'Profile', route: 'settings-profile' },
+  { value: 'allowance', label: 'Allowance', route: 'settings-allowance' },
+  { value: 'feed', label: 'Calendar feed', route: 'settings-feed' },
+  { value: 'data', label: 'Data', route: 'settings-data' }
+] as const
 
 const route = useRoute()
+const router = useRouter()
 
-const tabs = [
-  { label: 'Profile', to: '/settings/profile' },
-  { label: 'Allowance', to: '/settings/allowance' },
-  { label: 'Data', to: '/settings/data' }
-]
+const ITEMS = PANES.map((pane) => ({ value: pane.value, label: pane.label }))
 
-function isActive(to: string): boolean {
-  return route.path === to
+/** The pane the address names; the index redirect means a render always has one. */
+const active = computed(
+  () => PANES.find((pane) => pane.route === route.name)?.value ?? PANES[0].value
+)
+
+function choose(value: string): void {
+  const pane = PANES.find((candidate) => candidate.value === value)
+
+  if (pane !== undefined && pane.route !== route.name) {
+    void router.push({ name: pane.route })
+  }
 }
 </script>
 
 <template>
-  <UContainer>
-    <div class="py-6">
-      <h1 class="mb-6 text-2xl font-semibold">
+  <div class="app-page app-settings">
+    <header class="app-page__header">
+      <h1 class="app-page__title">
         Settings
       </h1>
+    </header>
 
-      <nav
-        class="mb-6 flex gap-1 border-b border-default"
-        aria-label="Settings"
-      >
-        <RouterLink
-          v-for="tab in tabs"
-          :key="tab.to"
-          :to="tab.to"
-          class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors"
-          :class="isActive(tab.to)
-            ? 'border-primary text-primary'
-            : 'text-muted hover:text-default border-transparent'"
-        >
-          {{ tab.label }}
-        </RouterLink>
-      </nav>
+    <AppSegmentedControl
+      class="app-settings__nav"
+      :items="ITEMS"
+      :value="active"
+      label="Settings"
+      data-test="settings-panes"
+      @change="choose"
+    />
 
-      <RouterView />
-    </div>
-  </UContainer>
+    <RouterView />
+  </div>
 </template>

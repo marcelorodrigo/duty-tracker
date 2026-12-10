@@ -2,10 +2,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
+import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
-import { HISTORY_PAGE, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import { HISTORY_PAGE, HOLIDAYS, PERIOD, SCHEDULED_PERIOD } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 const EMPTY_INCIDENTS = {
@@ -15,6 +16,7 @@ const EMPTY_INCIDENTS = {
   totalElements: 0,
   totalPages: 0
 } as const
+
 
 async function mountApp() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -44,7 +46,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  usePeriodSheet().close()
   document.body.innerHTML = ''
+  document.documentElement.style.removeProperty('--titlebar-height')
   vi.unstubAllGlobals()
 })
 
@@ -55,7 +59,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'log-incident', periodId: PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-detail')
+    expect(router.currentRoute.value.name).toBe('period')
     expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
     // The dialog itself is open, and the one-shot query that asked for it is gone so a reload is
     // quiet.
@@ -72,7 +76,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'log-incident', periodId: SCHEDULED_PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-detail')
+    expect(router.currentRoute.value.name).toBe('period')
     // No dialog: the domain refuses a window in the future. But the query is gone, so a reload does
     // not fire the request again.
     expect(router.currentRoute.value.query.incident).toBeUndefined()
@@ -86,7 +90,7 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'open-report', periodId: PERIOD.id })
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('oncall-report')
+    expect(router.currentRoute.value.name).toBe('period-report')
     expect(router.currentRoute.value.params.id).toBe(String(PERIOD.id))
   })
 
@@ -97,6 +101,100 @@ describe('the commands the menu bar sends', () => {
     emitAppCommand({ type: 'open-report', periodId: 'seven' } as never)
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('current')
+  })
+})
+
+describe('the menu accelerators (#614)', () => {
+  it('navigates to each of the three destinations', async () => {
+    const { router } = await mountApp()
+
+    emitAppCommand({ type: 'navigate', destination: 'periods' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('periods')
+
+    emitAppCommand({ type: 'navigate', destination: 'settings' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('settings-profile')
+
+    emitAppCommand({ type: 'navigate', destination: 'current' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('current')
+  })
+
+  it('opens the period sheet in create mode on ⌘N', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'new-period' })
+    await flushPromises()
+
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'New on-call period'
+    )
+  })
+
+  it('leaves an edit that is still saving alone on ⌘N', async () => {
+    let release: (() => void) | undefined
+
+    installMockBridge({
+      'setup:status': () => SET_UP,
+      'clock:now': () => success({ now: '2026-01-07T09:00' }),
+      'onCallPeriods:list': () => success(HISTORY_PAGE),
+      'onCallPeriods:get': () => success(PERIOD),
+      'onCallPeriods:update': () => success(PERIOD),
+      'onCallPeriods:replaceHolidays': () =>
+        new Promise((resolve) => {
+          release = () => resolve(success(HOLIDAYS))
+        }),
+      'incidents:list': () => success(EMPTY_INCIDENTS)
+    })
+
+    await mountApp()
+
+    usePeriodSheet().openEdit(PERIOD)
+    await flushPromises()
+
+    document.body.querySelector<HTMLElement>('[data-test="period-save"]')?.click()
+    await flushPromises()
+
+    emitAppCommand({ type: 'new-period' })
+    await flushPromises()
+
+    // The shared sheet still shows the edit it is saving; a create would have remounted the form.
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Edit on-call period'
+    )
+    expect(document.body.textContent).not.toContain('New on-call period')
+
+    release?.()
+    await flushPromises()
+  })
+
+  it('opens Quick Open on ⌘K', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'quick-open' })
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Quick open')
+    expect(document.body.querySelector('[data-test="quick-open-search"]')).not.toBeNull()
+  })
+
+  it('collapses the title-bar band in full screen and restores it on the way out', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'window-state', fullscreen: true })
+    await flushPromises()
+
+    expect(
+      document.documentElement.style.getPropertyValue('--titlebar-height')
+    ).toBe('0px')
+
+    emitAppCommand({ type: 'window-state', fullscreen: false })
+    await flushPromises()
+
+    expect(
+      document.documentElement.style.getPropertyValue('--titlebar-height')
+    ).toBe('44px')
   })
 })

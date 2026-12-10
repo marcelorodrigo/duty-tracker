@@ -6,8 +6,12 @@ Tailwind palette utility or a lucide import directly. A gap is filled from `@ui-
 a second UI library.
 
 Decided by [#577](https://github.com/marcelorodrigo/duty-tracker/issues/577), with the variants and
-their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Eight wrappers
+their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Ten wrappers
 and one toaster replace ~170 styled call sites across 15 files.
+
+The inventory below is closed over every control a screen names. A screen that names a control it
+lacks is a defect in this contract, not an implementation choice: the row's menu and a table's
+sortable header are wrappers the way a button is.
 
 Six rules hold for all of them:
 
@@ -60,6 +64,20 @@ Six rules hold for all of them:
 | Props | `tone: 'ok' \| 'attention' \| 'err' \| 'neutral'`, `label` or the default slot |
 | Variants on tokens | `{severity}` ink on `{severity}-wash`; `neutral` is `muted` on `panel`. Label 11 px, radius 6, padding 4 × 6. |
 
+### `AppSegmentedControl` — from the `segmented-control` parts
+
+| | |
+|---|---|
+| Props | `items: { value, label }[]`, `value`, `label` (the control's accessible name) |
+| Emits | `change` with the chosen value; a choice that is already checked emits nothing |
+| Owns | one control with one tab stop, the sliding indicator, the 24 px items in a 28 px track |
+| Drops | the caller's markup: a screen names its choices and what choosing one means, never a part |
+
+A segment control is a radio group, not a row of links: `←`/`→` move between choices and `Enter`
+activates one. `docs/design/screens.md` makes it the only navigation inside a period workspace and
+Settings' shape; both are child routes, so the control pushes the route and the route decides the
+checked value.
+
 ### `AppDialog` — from the `dialog` parts
 
 | | |
@@ -82,18 +100,19 @@ Six rules hold for all of them:
 
 | | |
 |---|---|
-| Props | `modelValue` (`YYYY-MM-DDTHH:MM`, Amsterdam wall clock), `label`, `description?`, `invalid?` |
+| Props | `modelValue` (`YYYY-MM-DDTHH:MM`, Amsterdam wall clock), `label`, `description?`, `invalid?`, `required?`, `disabled?`, `granularity?: 'day' \| 'minute'` (default `minute`) |
 | Slots | `#error` |
-| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with a 24-hour `hour-cycle` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) |
+| Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with a 24-hour `hour-cycle` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) `granularity="day"` is the same wrapper for the holiday list: no time control, and the stored `YYYY-MM-DD` is the model. |
 | Deletes | `@internationalized/date` and the `dateTimeOf`/`dateOf` adapters in `utils/dates.ts` |
 
 ### `AppDataDisplay` — built on a native `<table>`
 
 | | |
 |---|---|
-| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure? }[]`, `rows`, `rowKey` (the row property that identifies it), `total?: { label, amount }`, `empty?: string` |
+| Props | `columns: { key, label, width?, align: 'start' \| 'end', figure?, sortable? }[]`, `rows`, `rowKey` (the row property that identifies it), `total?: { label, amount }`, `empty?: string`, `sort?: { key, direction }` |
 | Slots | `#cell-{key}` (scoped: the row and the cell's value), `#row-actions` (scoped: the row) |
-| Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, and `empty` as one line at row height |
+| Emits | `sort` with the column's key: a sortable header is a request, and the screen owns the order the operation applies |
+| Owns | the 28 px sticky opaque header, 32 px rows, a 24 px group heading, hairline rules, truncation with a tooltip (never wrapping), hover wash, row actions on hover and focus-within, right-aligned tabular figures at 12 px, the total row, `empty` as one line at row height, and a sortable header's button and `aria-sort` |
 | Does not own | paging, virtualising or filtering: a long list is the screen's, per [`data-display.md`](data-display.md#long-lists) |
 | Semantics | a real `thead`/`tbody`/`tfoot` with `scope="col"` and no role overrides — the report's copy target and screen readers depend on it |
 
@@ -104,6 +123,15 @@ closes the display in the last column, and the row actions, when given, own thei
 it.
 
 Anatomy, column widths and the degradation rules are in [`data-display.md`](data-display.md).
+
+### `AppMenu` — from the `menu` parts
+
+| | |
+|---|---|
+| Props | `label` (the icon-only trigger's accessible name), `items: { value, label, destructive? }[]`, `icon?` (default `chevron-right`) |
+| Emits | `action` with the chosen item's value |
+| Owns | the trigger's compact ghost shape, the popup's surface and the 28 px item rhythm; the part owns focus, arrow keys, typeahead, `Escape` and dismissal |
+| Used by | a ledger row's `…`: `Open`, `Edit…`, `Delete…` (#611) |
 
 ### The toaster — `createToaster()` + `ToastRegion`
 

@@ -36,7 +36,6 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.164",
-    "@internationalized/date": "3.12.4",
     "@lucide/vue": "^1.88.0",
     "@nuxt/ui": "^4.13.1",
     "@pinia/colada": "^2.0.1",
@@ -56,6 +55,7 @@
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
     "@vue/test-utils": "^2.6.0",
     "dependency-cruiser": "^18.9.0",
     "electron": "^45.6.1",

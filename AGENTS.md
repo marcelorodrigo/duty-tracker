@@ -18,7 +18,9 @@ One application and three directories that outlive it:
   `fixtures/**`.
 - `docs/` — long-form prose: the release notes (`docs/releases/`), the design contract and its
   cutover order (`docs/design/`, `docs/cutover.md`), and the agent skills' own docs (`docs/agents/`).
-  `app-ci.yml` runs on `docs/**` because a test reads the release notes.
+  `docs/design/README.md` is the contract's index — the read order, and where the prototype sheets
+  live (throwaway `prototype/*` branches, evidence only). `app-ci.yml` runs on `docs/**` because a
+  test reads the release notes.
 
 Always `cd app` first. Nothing builds from the repo root.
 
@@ -72,6 +74,10 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   an incident a pushed commit queues nothing). Once it is back, re-fire the event with
   `gh pr close <n> && gh pr reopen <n>` rather than pushing an empty commit. `gh` prints its
   `event listen` hints on stderr, so redirect stderr only when you need it.
+- **Read the SonarCloud analysis after pushing an `app/` change.** CI's scan is green with issues
+  open; the PR's analysis is where they surface. `search_sonar_issues_in_projects` with the project
+  key and `organization` from `app/sonar-project.properties`, and the PR number, then fix the new
+  ones before review. The HTTP MCP takes the organisation per call; it cannot read the file.
 - Review enforces `CODING_STANDARDS.md`: the judgement calls no check can decide (test placement,
   reading outside `app/`, exact decimal arithmetic, what a release document may claim). Mechanical
   rules live in the linters, not there.

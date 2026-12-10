@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 class FakeWindow {
@@ -10,12 +11,15 @@ class FakeWindow {
   minimized = false
   destroyed = false
   loading = false
+  fullScreen = false
   background: string | undefined
   readonly sent: unknown[] = []
   readonly handlers = new Map<string, () => void>()
   readonly webContents = {
     setWindowOpenHandler: vi.fn(),
-    on: vi.fn(),
+    on: (event: string, listener: () => void) => {
+      this.handlers.set(`webContents:on:${event}`, listener)
+    },
     once: (event: string, listener: () => void) => {
       this.handlers.set(`webContents:${event}`, listener)
     },
@@ -38,6 +42,12 @@ class FakeWindow {
     return this
   }
 
+  on(event: string, listener: () => void): this {
+    this.handlers.set(event, listener)
+
+    return this
+  }
+
   isVisible(): boolean {
     return this.visible
   }
@@ -52,6 +62,10 @@ class FakeWindow {
 
   isDestroyed(): boolean {
     return this.destroyed
+  }
+
+  isFullScreen(): boolean {
+    return this.fullScreen
   }
 
   setBackgroundColor(color: string): void {
@@ -116,6 +130,21 @@ vi.mock('../../../src/main/platform/security', () => ({ hardenWindow: vi.fn() })
 
 const { createMainWindowController } = await import('../../../src/main/platform/window')
 const { WINDOW_CANVAS } = await import('../../../src/main/platform/window-canvas')
+const { TITLEBAR_HEIGHT } = await import('../../../src/contract/window')
+
+interface WindowOptions {
+  titleBarStyle?: string
+  titleBarOverlay?: { height: number }
+  trafficLightPosition?: unknown
+  vibrancy?: unknown
+  transparent?: unknown
+  visualEffectState?: unknown
+  backgroundColor?: string
+}
+
+function createdOptions(): WindowOptions {
+  return FakeWindow.options as WindowOptions
+}
 
 beforeEach(() => {
   FakeWindow.instances = []
@@ -222,6 +251,48 @@ describe('the main window controller', () => {
 
     expect(window.sent).toEqual([{ type: 'open-report', periodId: 3 }])
   })
+
+  it('re-sends the native full-screen state after every page load (#614)', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    const window = FakeWindow.instances[0]
+
+    if (window === undefined) {
+      throw new Error('no window was created')
+    }
+
+    window.fullScreen = true
+    window.handlers.get('webContents:on:did-finish-load')?.()
+    // A reload keeps the native state, so the shell restores its collapsed band from here.
+    window.handlers.get('webContents:on:did-finish-load')?.()
+
+    expect(window.sent).toEqual([
+      { type: 'window-state', fullscreen: true },
+      { type: 'window-state', fullscreen: true }
+    ])
+  })
+
+  it('tells the shell when the window enters and leaves full screen (#614)', () => {
+    const controller = createMainWindowController()
+
+    controller.show()
+
+    const window = FakeWindow.instances[0]
+
+    if (window === undefined) {
+      throw new Error('no window was created')
+    }
+
+    window.handlers.get('enter-full-screen')?.()
+    window.handlers.get('leave-full-screen')?.()
+
+    expect(window.sent).toEqual([
+      { type: 'window-state', fullscreen: true },
+      { type: 'window-state', fullscreen: false }
+    ])
+  })
 })
 
 describe('the commands main sends on its own (#507)', () => {
@@ -280,5 +351,40 @@ describe('the window canvas follows the resolved scheme (#597)', () => {
     nativeTheme.updated()
 
     expect(FakeWindow.instances[0]?.background).toBe(WINDOW_CANVAS.dark)
+  })
+})
+
+// `TITLEBAR_HEIGHT` lives in `contract/` so a test can read it without Electron; this suite reads the
+// stylesheet it must agree with from the Node project, because the renderer has no filesystem.
+describe('the window chrome (#608)', () => {
+  it('opens as hiddenInset with an overlay at the shared band height', () => {
+    createMainWindowController().show()
+
+    const options = createdOptions()
+
+    expect(options.titleBarStyle).toBe('hiddenInset')
+    expect(options.titleBarOverlay).toEqual({ height: TITLEBAR_HEIGHT })
+    // AppKit's inset is fixed by Electron 45; a second number would be one to drift.
+    expect(options.trafficLightPosition).toBeUndefined()
+  })
+
+  it('shares the band height with the stylesheet', () => {
+    const tokens = readFileSync(
+      new URL('../../../src/renderer/src/assets/css/tokens.css', import.meta.url),
+      'utf8'
+    )
+
+    expect(tokens).toMatch(new RegExp(`--titlebar-height:\\s*${TITLEBAR_HEIGHT}px`))
+  })
+
+  it('refuses vibrancy, transparency and visualEffectState', () => {
+    createMainWindowController().show()
+
+    const options = createdOptions()
+
+    // A blend puts the wallpaper behind a dense table, so no contrast pair can be asserted.
+    expect(options.vibrancy).toBeUndefined()
+    expect(options.transparent).toBeUndefined()
+    expect(options.visualEffectState).toBeUndefined()
   })
 })

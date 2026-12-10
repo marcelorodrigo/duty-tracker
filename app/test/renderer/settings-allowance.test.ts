@@ -13,9 +13,11 @@ import { appPlugins } from './support/app'
 import { SET_UP, failure, installMockBridge, success } from './support/mock-bridge'
 
 /**
- * The seeded allowance table: 24 hourly slots for each of the three day types, at the percentages
- * `002-seed.sql` ships. Built here rather than hand-written because the screen's claim is that it
- * lists all 72 rows, and a fixture that was a sample could not make that claim.
+ * The allowance pane (#503, #612): 24 slots by three day types, each cell editing its percentage,
+ * and the add form a sheet rather than a panel under the table.
+ *
+ * The seeded table is built here rather than hand-written because the pane's claim is that it lists
+ * all 72 cells, and a fixture that was a sample could not make that claim.
  */
 function seedRates(): CompensationRate[] {
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
@@ -103,20 +105,49 @@ async function mountAllowanceScreen(
   return wrapper
 }
 
+/** The sheet renders in the top layer, outside the mounted tree. */
+function sheet(): HTMLElement | null {
+  return document.body.querySelector('[data-slot="dialog-content"]')
+}
+
+function inSheet(selector: string): HTMLElement | null {
+  return sheet()?.querySelector(selector) ?? null
+}
+
+/** A native input inside the sheet: v-model listens on the DOM's own `input` event. */
+function fill(selector: string, value: string): void {
+  const input = inSheet(selector)
+
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error(`the add sheet has no ${selector}`)
+  }
+
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+}
+
+function press(element: Element | null | undefined): void {
+  if (!(element instanceof HTMLElement)) {
+    throw new Error('the control is not in the document')
+  }
+
+  element.click()
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
-describe('the allowance settings screen', () => {
+describe('the allowance pane', () => {
   const rates = seedRates()
 
-  it('lists every slot the table holds, grouped by day type', async () => {
+  it('lists every slot the table holds, one row per slot and one cell per day type', async () => {
     const wrapper = await mountAllowanceScreen({
       'compensationRates:list': () => success(page(rates))
     })
 
-    expect(wrapper.findAll('tr[data-test^="slot-"]')).toHaveLength(24)
+    expect(wrapper.findAll('[data-test="allowance-table"] tbody tr')).toHaveLength(24)
     expect(wrapper.findAll('[data-test^="cell-"]')).toHaveLength(72)
 
     const text = wrapper.get('[data-test="allowance-table"]').text()
@@ -129,7 +160,7 @@ describe('the allowance settings screen', () => {
     expect(text).toContain('23:00–00:00')
 
     // One slot's three percentages read side by side, and the column's padding is not printed.
-    const firstSlot = wrapper.get('[data-test="slot-00:00"]').text()
+    const firstSlot = wrapper.findAll('[data-test="allowance-table"] tbody tr')[0]!.text()
 
     expect(firstSlot).toContain('50%')
     expect(firstSlot).toContain('100%')
@@ -206,7 +237,7 @@ describe('the allowance settings screen', () => {
     expect((wrapper.get(`[data-test="edit-${id}"]`).element as HTMLInputElement).value).toBe('25')
   })
 
-  it('adds a slot from the form and re-reads the table', async () => {
+  it('adds a slot from the sheet and re-reads the table', async () => {
     const create = vi.fn(() => success(rates[0]!))
     let reads = 0
 
@@ -214,16 +245,24 @@ describe('the allowance settings screen', () => {
       'compensationRates:list': () => {
         reads++
 
-        return success(page(rates))
+        return success(page([]))
       },
       'compensationRates:create': create
     })
 
-    await wrapper.get('[data-test="day-type-SATURDAY"]').trigger('click')
-    await wrapper.get('#slot-time-from').setValue('12:30')
-    await wrapper.get('#slot-time-to').setValue('13:30')
-    await wrapper.get('#slot-percentage').setValue('42')
-    await wrapper.get('[data-test="add-slot"]').trigger('click')
+    // A table with no slots offers the first one; the sheet is where it is filled in.
+    await wrapper.get('[data-test="no-slots"] button').trigger('click')
+    await flushPromises()
+
+    expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('Add an allowance slot')
+
+    press(inSheet('[data-test="day-type-SATURDAY"]'))
+    fill('#slot-time-from', '12:30')
+    fill('#slot-time-to', '13:30')
+    fill('#slot-percentage', '42')
+    await flushPromises()
+
+    press(inSheet('[data-test="add-slot"]'))
     await flushPromises()
 
     expect(create).toHaveBeenCalledWith({
@@ -234,14 +273,14 @@ describe('the allowance settings screen', () => {
       percentage: '42.0000'
     })
 
-    // The create answers one row, so the table is read again rather than patched.
+    // The create answers one row, so the table is read again rather than patched; the sheet closes.
     await vi.waitFor(() => expect(reads).toBe(2))
-    expect((wrapper.get('#slot-percentage').element as HTMLInputElement).value).toBe('')
+    expect(sheet()).toBeNull()
   })
 
-  it('prints the duplicate the unique index refuses under the form', async () => {
+  it('prints the duplicate the unique index refuses inside the sheet', async () => {
     const wrapper = await mountAllowanceScreen({
-      'compensationRates:list': () => success(page(rates)),
+      'compensationRates:list': () => success(page([])),
       'compensationRates:create': () =>
         failure(
           'DUPLICATE_COMPENSATION_RATE',
@@ -249,24 +288,31 @@ describe('the allowance settings screen', () => {
         )
     })
 
-    await wrapper.get('#slot-time-from').setValue('06:00')
-    await wrapper.get('#slot-time-to').setValue('07:00')
-    await wrapper.get('#slot-percentage').setValue('50')
-    await wrapper.get('[data-test="add-slot"]').trigger('click')
+    await wrapper.get('[data-test="no-slots"] button').trigger('click')
     await flushPromises()
 
-    // The refusal names no field — it names the slot — so the form says it in the screen's words,
+    fill('#slot-time-from', '06:00')
+    fill('#slot-time-to', '07:00')
+    fill('#slot-percentage', '50')
+    await flushPromises()
+
+    press(inSheet('[data-test="add-slot"]'))
+    await flushPromises()
+
+    // The refusal names no field — it names the slot — so the sheet says it in the screen's words,
     // naming the slot the person just filled in rather than the operation's enum spelling of it.
-    expect(wrapper.get('[data-test="slot-error"]').text()).toBe(
+    expect(inSheet('[data-test="slot-error"]')?.textContent?.trim()).toBe(
       'A Weekday slot from 06:00 to 07:00 is already in the table.'
     )
-    // The values stay, so the duplicate can be corrected into the slot that was meant.
-    expect((wrapper.get('#slot-percentage').element as HTMLInputElement).value).toBe('50')
+    expect((inSheet('#slot-percentage') as HTMLInputElement).value).toBe('50')
+    // A refused create keeps the sheet, so the duplicate can be corrected into the slot that was
+    // meant.
+    expect(sheet()).not.toBeNull()
   })
 
   it('opens and closes a stored percentage the screen would not accept as a change', async () => {
-    // A stored table can hold a value above the screen's range; the cell
-    // shows it, and leaving it alone must not become a write or a complaint.
+    // A stored table can hold a value above the screen's range; the cell shows it, and leaving it
+    // alone must not become a write or a complaint.
     const stored = rates.map((rate) =>
       rate.overtimeDayType === 'WEEKDAY' && rate.timeFrom === '06:00'
         ? { ...rate, percentage: '120.0000' }
@@ -290,7 +336,7 @@ describe('the allowance settings screen', () => {
     expect(wrapper.find(`[data-test="cell-error-${id}"]`).exists()).toBe(false)
   })
 
-  it('keeps a half-filled slot and offers the missing cell to the add form', async () => {
+  it('keeps a half-filled slot and opens the sheet on the cell it is missing', async () => {
     const partial = rates.filter(
       (rate) => !(rate.overtimeDayType === 'WEEKDAY' && rate.timeFrom === '23:00')
     )
@@ -298,12 +344,14 @@ describe('the allowance settings screen', () => {
       'compensationRates:list': () => success(page(partial))
     })
 
-    expect(wrapper.find('[data-test="slot-23:00"]').exists()).toBe(true)
+    // The slot stays a row: hiding it would hide exactly the cell the sheet exists to fill.
+    expect(wrapper.text()).toContain('23:00–00:00')
 
     await wrapper.get('[data-test="add-WEEKDAY-23:00"]').trigger('click')
+    await flushPromises()
 
-    expect((wrapper.get('#slot-time-from').element as HTMLInputElement).value).toBe('23:00')
-    expect((wrapper.get('#slot-time-to').element as HTMLInputElement).value).toBe('00:00')
-    expect(wrapper.get('[data-test="day-type-WEEKDAY"]').attributes('aria-pressed')).toBe('true')
+    expect((inSheet('#slot-time-from') as HTMLInputElement).value).toBe('23:00')
+    expect((inSheet('#slot-time-to') as HTMLInputElement).value).toBe('00:00')
+    expect(inSheet('[data-test="day-type-WEEKDAY"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 })

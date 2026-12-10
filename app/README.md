@@ -46,8 +46,9 @@ workflow publishes with `gh`, not with electron-builder's own publishers.
 
 `pnpm test:e2e` is outside `pnpm verify` because it drives the packaged bundle: it needs macOS and a
 `pnpm package` run first. It launches `dist/mac-arm64/Duty Tracker.app` on a throwaway user-data
-directory and walks the first run — the wizard, a period, an incident and the earnings total — so a
-bundle that cannot open, migrate or write is caught before the release workflow publishes it. Set
+directory and walks the first run — the wizard, the native period sheet, a period, an incident, the
+earnings total and one step of the walk — so a bundle that cannot open, migrate or write is caught
+before the release workflow publishes it. Set
 `DUTY_TRACKER_E2E_APP` to drive another bundle; `e2e/` holds the spec and its fixtures.
 
 To open the built bundle the way `pnpm dev` opens the dev one:
@@ -97,7 +98,8 @@ launch a first run. **Settings → Data** resets the database to its seed and st
 
 CI runs the tests, linters, architecture rules and build; this walkthrough checks the real window and
 the data it displays. `pnpm test:e2e` after `pnpm package` launches the signed bundle on a throwaway
-profile, finishes the wizard, creates a period, logs an incident and asserts the earnings total. The
+profile, finishes the wizard, opens and closes the period sheet through the native Popover API,
+creates a period, logs an incident, asserts the earnings total and takes one step of the walk. The
 recipe below covers screens the end-to-end test does not visit.
 
 One caveat before you start: started from an agent's shell, the launch can stall before the app is
@@ -333,18 +335,18 @@ src/
         ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI,
         │                       #   then the stored colour scheme onto <html>
         ├── color-scheme.ts     # the renderer's one theme reader; writes data-color-scheme
-        ├── App.vue             # the shell: header, settings link, colour-mode toggle, <RouterView>
+        ├── App.vue             # the shell: 44 px band, source list, update notice, <RouterView>
         ├── router.ts           # the screens over hash history; no debug routes remain
         ├── api/                # the typed client: api() over the preload bridge, call() unwraps
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page;
         │                       #   useAppCommands turns a tray command into a route;
-        │                       #   useUpdateReady turns an update-ready command into a banner
+        │                       #   useUpdateReady turns an update-ready command into the footer notice
         ├── components/         # AppLogo, the period card, badge, delete modal and form,
         │                       #   the incident section, dialog, delete modal and
         │                       #   overtime summary, the capped-day badge both money
         │                       #   screens use, the profile form with the allowance
-        │                       #   table and its cells, and the update banner
+        │                       #   table and its cells, the source list and the update notice
         ├── pages/              # home, past, calendar-feed, oncall/new, oncall/:id, its
         │                       #   edit/earnings/report, settings/{profile,allowance,data},
         │                       #   and the 404
@@ -747,8 +749,8 @@ The app updates itself without an Apple Developer ID. It checks
   account cannot write to — and the last one names the folder and says to move the app to
   `~/Applications`, rather than failing silently.
 - **Checks run on launch and every 24 hours.** A background check stays silent unless it stages an
-  update; then main sends `update-ready` and the window shows a non-blocking banner with
-  "Restart to update" and "Not now". The restart dialog's default and cancel button is *Later*, so a
+  update; then main sends `update-ready` and the source list's reserved footer shows `1.2.0 ready`
+  with `Restart` and `Not now`. The restart dialog's default and cancel button is *Later*, so a
   stray Return or Escape never quits an app with a half-filled form. Checking from the menu while an
   update is staged offers the restart without downloading again.
 - **The key pair.** `pnpm updater:keygen` writes `.secrets/updater-signing-key.pem` (git-ignored) and
@@ -767,12 +769,14 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
   `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
   `/settings/profile` and lands the unknown path on the catch-all. The first-run wizard is not one of
   them: it is a gate, not a screen (see *The first run* below).
-- **The shell.** `App.vue` is `UApp` → `SetupGate` → `UHeader` (the logo, the settings link,
-  `UColorModeButton`) → `UMain` → `<RouterView>`. `UpdateBanner` sits outside the gate so
-  its subscription exists while the wizard is up; otherwise an update staged before the banner
-  mounted would be lost. The colour mode comes from Nuxt UI's Vue
-  plugin, and `AppLogo` draws the mark as one inline SVG in `currentColor`, so it takes the
-  scheme's ink rather than reading the scheme itself.
+- **The shell.** `App.vue` is `SetupGate` → a grid of the empty title-bar band, the source list and
+  one workspace around `<RouterView>`. The band is `--titlebar-height`, the same number main passes
+  to `titleBarOverlay.height` (`src/contract/window.ts`, `docs/design/shell.md`), and it holds no
+  control: a drag region swallows clicks. The source list is the three stateless destinations from
+  `destinations.ts` — `Current`, `Periods`, `Settings` — and its footer reserves 44 px for the one
+  app-level notice, today the staged update. The update subscription lives above the gate, so an
+  update staged while the wizard is up is not lost. The theme is main's; the renderer never computes
+  one, and `AppLogo` draws the mark as one inline SVG in `currentColor`.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;
   there is no `$fetch`, no `useRuntimeConfig` and no second bridge. `call()` is the one place the
   result envelope is unwrapped: `ok: true` becomes data, `ok: false` becomes an `ApiError` carrying

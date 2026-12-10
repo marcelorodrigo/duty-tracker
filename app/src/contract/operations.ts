@@ -25,6 +25,7 @@ import { onCallPeriodReportSchema } from './report'
 import { engineerProfileInputSchema, engineerProfileSchema } from './profile'
 import { setupStatusSchema } from './setup'
 import { themeSettingsSchema } from './theme'
+import { updateCheckResultSchema, updateStatusSchema } from './update'
 import { wallClockTimestamp } from './values'
 
 /**
@@ -183,8 +184,20 @@ export const operations = {
     input: z.void(),
     output: calendarFeedPreviewSchema
   },
-  // The self-updater's one operation (#507). The banner's "Restart to update" calls this; main
-  // swaps the staged bundle and quits, so the answer is only that the swap was started.
+  // What Settings → Data prints (#612): this build's version and the version a staged bundle would
+  // install. The pane reads it rather than remembering a `update-ready` it may have missed.
+  'update:status': {
+    input: z.void(),
+    output: updateStatusSchema
+  },
+  // A check asked for from the window, quiet like a background one: the pane prints the answer
+  // inline, so no dialog is opened over it.
+  'update:check': {
+    input: z.void(),
+    output: updateCheckResultSchema
+  },
+  // The self-updater's one write (#507). The banner's and the pane's "Restart to update" call this;
+  // main swaps the staged bundle and quits, so the answer is only that the swap was started.
   'update:restart': {
     input: z.void(),
     output: z.void()

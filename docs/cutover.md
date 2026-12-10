@@ -139,12 +139,12 @@ convention inside components (the icon client bundle itself survives until step 
 
 ### Step 5 — The `App*` layer exists
 
-[`design/wrappers.md`](design/wrappers.md) defines eight wrappers and a toaster. Step 4 added
-`AppIcon`; build the other seven here, behind the old screens, each with its own suite.
+[`design/wrappers.md`](design/wrappers.md) defines nine wrappers and a toaster. Step 4 added
+`AppIcon`; build the other eight here, behind the old screens, each with its own suite.
 
 - `AppButton`, `AppField`, `AppAlert`, `AppBadge`, `AppDialog`, `AppDateTimeField`, `AppDataDisplay`,
-  and `createToaster()` + `ToastRegion`. Classes live in `assets/css/app.css`, which is committed but
-  not imported until step 6.
+  `AppSegmentedControl`, and `createToaster()` + `ToastRegion`. Classes live in `assets/css/app.css`,
+  which is committed but not imported until step 6.
 - `AppDateTimeField` joins a `DateInput` at day granularity with a `TimeInput` at minute granularity
   into the stored `YYYY-MM-DDTHH:MM`; it keeps the time when the date changes. It renders the two
   parts with `locale="en-GB"` and a 24-hour `hour-cycle` — internal detail, not new wrapper props
@@ -185,7 +185,7 @@ it. Internal order, each commit green:
 5. **The walk.** `Enter in MyHR` opens the 560 px sheet over the report, one entry at a time, in the
    form's order. This is the step where `@internationalized/date` leaves and the two form
    composables' models become wall-clock strings.
-6. **The guard test.** `test/renderer/design/tokens.test.ts` lands with the title-bar constant it
+6. **The guard test.** `test/main/renderer/tokens.test.ts` lands with the title-bar constant it
    needs: no primitive outside `assets/css/**`, no raw colour outside `assets/css/**`, every
    `--color-*` aliases a primitive that exists, every documented contrast pair meets its number, and
    `--titlebar-height` equals `TITLEBAR_HEIGHT`.

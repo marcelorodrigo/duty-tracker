@@ -1,11 +1,10 @@
 import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { useRouter } from 'vue-router'
-import type { CalendarDate, CalendarDateTime } from '@internationalized/date'
 import type { Holiday, OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
 import { useCreateOnCallPeriod, useUpdateOnCallPeriod } from '~/queries/onCallPeriods'
 import { useSaveHolidays } from '~/queries/holidays'
-import { dateTimeOf, dayOf, dayPart, minutePart, wallClockOf } from '~/utils/dates'
+import { dayPart, minutePart } from '~/utils/dates'
 
 export type PeriodFormMode = 'create' | 'edit'
 
@@ -16,17 +15,18 @@ export interface UseOnCallPeriodFormOptions {
 }
 
 export interface UseOnCallPeriodFormResult {
-  startDateTime: ShallowRef<CalendarDateTime | null>
-  endDateTime: ShallowRef<CalendarDateTime | null>
+  startDateTime: ShallowRef<string>
+  endDateTime: ShallowRef<string>
   holidays: Ref<Holiday[]>
-  newHolidayDate: ShallowRef<CalendarDate | null>
+  newHolidayDate: ShallowRef<string>
   newHolidayName: Ref<string>
   customHolidayError: Ref<string | null>
   fieldErrors: Ref<Record<string, string>>
   saving: Ref<boolean>
   addHoliday: () => void
   removeHoliday: (date: string) => void
-  save: () => Promise<void>
+  /** Lands the range and the holiday set; `false` is a refusal that stays on the form. */
+  save: () => Promise<boolean>
 }
 
 /**
@@ -45,17 +45,17 @@ export function useOnCallPeriodForm(
 ): UseOnCallPeriodFormResult {
   const router = useRouter()
 
-  const startDateTime = shallowRef<CalendarDateTime | null>(
-    options.period ? dateTimeOf(options.period.startDateTime) : null
+  const startDateTime = shallowRef<string>(
+    options.period ? minutePart(options.period.startDateTime) : ''
   )
-  const endDateTime = shallowRef<CalendarDateTime | null>(
-    options.period ? dateTimeOf(options.period.endDateTime) : null
+  const endDateTime = shallowRef<string>(
+    options.period ? minutePart(options.period.endDateTime) : ''
   )
   const holidays = ref<Holiday[]>(
     (options.period?.holidays ?? []).map((holiday) => ({ ...holiday }))
   )
 
-  const newHolidayDate = shallowRef<CalendarDate | null>(null)
+  const newHolidayDate = shallowRef<string>('')
   const newHolidayName = ref('')
   const customHolidayError = ref<string | null>(null)
   const fieldErrors = ref<Record<string, string>>({})
@@ -89,7 +89,7 @@ export function useOnCallPeriodForm(
 
     const date = newHolidayDate.value
 
-    if (date === null) {
+    if (date === '') {
       customHolidayError.value = 'Choose the holiday date.'
 
       return
@@ -103,28 +103,26 @@ export function useOnCallPeriodForm(
       return
     }
 
-    const day = dayOf(date)
-
-    if (day < dayPart(range.start) || day > dayPart(range.end)) {
+    if (date < dayPart(range.start) || date > dayPart(range.end)) {
       customHolidayError.value = 'The date must fall inside the on-call period.'
 
       return
     }
 
-    if (holidays.value.some((holiday) => holiday.date === day)) {
+    if (holidays.value.some((holiday) => holiday.date === date)) {
       customHolidayError.value = 'A holiday on this date is already in the list.'
 
       return
     }
 
-    holidays.value = [...holidays.value, { date: day, name: newHolidayName.value.trim() }].sort(
+    holidays.value = [...holidays.value, { date, name: newHolidayName.value.trim() }].sort(
       (left, right) => left.date.localeCompare(right.date)
     )
 
     // The rows moved, so a complaint that named `holidays.<index>.date` now names another holiday.
     clearHolidayErrors()
 
-    newHolidayDate.value = null
+    newHolidayDate.value = ''
     newHolidayName.value = ''
   }
 
@@ -134,22 +132,22 @@ export function useOnCallPeriodForm(
   }
 
   function selectedRange(): { start: string; end: string } | null {
-    if (startDateTime.value === null || endDateTime.value === null) {
+    if (startDateTime.value === '' || endDateTime.value === '') {
       return null
     }
 
-    return { start: wallClockOf(startDateTime.value), end: wallClockOf(endDateTime.value) }
+    return { start: startDateTime.value, end: endDateTime.value }
   }
 
   /** The form's own rules: both ends present, and the end after the start. */
   function localErrors(range: { start: string; end: string } | null): Record<string, string> {
     const errors: Record<string, string> = {}
 
-    if (startDateTime.value === null) {
+    if (startDateTime.value === '') {
       errors.startDateTime = 'Choose the start date and time.'
     }
 
-    if (endDateTime.value === null) {
+    if (endDateTime.value === '') {
       errors.endDateTime = 'Choose the end date and time.'
     } else if (range !== null && range.end <= range.start) {
       errors.endDateTime = 'The end must be after the start.'
@@ -158,9 +156,9 @@ export function useOnCallPeriodForm(
     return errors
   }
 
-  async function save(): Promise<void> {
+  async function save(): Promise<boolean> {
     if (saving.value) {
-      return
+      return false
     }
 
     customHolidayError.value = null
@@ -171,7 +169,7 @@ export function useOnCallPeriodForm(
     fieldErrors.value = errors
 
     if (Object.keys(errors).length > 0 || range === null) {
-      return
+      return false
     }
 
     saving.value = true
@@ -180,11 +178,20 @@ export function useOnCallPeriodForm(
       const id = await persistRange(range)
 
       await saveHolidaysMutation({ periodId: id, holidays: holidays.value })
-      await router.push(`/oncall/${id}`)
+
+      // A create opens the period it made; an edit stays where it was asked for — the ledger must
+      // not turn into the workspace under the sheet that edited one of its rows.
+      if (options.mode === 'create') {
+        await router.push(`/oncall/${id}`)
+      }
+
+      return true
     } catch (error) {
       // A failure that names fields belongs on the inputs and rows; anything else was toasted when
       // the mutation settled and leaves the form as it is.
       fieldErrors.value = detailsOf(error)
+
+      return false
     } finally {
       saving.value = false
     }

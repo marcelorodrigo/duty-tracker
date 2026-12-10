@@ -11,6 +11,15 @@ export const QUERY_KEYS = {
   setup: {
     root: () => ['setup'] as const
   },
+  /** The appearance preference (#612): the control reads one value and writes it back. */
+  theme: {
+    root: () => ['theme'] as const
+  },
+  /** This build's version and the staged one, for Settings → Data (#612). */
+  update: {
+    root: () => ['update'] as const,
+    status: () => [...QUERY_KEYS.update.root(), 'status'] as const
+  },
   calendarFeed: {
     root: () => ['calendarFeed'] as const,
     preview: () => [...QUERY_KEYS.calendarFeed.root(), 'preview'] as const

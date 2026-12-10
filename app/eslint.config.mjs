@@ -2,6 +2,7 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import pluginVue from 'eslint-plugin-vue'
+import pluginVitest from '@vitest/eslint-plugin'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
@@ -169,6 +170,17 @@ export default defineConfig([
             'A dynamic import of @lucide/vue bundles the set as surely as a namespace import: the vocabulary is the only way in (#600).'
         }
       ]
+    }
+  },
+  {
+    // A suite's assertions are read by a person after a failure, so the sharper matcher wins.
+    // Sonar's S5906 caught `expect(x.length).toBe(n)` in a pull request after the push, because
+    // this rule was not in the lane that runs before it (`pnpm lint`). The rule is mechanical, so
+    // it lives here rather than in CODING_STANDARDS.md.
+    files: ['test/renderer/**/*.{ts,vue}', 'test/main/**/*.ts'],
+    plugins: { vitest: pluginVitest },
+    rules: {
+      'vitest/prefer-to-have-length': 'error'
     }
   },
   {

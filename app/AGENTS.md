@@ -125,7 +125,8 @@ app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtur
 
 `e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
-needs a macOS host and a completed packaging run. It exists to open a window — the wizard, a period,
-an incident and the earnings total — after `verify` has proven everything that does not (#509).
+needs a macOS host and a completed packaging run. It exists to open a window — the wizard, the native
+period sheet, a period, an incident, the earnings total and one step of the walk — after `verify` has
+proven everything that does not (#509, #616).
 `app-ci.yml`'s `e2e` job and `app-release.yml` both run it after `pnpm package`, so a bundle that
 cannot launch or write fails a pull request instead of a user's first run.

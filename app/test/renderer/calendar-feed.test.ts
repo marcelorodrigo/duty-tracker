@@ -5,7 +5,7 @@ import type { CalendarFeedPreview } from '../../src/contract/calendar-feed'
 import type { EngineerProfile } from '../../src/contract/profile'
 import type { OperationName } from '../../src/contract/operations'
 import type { Result } from '../../src/contract/result'
-import CalendarFeedPage from '~/pages/CalendarFeedPage.vue'
+import SettingsFeedPage from '~/pages/SettingsFeedPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PROFILE, SCHEDULED_PERIOD } from './support/data'
@@ -49,7 +49,7 @@ function answers(
   }
 }
 
-async function mountCalendarFeedPage(
+async function mountSettingsFeedPage(
   extra: Partial<Record<OperationName, Answer>> = {}
 ): Promise<Awaited<ReturnType<typeof mount>>> {
   const handlers = answers(extra)
@@ -69,7 +69,7 @@ async function mountCalendarFeedPage(
   await router.push('/')
   await router.isReady()
 
-  const wrapper = mount(CalendarFeedPage, {
+  const wrapper = mount(SettingsFeedPage, {
     global: { plugins: appPlugins([router]) },
     attachTo: document.body
   })
@@ -90,18 +90,18 @@ afterEach(() => {
 
 describe('the calendar feed screen', () => {
   it('pre-fills the profile\'s URL and previews the events by local time', async () => {
-    const wrapper = await mountCalendarFeedPage()
+    const wrapper = await mountSettingsFeedPage()
 
     expect((feedUrlInput(wrapper).element as HTMLInputElement).value).toBe(FEED_URL)
-    expect(wrapper.text()).toContain('07 Jan 2026 02:00')
+    expect(wrapper.text()).toContain('7 Jan 2026 02:00')
     expect(wrapper.text()).toContain('Primary on-call')
-    expect(wrapper.text()).toContain('05 Jan 2026 16:00')
+    expect(wrapper.text()).toContain('5 Jan 2026 16:00')
     expect(wrapper.text()).toContain('Backup')
   })
 
   it('saves a typed URL to the profile, which is where the preview reads it', async () => {
     const update = recording(success<EngineerProfile>({ ...PROFILE, calendarFeedUrl: FEED_URL }))
-    const wrapper = await mountCalendarFeedPage({ 'profile:update': update })
+    const wrapper = await mountSettingsFeedPage({ 'profile:update': update })
 
     await feedUrlInput(wrapper).setValue(FEED_URL)
     await wrapper.get('[data-test="save-feed-url"]').trigger('click')
@@ -112,7 +112,7 @@ describe('the calendar feed screen', () => {
   })
 
   it('shows the operation\'s complaint under the URL input', async () => {
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'profile:update': () =>
         failure('VALIDATION_FAILED', 'The request is invalid', [
           { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
@@ -126,10 +126,10 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
   })
 
-  it('shows a spinner while the preview is on its way', async () => {
+  it('says it is fetching while the preview is on its way', async () => {
     let release: ((result: Result<unknown>) => void) | undefined
 
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'calendarFeed:preview': () =>
         new Promise<Result<unknown>>((resolve) => {
           release = resolve
@@ -146,20 +146,73 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Primary on-call')
   })
 
-  it('says the feed held no events when both lists are empty', async () => {
-    const wrapper = await mountCalendarFeedPage({
+  it('re-reads under the URL field, with the previous preview up and Refresh held', async () => {
+    let reads = 0
+    let release: ((result: Result<unknown>) => void) | undefined
+
+    const wrapper = await mountSettingsFeedPage({
+      'calendarFeed:preview': () => {
+        reads++
+
+        // The first answer lands; the re-read is the one a Refresh asks for.
+        return reads === 1
+          ? success(PREVIEW)
+          : new Promise<Result<unknown>>((resolve) => {
+            release = resolve
+          })
+      }
+    })
+
+    expect(wrapper.text()).toContain('Primary on-call')
+
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    // The line is under the field, the previous preview stays, and the control that asked is held.
+    expect(wrapper.get('[data-test="feed-loading"]').text()).toBe('Fetching the feed…')
+    expect(wrapper.text()).toContain('Primary on-call')
+    expect(wrapper.get('[data-test="refresh-feed"]').attributes('aria-busy')).toBe('true')
+
+    release?.(success(PREVIEW))
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="feed-loading"]').exists()).toBe(false)
+  })
+
+  it('says both lists are empty in the state vocabulary’s own words', async () => {
+    const wrapper = await mountSettingsFeedPage({
       'calendarFeed:preview': () => success(EMPTY_FEED)
     })
 
     await vi.waitFor(() =>
-      expect(wrapper.get('[data-test="feed-empty"]').text()).toContain(
-        'The feed held no events in its window'
+      expect(wrapper.get('[data-test="feed-empty"]').text()).toBe(
+        'No upcoming events. No events in the past year.'
       )
     )
   })
 
+  it('offers `Refresh` exactly once, and the failure as `Try again`', async () => {
+    const wrapper = await mountSettingsFeedPage()
+    const refreshes = wrapper.findAll('button').filter((button) => button.text() === 'Refresh')
+
+    expect(refreshes).toHaveLength(1)
+
+    const failed = await mountSettingsFeedPage({
+      'calendarFeed:preview': () => failure('CALENDAR_FEED_FETCH', 'Failed to fetch calendar feed')
+    })
+
+    await vi.waitFor(() =>
+      expect(failed.get('[data-test="retry-feed"]').text()).toBe('Try again')
+    )
+    // A failed preview offers the vocabulary's one way back — `Try again` — and not a second name
+    // for the same read beside it.
+    expect(
+      failed.findAll('button').filter((button) => button.text() === 'Refresh')
+    ).toHaveLength(0)
+  })
+
   it('tells an authentication failure apart from a fetch failure', async () => {
-    const refused = await mountCalendarFeedPage({
+    const refused = await mountSettingsFeedPage({
       'calendarFeed:preview': () =>
         failure('CALENDAR_FEED_AUTHENTICATION', 'Calendar feed authentication failed')
     })
@@ -170,7 +223,7 @@ describe('the calendar feed screen', () => {
       )
     )
 
-    const unreachable = await mountCalendarFeedPage({
+    const unreachable = await mountSettingsFeedPage({
       'calendarFeed:preview': () =>
         failure('CALENDAR_FEED_FETCH', 'Failed to fetch calendar feed')
     })
@@ -184,7 +237,7 @@ describe('the calendar feed screen', () => {
 
   it('creates an incident on the current period at the store\'s minute precision', async () => {
     const log = recording(success({}))
-    const wrapper = await mountCalendarFeedPage({ 'incidents:log': log })
+    const wrapper = await mountSettingsFeedPage({ 'incidents:log': log })
 
     await wrapper.get('[data-test="add-event"]').trigger('click')
     await flushPromises()
@@ -199,7 +252,7 @@ describe('the calendar feed screen', () => {
 
   it('cannot add an event when there is no current period to log it against', async () => {
     const log = recording(success({}))
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'onCallPeriods:list': () =>
         success({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
       'incidents:log': log
@@ -218,7 +271,7 @@ describe('the calendar feed screen', () => {
 
   it('waits for an event to finish, because an incident may not end in the future', async () => {
     const log = recording(success({}))
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'calendarFeed:preview': () =>
         success({
           upcoming: [
@@ -246,7 +299,7 @@ describe('the calendar feed screen', () => {
 
   it('does not offer an incident on a period that has not started', async () => {
     const log = recording(success({}))
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'onCallPeriods:list': () =>
         success({ content: [SCHEDULED_PERIOD], page: 0, size: 20, totalElements: 1, totalPages: 1 }),
       'incidents:log': log
@@ -267,13 +320,13 @@ describe('the calendar feed screen', () => {
 
   it('asks for a feed URL instead of reading one when the profile holds none', async () => {
     const preview = recording(success(PREVIEW))
-    const wrapper = await mountCalendarFeedPage({
+    const wrapper = await mountSettingsFeedPage({
       'profile:get': () => success({ ...PROFILE, calendarFeedUrl: null }),
       'calendarFeed:preview': preview
     })
 
-    expect(wrapper.get('[data-test="no-feed-url"]').text()).toContain(
-      'No calendar feed URL is saved'
+    expect(wrapper.get('[data-test="no-feed-url"]').text()).toBe(
+      'Save a calendar feed URL to preview its events.'
     )
     expect(preview).not.toHaveBeenCalled()
   })
