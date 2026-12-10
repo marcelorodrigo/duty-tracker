@@ -8,8 +8,7 @@
  * that implements the API takes over by itself.
  *
  * This file is a test artefact, like `support/mock-bridge.ts`, and the build never imports it. The
- * four entries are the set `docs/cutover.md` orders for this environment, matching ui-sdk's
- * documented test stubs. Nothing here emulates the native behaviour — the top layer, the focus
+ * four entries are the set this environment needs, matching ui-sdk's documented test stubs. Nothing here emulates the native behaviour — the top layer, the focus
  * trap, the inert background, Escape, the backdrop and focus return — which is asserted in `e2e/`
  * against a real Chromium instead.
  */

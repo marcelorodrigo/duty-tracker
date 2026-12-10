@@ -71,14 +71,14 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 | Situation | Surface | What it says |
 |---|---|---|
 | A write fails and its optimistic value is reverted | toast | Persistent: `Incident was not saved` / the message and what happened to the row / `Dismiss`. One toast per surface; a second failure replaces the first. |
-| A failure that names fields (`VALIDATION_FAILED`, or a domain refusal carrying `details`) | inline | The field's own message on the input or row; no toast. A detail keyed to the payload (`''`) is one line above the form's actions. **The existing contract in `app/AGENTS.md`, restated — not changed.** |
+| A failure that names fields (`VALIDATION_FAILED`, or a domain refusal carrying `details`) | inline | The field's own message on the input or row; no toast. A detail keyed to the payload (`''`) is one line above the form's actions. The field-error contract is `app/AGENTS.md`'s. |
 
 ## Writes that land, and destructive confirmations
 
 | Situation | Surface | What it says |
 |---|---|---|
 | The change is visible where it happened (the allowance grid, the profile, an incident saved from the sheet, a period created or edited from its sheet) | **none** | No toast. The changed row or the sheet closing is the confirmation. |
-| The change is not visible there (deleting an incident or a period, starting over) | toast, 4 s | `Incident deleted`, `Period deleted`, `The app was reset` — a label, so no full stop. **Three acts, not four**: `Copied for MyHR` no longer exists, because the report is a walk ([`report.md`](report.md)). |
+| The change is not visible there (deleting an incident or a period, starting over) | toast, 4 s | `Incident deleted`, `Period deleted`, `The app was reset` — a label, so no full stop. Three acts only: nothing is copied, because the report is a walk ([`report.md`](report.md)). |
 | Deleting a period | modal | `Delete period?` / `This permanently deletes the on-call period from … to …, together with its holidays and incidents. This cannot be undone.` / `Cancel`, `Delete period`. |
 | Deleting an incident | modal | `Delete incident?` / `This deletes … — … to … — and the overtime it carries. This cannot be undone.` / `Cancel`, `Delete incident`. |
 | Starting over | modal | The existing sheet, unchanged. |
@@ -119,10 +119,9 @@ only for the feed; `Restart` for an update; `Not now` to dismiss; `1 Dec 2025 14
 24-hour); `01/12/2025` in a holiday row; `€16.08` — the stored exact decimal, dot, no grouping; `7`,
 `35%` — no padding; British spelling.
 
-The code consequences of this vocabulary: `statusLabel`'s `Past` → `Ended`; `formatDate` stops padding
-the day; the two per-screen clock alerts become one shell strip; `reportSuccess` is called only by the
-three acts above; and the eight empty-state and seven read-failure sentences become constants instead
-of per-screen literals.
+The vocabulary is carried in code: `statusLabel` says `Ended`, never `Past`; `formatDate` does not pad
+the day; one shell strip reports a failed clock read; `reportSuccess` is called by the three acts
+above; and every empty-state and read-failure sentence is a constant, not a per-screen literal.
 
 ## Refused
 

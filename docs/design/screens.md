@@ -48,15 +48,15 @@ The app has no background read that could make an unread marker true, and the on
 can have (a skipped first run) is not knowable once the skip is recorded. The period's state lives in
 the workspace header, where it is read.
 
-The source list is 220 px wide — 1200 − 932 − 48 in #581's own measurements — and becomes a
+The source list is 220 px wide — 1200 − 932 − 48 — and becomes a
 **64 px icon rail** below 1080 px, in place: same rows, 16 px glyphs, tooltips and accessible
 names. There is no drawer, no hamburger, no hover-reveal and no
 toggle — the width is a function of the window, so there is no third state and no `⌥⌘S`. The
 breakpoint's rule is "the source list collapses before the table has to"; the number is confirmed
 against the real traffic-light group during the build.
 
-The footer of the source list is reserved for one app-level notice — today the staged update — a 44 px
-row on all three destinations. Its states and copy are in [`states.md`](states.md).
+The footer of the source list is reserved for one app-level notice — the staged update — a 44 px row
+on all three destinations. Its states and copy are in [`states.md`](states.md).
 
 ## The period workspace
 
@@ -79,25 +79,24 @@ back button.
 `New` and `Edit` are **one sheet**, not a route: 560 px, under the title-bar band, the rest of the
 window dimmed. The footer is `Cancel` + `Create period` on a create, `Delete…` + `Save changes` on an
 edit, with the delete confirmation a dialog on top. The incident sheet is the same surface at 480 px.
-`/oncall/new` and `/oncall/:id/edit` are deleted; `?edit` and `?incident=new` are the deep links, the
-pattern the tray already uses: the workspace reads the flag, opens the sheet and clears the query so a
-reload does not reopen it.
+`?edit` and `?incident=new` are the deep links, the pattern the tray uses: the workspace reads the
+flag, opens the sheet and clears the query so a reload does not reopen it.
 
 ## Settings
 
-`/settings` is a destination with four panes and no second sidebar. The routes survive; the feed URL
-leaves Profile for the pane named after it, and the allowance pane's inline add form becomes a sheet.
+`/settings` is a destination with four panes and no second sidebar. The feed URL lives in the pane
+named after it, and the allowance pane adds a rate in a sheet.
 
 - **Profile** — the engineer profile form, with an `Appearance` section above it holding the
-  three-state theme control. Profile is the personal pane and the four-pane segment control is settled
-  (#581), so the theme does not get a fifth pane: one preference does not earn a destination. The
+  three-state theme control. Profile is the personal pane and the four-pane segment control is settled,
+  so the theme does not get a fifth pane: one preference does not earn a destination. The
   control writes `system` | `light` | `dark` through the IPC spine; nothing in the renderer computes a
   scheme ([`tokens.md`](tokens.md)).
 - **Allowance** — the compensation-rate grid, one row per rate, editing a percentage in a cell; an
   empty slot is a `+` that opens the add sheet.
 - **Calendar feed** — the feed URL and its preview; `Refresh` is the only `Refresh` in the app.
-- **Data** — as it is today, plus the update line (`Version 1.3.0`, `Check for updates`, and
-  `1.4.0 is ready` / `Restart to update` while a build is staged) and `Start over`.
+- **Data** — the update line (`Version 1.3.0`, `Check for updates`, and `1.4.0 is ready` /
+  `Restart to update` while a build is staged) and `Start over`.
 
 ## The first run
 
@@ -108,49 +107,40 @@ contract fixes its geometry and that it stays a gate.
 
 ## The route map
 
-Hash history stays, and `(\d+)` stays on `:id`, so a non-numeric id still falls to `not-found`.
-`?edit` and `?incident=new` are query flags on `period`. Deleted means the route is gone, not aliased.
+Hash history, and `(\d+)` on `:id`, so a non-numeric id falls to `not-found`. `?edit` and
+`?incident=new` are query flags on `period`.
 
-| Today | After | Name | What changed |
-|---|---|---|---|
-| `/` | `/` | `current` | The active-or-next period's workspace, or the empty state. The recent-past strip and the Calendar feed button leave. |
-| `/past` | `/periods` | `periods` | Every period, newest first, sorted by the column header. |
-| `/calendar-feed` | `/settings/feed` | `settings-feed` | Moved into Settings; the top-level route is deleted. |
-| `/oncall/new` | — | — | Deleted. `New period` and `⌘N` open the period sheet. |
-| `/oncall/:id` | `/oncall/:id(\d+)` | `period` | The workspace, `Incidents` selected (child route with an empty path). |
-| `/oncall/:id/earnings` | `/oncall/:id(\d+)/earnings` | `period-earnings` | Same URL, now a child of the workspace: no own header, no back button, the pinned total. |
-| `/oncall/:id/report` | `/oncall/:id(\d+)/report` | `period-report` | Same URL, now the `Report` segment. |
-| `/oncall/:id/edit` | — | — | Deleted. `Edit` opens the period sheet; `/oncall/:id?edit` is the deep link. |
-| `/settings` | `/settings` | `settings` | Kept; the index still redirects to `profile`. |
-| `/settings/profile` | `/settings/profile` | `settings-profile` | Kept; the feed URL leaves the form. |
-| `/settings/allowance` | `/settings/allowance` | `settings-allowance` | Kept; the inline add form becomes a sheet. |
-| `/settings/data` | `/settings/data` | `settings-data` | Kept as it is. |
-| — | `/settings/feed` | `settings-feed` | New: the calendar feed. |
-| `/:pathMatch(.*)*` | `/:pathMatch(.*)*` | `not-found` | Kept, rendered inside the shell so the sidebar survives a dead address. |
-| `SetupWizard` | no route | — | Unchanged: `SetupGate` decides before any route renders. |
+| Path | Name | What it draws |
+|---|---|---|
+| `/` | `current` | The active-or-next period's workspace, or the empty state. |
+| `/periods` | `periods` | Every period, newest first, sorted by the column header. |
+| `/settings` | `settings` | Redirects to `profile`. |
+| `/settings/profile` | `settings-profile` | The engineer profile form and the theme control. |
+| `/settings/allowance` | `settings-allowance` | The compensation-rate grid. |
+| `/settings/feed` | `settings-feed` | The feed URL and its preview. |
+| `/settings/data` | `settings-data` | Version, updates and `Start over`. |
+| `/oncall/:id(\d+)` | `period` | The workspace, `Incidents` selected (child route with an empty path). |
+| `/oncall/:id(\d+)/earnings` | `period-earnings` | The workspace, `Earnings` selected, the pinned total. |
+| `/oncall/:id(\d+)/report` | `period-report` | The workspace, `Report` selected. |
+| `/:pathMatch(.*)*` | `not-found` | A dead address, rendered inside the shell so the sidebar survives it. |
+| no route | — | The first run: `SetupGate` decides before any route renders. |
 
 ## Every page in `app/src/renderer/src/pages/`
 
-| File today | Disposition | Where it lives now |
-|---|---|---|
-| `HomePage.vue` | Split | `CurrentPage` (`/`) + the Periods list |
-| `PastPage.vue` | Merged | `PeriodsPage` (`/periods`) |
-| `OnCallPeriodPage.vue` | Kept, rewritten | `PeriodWorkspacePage` (`/oncall/:id`) |
-| `EarningsPage.vue` | Merged into the workspace | `PeriodEarningsSegment` |
-| `ReportPage.vue` | Merged into the workspace | `PeriodReportSegment` |
-| `NewOnCallPeriodPage.vue` | Deleted route | the period sheet, mode `create` |
-| `EditOnCallPeriodPage.vue` | Deleted route | the period sheet, mode `edit` (with `Delete…`) |
-| `CalendarFeedPage.vue` | Moved into Settings | `SettingsFeedPage` (`/settings/feed`) |
-| `SettingsLayout.vue` | Kept, rewritten | `SettingsPage` (`/settings`) with the four-way segment control |
-| `SettingsProfilePage.vue` | Kept | `/settings/profile` |
-| `SettingsAllowancePage.vue` | Kept, tightened | `/settings/allowance` |
-| `SettingsDataPage.vue` | Kept | `/settings/data` |
-| `NotFoundPage.vue` | Kept, rehoused | inside the shell, as a workspace panel |
-
-Deleted outright, with nothing replacing them: the header's settings icon, the header's theme button
-(the three-state preference is a Settings control), the three period screens' back buttons, the
-duplicate "Edit the period and its holidays" link, `HomePage`'s recent-past strip, and
-`NotFoundPage`'s promise of a "Dashboard".
+| File | Route |
+|---|---|
+| `CurrentPage.vue` | `/` |
+| `PeriodsPage.vue` | `/periods` |
+| `PeriodWorkspacePage.vue` | `/oncall/:id` |
+| `PeriodIncidentsSegment.vue` | the workspace's `Incidents` child route |
+| `PeriodEarningsSegment.vue` | `/oncall/:id/earnings` |
+| `PeriodReportSegment.vue` | `/oncall/:id/report` |
+| `SettingsLayout.vue` | `/settings`, the four-way segment control |
+| `SettingsProfilePage.vue` | `/settings/profile` |
+| `SettingsAllowancePage.vue` | `/settings/allowance` |
+| `SettingsFeedPage.vue` | `/settings/feed` |
+| `SettingsDataPage.vue` | `/settings/data` |
+| `NotFoundPage.vue` | `/:pathMatch(.*)*`, inside the shell as a workspace panel |
 
 ## Full screen and the window's narrowest
 

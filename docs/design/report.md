@@ -17,7 +17,7 @@ form → next. That loop is the surface.
 - The body is a designed display ([`data-display.md`](data-display.md)): a **minimal summary** — range,
   exact handover, incident count, holidays — then the standby lines grouped by rate type, then the
   overtime lines in the answer's order.
-- The action slot holds **`Enter in MyHR`**, primary, before `Edit`. It replaces `Copy for MyHR`.
+- The action slot holds **`Enter in MyHR`**, primary, before `Edit`.
 - Under the summary, **one note line** satisfies `doc/spec.md` § 6.2's "notes for days that trigger
   time-for-time instead of overtime": `A day off, or a part-time day, is time-for-time, not overtime —
   discuss it with your manager.` It is fixed copy from `doc/edge-cases.md`, not a computed row: the
@@ -117,26 +117,13 @@ nothing that pressing `Next` cannot rebuild, and the report behind it is unchang
 - **A "no entries" walk state** — every period prices at least one standby day, so the walk always has
   at least one entry.
 
-## What the walk deletes, for the cutover
-
-| Surface | What happens |
-|---|---|
-| `ReportPage.vue` | Kept, rewritten as `PeriodReportSegment`: the display, the minimal summary, `Enter in MyHR` in the action slot. |
-| The walk sheet | New component: eyebrow with the period, two chosen values, two typed values, `Back`/`Next`/`Done`; the sheet surface, a focus trap and a live region. |
-| `Enter in MyHR` | New action, keyboard-first. |
-| `clipboard:write` | **Deleted**: `contract/operations.ts`, `contract/names.ts`, the `ipc/handlers.ts` wiring, `main/gateway/clipboard.ts`, `main/platform/clipboard.ts`, the preload method and the composition root's parameter. Native Edit roles still copy a selection. |
-| `queries/clipboard.ts`, `composables/useReportCopy.ts` | **Deleted**. |
-| `utils/myhr.ts` | Shrinks: `myhrSheet()` goes and **its `formatDateShort`/`formatDateTime` imports go with it**, while `plainDecimal` stays — `overtimeOptionLabel` still calls it. The two plan constants and the two option-label functions stay, because the walk and the group headings print the form's own spelling, and `overtimeOptionLabel` returns `Overtime hours` on a base line and both dropdown strings on an allowance line (`Extra Hours 35% · Hours overtime all 35%`). |
-| `test/renderer/myhr-sheet.test.ts` | Deleted; `report.test.ts`'s copy assertion goes; the segment's suite gains the walk's order, the entry count, both allowance names and the holiday line. |
-| The success-toast vocabulary | `Copied for MyHR` removed — four acts become three ([`states.md`](states.md)). |
-
 ## The spec deviation, resolved
 
-`doc/spec.md` § 6.2 Part 1 asked for a per-incident breakdown in the report. The report answer has never
-carried incident names or per-incident hours, and `doc/` binds the code. [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588)
-resolved it by **amending the spec, not the answer**: § 6.2 now asks the summary for what this document
-draws and says in as many words that Part 1 carries no per-incident breakdown and no hours total, because
-the `Incidents` and `Earnings` segments are the per-incident view and the overtime calculation already
-produces the figures there. The reason it is not grown instead is in the resolution: a per-incident
-total hours after rounding is a new main-process figure nobody walks with, and it would have changed
-the report's golden fixtures, which the cutover states do not change.
+`doc/spec.md` § 6.2 Part 1 asked for a per-incident breakdown in the report. The report answer carries
+no incident names and no per-incident hours, and `doc/` binds the code. [#588](https://github.com/marcelorodrigo/duty-tracker/issues/588)
+resolved it by **amending the spec, not the answer**: § 6.2 asks the summary for what this document
+draws and says in as many words that Part 1 carries no per-incident breakdown and no hours total,
+because the `Incidents` and `Earnings` segments are the per-incident view and the overtime calculation
+already produces the figures there. A per-incident total hours after rounding would be a new
+main-process figure nobody walks with, and it would have moved the report's golden fixtures, which do
+not move.

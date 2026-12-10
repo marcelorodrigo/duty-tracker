@@ -46,7 +46,8 @@ One release line is live:
    Then create a period, quit, and relaunch: the data is still there, and **About Duty Tracker** names
    the version the tag published.
 7. Prove the updater, which one tag cannot do. Push a patch release — `0.0.2` in `app/package.json`,
-   `docs/releases/v0.0.2.md`, tag `v0.0.2` — and watch the v0.0.1 app installed in step 6 find it:
+   `docs/releases/v0.0.2.md`, tag `v0.0.2` — and watch the v0.0.1 app installed by the check above
+   find it:
    **Check for Updates…** offers **Restart to update**, the swap puts the bundle back on failure, and
    the relaunched app reports `0.0.2` with its history intact. Until this has run once, no release
    note may claim the updater is verified — only that it is built to do it.

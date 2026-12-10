@@ -25,9 +25,7 @@ Two mechanisms make that true rather than aspirational:
   `#` or `rgb(` outside `assets/css/**`; every `--color-*` aliases a primitive that exists; every
   documented contrast pair meets its number; the bridge names exist and point at semantics; and
   `--titlebar-height` equals the main-process constant the window's overlay uses. It touches no
-  component, and it landed with the cutover
-  ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)) once the title-bar constant it
-  asserts against existed.
+  component.
 
 ## The scheme switch
 
@@ -87,17 +85,11 @@ unlayered, so `tokens.css` and `app.css` win over `components.ui-sdk` and over `
 which cannot be replaced by a layer edge: it has to switch off a transition `app.css` declares in the
 unlayered part of the cascade.
 
-**Landing order.** The import list above is the rewrite's first commit, on
-`integration/renderer-rewrite` ([#607](https://github.com/marcelorodrigo/duty-tracker/issues/607)),
-because the flip cannot share a window with one old screen: `@nuxt/ui`'s class-based
-`@custom-variant dark` would replace the attribute-based one, and its theme owns the `--color-*` and
-`--text-*` namespaces `tokens.css` clears. Loading both would leave `dark:` utilities inert and drop
-the size utilities the old screens use, which is why the flip is one step of
-[`docs/cutover.md`](../cutover.md) step 6 and not an earlier one. `tokens.css` was committed but
-unimported ([#585](https://github.com/marcelorodrigo/duty-tracker/issues/585)), as were `fonts.css`
-(step 4) and `app.css` (step 5); #607 imports all four once, authors `base.css`, and names the order
-in `main.css` so the order is readable where it is applied. Step 6 is complete only when every screen
-renders against it (#617). Tailwind compiles through `@tailwindcss/vite`.
+**One import list.** `main.css` is the only file that names the four authored stylesheets, and it
+names them in the order the cascade needs: ui-sdk's layer, Tailwind, the rethemed parts, then fonts,
+tokens, base and app. `tokens.css` is imported after Tailwind and after the parts it overrides, so
+the cleared `--color-*` and `--text-*` namespaces are the ones every screen compiles against. Tailwind
+compiles through `@tailwindcss/vite`.
 
 ## The primitives, both schemes
 

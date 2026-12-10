@@ -63,7 +63,7 @@ Every figure that can change is tabular and set in Plex Mono:
 - **Money** keeps the stored exact decimal: `€16.08`, dot, no grouping, two places.
 - **Hours** keep the answer's scale dropped to its significant text — `7.0000` draws as `7` — and a
   percentage loses the rate column's padding: `50.0000` draws as `50%`. This is the rule the report
-  and the walk share, and the one the old clipboard sheet got wrong.
+  and the walk share.
 - **Dates** in prose and headings are `1 Dec 2025 14:00` (no leading zero, 24-hour). A holiday row
   uses `01/12/2025`.
 - **Percentages and counts** are unpadded: `7`, `35%`.

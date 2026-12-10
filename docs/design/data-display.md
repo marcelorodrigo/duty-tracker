@@ -2,7 +2,7 @@
 
 Every list is a designed table: a data display, not `<table>` chrome. Column rhythm, tabular
 numerals, right-aligned figures, a sticky header, a hover wash and a total row — and still a real
-table semantically, because the report's copy target and screen readers depend on it.
+table semantically, because the report is read line by line and screen readers depend on it.
 
 Decided by [#581](https://github.com/marcelorodrigo/duty-tracker/issues/581); implemented by
 `AppDataDisplay` ([`wrappers.md`](wrappers.md)).
@@ -46,12 +46,11 @@ Every display is built from one flexible text column and fixed figure columns on
 did. **The display stops growing at 1100 px** — beyond that the window adds canvas, and the amount
 column does not drift two screen-widths from the day it prices.
 
-Hours is **132**, not the 112 this table carried before the rewrite's visual pass (#617). The
-sentence below dimensions the column for the figure *and* the `Capped at 15h` badge. Measured in the
-packaged window: the pair is 112 px wide, and the cell's own `padding: 0 8px` takes 16 more, so a
-112 px column holds 96 and drew the badge as `15 …`. 128 holds the pair exactly; the column takes one
-step of the 4 px grid beyond it so that the cell's `text-overflow: ellipsis` never sits on the
-measurement.
+Hours is **132** because the column holds the figure *and* the `Capped at 15h` badge. Measured in
+the packaged window: the pair is 112 px wide, and the cell's own `padding: 0 8px` takes 16 more, so a
+112 px column would hold 96 and draw the badge as `15 …`. 128 holds the pair exactly; the column
+takes one step of the 4 px grid beyond it so that the cell's `text-overflow: ellipsis` never sits on
+the measurement.
 
 There is no responsive mode and no horizontal scroll: a column that does not fit is a column that was
 dimensioned wrong, and the fix is the dimension.

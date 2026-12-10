@@ -16,11 +16,10 @@ One application and three directories that outlive it:
 - `fixtures/` — artefacts that outlive a build. `fixtures/golden/` holds the golden fixtures that
   decide whether the app is correct; the golden suite reads them, so `app-ci.yml` runs on
   `fixtures/**`.
-- `docs/` — long-form prose: the release notes (`docs/releases/`), the design contract and its
-  cutover order (`docs/design/`, `docs/cutover.md`), and the agent skills' own docs (`docs/agents/`).
-  `docs/design/README.md` is the contract's index — the read order, and where the prototype sheets
-  live (throwaway `prototype/*` branches, evidence only). `app-ci.yml` runs on `docs/**` because a
-  test reads the release notes.
+- `docs/` — long-form prose: the release notes (`docs/releases/`), the design contract
+  (`docs/design/`), and the agent skills' own docs (`docs/agents/`). `docs/design/README.md` is the
+  contract's index and the read order. `app-ci.yml` runs on `docs/**` because a test reads the
+  release notes.
 
 Always `cd app` first. Nothing builds from the repo root.
 
