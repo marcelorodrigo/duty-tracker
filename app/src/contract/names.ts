@@ -43,7 +43,8 @@ export const operationNames = [
   'update:check',
   // The self-updater's one write (#507): the window asks main to swap the staged bundle and
   // relaunch.
-  'update:restart'
+  'update:restart',
+  'sidebar:set'
 ] as const satisfies readonly OperationName[]
 
 /**

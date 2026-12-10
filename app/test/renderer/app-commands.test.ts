@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
+import { useQuickOpen } from '~/composables/useQuickOpen'
+import { useSidebar } from '~/composables/useSidebar'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { emitAppCommand } from './support/bridge'
@@ -47,6 +49,8 @@ beforeEach(() => {
 
 afterEach(() => {
   usePeriodSheet().close()
+  useQuickOpen().close()
+  useSidebar().reset()
   document.body.innerHTML = ''
   document.documentElement.style.removeProperty('--titlebar-height')
   vi.unstubAllGlobals()
@@ -196,5 +200,36 @@ describe('the menu accelerators (#614)', () => {
     expect(
       document.documentElement.style.getPropertyValue('--titlebar-height')
     ).toBe('44px')
+  })
+
+  it('toggles the sidebar on the menu command, instantly and without motion (#675)', async () => {
+    const { wrapper } = await mountApp()
+    const sidebar = useSidebar()
+
+    emitAppCommand({ type: 'toggle-sidebar' })
+    await flushPromises()
+
+    expect(sidebar.visible.value).toBe(false)
+    expect(sidebar.motion.value).toBe(false)
+    expect(wrapper.get('#app-sidebar').attributes('inert')).toBeDefined()
+
+    emitAppCommand({ type: 'toggle-sidebar' })
+    await flushPromises()
+
+    expect(sidebar.visible.value).toBe(true)
+  })
+
+  it('ignores the toggle while a modal is open', async () => {
+    await mountApp()
+    const sidebar = useSidebar()
+
+    usePeriodSheet().openCreate()
+    await flushPromises()
+    expect(document.body.querySelector('[aria-modal="true"]')).not.toBeNull()
+
+    emitAppCommand({ type: 'toggle-sidebar' })
+    await flushPromises()
+
+    expect(sidebar.visible.value).toBe(true)
   })
 })

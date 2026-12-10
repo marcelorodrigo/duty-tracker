@@ -148,12 +148,8 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Duty Tracker',
-    // The app draws the whole shell (#608). `hiddenInset` keeps AppKit's traffic lights, and the
-    // overlay height sizes their container to the renderer's band and vertically centres them. No
-    // `trafficLightPosition`: Electron 45 fixes the inset at (12, 11), and a second number to keep in
-    // step is exactly what `TITLEBAR_HEIGHT` exists to avoid. No vibrancy, no transparency — the
-    // palette's contrast targets only hold over a solid window (`docs/design/shell.md`).
     titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 18, y: 15 },
     titleBarOverlay: { height: TITLEBAR_HEIGHT },
     backgroundColor: currentWindowCanvas(),
     webPreferences: {

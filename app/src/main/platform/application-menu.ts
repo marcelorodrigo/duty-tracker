@@ -7,7 +7,12 @@ export interface ApplicationMenuOptions {
   isPackaged: boolean
   /** The window controller's `show`: creates a closed window and delivers the command. */
   show(command: AppCommand): void
+  send(command: AppCommand): void
   checkForUpdates(): void
+}
+
+export interface ApplicationMenu {
+  reportSidebarState(open: boolean | null): void
 }
 
 /**
@@ -21,8 +26,8 @@ export interface ApplicationMenuOptions {
  *
  * `app.getName()` prefers `productName`, so the menu's first label and the panel's
  * `applicationName` are the same name; `app.setName` is never called, because it moves `userData`.
- */
-export function installApplicationMenu(options: ApplicationMenuOptions): void {
+ * */
+export function installApplicationMenu(options: ApplicationMenuOptions): ApplicationMenu {
   const name = app.getName()
 
   app.setAboutPanelOptions({
@@ -30,17 +35,36 @@ export function installApplicationMenu(options: ApplicationMenuOptions): void {
     applicationVersion: app.getVersion()
   })
 
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate(
-      applicationMenuTemplate({
-        appName: name,
-        isPackaged: options.isPackaged,
-        show: options.show,
-        checkForUpdates: options.checkForUpdates,
-        openHelp: () => {
-          void shell.openExternal(REPOSITORY_URL)
-        }
-      })
+  let sidebarOpen: boolean | null = null
+
+  const build = (): void => {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate(
+        applicationMenuTemplate({
+          appName: name,
+          isPackaged: options.isPackaged,
+          sidebarOpen,
+          toggleSidebar: () => options.send({ type: 'toggle-sidebar' }),
+          show: options.show,
+          checkForUpdates: options.checkForUpdates,
+          openHelp: () => {
+            void shell.openExternal(REPOSITORY_URL)
+          }
+        })
+      )
     )
-  )
+  }
+
+  build()
+
+  return {
+    reportSidebarState(open) {
+      if (open === sidebarOpen) {
+        return
+      }
+
+      sidebarOpen = open
+      build()
+    }
+  }
 }

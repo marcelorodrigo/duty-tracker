@@ -38,6 +38,7 @@ export const appCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('quick-open') }),
   /** AppKit hides the native title bar and the lights; the shell collapses its band to match. */
   z.object({ type: z.literal('window-state'), fullscreen: z.boolean() }),
+  z.object({ type: z.literal('toggle-sidebar') }),
   /** Open a period's screen with its log-incident dialog waiting. */
   z.object({ type: z.literal('log-incident'), periodId: z.int().positive() }),
   /** Open a period's report. */

@@ -73,6 +73,8 @@ export function start(): void {
       tray?.destroy()
       store.close()
     })
+    let reportSidebarState: (open: boolean | null) => void = () => {}
+
     registerOperations(
       electronRegistrar(),
       createHandlers(
@@ -80,15 +82,17 @@ export function start(): void {
         clock,
         createHttpCalendarFeedGateway(),
         applyThemePreference,
-        updates
+        updates,
+        (open) => reportSidebarState(open)
       )
     )
 
-    installApplicationMenu({
+    reportSidebarState = installApplicationMenu({
       isPackaged: app.isPackaged,
       show: (command) => windows.show(command),
+      send: (command) => windows.send(command),
       checkForUpdates
-    })
+    }).reportSidebarState
 
     tray = createTrayOrReport({
       readCurrent: currentOnCall(store.periods, clock),

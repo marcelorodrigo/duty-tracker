@@ -364,8 +364,7 @@ describe('the window chrome (#608)', () => {
 
     expect(options.titleBarStyle).toBe('hiddenInset')
     expect(options.titleBarOverlay).toEqual({ height: TITLEBAR_HEIGHT })
-    // AppKit's inset is fixed by Electron 45; a second number would be one to drift.
-    expect(options.trafficLightPosition).toBeUndefined()
+    expect(options.trafficLightPosition).toEqual({ x: 18, y: 15 })
   })
 
   it('shares the band height with the stylesheet', () => {

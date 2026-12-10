@@ -25,7 +25,9 @@ vi.mock('electron', () => ({
 const { installApplicationMenu } = await import('../../../src/main/platform/application-menu')
 
 interface BuiltMenuItem {
+  id?: string
   label?: string
+  enabled?: boolean
   role?: string
   accelerator?: string
   click?: () => void
@@ -47,7 +49,7 @@ function row(label: string): BuiltMenuItem | undefined {
 
 describe('installApplicationMenu', () => {
   it('names the app and its own version in the About panel', () => {
-    installApplicationMenu({ isPackaged: true, show: vi.fn(), checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show: vi.fn(), send: vi.fn(), checkForUpdates: vi.fn() })
 
     expect(setAboutPanelOptions).toHaveBeenCalledWith({
       applicationName: 'Duty Tracker',
@@ -56,7 +58,7 @@ describe('installApplicationMenu', () => {
   })
 
   it('drops the build number rather than copying the release version into it', () => {
-    installApplicationMenu({ isPackaged: true, show: vi.fn(), checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show: vi.fn(), send: vi.fn(), checkForUpdates: vi.fn() })
 
     const options = setAboutPanelOptions.mock.calls[0]?.[0] as Record<string, unknown>
 
@@ -66,7 +68,7 @@ describe('installApplicationMenu', () => {
   it('labels the menu with app.getName() rather than a second literal', () => {
     getName.mockReturnValueOnce('Duty Tracker')
 
-    installApplicationMenu({ isPackaged: true, show: vi.fn(), checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show: vi.fn(), send: vi.fn(), checkForUpdates: vi.fn() })
 
     const built = buildFromTemplate.mock.results.at(-1)?.value as { template: BuiltMenuItem[] }
 
@@ -74,7 +76,7 @@ describe('installApplicationMenu', () => {
   })
 
   it('installs the built template as the application menu', () => {
-    installApplicationMenu({ isPackaged: true, show: vi.fn(), checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show: vi.fn(), send: vi.fn(), checkForUpdates: vi.fn() })
 
     expect(buildFromTemplate).toHaveBeenCalledOnce()
     expect(setApplicationMenu).toHaveBeenCalledWith(buildFromTemplate.mock.results[0]?.value)
@@ -83,15 +85,38 @@ describe('installApplicationMenu', () => {
   it('sends a menu item’s command through the window controller', () => {
     const show = vi.fn()
 
-    installApplicationMenu({ isPackaged: true, show, checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show, send: vi.fn(), checkForUpdates: vi.fn() })
 
     row('New Period…')?.click?.()
 
     expect(show).toHaveBeenCalledWith({ type: 'new-period' })
   })
 
+  it('rebuilds the menu from the renderer’s sidebar report and toggles through send (#675)', () => {
+    const send = vi.fn()
+    const show = vi.fn()
+    const menu = installApplicationMenu({ isPackaged: true, show, send, checkForUpdates: vi.fn() })
+    const builds = buildFromTemplate.mock.calls.length
+
+    expect(row('Toggle Sidebar')?.enabled).toBe(false)
+
+    menu.reportSidebarState(true)
+    expect(buildFromTemplate.mock.calls).toHaveLength(builds + 1)
+    expect(row('Hide Sidebar')?.enabled).toBe(true)
+
+    row('Hide Sidebar')?.click?.()
+    expect(send).toHaveBeenCalledWith({ type: 'toggle-sidebar' })
+    expect(show).not.toHaveBeenCalled()
+
+    menu.reportSidebarState(true)
+    expect(buildFromTemplate.mock.calls).toHaveLength(builds + 1)
+
+    menu.reportSidebarState(null)
+    expect(row('Toggle Sidebar')?.enabled).toBe(false)
+  })
+
   it('opens the repository in the browser rather than inside the window', () => {
-    installApplicationMenu({ isPackaged: true, show: vi.fn(), checkForUpdates: vi.fn() })
+    installApplicationMenu({ isPackaged: true, show: vi.fn(), send: vi.fn(), checkForUpdates: vi.fn() })
 
     row('Duty Tracker on GitHub')?.click?.()
 
