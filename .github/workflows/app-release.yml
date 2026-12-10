@@ -13,6 +13,11 @@ name: App Release
 #
 # `releases/latest/download/latest.json` is what the app checks, so an app release must own the
 # `latest` slot.
+#
+# The tag and draft release come from release-please (#660): merging its release PR creates both,
+# and this workflow is the publisher — it uploads the assets to that draft and publishes it as
+# `latest` last (#661). A hand-cut tag takes the create path instead. The decision logic lives in
+# `.github/scripts/publish-release.sh`, exercised by `test-publish-release.sh` in the same folder.
 
 on:
   push:
@@ -143,38 +148,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ github.ref_name }}
-        run: |
-          set -eu
-          assets="dist/DutyTracker-$VERSION-arm64.zip dist/latest.json scripts/install.sh"
-
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            # A draft is published by hand, not here: uploading into it and publishing would move the
-            # `latest` pointer, and a re-run of an older tag must never do that. Fail so the operator
-            # decides whether this tag owns the `latest` slot.
-            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = 'true' ]; then
-              echo "::error::a draft release $TAG exists. Publish it (or delete it) and re-run; this job will not publish a draft, because doing so would move the 'latest' pointer."
-              exit 1
-            fi
-            # A published release keeps its bytes on a re-run: a missing asset is added, an existing one
-            # is left alone. `--clobber` deletes the asset before re-uploading it, which would take
-            # `latest.json`, the zip and `install.sh` offline if the upload failed, and would let an
-            # older tag's build replace what users already downloaded.
-            published="$(mktemp)"
-            gh release view "$TAG" --json assets --jq '.assets[].name' > "$published"
-            for asset in $assets; do
-              name="$(basename "$asset")"
-              if grep -qxF "$name" "$published"; then
-                echo "$name is already published with $TAG; leaving it as-is."
-              else
-                gh release upload "$TAG" "$asset"
-              fi
-            done
-            rm -f "$published"
-          else
-            notes="--generate-notes"
-            if [ -f "../docs/releases/$TAG.md" ]; then
-              notes="--notes-file ../docs/releases/$TAG.md"
-            fi
-            # shellcheck disable=SC2086 # the notes argument is one flag pair or none
-            gh release create "$TAG" --verify-tag --latest --title "Duty Tracker $VERSION" $notes $assets
-          fi
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/publish-release.sh"
