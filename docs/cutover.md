@@ -185,7 +185,7 @@ it. Internal order, each commit green:
 5. **The walk.** `Enter in MyHR` opens the 560 px sheet over the report, one entry at a time, in the
    form's order. This is the step where `@internationalized/date` leaves and the two form
    composables' models become wall-clock strings.
-6. **The guard test.** `test/renderer/design/tokens.test.ts` lands with the title-bar constant it
+6. **The guard test.** `test/main/renderer/tokens.test.ts` lands with the title-bar constant it
    needs: no primitive outside `assets/css/**`, no raw colour outside `assets/css/**`, every
    `--color-*` aliases a primitive that exists, every documented contrast pair meets its number, and
    `--titlebar-height` equals `TITLEBAR_HEIGHT`.

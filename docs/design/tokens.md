@@ -20,13 +20,14 @@ Two mechanisms make that true rather than aspirational:
   compile. `--color-transparent` and `--color-current` are re-declared because they are keywords, not
   palette. `--text-*` and `--radius-*` are cleared for the same reason: `text-3xl` and `rounded-xl` do
   not exist. `--spacing` stays at Tailwind's `0.25rem` — that is the 4 px rhythm.
-- **The guard test** (`test/renderer/design/tokens.test.ts`) parses `tokens.css` and pins, each
+- **The guard test** (`test/main/renderer/tokens.test.ts`) parses `tokens.css` and pins, each
   against the implementation it rejects: no primitive name outside `assets/css/**`; no raw `oklch(`,
   `#` or `rgb(` outside `assets/css/**`; every `--color-*` aliases a primitive that exists; every
   documented contrast pair meets its number; the bridge names exist and point at semantics; and
   `--titlebar-height` equals the main-process constant the window's overlay uses. It touches no
-  component, but it lands with the cutover ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586))
-  because its title-bar assertion needs the main-process constant that ticket adds.
+  component, and it landed with the cutover
+  ([#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)) once the title-bar constant it
+  asserts against existed.
 
 ## The scheme switch
 
