@@ -43,6 +43,14 @@ function destinationItem(
 export function applicationMenuTemplate(
   context: ApplicationMenuContext
 ): MenuItemConstructorOptions[] {
+  let sidebarLabel = 'Toggle Sidebar'
+
+  if (context.sidebarOpen === true) {
+    sidebarLabel = 'Hide Sidebar'
+  } else if (context.sidebarOpen === false) {
+    sidebarLabel = 'Show Sidebar'
+  }
+
   return [
     {
       label: context.appName,
@@ -87,12 +95,7 @@ export function applicationMenuTemplate(
       label: 'View',
       submenu: [
         {
-          label:
-            context.sidebarOpen === null
-              ? 'Toggle Sidebar'
-              : context.sidebarOpen
-                ? 'Hide Sidebar'
-                : 'Show Sidebar',
+          label: sidebarLabel,
           id: 'toggle-sidebar',
           accelerator: 'Control+Command+S',
           enabled: context.sidebarOpen !== null,

@@ -196,14 +196,13 @@ onBeforeUnmount(() => {
         <div class="app-shell__band-drag" />
       </div>
 
-      <div
+      <aside
         id="app-sidebar"
         class="app-shell__sidebar"
         :class="{
           'app-shell__sidebar--peek': sidebar.peekOpen.value,
           'app-shell__sidebar--peek-closing': sidebar.peekOpen.value && sidebar.peekClosing.value
         }"
-        role="complementary"
         aria-label="Main navigation"
         :inert="!sidebar.sidebarVisible.value"
         :aria-hidden="!sidebar.sidebarVisible.value || undefined"
@@ -224,10 +223,9 @@ onBeforeUnmount(() => {
             @dismiss="dismiss"
           />
         </div>
-        <div
+        <hr
           v-if="sidebar.visible.value && !settingsMode"
           class="app-sidebar-resize"
-          role="separator"
           aria-orientation="vertical"
           aria-label="Resize sidebar"
           aria-controls="app-sidebar"
@@ -238,7 +236,7 @@ onBeforeUnmount(() => {
           @pointerdown="sidebar.onSeparatorPointerDown"
           @keydown="sidebar.onSeparatorKeyDown"
         />
-      </div>
+      </aside>
 
       <main class="app-shell__workspace">
         <RouterView />

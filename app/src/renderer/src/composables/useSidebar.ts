@@ -96,7 +96,7 @@ function clearPeek(): void {
 function dismissPeek(restoreFocus = false): void {
   const panel = document.getElementById(PANEL_ID)
   const toggle = document.getElementById(TOGGLE_ID)
-  const focusInside = panel !== null && panel.contains(document.activeElement)
+  const focusInside = panel?.contains(document.activeElement) ?? false
 
   cancelPeekTimer()
 
@@ -178,6 +178,20 @@ function closePeekAfter(delay: number): void {
   }, delay)
 }
 
+async function reportSidebarState(open: boolean | null): Promise<void> {
+  if (open === lastReported) {
+    return
+  }
+
+  lastReported = open
+
+  try {
+    await call(() => api().sidebar.set({ open }))
+  } catch {
+    return
+  }
+}
+
 export function useSidebar() {
   const sidebarVisible = computed(
     () => forcedVisible.value || visible.value || peekMode.value !== null
@@ -192,7 +206,7 @@ export function useSidebar() {
     }
 
     const panel = document.getElementById(PANEL_ID)
-    const hideFocus = panel !== null && panel.contains(document.activeElement)
+    const hideFocus = panel?.contains(document.activeElement) ?? false
 
     clearPeek()
     motion.value = animate
@@ -224,20 +238,6 @@ export function useSidebar() {
 
   function setFullscreen(value: boolean): void {
     fullscreen.value = value
-  }
-
-  async function reportSidebarState(open: boolean | null): Promise<void> {
-    if (open === lastReported) {
-      return
-    }
-
-    lastReported = open
-
-    try {
-      await call(() => api().sidebar.set({ open }))
-    } catch {
-      return
-    }
   }
 
   function cancelPendingReveal(): void {
