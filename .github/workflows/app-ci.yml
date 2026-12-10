@@ -9,10 +9,6 @@ on:
       # The golden suite reads the golden fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/` reads the release notes, which are checked against the version in
-      # `package.json` and the install command a user acts on. A docs change has to run this build
-      # too.
-      - 'docs/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
     types: [opened, synchronize, reopened]
@@ -21,10 +17,6 @@ on:
       # The golden suite reads the golden fixtures, which live at the root because they outlive the
       # build that produced them (`app/AGENTS.md`): a fixture-only change still has to run this build.
       - 'fixtures/**'
-      # `test/main/docs/` reads the release notes, which are checked against the version in
-      # `package.json` and the install command a user acts on. A docs change has to run this build
-      # too.
-      - 'docs/**'
       - '.github/workflows/app-ci.yml'
 
 jobs:

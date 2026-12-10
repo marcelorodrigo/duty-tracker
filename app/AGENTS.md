@@ -109,15 +109,14 @@ Wrong folder = not picked up by the intended project. `test/fixtures/` holds inp
 The store tests under `test/main/store/` open a real `.db` file in a temporary directory
 (`temp-store.ts`), because WAL, a copied file and surviving a reopen do not exist in `:memory:`.
 
-`test/main/golden/` replays the committed golden fixtures from `../../fixtures/golden/` through the
-real store, use cases and operations, so the app's answer is compared with the recorded response. One
-smaller suite reads outside `app/`: `test/main/docs/release-notes.test.ts` reads
-`docs/releases/v<version>.md` to keep the notes a tag would publish equal to the version in
-`package.json` and to keep the install command before the first section.
+One smaller suite reads outside `app/`: `test/main/golden/` replays the committed golden fixtures
+from `../../fixtures/golden/` through the real store, use cases and operations, so the app's answer
+is compared with the recorded response.
 
-Each read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
-app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` and
-`docs/**` so a change to either runs this build.
+That read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
+app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` so a change
+to them runs this build. (The release-notes suite that also read `docs/releases/` was retired when
+release-please took over cutting releases, #662; the shipped 0.0.1/0.0.2 notes are archive.)
 
 `e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
 `pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which

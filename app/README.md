@@ -955,6 +955,5 @@ temporal parser rejections and the domain error-code table.
 
 IPC tests use a fake registrar to check rejected inputs, result schemas, errors and unregistered
 channels without launching Electron. Other suites exercise the real preload bridge and SQLite store,
-and the calendar feed through a fake gateway. `test/main/docs/release-notes.test.ts` reads
-`docs/releases/v<version>.md` to check the release notes against `package.json` and the install
-command. `test:e2e` drives the packaged app on macOS after `pnpm package`.
+and the calendar feed through a fake gateway. `test:e2e` drives the packaged app on macOS after
+`pnpm package`.

@@ -15,9 +15,9 @@ projects and their file patterns; the judgement is which one a new suite belongs
 - **Everything else in the main process** — domain, use cases, IPC, store → `test/main/`.
 - **A real `.db` file** (WAL, a copied file, surviving a reopen) → `test/main/store/`, which
   opens a file in a temporary directory because `:memory:` does not have those properties.
-- **A committed artefact as input** → a suite named for the artefact (`test/main/golden/`,
-  `test/main/docs/`), because the name is the signal that the test reads something the app does not
-  own. See the next section.
+- **A committed artefact as input** → a suite named for the artefact (`test/main/golden/`),
+  because the name is the signal that the test reads something the app does not own. See the next
+  section.
 - **A packaged bundle** → `e2e/`, Playwright, outside `pnpm verify`, because it needs a macOS host
   and a completed `pnpm package`.
 
@@ -42,15 +42,16 @@ override last.
 ## What the app may read from outside itself
 
 `app/` builds alone. It may read a path outside itself only when **the artefact outlives the app's
-own history** — the golden fixtures and the release notes — and never another project's source. Each
-such read needs three things, in the same commit:
+own history** — the golden fixtures — and never another project's source. Each such read needs
+three things, in the same commit:
 
 1. a documented exception in `app/AGENTS.md`;
 2. a CI path filter covering the artefact, so a change to it runs the build that reads it;
 3. a name that says what it is, rather than a path that says where it sits.
 
-There are two today, both named for their artefact: `test/main/golden/` (the fixtures) and
-`test/main/docs/` (the release notes).
+There is one today, named for its artefact: `test/main/golden/` (the fixtures). The release-notes
+suite (`test/main/docs/`) was the second; it was retired when release-please took over cutting
+releases (#662), because no future release produces the curated files it guarded.
 
 ## What a document is allowed to claim
 

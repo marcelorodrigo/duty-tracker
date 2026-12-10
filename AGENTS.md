@@ -16,10 +16,11 @@ One application and three directories that outlive it:
 - `fixtures/` — artefacts that outlive a build. `fixtures/golden/` holds the golden fixtures that
   decide whether the app is correct; the golden suite reads them, so `app-ci.yml` runs on
   `fixtures/**`.
-- `docs/` — long-form prose: the release notes (`docs/releases/`), the design contract
-  (`docs/design/`), and the agent skills' own docs (`docs/agents/`). `docs/design/README.md` is the
-  contract's index and the read order. `app-ci.yml` runs on `docs/**` because a test reads the
-  release notes.
+- `docs/` — long-form prose: the release checklist and the archived 0.0.1/0.0.2 notes
+  (`docs/releases/`), the design contract (`docs/design/`), and the agent skills' own docs
+  (`docs/agents/`). `docs/design/README.md` is the contract's index and the read order. No app test
+  reads `docs/` any more (the release-notes guard was retired with the move to release-please,
+  #662), so `app-ci.yml` does not run on `docs/**`.
 
 Always `cd app` first. Nothing builds from the repo root.
 
@@ -48,19 +49,31 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   before the first edit, then commit.
 - `app-ci.yml`: two jobs. `check` runs `pnpm install --frozen-lockfile` → `pnpm verify` on
   `ubuntu-26.04`, then a SonarCloud scan; `e2e` runs `pnpm package` → `pnpm test:e2e` on `macos-26`,
-  because the smoke test drives a signed bundle. It is path-filtered on `app/**`, `fixtures/**`,
-  `docs/**` and itself — the two extra paths because the golden suite reads the fixtures and one test
-  reads the release notes. Only a change under `app/` triggers the scan, so a fixtures-only fix
-  still runs the goldens without re-analysing unchanged sources.
-- `app-release.yml`: on a `v*` tag, on an arm64 macOS runner — `pnpm verify`, `pnpm package`, a check
-  that the ad-hoc signature carries `disable-library-validation` and no hardened runtime, then
-  `pnpm test:e2e` (Playwright driving the packaged bundle through the first run), then a signed
-  `latest.json` and the zip, manifest and `install.sh` on the GitHub Release. The tag must equal
-  `app/package.json`'s version. It fails in seconds when `DUTY_TRACKER_SIGNING_KEY` is missing.
+  because the smoke test drives a signed bundle. It is path-filtered on `app/**`, `fixtures/**`
+  and itself — the extra path because the golden suite reads the fixtures. Only a change under
+  `app/` triggers the scan, so a fixtures-only fix still runs the goldens without re-analysing
+  unchanged sources.
+- `release-please.yml`: on every push to `master`, `googleapis/release-please-action` maintains the
+  standing release PR in manifest mode (`release-please-config.json`, seeded at 0.0.2 in
+  `.release-please-manifest.json`). Merging that PR bumps `app/package.json`, writes
+  `app/CHANGELOG.md`, and creates the `v*` tag plus a **draft** release — never `latest`. It runs on
+  `RELEASE_PLEASE_TOKEN`, a maintainer-owned PAT named `duty-tracker-release-please` (contents +
+  issues + pull-requests write, this repo only), never the default `GITHUB_TOKEN`, whose creations
+  would trigger no further workflows. Expiry silently stops release PRs from opening, so the expiry/
+  rotation date is recorded in the release checklist (`docs/releases/README.md`, tracked on #659).
+- `app-release.yml`: on a `v*` tag — normally the tag release-please cut, so the tag-triggered
+  packaging workflow is now triggered by release-please rather than by hand — on an arm64 macOS
+  runner: `pnpm verify`, `pnpm package`, a check that the ad-hoc signature carries
+  `disable-library-validation` and no hardened runtime, then `pnpm test:e2e` (Playwright driving the
+  packaged bundle through the first run), then it signs `latest.json`, uploads the zip, manifest and
+  `install.sh` to the release, and publishes that draft as `latest` as its final step, body
+  untouched. A hand-cut emergency tag takes the create path instead (see the checklist). The tag
+  must equal `app/package.json`'s version. It fails in seconds when `DUTY_TRACKER_SIGNING_KEY` is
+  missing.
 - `workflows-ci.yml`: `actionlint` over every workflow plus `shellcheck` over the shell scripts a
   build or a user runs, on `.github/**` and `**/*.sh`. It is the only check the release workflow gets
   before a tag.
-- Branch and pull-request workflows are path-filtered (`app/**`, `fixtures/**`, `docs/**`) and pinned
+- Branch and pull-request workflows are path-filtered (`app/**`, `fixtures/**`) and pinned
   to `ubuntu-26.04`, except the e2e job that needs `macos-26` for `codesign`; the tag workflow is not
   path-filtered (`app-release.yml` on `v*`, also on `macos-26`). The Sonar job skips Dependabot PRs. `actionlint`
   does not know the `ubuntu-26.04` label; `.github/actionlint.yaml` declares it.
