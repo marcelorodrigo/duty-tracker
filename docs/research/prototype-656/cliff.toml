@@ -1,0 +1,58 @@
+# PROTOTYPE (#656) — throwaway git-cliff 2.14.2 config, never merged to master.
+# Encodes #654 (bump policy) and #655 (generated-section shape).
+#
+# Empirical constraint found while prototyping (git-cliff 2.14.2): with
+# conventional_commits = true the built-in conventional parser assigns
+# `group` from the type (embedded names: "Features", "Bug Fixes", ...) and
+# `[[commit_parsers]]` group assignments do not override it. The template
+# therefore reclassifies from `group` + `scope` + `breaking`, which are
+# the fields the conventional parser actually populates. The version is
+# pinned in run-prototype.sh for exactly this reason.
+
+[changelog]
+header = ""
+body = """
+## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{%- for section in ["Added", "Fixed", "Changed"] %}
+{%- set_global any = false %}
+{%- for commit in commits %}
+{%- set scope_ok = not commit.scope or commit.scope == "app" %}
+{%- set is_feat = commit.group is containing("Features") %}
+{%- set is_fix = commit.group is containing("Bug Fixes") or commit.group is containing("Performance") or commit.group is containing("Revert") %}
+{%- if scope_ok and section == "Added" and is_feat %}{% set_global any = true %}{% endif %}
+{%- if scope_ok and section == "Fixed" and is_fix %}{% set_global any = true %}{% endif %}
+{%- if scope_ok and section == "Changed" and commit.breaking and not is_feat and not is_fix %}{% set_global any = true %}{% endif %}
+{%- endfor %}
+{%- if any %}
+
+### {{ section }}
+{%- for commit in commits %}
+{%- set scope_ok = not commit.scope or commit.scope == "app" %}
+{%- set is_feat = commit.group is containing("Features") %}
+{%- set is_fix = commit.group is containing("Bug Fixes") or commit.group is containing("Performance") or commit.group is containing("Revert") %}
+{%- set show = false %}
+{%- if scope_ok and section == "Added" and is_feat %}{% set show = true %}{% endif %}
+{%- if scope_ok and section == "Fixed" and is_fix %}{% set show = true %}{% endif %}
+{%- if scope_ok and section == "Changed" and commit.breaking and not is_feat and not is_fix %}{% set show = true %}{% endif %}
+{%- if show %}
+- {{ commit.message | trim }}{% if commit.breaking %} (breaking){% endif %}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+# Squash-merge commits carry a PR body under the subject; keep each squash
+# commit whole instead of splitting its body lines into pseudo-commits.
+split_commits = false
+protect_breaking_commits = false
+
+[bump]
+# #654 at 0.x: feat -> minor (even at major 0), breaking -> minor not major.
+features_always_bump_minor = true
+breaking_always_bump_major = false
