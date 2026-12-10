@@ -42,7 +42,7 @@ export const DAY_LABELS: Record<DayOfWeek, string> = {
 
 /**
  * A rate above this is a typo often enough that the form asks before it changes every figure on
- * every screen. It is the Nuxt screen's threshold, kept because it guards a person, not a rule.
+ * every screen. It guards a person, not a rule, so it belongs to the form and not to the operation.
  */
 const HIGH_HOURLY_RATE = new Decimal(200)
 

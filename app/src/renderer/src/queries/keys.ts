@@ -1,7 +1,7 @@
 /**
  * Every query key in one tree-shaped object, so invalidation can target a whole branch (a
- * resource's `root()`) or one query (its leaf). The shape is the Nuxt frontend's, kept because the
- * keys identify cached data rather than the transport that produced it.
+ * resource's `root()`) or one query (its leaf). The keys identify cached data rather than the
+ * transport that produced it, which is why the shape outlives any one client.
  */
 export const QUERY_KEYS = {
   clock: {
