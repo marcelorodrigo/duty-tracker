@@ -18,7 +18,9 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write  # OPTIONAL; only required when you want CommitMe to update labels in your Pull Request, set `update-labels` to `false` if you do not require this feature.
+  # CommitMe labels the pull request `breaking`, `feature` or `fix` from the title; reading is all
+  # the validation itself needs.
+  pull-requests: write
 
 jobs:
   commit-me:
@@ -29,8 +31,17 @@ jobs:
       # Enable colored output in GitHub Actions
       FORCE_COLOR: 3
     steps:
+      # `include-commits` is what selects the strategy: left unset, the action asks whether the
+      # repository allows rebase merges, which needs `contents: write`. This repository is
+      # squash-only, so the title alone is validated. The token is still required — the action reads
+      # its configuration file through the API, absent or not — and `contents: read` covers that.
+      #
+      # `.commit-me.json` names the types this repository writes. Without it `feat` and `fix` are the
+      # only sanctioned types: the rest still pass, but flagged, and a typo like `feature:` would
+      # slip through while release-please quietly skips the bump.
       - uses: dev-build-deploy/commit-me@d514fec15ea83c0643013c801a375893eb51a433 # v2.1.1
         with:
           token: ${{ github.token }}
+          config: .commit-me.json
           include-commits: false
           update-labels: true

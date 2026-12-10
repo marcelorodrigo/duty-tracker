@@ -79,10 +79,14 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
 - `conventional-commits.yml`: on every pull request, `dev-build-deploy/commit-me` validates the
   **title** and nothing else. The squash merge makes that title the single commit `master` receives,
   and release-please reads it to cut the next version; the commits on the branch never land. Hence
-  `include-commits: false` (so `contents: read` suffices; unset, the action reads the repository's
-  rebase-merge setting and needs `write`), `update-labels: false` (labels are triage state, so the job
-  needs no `pull-requests: write`) and no path filter: a title is wrong whatever the diff touches. The
-  `token` input stays: the action fetches its configuration file over the API even when none exists.
+  `include-commits: false` (so `contents: read` suffices for validation; unset, the action reads the
+  repository's rebase-merge setting and needs `write`) and no path filter: a title is wrong whatever
+  the diff touches. The `token` input stays: the action fetches its configuration file over the API
+  even when none exists. `update-labels: true` keeps `breaking` / `feature` / `fix` in step with the
+  title, which is what the job's `pull-requests: write` is for.
+  The types live in `.commit-me.json` (`feat` and `fix` are always allowed) and must cover every type
+  the repo writes — `chore(deps)`, `chore(release)`, `ci`, `deps`, `docs`, `test`; an unlisted one is
+  a failure, so a new vocabulary needs an entry there.
 - Commit messages follow Conventional Commits (`feat(app):`, `fix(app):`, `chore(deps):`). Since the
   merge is squash-only, the pull request title is the one that is enforced.
 - There is no pre-commit hook. The one that existed ran in `frontend/`, which #512 removed; `pnpm
