@@ -46,8 +46,9 @@ workflow publishes with `gh`, not with electron-builder's own publishers.
 
 `pnpm test:e2e` is outside `pnpm verify` because it drives the packaged bundle: it needs macOS and a
 `pnpm package` run first. It launches `dist/mac-arm64/Duty Tracker.app` on a throwaway user-data
-directory and walks the first run — the wizard, a period, an incident and the earnings total — so a
-bundle that cannot open, migrate or write is caught before the release workflow publishes it. Set
+directory and walks the first run — the wizard, the native period sheet, a period, an incident, the
+earnings total and one step of the walk — so a bundle that cannot open, migrate or write is caught
+before the release workflow publishes it. Set
 `DUTY_TRACKER_E2E_APP` to drive another bundle; `e2e/` holds the spec and its fixtures.
 
 To open the built bundle the way `pnpm dev` opens the dev one:
@@ -97,7 +98,8 @@ launch a first run. **Settings → Data** resets the database to its seed and st
 
 CI runs the tests, linters, architecture rules and build; this walkthrough checks the real window and
 the data it displays. `pnpm test:e2e` after `pnpm package` launches the signed bundle on a throwaway
-profile, finishes the wizard, creates a period, logs an incident and asserts the earnings total. The
+profile, finishes the wizard, opens and closes the period sheet through the native Popover API,
+creates a period, logs an incident, asserts the earnings total and takes one step of the walk. The
 recipe below covers screens the end-to-end test does not visit.
 
 One caveat before you start: started from an agent's shell, the launch can stall before the app is
