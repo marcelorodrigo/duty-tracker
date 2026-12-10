@@ -54,7 +54,6 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: '/node_modules/' },
-    exclude: { path: '/node_modules/.nuxt-ui/' },
     tsPreCompilationDeps: true
   }
 }

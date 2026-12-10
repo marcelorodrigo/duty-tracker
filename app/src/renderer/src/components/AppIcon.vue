@@ -4,8 +4,7 @@ import { ICONS, type IconName, type IconSize } from '~/icons'
 
 /**
  * The one icon in the app (#600). It draws a concept from the vocabulary, so an icon passed around
- * as a string — Nuxt UI's `i-lucide-*` names included — no longer compiles, and ESLint keeps every
- * other module out of `@lucide/vue`.
+ * as a string no longer compiles, and ESLint keeps every other module out of `@lucide/vue`.
  *
  * `currentColor` and the 2 px stroke are pinned here rather than inherited, so a drawing change is
  * this wrapper's decision and not a library default's.

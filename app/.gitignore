@@ -2,8 +2,6 @@ node_modules/
 out/
 dist/
 coverage/
-auto-imports.d.ts
-components.d.ts
 *.log
 .DS_Store
 .secrets/

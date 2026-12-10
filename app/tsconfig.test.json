@@ -9,7 +9,6 @@
   "include": [
     "test/renderer/**/*.ts",
     "src/renderer/src/**/*.ts",
-    "src/renderer/src/**/*.vue",
-    "src/renderer/components.d.ts"
+    "src/renderer/src/**/*.vue"
   ]
 }

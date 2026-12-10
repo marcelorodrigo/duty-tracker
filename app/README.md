@@ -14,7 +14,7 @@ pnpm install         # also fetches the Electron binary (~120 MB)
 pnpm dev             # window over app://, HMR from the Vite dev server
 pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report
 pnpm test:e2e        # Playwright against the packaged app; needs `pnpm package` first (macOS)
-pnpm build           # out/{main,preload,renderer}; also generates components.d.ts
+pnpm build           # out/{main,preload,renderer}
 pnpm typecheck       # main + preload (tsc) and renderer (vue-tsc)
 pnpm typecheck:node  # main + preload + contract + node tests
 pnpm typecheck:renderer # renderer and renderer tests
@@ -36,8 +36,9 @@ pnpm package:dir     # the same bundle in dist/mac-arm64, without the zip
 ```
 
 `pnpm verify` is the same sequence `app-ci.yml` runs, in the same order, so a green local run and a
-green CI run mean the same thing. The build comes before the typecheck because it generates
-`components.d.ts`; coverage produces the reports consumed by `sonar:report`.
+green CI run mean the same thing. The build comes before the typecheck so a broken build fails in
+seconds rather than after two `vue-tsc` programs; coverage produces the reports consumed by
+`sonar:report`.
 
 `pnpm package` runs only on macOS: it signs the bundle with `codesign`, which no other host has. The
 configuration is `electron-builder.json` and the signing entitlements are
@@ -332,7 +333,7 @@ src/
 └── renderer/
     ├── index.html
     └── src/
-        ├── main.ts             # createApp + Pinia + Pinia Colada + the router + Nuxt UI,
+        ├── main.ts             # createApp + Pinia + Pinia Colada + the router,
         │                       #   then the stored colour scheme onto <html>
         ├── color-scheme.ts     # the renderer's one theme reader; writes data-color-scheme
         ├── App.vue             # the shell: 44 px band, source list, update notice, <RouterView>
@@ -671,10 +672,9 @@ Routing is hash-based (`createWebHashHistory`): under `app://` there is no serve
 The dev server port is pinned to 5173 with `strictPort`. The page origin is `app://bundle`, so Vite's
 HMR client cannot infer the dev server from `location`; both sides have to be told the address.
 
-Nuxt UI is wired for Vite, not for Nuxt: `ui({ root: __dirname })` in `electron.vite.config.mts`
-must point at the app root. Nuxt UI writes its generated theme templates to
-`<root>/node_modules/.nuxt-ui`, and pointing `root` at `src/renderer` leaves Tailwind unable to scan
-them, so the components render without their theme classes.
+Tailwind compiles through its own Vite plugin: `tailwindcss()` in `electron.vite.config.mts` and
+`vitest.config.mts` turns the `@import "tailwindcss"` in `main.css` into the renderer stylesheet,
+and the layer order it lands in is `main.css`'s own header (`docs/design/tokens.md`).
 
 ## The menu-bar extra and the application menu
 
@@ -761,7 +761,7 @@ The app updates itself without an Apple Developer ID. It checks
 
 ## The renderer
 
-The renderer is a Vue application with hash-based routing, Pinia state and Nuxt UI components:
+The renderer is a Vue application with hash-based routing, Pinia state and the `App*` wrapper layer:
 
 - **The routes, hash history.** `router.ts` lists the screens — home, the past
   list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
@@ -865,15 +865,13 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
   untouched. Either path ends with `setup:complete`; the wizard is not a route, so a completed app
   cannot navigate back to it. `/settings/data` is the reset screen: *Start over* asks for confirmation,
   clears the store to its seed and shows the wizard again.
-- **No Nuxt auto-imports.** Vue's APIs, the router, the composables and the app's own components are
-  imported where they are used; `autoImport: false` turns off Nuxt UI's composable injection too.
-  Nuxt UI's components are still resolved by its Vite plugin — that is the integration, and
-  `components.d.ts` is generated from it — and `~/` is the one source alias, configured in
-  `electron.vite.config.mts`, `vitest.config.mts` and `tsconfig.web.json`.
-- **Components and icons are local.** `components.d.ts` is generated at the renderer root, because
-  that is electron-vite's Vite root, and both tsconfigs include it from there. The icon collections
-  are bundled through `icon.clientBundle.scan`, so the handful of `i-lucide-*` names the components
-  mention are in the built renderer bundle; the build never asks Iconify for one at runtime.
+- **No auto-imports.** Vue's APIs, the router, the composables and the app's own components are
+  imported where they are used; nothing resolves a tag or a composable from a global name. `~/` is
+  the one source alias, configured in `electron.vite.config.mts`, `vitest.config.mts` and
+  `tsconfig.web.json`.
+- **Components and icons are local.** `AppIcon` draws every glyph from `src/renderer/src/icons.ts`,
+  which maps a named concept to a `@lucide/vue` import; the glyphs are tree-shaken into the renderer
+  bundle. No icon is fetched at runtime and no icon name is a string.
 
 ## Renderer hardening
 
@@ -900,13 +898,13 @@ The renderer is a Vue application with hash-based routing, Pinia state and Nuxt 
 `src/renderer/src/env.d.ts` declares the asset modules by hand: `vite/client` drags Vite's Node-side
 typings into the renderer program.
 
-That is also why the compile-time half of "no Node in the renderer" is not airtight. `import fs` in a
-component still typechecks, and the cause is specific: `en_gb` is typed through
-`Locale<Messages>`, whose type module (`@nuxt/ui/dist/runtime/types/index.d.ts`) re-exports every
-component, and those component types import `@nuxt/schema`, which references Vite and Node. Any
-Nuxt UI component in the program brings `@types/node` with it (`vue-tsc -p tsconfig.web.json
---listFiles` shows 83 such files). The enforceable guard is therefore the ESLint block: no `node:*`,
-no bare builtin, no `electron`/`electron/*`, and no `import(...)` of any of them in a component.
+That is also why the compile-time half of "no Node in the renderer" holds: `import fs` in a component
+fails to typecheck (`TS2591`), because `tsconfig.web.json` loads no Node types and no dependency
+brings `@types/node` into the program. `vue-tsc -p tsconfig.web.json --listFiles | grep @types/node`
+returns nothing, and keeps returning nothing only while that stays true. ESLint is the second guard,
+because it also catches the import that never reaches the program: no `node:*`, no bare builtin, no
+`electron`/`electron/*`, and no `import(...)` of any of them in a component. Add a dependency whose
+types reference Node and the compile-time half narrows to ESLint again.
 
 ## Architecture rules
 
@@ -935,7 +933,7 @@ list and the non-zero exit status CI depends on.
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-Renderer tests mount `App.vue` with the real router, Pinia, Pinia Colada and Nuxt UI plugin. They
+Renderer tests mount `App.vue` with the real router, Pinia and Pinia Colada. They
 cover routing, settings, earnings, reports, the first-run wizard's skip and fresh-setup paths, the
 reset screen, and the error-to-form/toast mapping. The menu-bar suites pin each row and its
 enablement, the About panel, tray clicks and refresh, and the commands that open the incident dialog

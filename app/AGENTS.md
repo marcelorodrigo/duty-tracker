@@ -20,11 +20,11 @@ pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's so
 pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)
 ```
 
-`pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck because the build
-generates `components.d.ts`. Run it before every commit; the individual scripts remain for a single
-step while iterating. The test step runs with coverage because `pnpm verify` also produces the
-`coverage/lcov.info` and `coverage/sonar-test-execution.xml` that the SonarCloud scan reads
-(`sonar-project.properties`); run `pnpm test` alone for a fast pass.
+`pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck so a broken build
+fails in seconds rather than after two `vue-tsc` programs. Run it before every commit; the individual
+scripts remain for a single step while iterating. The test step runs with coverage because `pnpm
+verify` also produces the `coverage/lcov.info` and `coverage/sonar-test-execution.xml` that the
+SonarCloud scan reads (`sonar-project.properties`); run `pnpm test` alone for a fast pass.
 
 ## Rules
 
@@ -52,14 +52,12 @@ step while iterating. The test step runs with coverage because `pnpm verify` als
 - Three tsconfigs: `tsconfig.node.json` (main, preload, contract, node tests),
   `tsconfig.web.json` (renderer and contract, `types: []`) and `tsconfig.test.json`
   (`test/renderer`, which needs Node because Vitest is a Node tool). `vite/client` is deliberately
-  not loaded for the renderer. Both web configs include `src/renderer/components.d.ts`, which is
-  where the plugin generates it (electron-vite's Vite root), not `<app>/components.d.ts`.
+  not loaded for the renderer.
 - `~/` is the renderer's one source alias, set in `electron.vite.config.mts`, `vitest.config.mts` and
   `tsconfig.web.json`. Do not add a second name for the same root.
-- The renderer has no Nuxt auto-imports: Vue's APIs, `vue-router`, the composables and the app's own
-  components are imported where they are used (`autoImport: false` in the Nuxt UI plugin). Nuxt UI's
-  components are still resolved by that plugin — that is the integration — and a page imports its
-  own components explicitly.
+- The renderer has no auto-imports: Vue's APIs, `vue-router`, the composables and the app's own
+  components are imported where they are used, and a page imports its own components explicitly.
+  Nothing resolves a tag from a global name.
 - An icon is a concept, never a string: `src/renderer/src/icons.ts` maps each concept to a named
   `@lucide/vue` glyph, and `AppIcon` is the only place a glyph is drawn. ESLint admits `@lucide/vue`
   in that file alone, so a glyph is a concept and the vocabulary ships exactly the named glyphs. A
@@ -75,20 +73,18 @@ step while iterating. The test step runs with coverage because `pnpm verify` als
   so a write reconciles its `QUERY_KEYS` entry through `reconcileWrite` (invalidate when it settles,
   reuse the optimistic value while another write is in flight); a paged list that `useInfiniteList`
   owns resets itself instead.
-- `import fs` still typechecks in a component: Nuxt UI's `Locale` type drags `@nuxt/schema` → Vite →
-  Node into the renderer program. The enforceable guard is `eslint.config.mjs`
-  (`no-restricted-imports` and `no-restricted-syntax` for `node:*`, builtins and `electron`). Do not
-  relax it to fix a lint error.
+- `import fs` does not typecheck in a component: `tsconfig.web.json` loads no Node types and no
+  library drags them in. ESLint is the second guard, because it also catches the import that never
+  reaches the program — `no-restricted-imports` and `no-restricted-syntax` cover `node:*`, builtins
+  and `electron`. Do not relax it.
 - The macOS package is `electron-builder.json`: one `zip` target at `arm64`, ad-hoc signed
   (`identity: "-"`) with hardened runtime **off**, and `build/entitlements.mac.plist` carrying
   `disable-library-validation`. No `.dmg` target: the updater's archive is the zip, and the one-liner
   (`scripts/install.sh`, published as a release asset) installs it into `~/Applications`. The
   artefacts land in `dist/`, which is git-ignored.
-- `electron.vite.config.mts` passes `ui({ root: __dirname })`: Nuxt UI writes its theme templates to
-  `<root>/node_modules/.nuxt-ui` and Tailwind only scans them from the app root. The same call
-  bundles the `i-lucide-*` icons through `icon.clientBundle.scan`, so a component's icon is data in
-  the build, never a runtime Iconify request; a new icon collection needs its `@iconify-json/*`
-  package installed or the build fails.
+- Tailwind compiles through its own Vite plugin: `tailwindcss()` in `electron.vite.config.mts` and
+  `vitest.config.mts` builds the `@import "tailwindcss"` in `main.css`. There is no UI library plugin
+  and no generated component declaration file, so a build writes nothing beside `out/`.
 
 ## ui-sdk
 
@@ -103,7 +99,7 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-The renderer tests mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada + Nuxt UI), so a
+The renderer tests mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada), so a
 composable that needs the query cache works in a test the way it works in the window. `Router.test.ts`
 visits every screen and `envelope.test.ts` covers the envelope's two failure paths. A suite that mounts
 `App` answers `setup:status`: the shell's first-run gate reads it before it renders anything, and
