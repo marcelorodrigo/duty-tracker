@@ -16,7 +16,7 @@ import type {
  * filtering: a long list is the screen's.
  *
  * It stays a real table — `thead`/`tbody`/`tfoot`, `scope="col"`, no role overrides — because the
- * report's copy target and screen readers depend on it. A screen fills a cell through
+ * report is read line by line and screen readers depend on it. A screen fills a cell through
  * `#cell-{key}` (scoped with the row and the cell's value) and the row's actions through
  * `#row-actions` (scoped with the row); everything else is the wrapper's.
  *

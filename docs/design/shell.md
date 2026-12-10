@@ -84,8 +84,8 @@ The shape is app, `File`, `Edit`, `View`, `Window`, `Help`. On macOS a role igno
 | `About Duty Tracker`, `Check for Updates…` | — | the native About panel, the updater |
 | `Duty Tracker on GitHub` | — | Help, where a link is clickable |
 
-**`⌘4` is dropped.** The source list has three rows, and the contract cannot ship an accelerator with
-nothing behind it.
+**There is no `⌘4`.** The source list has three rows, and an accelerator with nothing behind it does
+not ship.
 
 Reach is always the same path: `click: () => windows.show(command)` → `sendWhenLoaded()` →
 `webContents.send(APP_COMMAND_CHANNEL, command)` → `appCommandSchema` in `useAppCommands.ts`. A
@@ -106,8 +106,8 @@ app.setAboutPanelOptions({
 })
 ```
 
-- **`version` is dropped.** It is documented as "the app's build version number", not a second copy of
-  the release number, and the current code passes the same string as both.
+- **`version` is not passed.** It is documented as "the app's build version number", not a second
+  copy of the release number, so `applicationVersion` carries the one number.
 - `credits` stays empty — the repository link belongs in Help, where it can be clicked. `copyright`
   comes from the bundle.
 - `iconPath` is Linux/Windows only: the About icon is the bundle icon, so it arrives as
@@ -141,7 +141,7 @@ A build is done with the shell when all of these are true:
 9. `⌘W` closes, `⌘Q` quits, and there is no third quit-shaped item.
 10. `⌘1..3` name the three destinations and nothing uses `⌘4`.
 11. About carries the name and one version number, and `setName` is never called.
-12. `build/icon.png` is the bundle icon and the Dock no longer shows Electron's default.
+12. `build/icon.png` is the bundle icon and the Dock shows the app's own icon.
 
 Three things Electron does not document are measured once on the real window rather than argued: the
 traffic-light group's pixel width, whether the native band passes clicks through to the page, and what a

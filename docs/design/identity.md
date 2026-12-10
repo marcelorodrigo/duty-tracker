@@ -34,8 +34,8 @@ Rules that hold at every size:
 - **No fill inside the ring.** The hand stops short of the ring's inner edge — 1.05 units on the
   64-grid, 0.91 on the tray grid — so it reads as a needle in a dial, not as a stroke welded to a
   circle. The empty inside is also why the drawing survives a mask and a tint.
-- **One hand.** The shipped tray icon has hands at 12 and 4; the mark has the 2 o'clock hand only, and
-  it is 4 units long and no thinner than the 12 o'clock hand it replaces.
+- **One hand.** The mark has the 2 o'clock hand only: 4 units on the 16-point tray grid, the same
+  drawing scaled on the 64-point icon grid.
 - **One artwork for the bundle icon.** A full-bleed field with the dial drawn in ink, centred in the
   central 600 of 1024 so it never comes near the macOS squircle's mask. It is not appearance-specific:
   the same artwork is legible on a light and a dark desktop. Whether macOS 26 wants per-appearance
@@ -49,8 +49,7 @@ Rules that hold at every size:
 Refused at 16 px, recorded so they are not re-proposed: **the lamp left on** (its cord and rays become
 one grey mass at 16 px, and its tray drawing is not its mark — a filled shade the tray rasteriser
 cannot draw) and **the bracket** (crisp at every size, semantically empty: it reads as a prompt,
-a select-all or a chip). The current `engineer-{light,dark}.svg` — a stock SVGrepo illustration of a
-person with a lightbulb — is discarded with them.
+a select-all or a chip).
 
 ## The palette: Beacon
 
@@ -64,14 +63,14 @@ The rules that sit above the values:
   [`states.md`](states.md) maps onto one of them, and a fourth is a new decision, not a token.
 - **`--attention` is the only amber.** Overtime hours, the capped-day mark and an inline warning strip
   take it; nothing else does. The accent is never a primary fill: a primary button is `--ink` on
-  `--canvas`, which is why the scheduled state of the period badge moves off amber and onto the ink.
+  `--canvas`, which is why the scheduled state of the period badge is ink rather than amber.
 - **Red stays error and green stays done.** They are wash-backed badges and alerts, never text on the
   canvas.
 - **The light amber is not the dark amber.** `--attention` in the light scheme is a darker,
-  lower-chroma value (`oklch(0.535 0.125 74)`) than the fill the ticket named: the fill is 1.89 : 1 on
+  lower-chroma value (`oklch(0.535 0.125 74)`) than the amber fill: a fill is 1.89 : 1 on
   the light canvas and cannot carry text. "Same amber" holds as a hue, not as a value.
-- **A wash is chosen so its own ink clears 4.5 : 1 at 11 px.** The first tint tried left the amber at
-  4.25 : 1; the shipped wash is lighter.
+- **A wash is chosen so its own ink clears 4.5 : 1 at 11 px.** A darker tint leaves the amber at
+  4.25 : 1, so the wash is lighter.
 - **A hairline divides; a control edge does not.** `--rule` divides rows and sections. Anything a
   pointer or a Tab key can act on takes `--rule-strong`, which carries the 3 : 1 that WCAG 1.4.11 and
   ui-sdk's `styles.md` both ask of a control edge.
@@ -85,7 +84,7 @@ Sans and IBM Plex Mono won on the figures: ten digits at 13 px are 78.00 px with
 `tabular-nums`, where SF Pro goes 77.94 → 81.13 and Geist 74.42 → 78. In Plex the money column cannot
 lose its alignment because a component dropped a class. It also carries the largest 11 px header ink
 and the narrowest incident name of the three. Inter is deliberately out: it is the face of every web
-app, which is what this rewrite leaves behind.
+app.
 
 - `--font-sans`: `"Plex Sans", system-ui, sans-serif`.
 - `--font-mono`: `"Plex Mono", ui-monospace, monospace`.
@@ -115,7 +114,7 @@ Titles carry the sheets' −0.015 em tracking and section headings −0.01 em; i
 
 ## Assets the bundle must produce
 
-Paths are relative to `app/`. Byte counts are the files the prototype branches carry; a build copies
+Paths are relative to `app/`. Byte counts are the files in the bundle; a build copies
 them, it does not regenerate them.
 
 | Asset | Path | Size / format | Produced by | Consumed by |
@@ -124,7 +123,7 @@ them, it does not regenerate them.
 | Menu-bar template, 1× | `resources/tray/dutyTemplate.png` | 16 × 16 PNG, RGBA, pure alpha | `pnpm icons:tray` (`scripts/make-tray-icons.mjs`) | `src/main/platform/tray.ts`, `setTemplateImage(true)` |
 | Menu-bar template, 2× | `resources/tray/dutyTemplate@2x.png` | 32 × 32 PNG, RGBA, pure alpha | the same script, the same grid | the same |
 | In-app mark | no asset file — one inline `<svg>` in `src/renderer/src/components/AppLogo.vue` | 20 × 20, `viewBox="0 0 64 64"`, `currentColor` | the renderer | the sidebar lockup |
-| Plex Sans | `src/renderer/src/assets/fonts/ibm-plex-sans.woff2` | 40,240 B, variable 100–700, latin subset | copied from the `#580` sheet | `assets/css/fonts.css` |
+| Plex Sans | `src/renderer/src/assets/fonts/ibm-plex-sans.woff2` | 40,240 B, variable 100–700, latin subset | the upstream Plex release | `assets/css/fonts.css` |
 | Plex Mono 400 | `src/renderer/src/assets/fonts/ibm-plex-mono-400.woff2` | 10,016 B, static 400, latin subset | the same | the same |
 | Plex Mono 500 | `src/renderer/src/assets/fonts/ibm-plex-mono-500.woff2` | 10,056 B, static 500, latin subset | the same | the same |
 | Plex licence | `src/renderer/src/assets/fonts/OFL-IBM-Plex.txt` | 4,363 B | the same | the bundle's notice |
@@ -141,8 +140,7 @@ const HANDS = [
 `templatePng()`, the supersampling loop, `resources/tray` filenames, `electron-builder.json`'s
 `extraResources` entry and `test/main/packaging/builder-config.test.ts` are untouched.
 
-The lockup is the 20 px mark plus `Duty Tracker` in Plex Sans 15 px, weight 500, `--ink`. The current
-`AppLogo.vue`'s two 56 px `<img>` assets and `assets/engineer-{light,dark}.svg` are deleted with it.
+The lockup is the 20 px mark plus `Duty Tracker` in Plex Sans 15 px, weight 500, `--ink`. `AppLogo.vue` draws it.
 
 The rest of the icon set — in-app, never the app icon — is lucide; see
 [`wrappers.md`](wrappers.md#the-icon-vocabulary).

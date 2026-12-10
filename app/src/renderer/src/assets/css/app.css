@@ -1,8 +1,7 @@
 /* app.css — the App* component classes and the shell's geometry.
    The contract is docs/design/wrappers.md (#601) for the wrappers and docs/design/shell.md and
-   screens.md (#608) for the frame around them. This file is committed with the wrappers and imported
-   by main.css for the first time in the cutover, so the wrapper suites prove the contracts without a
-   rendered stylesheet.
+   screens.md (#608) for the frame around them. main.css imports it, so the wrapper suites prove the
+   contracts without a rendered stylesheet.
    Semantics only: every colour, radius, size and text step here is a token from tokens.css. */
 
 /* ---- AppButton ---------------------------------------------------------------------------- */

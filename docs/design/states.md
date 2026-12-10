@@ -52,7 +52,7 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 |---|---|---|
 | A rate group with no day at that rate, in the report | **none** | The group is absent, not empty: an empty table would read as a calculation that produced nothing. |
 | An allowance slot that pays nothing | **none** | Every cell is drawn; an empty slot is a `+` that opens the add sheet. |
-| A period with no holidays | **none** | The ledger's Holidays cell shows `—`; the sheet shows only its add-holiday row. `No holidays for this period` disappears with the section that carried it. |
+| A period with no holidays | **none** | The ledger's Holidays cell shows `—`; the sheet shows only its add-holiday row. |
 | A clock tick, a selection, a control's own value | **none** | These are controls, not states. |
 
 ## Errors — reads
@@ -61,7 +61,7 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 |---|---|---|
 | A first read fails (periods, a period, incidents, earnings, report, profile, rate table) | pane | Solid panel: `The periods could not be read` / the store's own sentence / `Try again`. Titles vary by object only. |
 | A later page or a re-read fails while rows are on screen | inline | A strip above the surviving rows: `More incidents could not be read` / `Try again`. The rows below are not removed. |
-| The clock cannot be read | inline | One strip at the top of the workspace body: `The clock could not be read. Nothing can be labelled until it answers.` / `Try again`. Status badges and clock-derived figures are not drawn; rows, dates and clock-independent figures stay. |
+| The clock cannot be read | inline | An alert at the top of the surface, on `Current`, `Periods` and the workspace alike: `The clock could not be read` / `Nothing can be labelled until it answers.` / `Try again`. Status badges and clock-derived figures are not drawn; rows, dates and clock-independent figures stay. |
 | The feed preview fails | pane | Inside the pane, where the preview was: `The feed could not be read` / the message / `Try again`; the URL field keeps its value. |
 | An update check or download fails | inline | In the Settings update line: `Could not check for updates.` / `Try again`. No toast — nothing was lost. |
 | Whether setup is finished cannot be read | full-window | `Duty Tracker could not tell whether setup is finished` / the message / `Try again`. No reset offered. Never the wizard as a guess. |
@@ -71,14 +71,14 @@ then a single 13 px `--muted` line. Nothing in this vocabulary animates.
 | Situation | Surface | What it says |
 |---|---|---|
 | A write fails and its optimistic value is reverted | toast | Persistent: `Incident was not saved` / the message and what happened to the row / `Dismiss`. One toast per surface; a second failure replaces the first. |
-| A failure that names fields (`VALIDATION_FAILED`, or a domain refusal carrying `details`) | inline | The field's own message on the input or row; no toast. A detail keyed to the payload (`''`) is one line above the form's actions. **The existing contract in `app/AGENTS.md`, restated — not changed.** |
+| A failure that names fields (`VALIDATION_FAILED`, or a domain refusal carrying `details`) | inline | The field's own message on the input or row; no toast. A detail keyed to the payload (`''`) is one line above the form's actions. The field-error contract is `app/AGENTS.md`'s. |
 
 ## Writes that land, and destructive confirmations
 
 | Situation | Surface | What it says |
 |---|---|---|
 | The change is visible where it happened (the allowance grid, the profile, an incident saved from the sheet, a period created or edited from its sheet) | **none** | No toast. The changed row or the sheet closing is the confirmation. |
-| The change is not visible there (deleting an incident or a period, starting over) | toast, 4 s | `Incident deleted`, `Period deleted`, `The app was reset` — a label, so no full stop. **Three acts, not four**: `Copied for MyHR` no longer exists, because the report is a walk ([`report.md`](report.md)). |
+| The change is not visible there (deleting an incident or a period, starting over) | toast, 4 s | `Incident deleted`, `Period deleted`, `The app was reset` — a label, so no full stop. Three acts only: nothing is copied, because the report is a walk ([`report.md`](report.md)). |
 | Deleting a period | modal | `Delete period?` / `This permanently deletes the on-call period from … to …, together with its holidays and incidents. This cannot be undone.` / `Cancel`, `Delete period`. |
 | Deleting an incident | modal | `Delete incident?` / `This deletes … — … to … — and the overtime it carries. This cannot be undone.` / `Cancel`, `Delete incident`. |
 | Starting over | modal | The existing sheet, unchanged. |
@@ -119,15 +119,13 @@ only for the feed; `Restart` for an update; `Not now` to dismiss; `1 Dec 2025 14
 24-hour); `01/12/2025` in a holiday row; `€16.08` — the stored exact decimal, dot, no grouping; `7`,
 `35%` — no padding; British spelling.
 
-The code consequences of this vocabulary: `statusLabel`'s `Past` → `Ended`; `formatDate` stops padding
-the day; the two per-screen clock alerts become one shell strip; `reportSuccess` is called only by the
-three acts above; and the eight empty-state and seven read-failure sentences become constants instead
-of per-screen literals.
+The vocabulary is carried in code: `statusLabel` says `Ended`, never `Past`; `formatDate` does not pad
+the day; `reportSuccess` is called by the three acts above; and every empty-state and read-failure
+sentence is a constant, not a per-screen literal.
 
 ## Refused
 
 - **Skeletons for the tables**, and **a delayed spinner** instead of a line.
-- **Keeping the per-screen clock alerts**: one read, one retry, one place.
 - **An undo toast instead of delete confirmation**: the store has no undo, so the lane would need a new
   operation and a resurrection state — not a presentation decision.
 - **A download percentage**: it would need main-process events that do not exist.

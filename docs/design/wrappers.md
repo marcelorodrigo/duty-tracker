@@ -7,7 +7,7 @@ a second UI library.
 
 Decided by [#577](https://github.com/marcelorodrigo/duty-tracker/issues/577), with the variants and
 their tokens from [#584](https://github.com/marcelorodrigo/duty-tracker/issues/584). Ten wrappers
-and one toaster replace ~170 styled call sites across 15 files.
+and one toaster are the styled surface every screen consumes.
 
 The inventory below is closed over every control a screen names. A screen that names a control it
 lacks is a defect in this contract, not an implementation choice: the row's menu and a table's
@@ -19,16 +19,14 @@ Six rules hold for all of them:
   and use the semantic tokens only.
 - **Props are intent, not styling.** No wrapper takes a colour, a hex, an arbitrary size or a class.
 - **`disabled` means disabled; `loading` means busy.** Busy sets `aria-busy="true"`, keeps the label
-  and blocks activation; there is **no spinner** — [#582](https://github.com/marcelorodrigo/duty-tracker/issues/582)
-  refused a spinner anywhere, which supersedes #577's "spinner + aria-busy".
+  and blocks activation; there is **no spinner**.
 - **A router link is a button with a `to`.** Twenty-five sites need it; the wrapper renders
   `RouterLink` when `to` is present and a `<button>` otherwise, and never wraps one inside the other.
 - **Every icon-only control has an accessible name**, passed as `aria-label` or through `AppIcon`'s
   `label`.
 - **A form error is inline; everything else is a toast.** `VALIDATION_FAILED` and a domain refusal
   carrying `details` go to the form through `fieldErrors`/`rethrowFieldFailure`; every other failure
-  becomes one toast in the mutation through `reportFailure`. The contract in `app/AGENTS.md` survives
-  the redesign unchanged.
+  becomes one toast in the mutation through `reportFailure`. `app/AGENTS.md` holds the same contract.
 
 ## Inventory
 
@@ -37,8 +35,7 @@ Six rules hold for all of them:
 | | |
 |---|---|
 | Props | `variant?: 'primary' \| 'secondary' \| 'ghost' \| 'destructive'` (default `secondary`), `size?: 'default' \| 'compact'` (28 / 24 px), `disabled?`, `loading?`, `to?` (renders `RouterLink`), `icon?` (an `AppIcon` name, leading), `type?` |
-| Drops | `color` (collapses to the four intents), `block`, `trailing`, `square` (square is inferred when the button has only an icon and an accessible name) |
-| Variants on tokens | `primary`: fill `ink`, text `canvas`. `secondary`: edge `rule-strong`, text `ink`, hover fill `hover`. `ghost`: no edge, text `muted` → `ink`, hover fill `hover`. `destructive`: edge `err`, text `err`, hover `err-wash`. Disabled, all intents: text and edge `muted`, no hover, `cursor: not-allowed`. |
+| Variants on tokens | `primary`: fill `ink`, text `canvas`. `secondary`: edge `rule-strong`, text `ink`, hover fill `hover`. `ghost`: no edge, text `muted` → `ink`, hover fill `hover`. `destructive`: edge `err`, text `err`, hover `err-wash`. Disabled, all intents: text and edge `muted`, no hover, `cursor: not-allowed`. A button whose only content is an icon and an accessible name is square. |
 
 ### `AppField` — from the `field` parts
 
@@ -46,7 +43,7 @@ Six rules hold for all of them:
 |---|---|
 | Props | `label`, `description?`, `name` (the input's `id`), `invalid?` |
 | Slots | default (the control), `#error` (the message) |
-| Drops | `error` and `hint` props: `FieldError` is composed, so the wrapper owns the slot and the 11 px `--err` message |
+| Error | `FieldError` is composed inside the wrapper, which owns the slot and the 11 px `--err` message |
 | States | resting edge `rule-strong` → focus `focus` → invalid `err`; fill `field` |
 
 ### `AppAlert` — built, no part
@@ -55,7 +52,7 @@ Six rules hold for all of them:
 |---|---|
 | Props | `tone: 'ok' \| 'attention' \| 'err' \| 'neutral'`, `title`, `description?` |
 | Slots | `#actions` |
-| Drops | `UAlert`'s icon-per-colour convention: the tone is a 2 px left edge on `panel` in the tone's own ink — `ok`, `attention`, `err` — with title `ink`, body `muted`. `neutral` has no severity ink, so its edge is `rule-strong`, the token already promised 3 : 1 against every surface. No automatic icon. |
+| Tone | A 2 px left edge on `panel` in the tone's own ink — `ok`, `attention`, `err` — with title `ink`, body `muted`. `neutral` has no severity ink, so its edge is `rule-strong`, the token already promised 3 : 1 against every surface. No automatic icon. |
 
 ### `AppBadge` — built, no part
 
@@ -71,7 +68,6 @@ Six rules hold for all of them:
 | Props | `items: { value, label }[]`, `value`, `label` (the control's accessible name) |
 | Emits | `change` with the chosen value; a choice that is already checked emits nothing |
 | Owns | one control with one tab stop, the sliding indicator, the 24 px items in a 28 px track |
-| Drops | the caller's markup: a screen names its choices and what choosing one means, never a part |
 
 A segment control is a radio group, not a row of links: `←`/`→` move between choices and `Enter`
 activates one. `docs/design/screens.md` makes it the only navigation inside a period workspace and
@@ -94,7 +90,6 @@ checked value.
 |---|---|
 | Props | `name` (a key of the vocabulary below), `size?: 16 \| 20 \| 24 \| 32` (default 16), `label?` |
 | Draws | `currentColor`, lucide, stroke 2. Without `label` it is `aria-hidden="true"`. |
-| Consequence | A string-named icon passed as data stops working: Nuxt UI's `i-lucide-*` names and `@iconify-json/lucide`'s client bundle leave with it, and the vocabulary becomes an authored map. |
 
 ### `AppDateTimeField` — from the `date-input` and `time-input` parts
 
@@ -103,7 +98,6 @@ checked value.
 | Props | `modelValue` (`YYYY-MM-DDTHH:MM`, Amsterdam wall clock), `label`, `description?`, `invalid?`, `required?`, `disabled?`, `granularity?: 'day' \| 'minute'` (default `minute`) |
 | Slots | `#error` |
 | Composition | The calendar popup cannot carry time, so time is a second control beside the date. The date control is a `DateInput` at day granularity and its value is `YYYY-MM-DD`; the time control is a `TimeInput` at minute granularity with a 24-hour `hour-cycle` and its value is `HH:MM`. The wrapper joins them — `date` + `T` + `time` — into the stored `YYYY-MM-DDTHH:MM` wall clock, and keeps the time that is already set when the date changes. (`DateInput` could carry the whole pair at `granularity="minute"`, but a second control is what the reader types: one date, one time.) `granularity="day"` is the same wrapper for the holiday list: no time control, and the stored `YYYY-MM-DD` is the model. |
-| Deletes | `@internationalized/date` and the `dateTimeOf`/`dateOf` adapters in `utils/dates.ts` |
 
 ### `AppDataDisplay` — built on a native `<table>`
 
@@ -131,7 +125,7 @@ Anatomy, column widths and the degradation rules are in [`data-display.md`](data
 | Props | `label` (the icon-only trigger's accessible name), `items: { value, label, destructive? }[]`, `icon?` (default `chevron-right`) |
 | Emits | `action` with the chosen item's value |
 | Owns | the trigger's compact ghost shape, the popup's surface and the 28 px item rhythm; the part owns focus, arrow keys, typeahead, `Escape` and dismissal |
-| Used by | a ledger row's `…`: `Open`, `Edit…`, `Delete…` (#611) |
+| Used by | a ledger row's `…`: `Open`, `Edit…`, `Delete…` |
 
 ### The toaster — `createToaster()` + `ToastRegion`
 
@@ -139,7 +133,7 @@ Anatomy, column widths and the degradation rules are in [`data-display.md`](data
 |---|---|
 | API | `toast(message, options)` — callable outside a component; `reportFailure` / `reportSuccess` in `queries/` keep their names and become thin calls |
 | Variants | **persistent failure** with a `Dismiss` action, one per surface (a second replaces the first); **4 s success**, label only, no full stop and no action — it times out rather than waiting to be closed |
-| Copy | the three success acts are `Incident deleted`, `Period deleted` and the reset's `The app was reset`; `Restart`'s `Restarting…` is the update notice's own inline state, not a toast. There is no `Copied for MyHR` — the report is a walk. |
+| Copy | the three success acts are `Incident deleted`, `Period deleted` and the reset's `The app was reset`; `Restart`'s `Restarting…` is the update notice's own inline state, not a toast. Nothing is copied — the report is a walk. |
 
 ## The icon vocabulary
 
@@ -175,12 +169,3 @@ before.
 Not in the vocabulary: `loader-circle` (no spinner exists), `alert-circle` (a failure is a panel or a
 strip, never a floating icon), `save` and `shield-check` (a primary action's label carries it),
 `clipboard-copy` (nothing is copied). A new concept needs a row here before a component may use it.
-
-## What the layer deletes
-
-`UApp`, `UHeader`, `UMain`, `UContainer`, `UColorModeButton`, the `@nuxt/ui` Vite plugin, its
-`components.d.ts` generator (and the two tsconfig `include`s that depend on it), the
-`@iconify-json/lucide` client bundle, and the `en_gb` locale provider — the theme control's label and
-the en-GB date order need a new owner, which is the contract's dates rule plus `AppDateTimeField`.
-The cutover order and the test fallout are
-[#586](https://github.com/marcelorodrigo/duty-tracker/issues/586)'s.

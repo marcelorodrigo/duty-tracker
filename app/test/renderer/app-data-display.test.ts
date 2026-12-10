@@ -7,12 +7,12 @@ import { appPlugins } from './support/app'
 
 /**
  * AppDataDisplay's contract (#604): the designed table every list becomes. It is a real table —
- * `thead`/`tbody`/`tfoot`, `scope="col"`, no role overrides — because the report's copy target and
- * screen readers depend on it, and it is dressed by the classes in `assets/css/app.css`.
+ * `thead`/`tbody`/`tfoot`, `scope="col"`, no role overrides — because the report is read line by line
+ * and screen readers depend on it, and it is dressed by the classes in `assets/css/app.css`.
  *
  * The suite proves the semantics and the anatomy the wrapper owns: the empty sentence, the em dash,
  * the figure style, the tooltip on truncating text, the total row, the actions column and the group
- * heading. The look those classes carry is `app.css`'s, imported for the first time in the cutover.
+ * heading. The look those classes carry is `app.css`'s, which the app's entry imports.
  */
 const COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start' },

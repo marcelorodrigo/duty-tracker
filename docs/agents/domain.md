@@ -15,9 +15,9 @@ If `GLOSSARY.md` or `docs/adr/` don't exist, **proceed silently**. Don't flag th
 
 ## File structure
 
-Single-context repo. This is the layout the skills read and maintain, not the current tree: today
-`doc/`, `docs/`, `fixtures/` and the one application, `app/`, exist. `GLOSSARY.md` and `docs/adr/`
-appear lazily, on the first resolved term or accepted decision.
+Single-context repo. This is the layout the skills read and maintain, not a description of the
+current tree: `doc/`, `docs/`, `fixtures/` and the one application, `app/`, exist. `GLOSSARY.md` and
+`docs/adr/` appear lazily, on the first resolved term or accepted decision.
 
 ```
 /
