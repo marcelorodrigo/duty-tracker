@@ -180,7 +180,7 @@ describe('AppDataDisplay', () => {
     const wrapper = render({ clickable: true }, { 'row-actions': () => h('button', 'Edit') })
     const row = wrapper.findAll('tbody tr')[0]
 
-    // A cell is the row itself: clicking it asks for the row, as yogurt's meeting rows open.
+    // A cell is the row itself: clicking it asks for the row.
     await row.findAll('td')[1].trigger('click')
     expect(wrapper.emitted('rowClick')).toEqual([[ROWS[0]]])
     expect(row.classes()).toContain('app-data-display__row--clickable')

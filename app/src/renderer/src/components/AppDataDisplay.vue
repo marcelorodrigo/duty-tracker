@@ -27,7 +27,7 @@ import type {
  *
  * A screen may make its rows clickable (`clickable`): a click anywhere on the row except on an
  * interactive element inside it — a link, a button, the row's own menu — asks for the row through
- * `rowClick`, as yogurt's meeting rows open from anywhere but their `…`. The row stays a real
+ * `rowClick`: a click anywhere but on the row's `…` opens it. The row stays a real
  * table row, so the screen keeps a real link in a cell for the keyboard; the click is the pointer's
  * shorthand for following it.
  */

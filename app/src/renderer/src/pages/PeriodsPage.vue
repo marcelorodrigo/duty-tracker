@@ -23,7 +23,7 @@ import { formatDate, formatDateTime } from '~/utils/dates'
  *
  * The list loads in pages under the sticky header and the screen never paginates: no pager, no page
  * count, no "12 of 47". Clicking anywhere on a row opens its period — the start cell keeps the real
- * link for the keyboard — and its `…` menu, revealed on hover as yogurt's rows reveal theirs, holds
+ * link for the keyboard — and its `…` menu, revealed on hover, holds
  * `Open`, `Edit…` and `Delete…`, so a correction opens the period sheet over the list and a deletion
  * loses no place. There is no money column: earnings are one calculation each, one click in, on the
  * segment that prints them.

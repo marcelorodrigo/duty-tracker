@@ -324,7 +324,7 @@ describe('the ledger', () => {
     const { wrapper, router } = await mountPeriodsPage()
     const row = rowOf(wrapper, PERIOD.id)
 
-    // The Holidays cell is no link: the row around the link is the click target, as yogurt's rows are.
+    // The Holidays cell is no link: the row around the link is the click target.
     await wrapper.findAll('tbody tr')[1].findAll('td')[3].trigger('click')
     await flushPromises()
 

@@ -171,7 +171,7 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     await expect(sheet).toBeHidden()
     await expect(page).toHaveURL(/#\/periods$/)
 
-    // Clicking the row itself — a cell that is no link — opens the period, as yogurt's rows do.
+    // Clicking the row itself — a cell that is no link — opens the period.
     await row.getByText('1 Jan 2024 20:00').click()
     await expect(page).toHaveURL(/#\/oncall\/\d+$/)
   })
