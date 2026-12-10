@@ -1,3 +1,0 @@
-{
-  "types": ["build", "chore", "ci", "deps", "docs", "perf", "refactor", "release", "revert", "style", "test"]
-}
