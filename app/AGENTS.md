@@ -1,96 +1,111 @@
 # app (Electron)
 
-The Electron app. `app/README.md` is the long form and this file is the binding summary for work
-inside `app/`. Reach the section the work needs:
+The desktop app: Electron 45, Vue 3, electron-vite, Node 26 (root `.nvmrc`), pnpm 11.6.0. This file
+is the binding summary. `app/README.md` is the long form; reach it by branch:
 
-- a calculation → README § *The domain core*, § *The calculations*, § *The golden fixtures*;
-- adding an operation → § *The IPC spine*;
-- proving something by hand → § *Verifying the app by hand* (it can stall from an agent's shell).
+- a calculation, money, hours, time → README § *The domain core*, § *The calculations*, § *The golden
+  fixtures*;
+- a new IPC operation or channel → § *The IPC spine*;
+- checking the real window by hand → § *Verifying the app by hand* (a launch from an agent's shell can
+  stall; launch from Terminal.app or drive the debug port).
 
 ## Commands
 
 Run from `app/`.
 
 ```bash
-pnpm install         # also fetches the Electron binary; required before typecheck
-pnpm dev             # window over app:// with HMR (the dev server is pinned to :5173)
-pnpm verify          # the gate: lint → arch → build → typecheck → test:coverage → sonar:report
-pnpm test:e2e        # Playwright against the packaged app: needs `pnpm package` and a macOS host
-pnpm icons:tray      # redraws resources/tray/*.png; the script is the icon's source
-pnpm package         # electron-builder: dist/DutyTracker-<version>-arm64.zip (macOS host only)
+pnpm install     # also fetches the Electron binary; needed before typecheck
+pnpm dev         # window over app:// with HMR, dev server pinned to :5173
+pnpm verify      # the gate: lint → typecheck → arch → test:coverage → sonar:report → build
+pnpm test        # both Vitest projects, watch; `--run` for one pass
+pnpm package     # dist/DutyTracker-<version>-arm64.zip; macOS host only
+pnpm test:e2e    # Playwright against the packaged bundle; needs `pnpm package` and macOS
 ```
 
-`pnpm verify` is the order `app-ci.yml` runs, with the build before the typecheck so a broken build
-fails in seconds rather than after two `vue-tsc` programs. Run it before every commit; the individual
-scripts remain for a single step while iterating. The test step runs with coverage because `pnpm
-verify` also produces the `coverage/lcov.info` and `coverage/sonar-test-execution.xml` that the
-SonarCloud scan reads (`sonar-project.properties`); run `pnpm test` alone for a fast pass.
+`pnpm verify` is exactly what CI's `check` job runs, so a local pass is a green build. Its coverage
+step also writes `coverage/lcov.info` and `coverage/sonar-test-execution.xml`, which the SonarCloud
+scan reads (`sonar-project.properties`). `pnpm test:e2e` is deliberately outside `verify`: it needs a
+packaged, ad-hoc-signed bundle on a macOS host.
 
-## Rules
+## Layers
 
-- `src/{contract,main,preload,renderer}`. `src/main/platform/` is the only place Electron is
-  imported, and `src/main/index.ts` only calls `start()`.
-- `.dependency-cruiser.cjs` enforces five layer rules: domain and usecase may not import
-  store/platform/electron (subpaths like `electron/main` included); only store may import
-  `node:sqlite`; only platform may import `electron`; contract may import neither Electron nor a
-  Node core module. `pnpm arch` fails on a violation and `test/main/architecture.test.ts` proves each
-  rule bites.
-- Every stored value is `TEXT`: exact decimals at their stored scale, `HH:MM:SS`, `YYYY-MM-DD`,
-  Amsterdam wall-clock `YYYY-MM-DDTHH:MM` — never `REAL`, never `datetime`. A stored timestamp keeps a
-  sub-minute part (`YYYY-MM-DDTHH:MM:SS.ffffff`) when it has one, so an edit that did not touch it
-  leaves the stored text alone.
-- `src/main/domain/` is the I/O-free core (money, clock, temporal values, errors). Only
-  `domain/clock.ts` reads the clock; ESLint fails `new Date()` and `Date.now()` anywhere else in
-  `src/`. The renderer asks for the time through `clock:now` (`nowQuery`/`useNow`), never itself.
-- `src/contract/` is what main, preload and renderer share; it imports neither Electron nor Node.
-  `src/main/ipc/` listens on exactly the declared channels, parses input and output, and turns every
-  throw into the result envelope. The preload exposes one frozen method per operation and no generic
-  `invoke`.
-- The renderer loads over a privileged `app://` scheme, never `file://`, in dev and production
-  alike; the CSP is a header set by the same protocol handler. Never add a second Vite dev port: the
-  page origin is `app://bundle`, so the HMR client cannot infer the dev server.
-- Three tsconfigs: `tsconfig.node.json` (main, preload, contract, node tests),
-  `tsconfig.web.json` (renderer and contract, `types: []`) and `tsconfig.test.json`
-  (`test/renderer`, which needs Node because Vitest is a Node tool). `vite/client` is deliberately
-  not loaded for the renderer.
-- `~/` is the renderer's one source alias, set in `electron.vite.config.mts`, `vitest.config.mts` and
-  `tsconfig.web.json`. Do not add a second name for the same root.
-- The renderer has no auto-imports: Vue's APIs, `vue-router`, the composables and the app's own
-  components are imported where they are used, and a page imports its own components explicitly.
-  Nothing resolves a tag from a global name.
-- An icon is a concept, never a string: `src/renderer/src/icons.ts` maps each concept to a named
-  `@lucide/vue` glyph, and `AppIcon` is the only place a glyph is drawn. ESLint admits `@lucide/vue`
-  in that file alone, so a glyph is a concept and the vocabulary ships exactly the named glyphs. A
-  new concept gets a row in `docs/design/wrappers.md` § The icon vocabulary before a component may
-  use it.
-- The renderer's data flow is `queries/` → `composables/` → component. A page may call the bridge
-  only if it is a `#/debug/*` route rendering raw envelopes on purpose. `api()` is the typed client,
-  `call()` in `src/renderer/src/api/index.ts` is the one place the envelope is unwrapped, and an
-  `ok: false` becomes an `ApiError`. A failure that names fields — `VALIDATION_FAILED` or a domain refusal carrying
-  `details` — goes to the form via `fieldErrors`/`rethrowFieldFailure`; every other failure becomes
-  a toast in the mutation
-  (`reportFailure`), and a landed write confirms with `reportSuccess`. Pinia Colada owns the caches,
-  so a write reconciles its `QUERY_KEYS` entry through `reconcileWrite` (invalidate when it settles,
-  reuse the optimistic value while another write is in flight); a paged list that `useInfiniteList`
-  owns resets itself instead.
-- `import fs` does not typecheck in a component: `tsconfig.web.json` loads no Node types and no
-  library drags them in. ESLint is the second guard, because it also catches the import that never
-  reaches the program — `no-restricted-imports` and `no-restricted-syntax` cover `node:*`, builtins
-  and `electron`. Do not relax it.
-- The macOS package is `electron-builder.json`: one `zip` target at `arm64`, ad-hoc signed
-  (`identity: "-"`) with hardened runtime **off**, and `build/entitlements.mac.plist` carrying
-  `disable-library-validation`. No `.dmg` target: the updater's archive is the zip, and the one-liner
-  (`scripts/install.sh`, published as a release asset) installs it into `~/Applications`. The
-  artefacts land in `dist/`, which is git-ignored.
-- Tailwind compiles through its own Vite plugin: `tailwindcss()` in `electron.vite.config.mts` and
-  `vitest.config.mts` builds the `@import "tailwindcss"` in `main.css`. There is no UI library plugin
-  and no generated component declaration file, so a build writes nothing beside `out/`.
+- `src/{contract,main,preload,renderer}`. `src/main/index.ts` only calls `start()`.
+- `.dependency-cruiser.cjs` enforces five rules and `pnpm arch` fails on a violation:
+  `domain`/`usecase` import neither `store`, `platform` nor Electron (subpaths included); only
+  `store` imports `node:sqlite`; only `platform` imports `electron` (the preload is the other
+  Electron touchpoint); `contract` imports neither Electron nor a Node core module.
+  `test/main/architecture.test.ts` proves each rule bites.
+- `src/contract/` is the only language main, preload and renderer share: one entry per operation in
+  `operations.ts`, the channel list in `names.ts`, schemas in the sibling files. The preload builds one
+  frozen method per declared name (`profile:get` → `window.api.profile.get()`) and exposes no generic
+  `invoke`. `src/main/ipc/` listens on exactly those channels, parses input and output, and turns
+  every throw into `{ ok: true, data }` / `{ ok: false, error: { code, message, details? } }`.
+  Adding an operation: schema in `contract/`, name in `names.ts`, handler in
+  `main/ipc/handlers.ts`, use case under `main/usecase/`.
+- `src/main/domain/` holds rules with no I/O. Only `domain/clock.ts` reads the clock; ESLint fails
+  `new Date()`/`Date.now()` anywhere else in `src/`. The renderer asks through `clock:now`
+  (`useNow`), never itself.
+- Money uses `decimal.js` and never a float. Keep the order of operations in a calculation: a
+  reordered expression is a different number at scale 4. Values compare by value, not spelling.
+  Every domain refusal has one `ErrorCode`.
 
-## ui-sdk
+## The store
 
-Before using ui-sdk, follow the ui-sdk skill if it is installed, and read
-`node_modules/@ui-sdk/vue/docs/llms.txt`. To build a new component, also search
-`node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
+- One SQLite file, chosen by `platform/app.ts` (`userData/duty-tracker.db`), opened through
+  `openStore({ file })`. `src/main/store/sqlite.ts` is the only importer of `node:sqlite`.
+- Every stored value is `TEXT`: exact decimals at their stored scale (`'0.06700'`), times
+  `'HH:MM:SS'`, dates `'YYYY-MM-DD'`, Amsterdam wall-clock timestamps `'YYYY-MM-DDTHH:MM'`. No `REAL`,
+  no `datetime`, no `CURRENT_TIMESTAMP`. A stored timestamp keeps a sub-minute part when it has one.
+- `WAL` and `foreign_keys = ON` are set on open. Migrations run in one transaction, backup first;
+  a newer file is refused. `state.resetToSeed()` clears every table and rewrites the seed.
+- Repositories return rows as strings; converting them to domain values is `domain/`'s job.
+
+## The renderer
+
+- Vue 3 with `<script setup>` and `vue-router` hash history (`createWebHashHistory`); the page
+  origin is `app://bundle` in dev and production, so there is no server-side route fallback.
+- Data flow is `queries/` → `composables/` → component. `queries/` holds
+  `defineQueryOptions`/`defineMutation` and `keys.ts`; `composables/` wraps them with
+  `data`/`pending`/`error`. A component never calls `useQuery`/`useMutation`.
+- `api()` is the typed bridge client; `call()` in `api/index.ts` is the one place the envelope is
+  unwrapped and `ok: false` becomes an `ApiError`. A failure naming fields (`VALIDATION_FAILED` or a
+  refusal carrying `details`) goes to the form via `fieldErrors`/`rethrowFieldFailure`; every other
+  failure is a toast in the mutation (`reportFailure`), and a landed write confirms with
+  `reportSuccess`.
+- Pinia Colada owns caches. A write reconciles its `QUERY_KEYS` entry through `reconcileWrite`
+  (`utils/mutationGuard.ts`) so a stale write cannot overwrite a newer one. A paged list owned by
+  `useInfiniteList` resets itself instead.
+- `~/` is the only source alias (set in `electron.vite.config.mts`, `vitest.config.mts`,
+  `tsconfig.web.json`). Do not add a second name for the same root.
+- No auto-imports: import Vue APIs, the router, composables and components where used.
+- An icon is a concept: `src/renderer/src/icons.ts` maps each name to a `@lucide/vue` glyph and
+  `AppIcon` is the only place a glyph is drawn. ESLint admits `@lucide/vue` in `icons.ts` alone.
+- The renderer is sandboxed: no `node:*`, no builtin, no `electron`, static or dynamic.
+  `tsconfig.web.json` loads no Node types (`types: []`), and `eslint.config.mjs` is the second guard.
+  `import fs` fails to typecheck; do not relax either.
+- Tailwind compiles through its own Vite plugin (`tailwindcss()` in both configs); tokens and layer
+  order live in `assets/css/`.
+- ui-sdk components sit behind the `App*` wrappers in `components/`. Before using ui-sdk, follow the
+  ui-sdk skill if installed and read `node_modules/@ui-sdk/vue/docs/llms.txt`; to build a new part,
+  search `docs/core.md` by heading and read `docs/rendering.md` beside it.
+
+## Window, protocol and packaging
+
+- The renderer loads over a privileged `app://` scheme, never `file://`, in both modes. The protocol
+  handler serves `out/renderer` (dev proxies Vite) and sets the CSP as a response header. Keep the
+  dev server on the single pinned port: the page origin cannot infer it.
+- `platform/window.ts` sets `contextIsolation`, `sandbox`, no `nodeIntegration`, and
+  `titleBarOverlay` height from `contract/window.ts`. Security guards live in `security.ts`,
+  `navigation-policy.ts`, `permissions.ts`.
+- The macOS bundle is `electron-builder.json`: one `zip`, `arm64`, ad-hoc signed with hardened
+  runtime **off**, entitlements in `build/entitlements.mac.plist`. No `.dmg`. Artefacts land in the
+  git-ignored `dist/`.
+- The updater verifies a signed `latest.json` (ed25519, public key compiled in) and swaps the bundle
+  after quit. `pnpm updater:keygen` writes the pair; the private half is a CI secret and is not in the
+  repository.
+- Three TypeScript programs: `tsconfig.node.json` (main, preload, contract, node tests),
+  `tsconfig.web.json` (renderer + contract, `types: []`), `tsconfig.test.json` (renderer tests, which
+  need Node because Vitest is a Node tool).
 
 ## Tests
 
@@ -99,29 +114,14 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read
 | `main` | `test/main/**/*.{test,spec}.ts` | node |
 | `renderer` | `test/renderer/**/*.{test,spec}.ts` | happy-dom |
 
-The renderer tests mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada), so a
-composable that needs the query cache works in a test the way it works in the window. `Router.test.ts`
-visits every screen and `envelope.test.ts` covers the envelope's two failure paths. A suite that mounts
-`App` answers `setup:status`: the shell's first-run gate reads it before it renders anything, and
-`support/mock-bridge.ts` exports `SET_UP` for every suite that is not the wizard's own.
-
-Wrong folder = not picked up by the intended project. `test/fixtures/` holds inputs, not test code.
-The store tests under `test/main/store/` open a real `.db` file in a temporary directory
-(`temp-store.ts`), because WAL, a copied file and surviving a reopen do not exist in `:memory:`.
-
-One smaller suite reads outside `app/`: `test/main/golden/` replays the committed golden fixtures
-from `../../fixtures/golden/` through the real store, use cases and operations, so the app's answer
-is compared with the recorded response.
-
-That read is legitimate because the artefact outlives this build (`CODING_STANDARDS.md`, "What the
-app may read from outside itself"), and `app-ci.yml` is path-filtered on `fixtures/**` so a change
-to them runs this build. (The release-notes suite that also read `docs/releases/` was retired when
-release-please took over cutting releases, #662; the shipped 0.0.1/0.0.2 notes are archive.)
-
-`e2e/` is Playwright, not Vitest, and it is deliberately outside `pnpm verify`: it drives the bundle
-`pnpm package` writes (`dist/mac-arm64/Duty Tracker.app`) on a throwaway `--user-data-dir`, which
-needs a macOS host and a completed packaging run. It exists to open a window — the wizard, the native
-period sheet, a period, an incident, the earnings total and one step of the walk — after `verify` has
-proven everything that does not (#509, #616).
-`app-ci.yml`'s `e2e` job and `app-release.yml` both run it after `pnpm package`, so a bundle that
-cannot launch or write fails a pull request instead of a user's first run.
+- Renderer suites mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada) and answer the
+  bridge through `support/mock-bridge.ts`. A suite that mounts `App` must answer `setup:status`; use
+  the exported `SET_UP`. `Router.test.ts` visits every screen.
+- Storage suites under `test/main/store/` open a real `.db` in a temporary directory
+  (`temp-store.ts`): WAL, backups and reopen behavior do not exist in `:memory:`.
+- `test/fixtures/` holds inputs, not test code. Wrong folder means the suite is not picked up.
+- `test/main/golden/` is the one suite that reads outside `app/`: it replays
+  `../fixtures/golden/` at the repo root through the real store, use cases and operations. The
+  fixtures outlive this build, which is why they sit at the root and why CI is path-filtered on
+  `fixtures/**`. Every golden file must appear in its case table.
+- `e2e/` is Playwright (not Vitest) and drives the packaged bundle; it is outside `pnpm verify`.

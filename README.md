@@ -117,13 +117,6 @@ tag.
 `fixtures/` is read by the app's tests, so it lives at the repo root rather than inside `app/`;
 `doc/` is the compensation rules, which bind the code.
 
----
-
-## Documentation
-
-- **[`doc/`](./doc/)** — the compensation rules this tool implements: [overview](./doc/overview.md), [standby](./doc/on-call-compensation.md), [overtime and allowance percentages](./doc/overtime-compensation.md), [edge cases](./doc/edge-cases.md), [the MyHR submission walkthrough](./doc/hr-submission-guide.md)
-- **[`docs/releases/`](./docs/releases/)** — the release checklist and the archived 0.0.1/0.0.2 notes
-- **[`app/README.md`](./app/README.md)** — how the desktop app is built and what it guarantees
 
 ---
 
