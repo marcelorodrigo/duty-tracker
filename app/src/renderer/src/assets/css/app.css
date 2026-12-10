@@ -807,6 +807,12 @@
   overflow-y: auto;
 }
 
+/* Settings (#676) is a nav and the notice, not a lockup, a list and the notice: two rows, and the
+   last of them is the footer the other mode keeps. */
+.app-shell__sidebar-inner--settings {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .app-shell__sidebar--peek {
   position: fixed;
   top: var(--titlebar-height);
@@ -923,6 +929,36 @@
   padding-top: 8px;
 }
 
+/* Settings' navigation (#676) reuses the source list's rows: one height rhythm in both modes, and a
+   row that is a glyph, a label and a path whether it names a destination or a pane. */
+.app-settings-nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.app-settings-nav__heading {
+  margin: 0;
+  padding: 4px 8px 0;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: var(--text-11--line-height);
+  text-transform: uppercase;
+}
+
+/* Back is an act, not an address, so it is a button that borrows the row's geometry. */
+.app-settings-nav__back {
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: start;
+}
+
 .app-source-list__link {
   display: flex;
   align-items: center;
@@ -1017,6 +1053,7 @@
   }
 
   .app-lockup__wordmark,
+  .app-settings-nav__heading,
   .app-source-list__label {
     position: absolute;
     width: 1px;
@@ -1436,16 +1473,12 @@
   white-space: nowrap;
 }
 
-/* ---- Settings: one destination, four panes under a segment control ------------------------- */
+/* ---- Settings: one destination, four panes, one sidebar ------------------------------------ */
 
-/* `/settings` is a document destination whose navigation is a segment control, not a second
-   sidebar (#612). The panes share one rhythm: a section is a heading and its hint above the thing
-   it names, and the actions close the section rather than floating. */
-.app-settings__nav {
-  align-self: flex-start;
-  margin: 4px 0 20px;
-}
-
+/* `/settings` is a document destination whose navigation is the shell's sidebar (#612, #676): the
+   workspace is the pane's name over its sections, and the rows are the source list's. The panes
+   share one rhythm: a section is a heading and its hint above the thing it names, and the actions
+   close the section rather than floating. */
 .app-pane {
   display: flex;
   flex-direction: column;

@@ -194,7 +194,9 @@ correct seed from 75 rows of the wrong percentages, so the second line reads the
 `0.0000`, `0.0000`, `100.0000` — the values `002-seed.sql` ships.
 
 **Settings** (`#/settings`, which
-redirects to `#/settings/profile`) edits the one profile — the working days, the work window, the
+redirects to `#/settings/profile`) is four panes whose navigation is the sidebar itself: while a pane
+is open the source list gives way to `Back to app`, a `Settings` heading and the four rows, and the
+pane's own name is the workspace's title. It edits the one profile — the working days, the work window, the
 hourly rate, both standby percentages and the calendar-feed URL. The work window, both standby
 percentages and the feed URL are still the seed's: `09:00`–`17:00`, `0.06700`, `0.08400` and an empty
 URL. The rate and working days depend on the setup: a launch whose wizard was skipped reads back
@@ -765,7 +767,7 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
 
 - **The routes, hash history.** `router.ts` lists the screens — home, the past
   list, `oncall/new`, `oncall/:id` with its `edit`, `earnings` and `report` children, the settings
-  tabs with their index redirect, the calendar-feed preview and reset screen, and the 404 catch-all.
+  panes with their index redirect, the calendar-feed preview and reset screen, and the 404 catch-all.
   `test/renderer/Router.test.ts` visits every screen, follows `/settings` to
   `/settings/profile` and lands the unknown path on the catch-all. The first-run wizard is not one of
   them: it is a gate, not a screen (see *The first run* below).
@@ -774,7 +776,11 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   to `titleBarOverlay.height` (`src/contract/window.ts`, `docs/design/shell.md`), and it holds no
   control: a drag region swallows clicks. The source list is the three stateless destinations from
   `destinations.ts` — `Current`, `Periods`, `Settings` — and its footer reserves 44 px for the one
-  app-level notice, the staged update. The update subscription lives above the gate, so an
+  app-level notice, the staged update. Settings is the one destination that navigates in that column
+  (#676): while a pane is open `SettingsSourceList` replaces the lockup and the source list with
+  `Back to app`, the nav's name and the four rows of `SETTINGS_PANES`, the same list the layout reads
+  for its `h1`. Back returns to the destination the window was on before Settings took the sidebar,
+  and to `Current` when the pane was its first address. The update subscription lives above the gate, so an
   update staged while the wizard is up is not lost. The theme is main's; the renderer never computes
   one, and `AppLogo` draws the mark as one inline SVG in `currentColor`.
 - **The typed client.** `api()` returns `window.api`, typed by the shared contract;

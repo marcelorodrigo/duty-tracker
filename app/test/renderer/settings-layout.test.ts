@@ -8,14 +8,19 @@ import { HISTORY_PAGE, NOW, PROFILE, RATE_PAGE } from './support/data'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
- * Settings (#612): one destination with four panes under a segment control, not a second sidebar.
- * The control pushes a child route and the route decides the checked choice, so a deep link, a
- * reload and a click all land on the same pane.
+ * Settings (#676): four panes and one navigation surface. While a pane is open the shell's sidebar
+ * holds the Settings navigation instead of the source list, so the workspace is a document with a
+ * single `h1` naming the pane rather than a screen with a tab strip under its title.
  */
 const PANES = [
   { label: 'Profile', route: 'settings-profile', path: '/settings/profile', text: 'Appearance' },
   { label: 'Allowance', route: 'settings-allowance', path: '/settings/allowance', text: 'Time slot' },
-  { label: 'Calendar feed', route: 'settings-feed', path: '/settings/feed', text: 'Incident.io calendar feed URL' },
+  {
+    label: 'Calendar feed',
+    route: 'settings-feed',
+    path: '/settings/feed',
+    text: 'Incident.io calendar feed URL'
+  },
   { label: 'Data', route: 'settings-data', path: '/settings/data', text: 'Start over' }
 ] as const
 
@@ -45,16 +50,23 @@ async function mountAt(path = '/settings/profile') {
   return { wrapper, router }
 }
 
-/** The segment control's checked choice, read from the radio the part renders. */
-function panes(wrapper: Awaited<ReturnType<typeof mount>>) {
-  return wrapper.get('[data-test="settings-panes"]')
+type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
+
+/** The one navigation the sidebar draws while a Settings pane is open. */
+function settingsNav(wrapper: Wrapper) {
+  return wrapper.get('#app-sidebar nav[aria-label="Settings"]')
 }
 
-function checkedLabel(wrapper: Awaited<ReturnType<typeof mount>>): string | undefined {
-  return panes(wrapper)
-    .findAll('[data-slot="segmented-control-item"]')
-    .find((item) => item.attributes('aria-checked') === 'true')
-    ?.text()
+function paneRows(wrapper: Wrapper) {
+  return settingsNav(wrapper).findAll('a')
+}
+
+function rowFor(wrapper: Wrapper, label: string) {
+  const row = paneRows(wrapper).find((candidate) => candidate.text() === label)
+
+  expect(row).toBeDefined()
+
+  return row as NonNullable<typeof row>
 }
 
 afterEach(() => {
@@ -62,59 +74,119 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('Settings', () => {
-  it('is one destination titled Settings, with the four panes as its only navigation', async () => {
+describe('the Settings sidebar', () => {
+  it('replaces the lockup and the source list with Back, the heading and the four panes', async () => {
     const { wrapper } = await mountAt()
+    const nav = settingsNav(wrapper)
 
-    expect(wrapper.get('.app-page__title').text()).toBe('Settings')
-    // One control, four choices, and no second sidebar beside the source list.
-    expect(panes(wrapper).attributes('aria-label')).toBe('Settings')
+    expect(wrapper.find('.app-shell__lockup').exists()).toBe(false)
+    expect(wrapper.find('.app-source-list').exists()).toBe(false)
+    expect(nav.text()).toContain('Settings')
+    expect(nav.get('button').text()).toBe('Back to app')
+    expect(paneRows(wrapper).map((row) => row.text())).toEqual(PANES.map((pane) => pane.label))
     expect(
-      panes(wrapper).findAll('[data-slot="segmented-control-item"]').map((item) => item.text())
-    ).toEqual(PANES.map((pane) => pane.label))
-    // One nav in the sidebar, the source list; the panes add none beside it.
-    expect(wrapper.findAll('.app-shell__sidebar nav')).toHaveLength(1)
-    // The pane's own heading is gone: the destination owns the title.
-    expect(wrapper.findAll('h1')).toHaveLength(1)
+      paneRows(wrapper).map((row, index) => row.attributes('href')?.endsWith(PANES[index].path))
+    ).toEqual(PANES.map(() => true))
   })
 
-  it.each(PANES)('shows the $label pane on $path', async ({ path, text }) => {
+  it('is the sidebar’s only navigation', async () => {
+    const { wrapper } = await mountAt()
+
+    expect(wrapper.findAll('.app-shell__sidebar nav')).toHaveLength(1)
+    expect(wrapper.find('nav[aria-label="Destinations"]').exists()).toBe(false)
+    // One `h1` per screen, and it names the pane rather than the destination.
+    expect(wrapper.findAll('h1').map((heading) => heading.text())).toEqual(['Profile'])
+  })
+
+  it('keeps the update notice in the footer', async () => {
+    const { wrapper } = await mountAt()
+
+    expect(wrapper.get('[data-test="source-list-footer"]').element.closest('#app-sidebar')).not.toBeNull()
+  })
+
+  it.each(PANES)('marks the $label row and titles the workspace with it', async ({ label, path, text }) => {
     const { wrapper, router } = await mountAt(path)
 
     expect(router.currentRoute.value.path).toBe(path)
     expect(wrapper.text()).toContain(text)
-    expect(wrapper.findAll('h1').map((heading) => heading.text())).toEqual(['Settings'])
+    expect(paneRows(wrapper).map((row) => row.attributes('aria-current'))).toEqual(
+      PANES.map((pane) => (pane.label === label ? 'page' : undefined))
+    )
+    expect(wrapper.findAll('h1').map((heading) => heading.text())).toEqual([label])
   })
 
-  it.each(PANES)('moves to the $label pane when its choice is pressed', async ({ label, route }) => {
+  it('moves to the pane a row names, and leaves focus on that row', async () => {
     const { wrapper, router } = await mountAt()
+    const allowance = rowFor(wrapper, 'Allowance')
 
-    const choice = panes(wrapper)
-      .findAll('[data-slot="segmented-control-item"]')
-      .find((item) => item.text() === label)
-
-    expect(choice).toBeDefined()
-    await choice?.trigger('click')
+    allowance.element.focus()
+    await allowance.trigger('click')
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe(route)
-    expect(checkedLabel(wrapper)).toBe(label)
+    expect(router.currentRoute.value.name).toBe('settings-allowance')
+    expect(document.activeElement).toBe(allowance.element)
+    expect(rowFor(wrapper, 'Allowance').attributes('aria-current')).toBe('page')
   })
 
-  it('checks the choice its address names, so a reload lands where it was', async () => {
-    const { wrapper } = await mountAt('/settings/data')
-
-    expect(checkedLabel(wrapper)).toBe('Data')
-  })
-
-  it('is a segment control and not a row of links', async () => {
+  it('carries no segmented control in the workspace', async () => {
     const { wrapper } = await mountAt()
-    const control = panes(wrapper)
 
-    expect(control.attributes('role')).toBe('radiogroup')
-    expect(control.findAll('a')).toHaveLength(0)
+    // The pane's own `Appearance` radio group is a preference; the destination's navigation is not a
+    // control in the document at all.
+    expect(wrapper.find('[data-test="settings-panes"]').exists()).toBe(false)
+    expect(wrapper.find('.app-settings__nav').exists()).toBe(false)
+    expect(wrapper.findAll('.app-page__header > .app-segments')).toHaveLength(0)
   })
 
-  // The source-level half of "the panes consume `App*` only" is `test/main/renderer-panes.test.ts`:
-  // the renderer's own suites may not import Node, so reading a `.vue` file is the main project's.
+  it('returns to the destination the window came from', async () => {
+    const { wrapper, router } = await mountAt('/periods')
+    const settingsRow = wrapper.get('.app-source-list a[href="/settings"]')
+
+    await settingsRow.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('settings-profile')
+
+    await settingsNav(wrapper).get('button').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/periods')
+    expect(wrapper.find('.app-shell__lockup').exists()).toBe(true)
+    expect(wrapper.find('nav[aria-label="Settings"]').exists()).toBe(false)
+    expect(wrapper.get('.app-source-list a[href="/periods"]').attributes('aria-current')).toBe('page')
+  })
+
+  it('walks back when the destination is the entry behind the window', async () => {
+    const { wrapper, router } = await mountAt('/periods')
+
+    await wrapper.get('.app-source-list a[href="/settings"]').trigger('click')
+    await flushPromises()
+
+    // A hash history keeps the entry behind the window in `state.back`, so Back is a real history
+    // back rather than a second visit. The memory history this suite mounts with keeps no state of
+    // its own, so the suite states what the window would have.
+    router.options.history.state.back = '/periods'
+
+    const back = vi.spyOn(router, 'back').mockImplementation(() => {})
+    await settingsNav(wrapper).get('button').trigger('click')
+    await flushPromises()
+
+    expect(back).toHaveBeenCalledOnce()
+  })
+
+  it('returns to Current when the pane was the window’s first address', async () => {
+    const { wrapper, router } = await mountAt('/settings/data')
+
+    await settingsNav(wrapper).get('button').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('leaves the source list alone outside Settings', async () => {
+    const { wrapper } = await mountAt('/periods')
+
+    expect(wrapper.findAll('.app-shell__sidebar nav')).toHaveLength(1)
+    expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
+    expect(wrapper.find('nav[aria-label="Settings"]').exists()).toBe(false)
+  })
 })

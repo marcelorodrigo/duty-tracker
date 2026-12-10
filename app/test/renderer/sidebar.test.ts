@@ -108,18 +108,27 @@ describe('the title-bar toggle (#675)', () => {
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
   })
 
-  it('toggles in Settings like anywhere else', async () => {
+  it('toggles the Settings navigation like any other sidebar content', async () => {
     const { wrapper } = await mountApp('/settings/profile')
     await flushPromises()
 
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
     expect(wrapper.find('[data-test="sidebar-collapse"]').exists()).toBe(true)
+    expect(wrapper.find('nav[aria-label="Settings"]').exists()).toBe(true)
 
     await wrapper.get('[data-test="sidebar-collapse"]').trigger('click')
     await flushPromises()
 
     expect(sidebarReports).toHaveBeenLastCalledWith({ open: false })
     expect(wrapper.get('#app-sidebar').attributes('inert')).toBeDefined()
+    // The nav is still the sidebar's content, so it is hidden with it rather than replaced.
+    expect(wrapper.find('#app-sidebar nav[aria-label="Settings"]').exists()).toBe(true)
+
+    await wrapper.get('[data-test="sidebar-expand"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('#app-sidebar').attributes('inert')).toBeUndefined()
+    expect(sidebarReports).toHaveBeenLastCalledWith({ open: true })
   })
 
   it('peeks on a rested hover over the toggle without undocking', async () => {
