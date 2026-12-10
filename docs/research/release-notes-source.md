@@ -14,7 +14,9 @@ There are two layers, each with exactly one source:
   once, from the squash-merged titles in the release range, and writes the same bytes in
   two places in the same preparation commit: prepended to `CHANGELOG.md` as the new
   version's section, and embedded between markers in `docs/releases/<tag>.md`. The two
-  copies are byte-identical by construction, not by a later sync.
+  copies are byte-identical by construction, not by a later sync. (The duplication is real
+  and owned: two stored copies of one generated text, reconciled by generating once and
+  writing both, never by editing one copy.)
 - **What the release means (the narrative)** is curated prose in `docs/releases/<tag>.md`:
   highlights, what the release deliberately leaves out, updating guidance, and limits. No
   tool generates it.
@@ -27,19 +29,24 @@ consult, and the fix is regeneration, not editing one copy by hand.
 
 ## The notes template
 
-The published file has a fixed skeleton. The static parts are identical in every release;
-only the curated block and the generated section change.
+The published file has a fixed skeleton, following the order both shipped notes use
+(`v0.0.1.md`, `v0.0.2.md`): opening prose, `What you get`, `What this release leaves out`,
+`Updating`, `Uninstall`, `Limits`, `Links`. The generated section is inserted as one new
+block, after `Updating` and before `Uninstall`. Static parts are identical in every
+release; the curated block and the generated section change.
 
-1. **Title and install block, before the first `##`.** The `# Duty Tracker <version>`
-   heading, then the one-command install (`curl …/releases/latest/download/install.sh | sh`).
-   This order is test-pinned today (`app/test/main/docs/release-notes.test.ts` requires the
-   install command and its `| sh` pipe before the first section, in every `v*.md` ever
-   shipped) and does not change.
-2. **Curated block (human).** The narrative sections, in the established order: highlights,
-   what this release leaves out, updating, and limits. The maintainer writes or edits this
-   block during preparation, before tagging. Regeneration never touches it.
+1. **Title, curated intro, install block — all before the first `##`.** The
+   `# Duty Tracker <version>` heading is static in form. The intro prose is curated (it
+   carries release-specific facts such as a data-format change), and the one-command
+   install (`curl …/releases/latest/download/install.sh | sh`) is a static line closing
+   the opening. This order is test-pinned today (`app/test/main/docs/release-notes.test.ts`
+   requires the install command and its `| sh` pipe before the first section, in every
+   `v*.md` ever shipped) and does not change: the existing test passes unmodified.
+2. **Curated block (human).** `What you get` (highlights), `What this release leaves out`,
+   and `Updating`, in that shipped order. The maintainer writes or edits this block during
+   preparation, before tagging. Regeneration never touches it.
 3. **Generated section (machine), between markers.** A Keep-a-Changelog-style section,
-   written once into both `CHANGELOG.md` and the notes file:
+   written once into both `CHANGELOG.md` and the notes file, heading included:
 
    ```md
    <!-- BEGIN GENERATED CHANGELOG -->
@@ -55,23 +62,22 @@ only the curated block and the generated section change.
    <!-- END GENERATED CHANGELOG -->
    ```
 
-   Subsection by type, following the bump policy in #654: `feat` → Added;
-   `fix`/`perf`/`revert` → Fixed. A breaking entry keeps its type subsection and gains a
-   `(breaking)` suffix. Non-releasable types (`chore`, `docs`, `test`, `refactor`, `ci`,
-   `build`, `style`) and non-app scopes do not appear: the section lists exactly the PRs
-   that contributed the version bump. Regenerating replaces only the bytes between the
-   markers, so re-running preparation after more merges updates the list without clobbering
-   the curated block.
+   The range is the grouped-release range from #653: PRs merged after the previous `v*`
+   tag, up to the tagged commit. The section lists exactly the PRs that contribute the
+   version bump under #654, including a breaking PR of a non-releasable type (the breaking
+   override in #654). Subsection by type: `feat` → Added; `fix`/`perf`/`revert` → Fixed;
+   a breaking entry of a non-releasable type → Changed. Every breaking entry gains a
+   `(breaking)` suffix. Regenerating replaces only the bytes between the markers, so
+   re-running preparation after more merges updates the list without clobbering the
+   curated block. The heading is not demoted when embedded: the install block sits before
+   the first `##`, so a generated heading later in the file breaks neither the test nor
+   byte-identity with `CHANGELOG.md`.
 4. **Uninstall section (static).** Both paths, as the test pins today: `~/Applications/Duty
    Tracker.app` always, and `~/Library/Application Support/Duty Tracker` only if the data
    should go too.
-
-One placement detail for the tool spec: in the notes file the generated section must not
-push the install command below the first `##`. Either the install block stays above the
-curated block (current shape in `v0.0.2.md`), or the generated section's heading is demoted
-when embedded. The spec picks one; the byte-identity rule applies to the section body either
-way, and the existing test must keep passing unmodified in spirit (install before any
-section-heading content a reader could mistake for the start of the notes).
+5. **Limits and Links (curated).** The closing sections, as shipped. `Limits` is curated
+   per release, with one template-owned line: the updater hedge in the honesty rule below.
+   `Links` is curated (previous notes, plans).
 
 ## Generation source: titles, not bodies
 
@@ -90,13 +96,21 @@ Notes text splits in two, and only half of it is automatable:
 
 `docs/releases/README.md` step 7: until the cross-version updater proof has run, no release
 note may claim the updater is verified, only that it is built to do it. This survives
-generation unchanged because generated entries make no claims at all: they are subject lines
-with links. Every claim lives in the curated block, and the template's limits section is
-where the standing hedges belong (ad-hoc signing, Apple-silicon-only, updater built-to-do-it
-wording until the proof exists). A stronger point follows from timing: the fresh-install and
-updater proofs run *after* publication (#652 items 8.1–8.3), so notes written before the tag
-can never truthfully claim this release's proofs passed. Correcting the notes afterwards is
-the existing `gh release edit` path, which the immutability rule already allows.
+generation by construction, not by discipline alone:
+
+- Generated entries make no claims: they are subject lines with links.
+- The template owns one standing sentence in `Limits` — the updater is built to update in
+  place and is not yet verified against a published release — present in every notes file
+  until the cross-version proof has run. Removing it is a deliberate template change made
+  only after that proof, never a per-release edit.
+- The curated block may add release-specific updating guidance, but may not contradict the
+  standing sentence.
+
+A stronger point follows from timing: the fresh-install and updater proofs run *after*
+publication (#652 items 8.1–8.3), so notes written before the tag can never truthfully claim
+this release's proofs passed. Correcting curated prose afterwards follows the existing
+immutability rule: fix the notes file, then `gh release edit`. Hand-editing the *generated*
+section in only one of its two homes is out of policy; regenerate both copies together.
 
 ## Options considered
 
@@ -126,13 +140,13 @@ post-create overwrite, which is extra machinery to reach a worse page.
 
 ## Requirements this decision imposes on later tickets
 
-- Generate once, write twice, in the same preparation commit. Hand-editing one copy
-  afterwards is out of policy; regenerate or fix the generator.
+- Generate once, write twice, in the same preparation commit. Hand-editing one copy of the
+  generated section afterwards is out of policy; regenerate or fix the generator.
 - Marker-delimited regeneration: replacing the generated section must not alter the
   curated block, the install block, or the uninstall section.
-- The existing notes test keeps passing. The spec should add the identity check it makes
-  possible: the section between the markers in `docs/releases/<tag>.md` equals the new
-  section in `CHANGELOG.md`.
+- The existing notes test passes unmodified. The spec should add the identity check this
+  makes possible: the section between the markers in `docs/releases/<tag>.md` equals the
+  new section in `CHANGELOG.md`.
 - Backfill of `CHANGELOG.md` from `v0.0.1`/`v0.0.2` is not decided here. Those notes are
   curated narrative with no generated section to copy, and inventing one retroactively is a
   migration choice. It belongs to #657.
@@ -143,5 +157,5 @@ post-create overwrite, which is extra machinery to reach a worse page.
 the static template, the curated block, and the generated changelog section, and published
 verbatim as the GitHub Release body. **Generated changelog section**: the machine-written
 list of contributing PRs for one version, existing identically in `CHANGELOG.md` and inside
-the release notes. Both terms join `GLOSSARY.md` with the release terms settled in #653 and
-the version bump term from #654.
+the release notes. These terms are defined here and join `GLOSSARY.md` when the glossary
+created in #653 lands, together with its release terms and the version bump term from #654.
