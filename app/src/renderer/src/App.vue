@@ -174,6 +174,7 @@ onBeforeUnmount(() => {
         class="app-shell__band"
         data-test="titlebar-band"
       >
+        <div class="app-shell__band-drag" />
         <AppTooltip
           v-if="!settingsMode && !sidebar.fullscreen.value"
           id="sidebar-toggle-button"
@@ -193,7 +194,6 @@ onBeforeUnmount(() => {
         >
           <AppIcon name="sidebarToggle" />
         </AppTooltip>
-        <div class="app-shell__band-drag" />
       </div>
 
       <aside
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
           :aria-valuenow="Math.min(sidebar.preferredWidth.value, sidebar.maxWidth.value)"
           @pointerdown="sidebar.onSeparatorPointerDown"
           @keydown="sidebar.onSeparatorKeyDown"
-        />
+        >
       </aside>
 
       <main class="app-shell__workspace">

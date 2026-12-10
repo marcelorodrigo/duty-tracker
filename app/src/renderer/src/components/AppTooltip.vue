@@ -1,7 +1,18 @@
 <script setup lang="ts">
+import { computed, useAttrs } from 'vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 
 defineOptions({ inheritAttrs: false })
+
+const attrs = useAttrs()
+const triggerAttrs = computed(() => {
+  const copy = { ...attrs }
+  delete copy.onClick
+
+  return copy
+})
+
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 withDefaults(
   defineProps<{
@@ -19,7 +30,10 @@ withDefaults(
     :delay="delay"
     :disabled="disabled"
   >
-    <TooltipTrigger v-bind="$attrs">
+    <TooltipTrigger
+      v-bind="triggerAttrs"
+      @click="emit('click', $event)"
+    >
       <slot />
     </TooltipTrigger>
     <TooltipContent
