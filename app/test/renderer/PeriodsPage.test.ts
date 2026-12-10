@@ -320,6 +320,27 @@ describe('the ledger', () => {
     expect(wrapper.find('a[href="/oncall/1"]').exists()).toBe(false)
   })
 
+  it('opens the row’s period by clicking anywhere on the row, not only its dates', async () => {
+    const { wrapper, router } = await mountPeriodsPage()
+    const row = rowOf(wrapper, PERIOD.id)
+
+    // The Holidays cell is no link: the row around the link is the click target, as yogurt's rows are.
+    await wrapper.findAll('tbody tr')[1].findAll('td')[3].trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe(`/oncall/${PERIOD.id}`)
+    expect(row).toBeDefined()
+  })
+
+  it('opens the `…` menu without opening the row', async () => {
+    const { wrapper, router } = await mountPeriodsPage()
+
+    await openRowMenu(wrapper, PERIOD.id)
+
+    expect(router.currentRoute.value.path).toBe('/periods')
+    expect(menuItem('Open')).toBeDefined()
+  })
+
   it('opens the row’s period from the same menu', async () => {
     const { wrapper, router } = await mountPeriodsPage()
 

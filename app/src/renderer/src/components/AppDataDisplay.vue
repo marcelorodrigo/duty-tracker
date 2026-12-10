@@ -24,6 +24,12 @@ import type {
  * the calculation forgot. A row that carries a `group` string is a group heading across every
  * column: the report groups its standby lines by rate type that way, and it is the one second row
  * height in the system.
+ *
+ * A screen may make its rows clickable (`clickable`): a click anywhere on the row except on an
+ * interactive element inside it — a link, a button, the row's own menu — asks for the row through
+ * `rowClick`, as yogurt's meeting rows open from anywhere but their `…`. The row stays a real
+ * table row, so the screen keeps a real link in a cell for the keyboard; the click is the pointer's
+ * shorthand for following it.
  */
 const props = defineProps<{
   columns: DataDisplayColumn[]
@@ -33,9 +39,11 @@ const props = defineProps<{
   empty?: string
   /** The order the rows are already in; a sortable header is a request, never the sort itself. */
   sort?: DataDisplaySort
+  /** A click on a row (outside its interactive elements) emits `rowClick` with that row. */
+  clickable?: boolean
 }>()
 
-const emit = defineEmits<{ sort: [key: string] }>()
+const emit = defineEmits<{ sort: [key: string], rowClick: [row: Row] }>()
 
 const slots = useSlots()
 
@@ -94,6 +102,25 @@ function keyOf(row: Row, index: number): string {
   const key = (row as Record<string, unknown>)[props.rowKey]
 
   return typeof key === 'string' || typeof key === 'number' ? `row-${key}` : `index-${index}`
+}
+
+/**
+ * A click that lands on the row itself, not on a control inside it: the row's menu trigger and
+ * popup, a link in a cell and any other button keep their own meaning, and a modified click is the
+ * reader's (a new window), not a navigation this display may also perform.
+ */
+function onRowClick(event: MouseEvent, row: Row): void {
+  if (!props.clickable || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return
+  }
+
+  const target = event.target
+
+  if (target instanceof Element && target.closest('a, button, input, select, textarea, [role="menu"]')) {
+    return
+  }
+
+  emit('rowClick', row)
 }
 </script>
 
@@ -165,6 +192,8 @@ function keyOf(row: Row, index: number): string {
         <tr
           v-else
           class="app-data-display__row"
+          :class="{ 'app-data-display__row--clickable': clickable }"
+          @click="onRowClick($event, row)"
         >
           <td
             v-for="column in columns"

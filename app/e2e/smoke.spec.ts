@@ -142,6 +142,40 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     await expect(row).toContainText('1h overtime + 1h 35% allowance')
   })
 
+  await test.step('the ledger row opens on a click anywhere and its `…` menu takes a real pointer', async () => {
+    await page.getByRole('link', { name: 'Periods' }).click()
+    await expect(page).toHaveURL(/#\/periods$/)
+
+    const row = page.getByRole('row', { name: /1 Jan 2024 08:00/ })
+    const trigger = row.getByRole('button', { name: /Actions for the period/ })
+
+    // Hover reveals the `…`, and the pointer's own journey from it down to a menu item — below the
+    // row, outside its hover — is the one that used to fade the menu out from under the pointer.
+    await row.hover()
+    await expect(trigger).toHaveCSS('opacity', '1')
+    await trigger.click()
+
+    const edit = page.getByRole('menuitem', { name: 'Edit…' })
+    await expect(edit).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(edit).toBeVisible()
+    const box = await edit.boundingBox()
+    expect(box).not.toBeNull()
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
+    await page.mouse.down()
+    await page.mouse.up()
+
+    const sheet = page.getByRole('dialog')
+    await expect(sheet).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(page).toHaveURL(/#\/periods$/)
+
+    // Clicking the row itself — a cell that is no link — opens the period, as yogurt's rows do.
+    await row.getByText('1 Jan 2024 20:00').click()
+    await expect(page).toHaveURL(/#\/oncall\/\d+$/)
+  })
+
   await test.step('the Earnings segment answers the expected total', async () => {
     // The workspace's segments are a radio group, not links in a header.
     await page.getByRole('radio', { name: 'Earnings' }).click()

@@ -434,6 +434,10 @@
   background: var(--hover);
 }
 
+.app-data-display__row--clickable {
+  cursor: pointer;
+}
+
 /* The report's second row height: a rate type above the days it prices. */
 .app-data-display__group th {
   height: 24px;
@@ -517,7 +521,11 @@
 }
 
 /* One 24 px control, in its own 44 px column: it appears on hover and on focus-within, and it is
-   reachable by Tab because opacity is not a state. */
+   reachable by Tab because opacity is not a state. Only the trigger fades — never the popup it
+   opens: the popup is drawn below the row, outside the row's hover, so fading it with the row made
+   the menu vanish (and stay unclickable) the moment the pointer travelled from `…` to an item.
+   The trigger also stays drawn while its menu stands open (`--open`), for the same journey. A
+   faded trigger takes no pointer events, so the invisible column never swallows a row click. */
 .app-data-display__actions-column {
   width: 44px;
 }
@@ -529,14 +537,17 @@
   text-align: center;
 }
 
-.app-data-display__row .app-data-display__actions > * {
+.app-data-display__row .app-data-display__actions > *:not([data-slot='menu-content']) {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms;
 }
 
-.app-data-display__row:hover .app-data-display__actions > *,
-.app-data-display__row:focus-within .app-data-display__actions > * {
+.app-data-display__row:hover .app-data-display__actions > *:not([data-slot='menu-content']),
+.app-data-display__row:focus-within .app-data-display__actions > *:not([data-slot='menu-content']),
+.app-data-display__row .app-data-display__actions .app-menu__trigger--open {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .app-data-display__total-actions {
