@@ -97,11 +97,14 @@ wait — a hand-cut tag still works, under the same contract, because `app-relea
 
 1. The secrets check above has passed this week (`DUTY_TRACKER_SIGNING_KEY` present; the signing
    key still matches the compiled-in public half).
-2. **The tagged commit updates the release-please manifest to the manual version.** In
-   `.release-please-manifest.json`, `"app"` becomes the version being tagged, in the same commit
-   the tag points at — before release-please's next run on `master`. Without it, the manifest still
-   says the last automated version and the tool proposes a conflicting release from a stale base.
-   `app/package.json` carries the same version in that commit, as the workflow demands.
+2. **The tagged commit updates the release-please manifest to the manual version, and that commit
+   is on `master`.** In `.release-please-manifest.json`, `"app"` becomes the version being tagged,
+   in the same commit the tag points at — merged to `master` before the tag is pushed, so it is in
+   place before release-please's next run there. Tagging a commit that never reached `master`
+   updates the manifest only at the tag: release-please's next run on `master` would still read the
+   stale manifest and propose a conflicting release from a stale base, which is exactly what this
+   precondition exists to prevent. `app/package.json` carries the same version in that commit, as
+   the workflow demands.
 3. No draft release for this tag is already sitting from release-please, and no stale draft for
    another tag is open — the workflow refuses to publish across tags. (`gh release list --draft`.)
 4. Tag and push from that commit: `git tag -a vx.y.z -m "..."` and `git push origin vx.y.z`. The

@@ -59,8 +59,9 @@ pnpm package     # dist/DutyTracker-<version>-arm64.zip (macOS host only)
   `app/CHANGELOG.md`, and creates the `v*` tag plus a **draft** release — never `latest`. It runs on
   `RELEASE_PLEASE_TOKEN`, a maintainer-owned PAT named `duty-tracker-release-please` (contents +
   issues + pull-requests write, this repo only), never the default `GITHUB_TOKEN`, whose creations
-  would trigger no further workflows. Expiry silently stops release PRs from opening, so the expiry/
-  rotation date is recorded in the release checklist (`docs/releases/README.md`, tracked on #659).
+  would trigger no further workflows. Expiry silently stops release PRs from opening, so the release
+  checklist carries the token's expiry/rotation date (`docs/releases/README.md`); recording the date
+  itself is still owed on #659.
 - `app-release.yml`: on a `v*` tag — normally the tag release-please cut, so the tag-triggered
   packaging workflow is now triggered by release-please rather than by hand — on an arm64 macOS
   runner: `pnpm verify`, `pnpm package`, a check that the ad-hoc signature carries
