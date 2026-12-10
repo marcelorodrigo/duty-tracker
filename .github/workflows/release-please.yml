@@ -1,0 +1,35 @@
+name: Release Please
+
+# Maintains the standing release PR from releasable merges to master (#658, #660).
+# Merging that PR bumps app/package.json, writes app/CHANGELOG.md, and creates the
+# v* tag plus a draft release; app-release.yml then packages, signs and publishes
+# it as latest (#661). This workflow only proposes — it never publishes.
+#
+# The token must not be GITHUB_TOKEN: resources created with it trigger no further
+# workflows, so the release PR would get no CI and the tag would not trigger
+# app-release.yml (#650). RELEASE_PLEASE_TOKEN is a maintainer-owned PAT scoped to
+# this repo (#659); its expiry is tracked on that ticket.
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
