@@ -7,16 +7,17 @@ defined here in issues, documents, and test names.
 
 **Release**:
 One published `v*` version of the app, built from the commit its tag points at and fetched by
-users from that tag. A release begins when the maintainer pushes the tag and not before.
+users from that tag. A tag push starts the release workflow; a release exists only if that
+workflow publishes it.
 _Avoid_: deployment, rollout (for the act of publishing one version)
 
 **Grouped release**:
-A **release** whose version covers every releasable PR merged since the previous release
-tag, up to the commit the new tag points at. The maintainer chooses that commit, so grouping
-is decided at tagging time.
+A **release** whose version covers the releasable PRs merged in the commit range from the
+previous release tag (exclusive) to the commit the new tag points at (inclusive). The
+maintainer chooses that commit, so grouping is decided at tagging time.
 _Avoid_: batch (for the set of PRs in one version)
 
 **Release trigger**:
-The event that starts a release: the maintainer pushing an annotated `v*` tag. Automation
-may prepare a release but never triggers one.
+The event that starts a release workflow: the maintainer pushing a `v*` tag. Automation may
+prepare a release but never triggers one.
 _Avoid_: publish workflow, auto-release (for a release no human decided to cut)
