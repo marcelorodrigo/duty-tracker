@@ -26,7 +26,9 @@ const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
   { key: 'dayLabel', label: 'Day', width: 88, align: 'start' },
   { key: 'compensationLabel', label: 'Compensation', align: 'start' },
-  { key: 'hours', label: 'Hours', width: 112, align: 'end', figure: true },
+  // 132, not the 112 the contract carried before the visual pass: the cell holds the figure and
+  // `Capped at 15h` on one line. `docs/design/data-display.md` § Column widths has the arithmetic.
+  { key: 'hours', label: 'Hours', width: 132, align: 'end', figure: true },
   { key: 'amount', label: 'Amount', width: 96, align: 'end', figure: true }
 ]
 

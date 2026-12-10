@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import AppAlert from '~/components/AppAlert.vue'
+import AppButton from '~/components/AppButton.vue'
 import SetupWizard from '~/components/SetupWizard.vue'
 import { useSetup } from '~/composables/useSetup'
+import { ref, watch } from 'vue'
 
 /**
  * What the window shows first (#504): the first-run wizard, or the app.
@@ -54,34 +56,30 @@ watch(
         v-if="status === undefined && pending"
         class="flex min-h-full items-center justify-center"
       >
-        <UIcon
-          name="i-lucide-loader-circle"
-          class="text-muted animate-spin text-2xl"
-        />
+        <p class="app-loading">
+          Loading…
+        </p>
       </div>
 
       <div
         v-else-if="status === undefined"
         class="mx-auto max-w-xl px-6 py-16"
       >
-        <UAlert
-          color="error"
-          icon="i-lucide-alert-circle"
+        <AppAlert
+          tone="err"
           title="Duty Tracker could not tell whether setup is finished"
           :description="error?.message ?? 'The read answered nothing.'"
           data-test="setup-error"
         >
           <template #actions>
-            <UButton
-              icon="i-lucide-refresh-cw"
-              variant="outline"
-              color="neutral"
+            <AppButton
+              icon="refresh"
               @click="retry"
             >
               Try again
-            </UButton>
+            </AppButton>
           </template>
-        </UAlert>
+        </AppAlert>
       </div>
 
       <SetupWizard

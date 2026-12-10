@@ -1,26 +1,36 @@
+<script setup lang="ts">
+import AppButton from '~/components/AppButton.vue'
+import AppIcon from '~/components/AppIcon.vue'
+
+/**
+ * An address that is not a route (`docs/design/states.md` § Empty, tier 1): a stale link, a shortcut
+ * from an older build, or a route the map deleted. It is a pane inside the shell, so the source list
+ * survives it and the reader can still reach a destination — the words and the one action are the
+ * state table's, and there is no second "Dashboard" the contract does not have.
+ */
+</script>
+
 <template>
-  <UContainer>
-    <div class="space-y-6 py-12 text-center">
-      <UIcon
-        name="i-lucide-file-question"
-        class="text-muted mx-auto text-6xl"
+  <div class="app-page">
+    <div class="app-empty">
+      <AppIcon
+        name="notFound"
+        :size="32"
       />
-
-      <div class="space-y-2">
-        <h1 class="text-2xl font-semibold text-highlighted">
-          Page not found
-        </h1>
-        <p class="text-muted mx-auto max-w-md text-sm">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
+      <h1 class="app-empty__title">
+        There is no page at that address
+      </h1>
+      <p class="app-empty__description">
+        It may have moved, or the shortcut may be out of date.
+      </p>
+      <div class="app-empty__actions">
+        <AppButton
+          to="/"
+          icon="currentPeriod"
+        >
+          Go to Current
+        </AppButton>
       </div>
-
-      <UButton
-        to="/"
-        icon="i-lucide-arrow-left"
-      >
-        Go to Dashboard
-      </UButton>
     </div>
-  </UContainer>
+  </div>
 </template>

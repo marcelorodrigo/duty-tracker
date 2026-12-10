@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { OnCallPeriod } from '../../../contract/on-call-period'
+import AppButton from '~/components/AppButton.vue'
 import AppDateTimeField from '~/components/AppDateTimeField.vue'
+import AppField from '~/components/AppField.vue'
 import {
   holidayDateError,
   holidayNameError,
@@ -54,7 +56,7 @@ defineExpose({ save, isSaving: () => saving.value })
 <template>
   <div>
     <section class="mb-8">
-      <h2 class="mb-3 text-sm font-medium text-highlighted">
+      <h2 class="mb-3 text-12 font-medium text-ink">
         Date and time
       </h2>
 
@@ -96,7 +98,7 @@ defineExpose({ save, isSaving: () => saving.value })
     </section>
 
     <section class="mb-8">
-      <h2 class="mb-3 text-sm font-medium text-highlighted">
+      <h2 class="mb-3 text-12 font-medium text-ink">
         Holidays
       </h2>
 
@@ -107,32 +109,39 @@ defineExpose({ save, isSaving: () => saving.value })
         <div
           v-for="(holiday, index) in holidays"
           :key="holiday.date"
-          class="rounded-lg border border-default p-3"
+          class="rounded-lg border border-rule p-3"
         >
           <div class="flex items-center gap-3">
-            <span class="text-muted w-28 shrink-0 text-sm">
+            <span class="text-muted w-28 shrink-0 text-12">
               {{ formatDateShort(holiday.date) }}
             </span>
 
-            <UFormField
+            <AppField
               class="flex-1"
-              :error="holidayNameError(fieldErrors, index)"
+              label="Holiday name"
+              :name="`holiday-name-${index}`"
+              :invalid="Boolean(holidayNameError(fieldErrors, index))"
             >
-              <UInput
+              <input
+                :id="`holiday-name-${index}`"
                 v-model="holiday.name"
+                aria-label="Holiday name"
                 placeholder="Holiday name (optional)"
-                size="sm"
                 :disabled="saving"
-                class="w-full"
-              />
-            </UFormField>
+              >
+              <template
+                v-if="holidayNameError(fieldErrors, index)"
+                #error
+              >
+                {{ holidayNameError(fieldErrors, index) }}
+              </template>
+            </AppField>
 
-            <UButton
+            <AppButton
+              variant="destructive"
+              size="compact"
+              icon="delete"
               :aria-label="`Remove the holiday on ${formatDateShort(holiday.date)}`"
-              icon="i-lucide-trash-2"
-              variant="ghost"
-              color="error"
-              size="sm"
               :disabled="saving"
               @click="removeHoliday(holiday.date)"
             />
@@ -140,7 +149,7 @@ defineExpose({ save, isSaving: () => saving.value })
 
           <p
             v-if="holidayDateError(fieldErrors, index)"
-            class="text-error mt-2 text-xs"
+            class="app-pane__error mt-2"
           >
             {{ holidayDateError(fieldErrors, index) }}
           </p>
@@ -149,13 +158,13 @@ defineExpose({ save, isSaving: () => saving.value })
 
       <p
         v-else
-        class="text-muted mb-4 text-sm"
+        class="text-muted mb-4 text-12"
       >
         No holidays for this period.
       </p>
 
-      <div class="rounded-lg border border-default p-4">
-        <p class="mb-3 text-sm font-medium text-highlighted">
+      <div class="rounded-lg border border-rule p-4">
+        <p class="mb-3 text-12 font-medium text-ink">
           Add a holiday
         </p>
 
@@ -178,26 +187,29 @@ defineExpose({ save, isSaving: () => saving.value })
             </template>
           </AppDateTimeField>
 
-          <UFormField
-            label="Name (optional)"
+          <AppField
             class="flex-1"
+            label="Name (optional)"
+            name="holiday-name"
           >
-            <UInput
+            <input
+              id="holiday-name"
               v-model="newHolidayName"
+              aria-label="Name (optional)"
               placeholder="e.g. Company day off"
               :disabled="saving"
-              class="w-full"
-            />
-          </UFormField>
+            >
+          </AppField>
 
-          <UButton
-            icon="i-lucide-plus"
+          <AppButton
+            variant="primary"
+            icon="create"
             class="sm:mt-6"
             :disabled="saving"
             @click="addHoliday"
           >
             Add
-          </UButton>
+          </AppButton>
         </div>
       </div>
     </section>

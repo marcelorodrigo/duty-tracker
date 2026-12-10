@@ -26,7 +26,7 @@ const ROUTE_MAP: readonly { path: string, name: string, heading: string, text?: 
   { path: '/oncall/1', name: 'period', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/oncall/1/earnings', name: 'period-earnings', heading: '5 Jan 2026 – 12 Jan 2026' },
   { path: '/oncall/1/report', name: 'period-report', heading: '5 Jan 2026 – 12 Jan 2026' },
-  { path: '/does-not-exist', name: 'not-found', heading: 'Page not found' }
+  { path: '/does-not-exist', name: 'not-found', heading: 'There is no page at that address' }
 ]
 
 /** The routes the map deletes: gone, not aliased, not redirected. */

@@ -5,6 +5,7 @@ import type { OnCallPeriod } from '../../../contract/on-call-period'
 import AppButton from '~/components/AppButton.vue'
 import AppDateTimeField from '~/components/AppDateTimeField.vue'
 import AppDialog from '~/components/AppDialog.vue'
+import AppField from '~/components/AppField.vue'
 import {
   useIncidentForm,
   type IncidentFormMode
@@ -70,19 +71,26 @@ const confirmLabel = computed(() =>
       class="space-y-4"
       @submit.prevent="submit"
     >
-      <UFormField
+      <AppField
         label="Name"
-        required
-        :error="fieldErrors.name"
+        name="incident-name"
+        :invalid="Boolean(fieldErrors.name)"
       >
-        <UInput
+        <input
+          id="incident-name"
           v-model="name"
+          aria-label="Name"
           placeholder="e.g. Database failover"
           :disabled="saving"
           data-test="incident-name"
-          class="w-full"
-        />
-      </UFormField>
+        >
+        <template
+          v-if="fieldErrors.name"
+          #error
+        >
+          {{ fieldErrors.name }}
+        </template>
+      </AppField>
 
       <AppDateTimeField
         v-model="startDateTime"

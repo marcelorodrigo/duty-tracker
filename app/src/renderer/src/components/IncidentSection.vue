@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
+import type { Incident } from '../../../contract/incident'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import AppAlert from '~/components/AppAlert.vue'
 import AppButton from '~/components/AppButton.vue'
 import AppDataDisplay from '~/components/AppDataDisplay.vue'
+import AppMenu from '~/components/AppMenu.vue'
 import IncidentDeleteModal from '~/components/IncidentDeleteModal.vue'
 import IncidentDialog from '~/components/IncidentDialog.vue'
 import IncidentOvertimeSummary from '~/components/IncidentOvertimeSummary.vue'
@@ -73,6 +75,26 @@ const columns: DataDisplayColumn[] = [
   { key: 'window', label: 'Window', width: 200, align: 'start' },
   { key: 'overtime', label: 'Overtime', align: 'start' }
 ]
+
+/**
+ * A row's two actions behind the one control the actions column is dimensioned for
+ * (`docs/design/data-display.md` § Anatomy: a 44 px column holding one 24 px compact control).
+ * Two buttons in that column stack and push the row past its 32 px.
+ */
+const ROW_ACTIONS = [
+  { value: 'edit', label: 'Edit…' },
+  { value: 'delete', label: 'Delete…', destructive: true }
+] as const
+
+function onRowAction(value: string, incident: Incident): void {
+  if (value === 'edit') {
+    openEditDialog(incident)
+
+    return
+  }
+
+  openDeleteModal(incident)
+}
 
 /**
  * The rows the display draws: the stored incident plus the window as one line. The display uses a
@@ -218,19 +240,10 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
           </template>
 
           <template #row-actions="{ row }">
-            <AppButton
-              variant="ghost"
-              size="compact"
-              icon="edit"
-              :aria-label="`Edit ${row.name}`"
-              @click="openEditDialog(row)"
-            />
-            <AppButton
-              variant="ghost"
-              size="compact"
-              icon="delete"
-              :aria-label="`Delete ${row.name}`"
-              @click="openDeleteModal(row)"
+            <AppMenu
+              :label="`Actions for ${row.name}`"
+              :items="ROW_ACTIONS"
+              @action="(value: string) => onRowAction(value, row)"
             />
           </template>
         </AppDataDisplay>

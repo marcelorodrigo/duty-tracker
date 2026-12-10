@@ -38,13 +38,20 @@ Every display is built from one flexible text column and fixed figure columns on
 | Display | Fixed columns | Flexible | Fits at 848 |
 |---|---|---|---|
 | Periods ledger | Start 150, End 150, Status 110, actions 44 = **454** | Holidays 394 | yes |
-| Standby (Earnings) | Date 96, Day 88, Hours 112, Rate 88, Amount 96 = **480** | Text 368 (452 at 932) | yes |
+| Standby (Earnings) | Date 96, Day 88, Hours 132, Amount 96 = **412** | Compensation 436 (520 at 932) | yes |
 | Incidents | Window 200, actions 44 = **244** | Name and hours summary split the remaining **604** | yes |
 | Report | the standby set above | the rate-type groups' own text | yes |
 
 `static` widths are content widths, not percentages: a figure column does not grow because the window
 did. **The display stops growing at 1100 px** — beyond that the window adds canvas, and the amount
 column does not drift two screen-widths from the day it prices.
+
+Hours is **132**, not the 112 this table carried before the rewrite's visual pass (#617). The
+sentence below dimensions the column for the figure *and* the `Capped at 15h` badge. Measured in the
+packaged window: the pair is 112 px wide, and the cell's own `padding: 0 8px` takes 16 more, so a
+112 px column holds 96 and drew the badge as `15 …`. 128 holds the pair exactly; the column takes one
+step of the 4 px grid beyond it so that the cell's `text-overflow: ellipsis` never sits on the
+measurement.
 
 There is no responsive mode and no horizontal scroll: a column that does not fit is a column that was
 dimensioned wrong, and the fix is the dimension.

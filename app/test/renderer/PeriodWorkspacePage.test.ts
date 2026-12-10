@@ -73,6 +73,27 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+/**
+ * A row's actions are behind the display's one control, as the Periods ledger's are: the menu's
+ * trigger carries the row's name, and its items render in the top layer, so they are read from the
+ * document rather than from the mounted component's tree.
+ */
+async function chooseRowAction(
+  wrapper: Awaited<ReturnType<typeof mountWorkspace>>['wrapper'],
+  name: string,
+  action: string
+): Promise<void> {
+  await wrapper.get(`[aria-label="Actions for ${name}"]`).trigger('click')
+  await flushPromises()
+
+  const item = [...document.body.querySelectorAll<HTMLElement>('[data-slot="menu-item"]')].find(
+    (node) => node.textContent?.trim() === action
+  )
+
+  item?.click()
+  await flushPromises()
+}
+
 describe('the workspace header', () => {
   it('carries the range, the exact handover, the state and the Incidents action', async () => {
     installMockBridge(answers())
@@ -345,8 +366,7 @@ describe('the period’s incidents', () => {
 
     const { wrapper } = await mountWorkspace()
 
-    await wrapper.get(`[aria-label="Edit ${INCIDENT.name}"]`).trigger('click')
-    await flushPromises()
+    await chooseRowAction(wrapper, INCIDENT.name, 'Edit…')
 
     const name = inModal('[data-test="incident-name"]') as HTMLInputElement | null
 
@@ -368,8 +388,7 @@ describe('the period’s incidents', () => {
 
     const { wrapper } = await mountWorkspace()
 
-    await wrapper.get(`[aria-label="Delete ${INCIDENT.name}"]`).trigger('click')
-    await flushPromises()
+    await chooseRowAction(wrapper, INCIDENT.name, 'Delete…')
 
     expect(document.body.textContent).toContain('Delete incident')
     expect(remove).not.toHaveBeenCalled()
