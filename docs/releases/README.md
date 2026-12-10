@@ -35,11 +35,6 @@ notes are the body, and `app/CHANGELOG.md` is the changelog.
    write. Release-please must never run on the default `GITHUB_TOKEN`: what it creates with that
    token triggers no further workflows, so the release PR would get no CI and the tag would not
    trigger `app-release.yml`.
-   - **Expiry/rotation date:** _(maintainer to record here when set — tracked on #659; rotate the
-     token and update this date before it passes.)_ An expired token fails the release-please
-     workflow and, meanwhile, no release PRs open: releasable merges pile up with nothing proposing
-     them, which looks like release-please simply having nothing to say. Check the date before
-     relying on a quiet `master`.
 
 ## Checklist for a release
 
