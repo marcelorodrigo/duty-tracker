@@ -28,6 +28,38 @@ on:
       - '.github/workflows/app-ci.yml'
 
 jobs:
+  # Decides whether the macOS e2e job earns its runner time: it packages and drives the real
+  # bundle, so it runs when app source changes — not for docs/**, fixtures/** or changelog-only
+  # changes, which `check` already covers. Same diff shape as the Sonar gate in `check` below,
+  # plus an exclusion for the generated changelog release-please rewrites on every release.
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.diff.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Detect app source changes
+        id: diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A push to master always runs e2e. A PR runs it only when it touched app/ beyond the
+          # generated changelog.
+          if [ -z "$BASE_REF" ]; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --quiet origin "$BASE_REF"
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- app ':(exclude)app/CHANGELOG.md'; then
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -99,9 +131,12 @@ jobs:
 
   # `pnpm test:e2e` (#509) drives the bundle `pnpm package` writes, and that needs `codesign`, so it
   # cannot run on the Ubuntu runner above. It is its own job rather than part of `pnpm verify`: the
-  # gate stays minutes long, and a window that no longer opens fails here on every change under
-  # `app/**` instead of on release day.
+  # gate stays minutes long, and a window that no longer opens fails here on every app-source change
+  # instead of on release day. Skipped when `changes` finds no app-source change (docs/, fixtures/
+  # or changelog-only PRs), so the macOS runner is not queued for changes it cannot observe.
   e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
