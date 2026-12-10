@@ -39,7 +39,8 @@ jobs:
       # `types` names the types this repository writes; `feat` and `fix` are always allowed. Without
       # it the rest still pass, but flagged, and a typo like `feature:` would slip through while
       # release-please quietly skips the bump.
-      - uses: dev-build-deploy/commit-me@d514fec15ea83c0643013c801a375893eb51a433 # v2.1.1
+      - name: Validate the pull request title
+        uses: dev-build-deploy/commit-me@d514fec15ea83c0643013c801a375893eb51a433 # v2.1.1
         with:
           token: ${{ github.token }}
           include-commits: false

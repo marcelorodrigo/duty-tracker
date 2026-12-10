@@ -29,7 +29,7 @@
     "sonar:report": "node scripts/sonar-test-execution.mjs",
     "test:main": "vitest --project main",
     "test:renderer": "vitest --project renderer",
-    "verify": "pnpm lint && pnpm arch && pnpm build && pnpm typecheck && pnpm test:coverage --run && pnpm sonar:report",
+    "verify": "pnpm lint && pnpm typecheck && pnpm arch && vitest run --coverage && pnpm sonar:report && pnpm build",
     "updater:keygen": "node scripts/updater-keygen.mjs",
     "updater:sign": "node scripts/sign-manifest.mjs",
     "icons:tray": "node scripts/make-tray-icons.mjs"
