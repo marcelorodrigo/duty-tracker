@@ -125,6 +125,7 @@ defineExpose({ save, isSaving: () => saving.value })
               <input
                 :id="`holiday-name-${index}`"
                 v-model="holiday.name"
+                aria-label="Holiday name"
                 placeholder="Holiday name (optional)"
                 :disabled="saving"
               >
@@ -194,6 +195,7 @@ defineExpose({ save, isSaving: () => saving.value })
             <input
               id="holiday-name"
               v-model="newHolidayName"
+              aria-label="Name (optional)"
               placeholder="e.g. Company day off"
               :disabled="saving"
             >
