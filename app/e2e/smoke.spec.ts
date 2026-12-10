@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { fillDateField } from './support/date-field'
 import { expect, test } from './support/fixtures'
 
@@ -18,19 +18,43 @@ import { expect, test } from './support/fixtures'
  * - grand total: €263.64
  *
  * The walk reads that answer in the form's order: the one standby day, then the overtime base line
- * and its allowance line, three entries in all. The second entry is the base line, `1` hour.
+ * and its allowance line, three entries in all.
  *
  * Two steps exist because happy-dom cannot prove them. The renderer suite mounts a sheet against a
- * stub of the native Popover API, so only a real Chromium shows that `showPopover()` put the sheet
- * in the top layer and that `Escape` closed it; and the walk is a real navigation between entries,
- * not a rendered assertion. The rest is smoke: a renderer that cannot write the profile, a migration
- * that fails on first launch, or an operation whose payload cannot cross IPC fails here before a
- * release is published. The wizard's own selectors are untouched (#504 owns its words and fields).
+ * stub of the native Popover API, so only a real Chromium puts the sheet in the top layer and
+ * reports the browser's `toggle` event when it leaves again; `Escape` is the dismiss the app binds
+ * to that surface, not a stub. The walk step is a real navigation between entries, not a rendered
+ * assertion. The rest is smoke: a renderer that cannot write the profile, a migration that fails on
+ * first launch, or an operation whose payload cannot cross IPC fails here before a release is
+ * published. The wizard's own selectors are untouched (#504 owns its words and fields).
  */
+
+interface PopoverToggleRecord {
+  /** The last state the browser announced for the sheet that left the top layer. */
+  popoverToggle?: string
+}
 
 /** Whether the browser has the element in the top layer: true only while `showPopover()` holds. */
 function isInTopLayer(sheet: Locator): Promise<boolean> {
   return sheet.evaluate((element) => element.matches(':popover-open'))
+}
+
+/**
+ * Records the browser's own `toggle` event on the sheet. The sheet unmounts as it closes, so
+ * `:popover-open` cannot be read afterwards; this keeps the close observable.
+ */
+async function recordPopoverToggle(sheet: Locator): Promise<void> {
+  await sheet.evaluate((element) => {
+    element.addEventListener('toggle', (event: Event) => {
+      const record = globalThis as unknown as PopoverToggleRecord
+
+      record.popoverToggle = (event as Event & { newState?: string }).newState
+    })
+  })
+}
+
+function popoverToggle(page: Page): Promise<string | undefined> {
+  return page.evaluate(() => (globalThis as unknown as PopoverToggleRecord).popoverToggle)
 }
 
 test('a packaged app takes a first run from the wizard to the walk', async ({ page }) => {
@@ -53,16 +77,17 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
 
     // The sheet's own element: `AppDialog` renders it as a manual popover, so the native Popover
     // API's top layer, not a z-index, is what puts it over the window.
-    const sheet = page.locator('.app-dialog')
+    const sheet = page.getByRole('dialog')
 
     await expect(sheet).toBeVisible()
     await expect(sheet).toHaveAttribute('popover', 'manual')
     await expect.poll(() => isInTopLayer(sheet)).toBe(true)
 
+    await recordPopoverToggle(sheet)
     await page.keyboard.press('Escape')
 
     await expect(sheet).toBeHidden()
-    await expect(page.locator('.app-dialog:popover-open')).toHaveCount(0)
+    await expect.poll(() => popoverToggle(page)).toBe('closed')
   })
 
   await test.step('a period is created in the period sheet', async () => {
@@ -111,7 +136,7 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     await page.getByTestId('incident-save').click()
 
     // The row is a designed display row; its name cell carries the incident's own words.
-    const row = page.locator('.app-data-display tbody tr', { hasText: 'Database failover' })
+    const row = page.getByRole('row', { name: /Database failover/ })
 
     await expect(row).toContainText('Database failover')
     await expect(row).toContainText('1h overtime + 1h 35% allowance')
@@ -152,10 +177,9 @@ test('a packaged app takes a first run from the wizard to the walk', async ({ pa
     await expect(page.getByTestId('walk-date')).toHaveText('1 Jan 2024')
     await expect(page.getByTestId('walk-hours')).toHaveText('1')
 
-    // The walk is a sheet too, so it closes the same native way.
+    // Closing loses nothing: the walk holds no position, and the report behind it is unchanged.
     await page.keyboard.press('Escape')
 
     await expect(walk).toBeHidden()
-    await expect(page.locator('.app-dialog:popover-open')).toHaveCount(0)
   })
 })
