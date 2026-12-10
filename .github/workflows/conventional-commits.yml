@@ -24,10 +24,12 @@ jobs:
     steps:
       # `include-commits` is what selects the strategy: left unset, the action asks whether the
       # repository allows rebase merges, which needs `contents: write`. This repository is
-      # squash-only, so the title alone is validated.
+      # squash-only, so the title alone is validated. The token is still required — the action reads
+      # its configuration file through the API, absent or not — but `contents: read` is enough.
       # `update-labels` is the action's default and needs `pull-requests: write`; labels here are
       # triage state, so the action leaves them alone.
       - uses: dev-build-deploy/commit-me@d514fec15ea83c0643013c801a375893eb51a433 # v2.1.1
         with:
+          token: ${{ github.token }}
           include-commits: false
           update-labels: false
