@@ -9,7 +9,7 @@ export default defineConfig({
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
     resolve: {
-      // One alias for the renderer's source, spelled the way the Nuxt tree spelled it:
+      // One alias for the renderer's source, and the spelling every import uses:
       // `~/queries/...`, `~/composables/...`, `~/components/...`. There is deliberately no second
       // name for the same root; two aliases are how imports drift apart.
       alias: {

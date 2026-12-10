@@ -15,8 +15,8 @@ import {
  * One cell of the allowance table (#503): the percentage the table edits, or the add affordance when
  * the table has no row for this day type in this slot.
  *
- * The edit is an explicit state machine — `idle`, `editing`, `saving` — rather than the Nuxt cell's
- * four flags, which could cancel or double-trigger a save when blur and a key arrived together
+ * The edit is an explicit state machine — `idle`, `editing`, `saving` — not four independent flags,
+ * which could cancel or double-trigger a save when blur and a key arrived together
  * (#189). Enter, Tab and blur all call the same `commit`, which only runs from `editing`, so one
  * value is written once; Escape and blur after it leave nothing to commit. A refused save keeps the
  * input open on the value that was refused, so a correction is a correction and not a retype.

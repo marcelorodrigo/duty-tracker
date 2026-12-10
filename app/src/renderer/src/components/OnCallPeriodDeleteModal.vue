@@ -10,8 +10,8 @@ import { formatDate } from '~/utils/dates'
  * what the cascade takes with it, because the store deletes the period's incidents and holidays in
  * the same statement and there is no undo.
  *
- * It is `AppDialog` at the `compact` width, not a Nuxt UI modal, so it lives in the same top layer
- * as the period sheet and stacks above it — a confirmation painted under the sheet it was opened
+ * It is `AppDialog` at the `compact` width, so it lives in the same top layer as the period sheet
+ * and stacks above it — a confirmation painted under the sheet it was opened
  * from could not be seen or pressed (#609).
  */
 const props = defineProps<{

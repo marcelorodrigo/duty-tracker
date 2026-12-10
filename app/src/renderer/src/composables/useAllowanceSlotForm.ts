@@ -17,7 +17,7 @@ import {
  * no row for is added here, and the create is the one operation that can hit the table's unique
  * index — a second row for the same day type and slot.
  *
- * The screen's own rule is the percentage range the Nuxt cell clamped to; everything else the
+ * The screen's own rule is the percentage range `utils/compensation` clamps to; everything else the
  * operation decides. A refusal that names a field (`VALIDATION_FAILED`, or the domain refusing the
  * percentage) is shown on that input. The duplicate names none, so the form says it in its own words
  * — the day type and the slot the person just filled in — because the operation's message spells

@@ -124,7 +124,7 @@ describe('the allowance table’s text', () => {
     expect(parseRatePercentage('0')).toBe('0.0000')
     expect(parseRatePercentage('100')).toBe('100.0000')
 
-    // Not a number, and outside the range the Nuxt cell clamped to. The operation accepts more, so
+    // Not a number, and outside the screen's range. The operation accepts more, so
     // a stored value above 100 is still shown and left alone — but a change has to land inside.
     expect(parseRatePercentage('fifty')).toBeNull()
     expect(parseRatePercentage('100.5')).toBeNull()

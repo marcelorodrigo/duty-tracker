@@ -60,9 +60,9 @@ export function storedRatePercentage(text: string): string {
 }
 
 /**
- * The screen's range for a percentage, kept from the Nuxt cell that clamped its input to it. The
- * operation accepts far more — the column's width is the only ceiling there — so a stored value
- * outside the range is still shown, opened and closed; a *change* has to land inside it.
+ * The screen's range for a percentage: the cell clamps a typed value to it. The operation accepts
+ * far more — the column's width is the only ceiling there — so a stored value outside the range is
+ * still shown, opened and closed; a *change* has to land inside it.
  */
 const MAX_PERCENTAGE = new Decimal(100)
 
