@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+    paths: ['app/**', 'fixtures/**', '.github/workflows/ci.yml']
+  pull_request:
+    paths: ['app/**', 'fixtures/**', '.github/workflows/ci.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SONAR_TOKEN_APP: ${{ secrets.SONAR_TOKEN_APP }}
+    steps:
+      - name: Check out the repository (full history for Sonar)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+      - name: Set up Node.js (with pnpm cache)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify (lint, typecheck, arch, tests, build)
+        run: pnpm verify
+      - name: SonarQube Scan
+        if: env.SONAR_TOKEN_APP != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          projectBaseDir: app
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_APP }}
+
+  # `pnpm package` + the smoke test need `codesign`, so they run on macOS.
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+      - name: Set up Node.js (with pnpm cache)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Package the app
+        run: pnpm package
+      - name: Smoke test the packaged app
+        run: pnpm test:e2e
