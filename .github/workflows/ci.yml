@@ -16,6 +16,7 @@ defaults:
 
 jobs:
   check:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
@@ -50,6 +51,7 @@ jobs:
 
   # `pnpm package` + the smoke test need `codesign`, so they run on macOS.
   e2e:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
