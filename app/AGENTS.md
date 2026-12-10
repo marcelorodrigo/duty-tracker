@@ -116,7 +116,9 @@ packaged, ad-hoc-signed bundle on a macOS host.
 
 - Renderer suites mount with `test/renderer/support/app.ts` (Pinia + Pinia Colada) and answer the
   bridge through `support/mock-bridge.ts`. A suite that mounts `App` must answer `setup:status`; use
-  the exported `SET_UP`. `Router.test.ts` visits every screen.
+  the exported `SET_UP`. `Router.test.ts` visits every screen. Module-state composables
+  (`useSidebar`, `usePeriodSheet`, `useQuickOpen`) survive between tests in a file: reset them in
+  `afterEach` and unmount every wrapper you mounted, or the previous test's shell keeps answering.
 - Storage suites under `test/main/store/` open a real `.db` in a temporary directory
   (`temp-store.ts`): WAL, backups and reopen behavior do not exist in `:memory:`.
 - `test/fixtures/` holds inputs, not test code. Wrong folder means the suite is not picked up.

@@ -28,12 +28,17 @@ Always `cd app` first. Nothing builds from the repo root.
 cd app
 pnpm install     # also fetches the Electron binary
 pnpm dev         # window over app:// with HMR
-pnpm verify      # the gate CI runs: lint → typecheck → arch → test:coverage → sonar:report → build
+pnpm verify      # the gate CI runs: lint → added-comments → typecheck → arch → test:coverage → sonar:report → build
 pnpm test:e2e    # Playwright against the packaged bundle; needs macOS and `pnpm package`
 ```
 
 `app/AGENTS.md` explains the individual scripts and why `verify` runs in that order. A local green
 `pnpm verify` and a green CI `check` job mean the same thing.
+
+Electron-window interaction bugs (clicks, hit-testing, drag regions): reproduce and verify against
+the packaged bundle under Playwright — `pnpm package` then `pnpm test:e2e` (`e2e/sidebar-toggle.spec.ts`
+is the pattern) — never by launching `pnpm dev` or capturing the user's screen; the machine may be
+in shared use.
 
 ## CI and commits
 
@@ -58,8 +63,13 @@ pnpm test:e2e    # Playwright against the packaged bundle; needs macOS and `pnpm
   no pre-commit hook; `pnpm verify` is the gate.
 - Wait for CI rather than polling: `gh pr checks <n> --watch --interval 30`. If no run appears, check
   GitHub's status before retrying; re-fire with `gh pr close <n> && gh pr reopen <n>` rather than an
-  empty commit. Read the PR's SonarCloud analysis after pushing an `app/` change — CI's scan is green
-  with issues still open.
+  empty commit.
+- After pushing an `app/` change, read the PR's SonarCloud analysis via the Sonar MCP (org
+  `marcelorodrigo`, project `marcelorodrigo_duty-tracker-app`, PR = this PR's number) before calling
+  the work done: query the quality gate, `new_coverage`, and open issues on the PR. Done means the
+  gate is `OK` and open issues are zero, or each remainder is marked false-positive/accepted over MCP
+  with a reason. CI's scan job is green with the gate still red and issues still open, so the check
+  job passing proves nothing here. Filter MCP results inside codemode — never dump whole listings.
 
 Code-level standards (test placement, exact-decimal arithmetic, what a document may claim, comment
 discipline) are in `app/AGENTS.md` and `app/README.md`; mechanical rules live in the linters and
