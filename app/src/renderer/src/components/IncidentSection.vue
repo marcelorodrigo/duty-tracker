@@ -71,15 +71,17 @@ const status = computed(() =>
 const canLog = computed(() => status.value !== 'scheduled')
 
 const columns: DataDisplayColumn[] = [
+  // The name takes the flexible remainder; the two figures get the room their text needs
+  // instead of splitting the leftovers equally with it.
   { key: 'name', label: 'Incident', align: 'start' },
-  { key: 'window', label: 'Window', width: 200, align: 'start' },
-  { key: 'overtime', label: 'Overtime', align: 'start' }
+  { key: 'window', label: 'Window', width: 280, align: 'start' },
+  { key: 'overtime', label: 'Overtime', width: 180, align: 'start' }
 ]
 
 /**
  * A row's two actions behind the one control the actions column is dimensioned for
- * (`docs/design/data-display.md` § Anatomy: a 44 px column holding one 24 px compact control).
- * Two buttons in that column stack and push the row past its 32 px.
+ * (`docs/design/data-display.md` § Anatomy: a 44 px column holding one 32 px compact control).
+ * Two buttons in that column stack and push the row past its 44 px.
  */
 const ROW_ACTIONS = [
   { value: 'edit', label: 'Edit…' },

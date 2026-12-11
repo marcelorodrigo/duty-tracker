@@ -34,7 +34,7 @@ const STANDBY_COLUMNS: DataDisplayColumn[] = [
 
 const INCIDENT_COLUMNS: DataDisplayColumn[] = [
   { key: 'incidentName', label: 'Incident', align: 'start' },
-  { key: 'hoursSummary', label: 'Overtime', align: 'start' },
+  { key: 'hoursSummary', label: 'Overtime', width: 220, align: 'start' },
   { key: 'subtotal', label: 'Subtotal', width: 96, align: 'end', figure: true }
 ]
 

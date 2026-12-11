@@ -1199,7 +1199,7 @@
 
 .app-workspace__header {
   flex: none;
-  padding: 16px 24px 8px;
+  padding: 20px 32px 0;
 }
 
 .app-workspace__title-row {
@@ -1216,17 +1216,17 @@
 .app-workspace__range {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-20);
+  font-size: var(--text-26);
   font-weight: 600;
-  line-height: var(--text-20--line-height);
-  letter-spacing: -0.015em;
+  line-height: var(--text-26--line-height);
+  letter-spacing: -0.7px;
 }
 
 .app-workspace__handover {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
-  font-size: var(--text-12);
-  line-height: var(--text-12--line-height);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
 }
 
 .app-workspace__actions {
@@ -1236,8 +1236,39 @@
   margin-left: auto;
 }
 
+/* The period's segments are text tabs on a rule, not a pill track: the labels sit on the
+   header's bottom border, the checked one carries a 2px ink bar on that rule, and the rule
+   runs the header's full width so the table below starts from the same line. The pill
+   treatment stays on `.app-segments` everywhere else (Appearance, dialogs). */
 .app-workspace__header > .app-segments {
-  margin-top: 8px;
+  display: flex;
+  width: 100%;
+  height: auto;
+  margin-top: 20px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  gap: 28px;
+}
+
+.app-workspace__header > .app-segments [data-slot='segmented-control-item'] {
+  flex: none;
+  height: 40px;
+  padding-inline: 2px;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--text-14);
+  line-height: var(--text-14--line-height);
+}
+
+.app-workspace__header > .app-segments [data-slot='segmented-control-indicator'] {
+  top: calc(100% - 1px);
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
 }
 
 .app-workspace__body {
@@ -1245,7 +1276,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 24px 0;
+  padding: 20px 32px 24px;
   overflow: hidden;
 }
 
