@@ -4,6 +4,7 @@
 
 
 ### Features
+* The settings screen is redesigned to have their sections on display at the left toolbar.
 
 * **app:** add a title-bar toggle to hide and show the sidebar ([#678](https://github.com/marcelorodrigo/duty-tracker/issues/678)) ([22f8629](https://github.com/marcelorodrigo/duty-tracker/commit/22f8629b433aaacd7603d96a5ae8ee5a2bff53c3)), closes [#675](https://github.com/marcelorodrigo/duty-tracker/issues/675)
 * **app:** move Settings navigation into the sidebar ([#681](https://github.com/marcelorodrigo/duty-tracker/issues/681)) ([5300cff](https://github.com/marcelorodrigo/duty-tracker/commit/5300cff36733ffa757213444927ddabceaca73e3)), closes [#676](https://github.com/marcelorodrigo/duty-tracker/issues/676)
