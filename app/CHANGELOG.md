@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.1.1...v0.1.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **app:** refresh settings design with system font and centred card layout ([#686](https://github.com/marcelorodrigo/duty-tracker/issues/686)) ([456d01f](https://github.com/marcelorodrigo/duty-tracker/commit/456d01f217334d5d0cff59e6fb9e46b67d276f85))
+
 ## [0.1.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.1.0...v0.1.1) (2026-12-11)
 
 
