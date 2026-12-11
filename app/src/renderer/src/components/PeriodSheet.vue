@@ -10,7 +10,7 @@ import { usePeriodSheet } from '~/composables/usePeriodSheet'
 
 /**
  * The period sheet (#609): `New` and `Edit` are one surface, not a route. The geometry is
- * `AppDialog`'s (`default` is 560 px), and the header, the body and the footer are the contract's:
+ * `AppDialog`'s (`large`, so the date/time pair and holiday rows breathe), and the header, the body and the footer are the contract's:
  * `Cancel` + `Create period` on a create, `Delete…` + `Save changes` on an edit, with the delete
  * confirmation a dialog on top.
  *
@@ -81,6 +81,7 @@ function requestDelete(): void {
     v-model:open="open"
     :title="title"
     :dismissible="!saving"
+    size="large"
   >
     <!-- Keyed by what it starts from: the next open is a fresh form, never the last one's values. -->
     <OnCallPeriodForm

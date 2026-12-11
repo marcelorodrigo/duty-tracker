@@ -54,17 +54,23 @@ defineExpose({ save, isSaving: () => saving.value })
 </script>
 
 <template>
-  <div>
-    <section class="mb-8">
-      <h2 class="mb-3 text-12 font-medium text-ink">
-        Date and time
-      </h2>
+  <div class="app-pane">
+    <section class="app-pane__section">
+      <div>
+        <h2 class="app-group__heading">
+          Date and time
+        </h2>
+        <p class="app-group__hint">
+          The window this period covers, from handover to handover.
+        </p>
+      </div>
 
-      <div class="flex flex-col gap-4 sm:flex-row">
+      <div class="app-pane__row app-pane__row--fields">
         <AppDateTimeField
           v-model="startDateTime"
           label="Start"
-          class="flex-1"
+          description="When this period begins."
+          class="app-pane__field"
           data-test="period-start"
           required
           :invalid="Boolean(fieldErrors.startDateTime)"
@@ -81,7 +87,8 @@ defineExpose({ save, isSaving: () => saving.value })
         <AppDateTimeField
           v-model="endDateTime"
           label="End"
-          class="flex-1"
+          description="When it hands over to the next period."
+          class="app-pane__field"
           data-test="period-end"
           required
           :invalid="Boolean(fieldErrors.endDateTime)"
@@ -97,27 +104,34 @@ defineExpose({ save, isSaving: () => saving.value })
       </div>
     </section>
 
-    <section class="mb-8">
-      <h2 class="mb-3 text-12 font-medium text-ink">
-        Holidays
-      </h2>
+    <section class="app-pane__section">
+      <div>
+        <h2 class="app-group__heading">
+          Holidays
+        </h2>
+        <p class="app-group__hint">
+          Days off inside this period, priced at the Sunday / Holiday rate.
+        </p>
+      </div>
 
       <div
         v-if="holidays.length > 0"
-        class="mb-4 space-y-2"
+        class="app-settings-group"
       >
         <div
           v-for="(holiday, index) in holidays"
           :key="holiday.date"
-          class="rounded-lg border border-rule p-3"
+          class="app-settings-row app-period-form__holiday-row"
         >
-          <div class="flex items-center gap-3">
-            <span class="text-muted w-28 shrink-0 text-12">
+          <div class="app-settings-row__copy">
+            <p class="app-settings-row__label">
               {{ formatDateShort(holiday.date) }}
-            </span>
+            </p>
+          </div>
 
+          <div class="app-period-form__holiday-name">
             <AppField
-              class="flex-1"
+              class="app-field--quiet-label"
               label="Holiday name"
               :name="`holiday-name-${index}`"
               :invalid="Boolean(holidayNameError(fieldErrors, index))"
@@ -136,20 +150,20 @@ defineExpose({ save, isSaving: () => saving.value })
                 {{ holidayNameError(fieldErrors, index) }}
               </template>
             </AppField>
-
-            <AppButton
-              variant="destructive"
-              size="compact"
-              icon="delete"
-              :aria-label="`Remove the holiday on ${formatDateShort(holiday.date)}`"
-              :disabled="saving"
-              @click="removeHoliday(holiday.date)"
-            />
           </div>
+
+          <AppButton
+            variant="destructive"
+            size="compact"
+            icon="delete"
+            :aria-label="`Remove the holiday on ${formatDateShort(holiday.date)}`"
+            :disabled="saving"
+            @click="removeHoliday(holiday.date)"
+          />
 
           <p
             v-if="holidayDateError(fieldErrors, index)"
-            class="app-pane__error mt-2"
+            class="app-pane__error app-settings-row__error"
           >
             {{ holidayDateError(fieldErrors, index) }}
           </p>
@@ -158,58 +172,65 @@ defineExpose({ save, isSaving: () => saving.value })
 
       <p
         v-else
-        class="text-muted mb-4 text-12"
+        class="app-group__hint"
       >
         No holidays for this period.
       </p>
 
-      <div class="rounded-lg border border-rule p-4">
-        <p class="mb-3 text-12 font-medium text-ink">
-          Add a holiday
-        </p>
+      <div class="app-settings-group">
+        <div class="app-settings-row app-settings-row--stacked">
+          <div class="app-settings-row__copy">
+            <p class="app-settings-row__label">
+              Add a holiday
+            </p>
+            <p class="app-settings-row__description">
+              Pick the date and, if you like, name it. It joins the list above and saves with the
+              period.
+            </p>
+          </div>
 
-        <div class="flex flex-col items-start gap-3 sm:flex-row">
-          <AppDateTimeField
-            v-model="newHolidayDate"
-            label="Date"
-            class="flex-1"
-            granularity="day"
-            required
-            data-test="holiday-date"
-            :invalid="Boolean(customHolidayError)"
-            :disabled="saving"
-          >
-            <template
-              v-if="customHolidayError"
-              #error
-            >
-              {{ customHolidayError }}
-            </template>
-          </AppDateTimeField>
-
-          <AppField
-            class="flex-1"
-            label="Name (optional)"
-            name="holiday-name"
-          >
-            <input
-              id="holiday-name"
-              v-model="newHolidayName"
-              aria-label="Name (optional)"
-              placeholder="e.g. Company day off"
+          <div class="app-settings-row__actions app-settings-row__actions--end">
+            <AppDateTimeField
+              v-model="newHolidayDate"
+              label="Date"
+              class="app-period-form__holiday-date"
+              granularity="day"
+              required
+              data-test="holiday-date"
+              :invalid="Boolean(customHolidayError)"
               :disabled="saving"
             >
-          </AppField>
+              <template
+                v-if="customHolidayError"
+                #error
+              >
+                {{ customHolidayError }}
+              </template>
+            </AppDateTimeField>
 
-          <AppButton
-            variant="primary"
-            icon="create"
-            class="sm:mt-6"
-            :disabled="saving"
-            @click="addHoliday"
-          >
-            Add
-          </AppButton>
+            <AppField
+              class="app-period-form__holiday-name-field"
+              label="Name (optional)"
+              name="holiday-name"
+            >
+              <input
+                id="holiday-name"
+                v-model="newHolidayName"
+                aria-label="Name (optional)"
+                placeholder="e.g. Company day off"
+                :disabled="saving"
+              >
+            </AppField>
+
+            <AppButton
+              variant="primary"
+              icon="create"
+              :disabled="saving"
+              @click="addHoliday"
+            >
+              Add
+            </AppButton>
+          </div>
         </div>
       </div>
     </section>

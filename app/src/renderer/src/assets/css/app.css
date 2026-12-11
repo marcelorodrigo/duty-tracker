@@ -298,6 +298,10 @@
   width: 480px;
 }
 
+.app-dialog[data-size='large'] {
+  width: 680px;
+}
+
 .app-dialog__title {
   color: var(--ink);
   font-size: var(--text-15);
@@ -1776,6 +1780,13 @@
 
 /* A row already names its control in the copy on the left, so the field's own label goes
    visually hidden there (it stays the accessible name); the paired fields row keeps both. */
+.app-settings-row__actions--end {
+  align-items: flex-end;
+}
+
+/* A field beside a fixed date reads as the row's value, not its own label: the label stays
+   the accessible name (the date beside it needs no second heading) and leaves the layout. */
+.app-field--quiet-label .app-field__label,
 .app-settings-row__control .app-field__label {
   position: absolute;
   width: 1px;
@@ -1787,6 +1798,27 @@
 
 .app-settings-row__error {
   flex-basis: 100%;
+}
+
+/* The period form's holiday rows and add row (OnCallPeriodForm): the same row rhythm as
+   Settings, with the date as the row's label and the name field taking the flexible middle. */
+.app-period-form__holiday-row {
+  min-height: 64px;
+}
+
+.app-period-form__holiday-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.app-period-form__holiday-date {
+  flex: 0 0 200px;
+  max-width: 100%;
+}
+
+.app-period-form__holiday-name-field {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 
