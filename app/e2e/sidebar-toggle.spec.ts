@@ -106,6 +106,9 @@ test('the Settings sidebar collapses to the 64 px rail under 1080 px', async ({ 
 
   const sidebar = page.locator('#app-sidebar')
 
+  // The wide end is emulated: a runner whose display is narrower than the window (CI's is 1024 px)
+  // would otherwise open the app already in the rail, and the breakpoint is what this test is about.
+  await page.setViewportSize({ width: 1280, height: 800 })
   await expect(sidebar).toHaveCSS('width', '220px')
 
   await page.setViewportSize({ width: 1000, height: 800 })
