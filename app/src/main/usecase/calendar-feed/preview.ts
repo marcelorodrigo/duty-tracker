@@ -68,7 +68,7 @@ export function previewCalendarFeed(
             compareLocalDateTimes(event.startDateTime, now) < 0 &&
             compareLocalDateTimes(event.startDateTime, pastCutoff) >= 0
         )
-        .sort((left, right) => compareStarts(right, left))
+        .sort((right, left) => compareStarts(left, right))
         .slice(0, MAX_PREVIEW_EVENTS)
         .map(toEventResponse)
     }

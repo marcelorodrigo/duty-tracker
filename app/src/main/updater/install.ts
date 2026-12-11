@@ -141,5 +141,7 @@ export function writeReplacementScript(
 
 /** Single-quote a path for `/bin/sh`; an apostrophe in a username must not end the quoting. */
 export function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`
+  const apostrophe = String.raw`'\''`
+
+  return `'${value.replaceAll("'", apostrophe)}'`
 }

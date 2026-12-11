@@ -70,11 +70,13 @@ watch(
 )
 
 function publish() {
-  const value = dayOnly.value
-    ? date.value ?? ''
-    : date.value && time.value
-      ? `${date.value}T${time.value}`
-      : ''
+  let value = ''
+
+  if (dayOnly.value) {
+    value = date.value ?? ''
+  } else if (date.value && time.value) {
+    value = `${date.value}T${time.value}`
+  }
 
   published = value
   model.value = value

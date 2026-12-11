@@ -1594,6 +1594,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  /* A fieldset group carries the browser's default border, margin and min-width; the row's own
+     layout above is the box. */
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 
 .app-pane__row--fields {

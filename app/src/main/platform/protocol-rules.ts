@@ -10,6 +10,30 @@ export const APP_ENTRY_URL = `${APP_ORIGIN}/index.html`
  * tries to leave it. `resolve` collapses `..`, so the containment check is what stops a request
  * like `/../../etc/passwd` or its percent-encoded form from reading the filesystem.
  */
+/**
+ * The target of an `app://` request, or `null` when the request is not for this bundle's own
+ * origin. Only the path and query are handed on — the protocol handler always builds the URL it
+ * fetches (the dev server's, or a file inside the bundle) from a fixed base, so a request can
+ * never steer it to another origin.
+ */
+export function appRequestTarget(requestUrl: string): { pathname: string; search: string } | null {
+  let url: URL
+
+  try {
+    url = new URL(requestUrl)
+  } catch {
+    return null
+  }
+
+  // `url.origin` is the string 'null' for a non-special scheme like `app:`, so the scheme and
+  // host are compared directly.
+  if (url.protocol !== `${APP_SCHEME}:` || url.host !== APP_HOST) {
+    return null
+  }
+
+  return { pathname: url.pathname, search: url.search }
+}
+
 export function appPathFor(rendererRoot: string, pathname: string): string | null {
   const decoded = decodePathname(pathname)
   if (decoded === null) {

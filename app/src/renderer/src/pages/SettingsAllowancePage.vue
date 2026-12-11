@@ -143,9 +143,8 @@ async function saveSlot(): Promise<void> {
           holds one row per day type and slot.
         </p>
 
-        <div
+        <fieldset
           class="app-pane__row"
-          role="group"
           aria-label="Day type"
         >
           <AppButton
@@ -160,7 +159,7 @@ async function saveSlot(): Promise<void> {
           >
             {{ DAY_TYPE_LABELS[dayType] }}
           </AppButton>
-        </div>
+        </fieldset>
 
         <div class="app-pane__row app-pane__row--fields">
           <AppField

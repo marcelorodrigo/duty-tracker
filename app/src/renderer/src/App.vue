@@ -252,9 +252,10 @@ onBeforeUnmount(() => {
                modes and the 64 px rail. -->
           <ShellFooterMenu />
         </div>
-        <hr
+        <div
           v-if="sidebar.visible.value"
           class="app-sidebar-resize"
+          role="separator"
           aria-orientation="vertical"
           aria-label="Resize sidebar"
           aria-controls="app-sidebar"
@@ -264,7 +265,7 @@ onBeforeUnmount(() => {
           :aria-valuenow="Math.min(sidebar.preferredWidth.value, sidebar.maxWidth.value)"
           @pointerdown="sidebar.onSeparatorPointerDown"
           @keydown="sidebar.onSeparatorKeyDown"
-        >
+        />
       </aside>
 
       <main class="app-shell__workspace">

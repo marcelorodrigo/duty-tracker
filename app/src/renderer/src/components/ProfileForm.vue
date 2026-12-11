@@ -61,9 +61,8 @@ const {
           Working days
         </p>
 
-        <div
+        <fieldset
           class="app-pane__row"
-          role="group"
           aria-label="Working days"
         >
           <AppButton
@@ -78,7 +77,7 @@ const {
           >
             {{ DAY_LABELS[day] }}
           </AppButton>
-        </div>
+        </fieldset>
 
         <p
           v-if="fieldErrors.workingDays"

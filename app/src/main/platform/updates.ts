@@ -144,6 +144,14 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
       return { kind: 'failed', message: options.eligibility.detail }
     }
 
+    const outcome = await startCheck()
+
+    await reportOutcome(outcome, interactive)
+
+    return outcome
+  }
+
+  function startCheck(): Promise<UpdateOutcome> {
     if (running === null) {
       running = checkForUpdate({
         currentVersion: options.currentVersion,
@@ -156,8 +164,11 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
       })
     }
 
-    const outcome = await running
+    return running
+  }
 
+  /** Records a staged update and tells the user what came of the check; silent unless asked. */
+  async function reportOutcome(outcome: UpdateOutcome, interactive: boolean): Promise<void> {
     switch (outcome.kind) {
       case 'ready':
         staged = { version: outcome.version, bundle: outcome.bundle }
@@ -167,59 +178,55 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
           await offerRestart(outcome.version)
         }
 
-        return outcome
+        return
       case 'up-to-date':
-        if (interactive) {
-          await options.showMessageBox({
-            type: 'info',
-            title: 'Check for Updates',
-            message: `Duty Tracker ${outcome.version}`,
-            detail: 'You are running the latest version.'
-          })
-        }
-
-        return outcome
+        await say(
+          interactive,
+          `Duty Tracker ${outcome.version}`,
+          'You are running the latest version.'
+        )
+        return
       case 'refused':
-        if (interactive) {
-          await options.showMessageBox({
-            type: 'info',
-            title: 'Check for Updates',
-            message: `Duty Tracker ${options.currentVersion}`,
-            detail: `The latest published release is ${outcome.version}, which is older than this build. Duty Tracker will not downgrade itself.`
-          })
-        }
-
-        return outcome
+        await say(
+          interactive,
+          `Duty Tracker ${options.currentVersion}`,
+          `The latest published release is ${outcome.version}, which is older than this build. Duty Tracker will not downgrade itself.`
+        )
+        return
       case 'offline':
         // The check failed, not the update: say so when someone asked, and stay quiet otherwise.
         log('[updates] the update source could not be reached', outcome.message)
-
-        if (interactive) {
-          await options.showMessageBox({
-            type: 'warning',
-            title: 'Check for Updates',
-            message: 'Duty Tracker could not check for updates',
-            detail: `${outcome.message}\n\nCheck your connection and try again.`
-          })
-        }
-
-        return outcome
+        await say(
+          interactive,
+          'Duty Tracker could not check for updates',
+          `${outcome.message}\n\nCheck your connection and try again.`,
+          'warning'
+        )
+        return
       case 'invalid':
       case 'failed':
         // Verification failures are discarded rather than installed, and reported rather than
         // swallowed: a bad signature is exactly what the user needs to know about.
         log(`[updates] update discarded: ${outcome.message}`)
+        await say(
+          interactive,
+          'Duty Tracker did not install the update',
+          outcome.message,
+          'error',
+          outcome.kind === 'invalid' ? 'Update discarded' : 'Update could not be prepared'
+        )
+    }
+  }
 
-        if (interactive) {
-          await options.showMessageBox({
-            type: 'error',
-            title: outcome.kind === 'invalid' ? 'Update discarded' : 'Update could not be prepared',
-            message: 'Duty Tracker did not install the update',
-            detail: outcome.message
-          })
-        }
-
-        return outcome
+  async function say(
+    interactive: boolean,
+    message: string,
+    detail: string,
+    type: MessageBoxOptions['type'] = 'info',
+    title = 'Check for Updates'
+  ): Promise<void> {
+    if (interactive) {
+      await options.showMessageBox({ type, title, message, detail })
     }
   }
 
