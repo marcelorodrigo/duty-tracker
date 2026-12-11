@@ -1721,6 +1721,12 @@
   flex: 1 1 320px;
 }
 
+/* The field itself stretches with its growing control — the 185px pin above named the
+   control's width, not the input's, so widening only the input left it shrink-wrapped. */
+.app-settings-row__control--grow .app-field {
+  width: auto;
+}
+
 .app-settings-row__control--grow .app-field > input {
   width: 100%;
 }
