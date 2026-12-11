@@ -188,7 +188,5 @@ function allowedFields(sortableFields: readonly string[]): string {
 
 /** Lexicographic order by UTF-16 code unit: the default `sort()` order, spelled out. */
 function compareText(left: string, right: string): number {
-  if (left < right) return -1
-  if (left > right) return 1
-  return 0
+  return (left < right ? -1 : 0) + (left > right ? 1 : 0)
 }
