@@ -57,31 +57,66 @@ async function confirmReset(): Promise<void> {
 <template>
   <div class="app-pane">
     <section class="app-pane__section">
-      <div>
-        <h2 class="app-group__heading">
-          Updates
-        </h2>
-        <p
-          v-if="version !== null"
-          class="app-group__hint"
-          data-test="update-version"
-        >
-          Version {{ version }}
-        </p>
-        <p
-          v-if="staged !== null"
-          class="app-update-line"
-          data-test="update-staged"
-        >
-          {{ staged }} is ready
-        </p>
-        <p
-          v-else-if="checked?.kind === 'up-to-date'"
-          class="app-update-line"
-          data-test="update-latest"
-        >
-          {{ checked.version }} is the latest version
-        </p>
+      <h2 class="app-group__heading">
+        Updates
+      </h2>
+
+      <div class="app-settings-group">
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <p class="app-settings-row__label">
+              App version
+            </p>
+            <p
+              v-if="version !== null"
+              class="app-settings-row__description"
+              data-test="update-version"
+            >
+              Version {{ version }}
+            </p>
+            <p class="app-settings-row__description">
+              Check for a signed update, or restart into one that is already downloaded.
+            </p>
+            <p
+              v-if="staged !== null"
+              class="app-update-line"
+              data-test="update-staged"
+            >
+              {{ staged }} is ready
+            </p>
+            <p
+              v-else-if="checked?.kind === 'up-to-date'"
+              class="app-update-line"
+              data-test="update-latest"
+            >
+              {{ checked.version }} is the latest version
+            </p>
+          </div>
+
+          <div class="app-settings-row__control app-settings-row__control--wide">
+            <AppButton
+              v-if="staged !== null"
+              icon="update"
+              variant="primary"
+              :loading="restarting"
+              :disabled="restarting"
+              data-test="update-restart"
+              @click="restart"
+            >
+              {{ restarting ? 'Restarting…' : 'Restart to update' }}
+            </AppButton>
+            <AppButton
+              v-else-if="checked?.kind !== 'failed'"
+              icon="refresh"
+              :loading="checking"
+              :disabled="checking"
+              data-test="check-updates"
+              @click="check"
+            >
+              Check for updates
+            </AppButton>
+          </div>
+        </div>
       </div>
 
       <AppAlert
@@ -108,53 +143,37 @@ async function confirmReset(): Promise<void> {
           </AppButton>
         </template>
       </AppAlert>
-
-      <div class="app-pane__row">
-        <AppButton
-          v-if="staged !== null"
-          icon="update"
-          variant="primary"
-          :loading="restarting"
-          :disabled="restarting"
-          data-test="update-restart"
-          @click="restart"
-        >
-          {{ restarting ? 'Restarting…' : 'Restart to update' }}
-        </AppButton>
-        <AppButton
-          v-else-if="checked?.kind !== 'failed'"
-          icon="refresh"
-          :loading="checking"
-          :disabled="checking"
-          data-test="check-updates"
-          @click="check"
-        >
-          Check for updates
-        </AppButton>
-      </div>
     </section>
 
     <section class="app-pane__section">
-      <div>
-        <h2 class="app-group__heading">
-          Start over
-        </h2>
-        <p class="app-group__hint">
-          Resets the app to the state of a fresh install: the shipped profile and rate table, no
-          on-call periods, holidays or incidents, and the first-run setup offered again. There is no
-          undo, and this build cannot export your data yet, so reset only what you are willing to
-          lose.
-        </p>
-      </div>
+      <h2 class="app-group__heading">
+        Start over
+      </h2>
 
-      <div class="app-pane__row">
-        <AppButton
-          variant="destructive"
-          data-test="ask-reset"
-          @click="askToReset"
-        >
-          Reset this app…
-        </AppButton>
+      <div class="app-settings-group">
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <p class="app-settings-row__label">
+              Reset this app
+            </p>
+            <p class="app-settings-row__description">
+              Resets the app to the state of a fresh install: the shipped profile and rate table, no
+              on-call periods, holidays or incidents, and the first-run setup offered again. There is no
+              undo, and this build cannot export your data yet, so reset only what you are willing to
+              lose.
+            </p>
+          </div>
+
+          <div class="app-settings-row__control app-settings-row__control--wide">
+            <AppButton
+              variant="destructive"
+              data-test="ask-reset"
+              @click="askToReset"
+            >
+              Reset this app…
+            </AppButton>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -10,7 +10,8 @@ import { SETTINGS_PANES } from '~/destinations'
  *
  * The workspace carries one `h1` — the pane's own name — because the sidebar already says Settings:
  * a second heading over the pane would be a tab strip floating in the document. The routes survive
- * underneath, so a reload or a deep link lands on a pane rather than on a picker.
+ * underneath, so a reload or a deep link lands on a pane rather than on a picker. Title and pane sit
+ * in one centred column (`app-settings`), the measure every pane's cards share.
  */
 const route = useRoute()
 
@@ -21,12 +22,10 @@ const title = computed(
 </script>
 
 <template>
-  <div class="app-page">
-    <header class="app-page__header">
-      <h1 class="app-page__title">
-        {{ title }}
-      </h1>
-    </header>
+  <div class="app-settings">
+    <h1 class="app-settings__title">
+      {{ title }}
+    </h1>
 
     <RouterView />
   </div>

@@ -153,44 +153,57 @@ function canLog(event: CalendarFeedEvent): boolean {
         class="app-pane__section"
         @submit.prevent="saveUrl"
       >
-        <div class="app-pane__row">
-          <AppField
-            class="app-pane__field"
-            label="Incident.io calendar feed URL"
-            name="calendar-feed-url"
-            :invalid="Boolean(urlError)"
-          >
-            <input
-              id="calendar-feed-url"
-              v-model="feedUrl"
-              aria-label="Incident.io calendar feed URL"
-              data-test="feed-url"
-              type="url"
-              placeholder="https://app.incident.io/…"
-              :disabled="savingUrl"
-            >
-            <template
-              v-if="urlError"
-              #error
-            >
-              {{ urlError }}
-            </template>
-          </AppField>
+        <h2 class="app-group__heading">
+          Calendar feed URL
+        </h2>
 
-          <AppButton
-            type="submit"
-            variant="primary"
-            :loading="savingUrl"
-            data-test="save-feed-url"
-          >
-            Save and preview
-          </AppButton>
+        <div class="app-settings-group">
+          <div class="app-settings-row">
+            <div class="app-settings-row__copy">
+              <p class="app-settings-row__label">
+                Incident.io calendar feed URL
+              </p>
+              <p class="app-settings-row__description">
+                Only HTTPS URLs from app.incident.io are accepted, and an empty field clears the saved
+                one. Saving with a URL previews it.
+              </p>
+            </div>
+
+            <div class="app-settings-row__control app-settings-row__control--wide">
+              <AppField
+                label="Incident.io calendar feed URL"
+                name="calendar-feed-url"
+                description="Preview what the feed would propose before anything is written."
+                :invalid="Boolean(urlError)"
+              >
+                <input
+                  id="calendar-feed-url"
+                  v-model="feedUrl"
+                  aria-label="Incident.io calendar feed URL"
+                  data-test="feed-url"
+                  type="url"
+                  placeholder="https://app.incident.io/…"
+                  :disabled="savingUrl"
+                >
+                <template
+                  v-if="urlError"
+                  #error
+                >
+                  {{ urlError }}
+                </template>
+              </AppField>
+            </div>
+
+            <AppButton
+              type="submit"
+              variant="primary"
+              :loading="savingUrl"
+              data-test="save-feed-url"
+            >
+              Save and preview
+            </AppButton>
+          </div>
         </div>
-
-        <p class="app-group__hint">
-          Only HTTPS URLs from app.incident.io are accepted, and an empty field clears the saved
-          one. Saving with a URL previews it.
-        </p>
 
         <!-- The re-read says where it is: under the field, with the previous preview still up and
              `Refresh` held, so a reader is never shown an empty screen for an answer on its way. -->

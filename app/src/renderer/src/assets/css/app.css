@@ -106,28 +106,28 @@
 
 .app-field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .app-field__label {
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: var(--text-11);
+  font-size: var(--text-13);
   font-weight: 500;
-  line-height: var(--text-11--line-height);
-  letter-spacing: var(--tracking-label);
+  line-height: 19px;
 }
 
 .app-field__description {
   color: var(--muted);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  text-wrap: pretty;
 }
 
 .app-field__error {
   color: var(--err);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
 }
 
 /* The field's own control, and only that: a descendant combinator would reach into a part's
@@ -135,8 +135,8 @@
    into 20 px boxes with the year clipped. The control is the slot's direct node, so `>` is the
    scope (`AppField` clones the node and adds nothing around it). */
 .app-field > :where(input, textarea, select) {
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sm);
   background: var(--field);
@@ -1321,17 +1321,17 @@
 .app-group__heading {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-13);
+  font-size: var(--text-14);
   font-weight: 600;
-  line-height: var(--text-13--line-height);
+  line-height: var(--text-14--line-height);
 }
 
 .app-group__hint {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
-  letter-spacing: var(--tracking-label);
+  font-size: var(--text-12);
+  line-height: 18px;
+  text-wrap: pretty;
 }
 
 .app-loading {
@@ -1565,14 +1565,146 @@
 .app-pane {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 720px;
+  gap: 28px;
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
 }
 
 .app-pane__section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+}
+
+/* The settings column: title and pane share one centred measure, so the heading never sits
+   wider than the cards under it. */
+.app-settings {
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
+  padding: 24px 0 40px;
+}
+
+.app-settings__title {
+  margin: 0 0 24px;
+  color: var(--ink);
+  font-size: var(--text-26);
+  font-weight: 600;
+  line-height: var(--text-26--line-height);
+  letter-spacing: -0.7px;
+}
+
+/* A settings group is one card holding labelled rows: copy on the left, the control it names
+   on the right, a hairline between rows. */
+.app-settings-group {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04);
+  overflow: hidden;
+}
+
+.app-settings-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  min-height: 76px;
+  padding: 18px 20px;
+}
+
+.app-settings-row + .app-settings-row::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 20px;
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
+}
+
+.app-settings-row__copy {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.app-settings-row__label {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.app-settings-row__description {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.app-settings-row__control {
+  flex: none;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.app-settings-row__control .app-field {
+  width: 185px;
+  max-width: 100%;
+}
+
+.app-settings-row__control--wide .app-field {
+  width: auto;
+}
+
+.app-settings-row__control--wide .app-field > input {
+  width: 280px;
+  max-width: 100%;
+}
+
+/* A row already names its control in the copy on the left, so the field's own label goes
+   visually hidden there (it stays the accessible name); the paired fields row keeps both. */
+.app-settings-row__control .app-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-settings-row__error {
+  flex-basis: 100%;
+}
+
+.app-settings-row__fields {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.app-settings-row__fields .app-field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+@media (max-width: 620px) {
+  .app-settings-row {
+    gap: 10px 12px;
+    padding-inline: 16px;
+  }
+
+  .app-settings-row__control,
+  .app-settings-row__fields {
+    margin-inline-start: 0;
+  }
 }
 
 .app-pane__group {
@@ -1616,7 +1748,8 @@
    percentages as 200 px boxes with the label stranded at the top (#617's visual pass). */
 .app-pane__field--short {
   flex: 0 0 auto;
-  max-width: 200px;
+  max-width: 240px;
+  width: 100%;
 }
 
 /* A complaint about a group of fields rather than one input: the working-day set, the allowance
