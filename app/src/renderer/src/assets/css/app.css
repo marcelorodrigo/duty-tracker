@@ -130,13 +130,18 @@
   line-height: var(--text-12--line-height);
 }
 
-/* The field's own control, and only that: a descendant combinator would reach into a part's
-   internals — `AppDateTimeField`'s date and time segments are inputs too — and crush the segments
-   into 20 px boxes with the year clipped. The control is the slot's direct node, so `>` is the
-   scope — plus the one wrapped control: the hourly rate's prefix span, whose input `AppField`
-   still puts the id on (see `withId` there). */
+/* The one field surface, everywhere a value is typed: the slotted control, the wrapped
+   hourly-rate input, the allowance grid's lone editor, and the date/time roots — one height,
+   one border, one radius, one padding, so no screen can drift its own copy. A descendant
+   combinator would reach into a part's internals — `AppDateTimeField`'s segments are inputs
+   too — and crush the segments into 20 px boxes with the year clipped, so the scope is the
+   slot's direct node (`>`), plus the named wrappings: the prefix span, whose input `AppField`
+   still puts the id on (see `withId` there), and the date/time roots themselves (their
+   segments keep their own size, below). */
 .app-field > :where(input, textarea, select),
-.app-field__prefix-control > input {
+.app-field__prefix-control > input,
+.app-allowance__input,
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
@@ -151,7 +156,9 @@
 /* Hover says "editable": the field deepens a step and its edge firms up, so the pointer
    knows a click will land in text before it tries. Focus keeps its own ring and wins. */
 .app-field > :where(input, textarea, select):hover:not(:disabled):not(:focus-visible),
-.app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible) {
+.app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible),
+.app-allowance__input:hover:not(:disabled):not(:focus-visible),
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):hover:not(:focus-within) {
   border-color: var(--muted);
   background: var(--hover);
 }
@@ -161,14 +168,17 @@
    stacked a second, floating border outside the first. The border itself stays the 3:1 focus
    edge; the halo is only emphasis. */
 .app-field > :where(input, textarea, select):focus-visible,
-.app-field__prefix-control > input:focus-visible {
+.app-field__prefix-control > input:focus-visible,
+.app-allowance__input:focus-visible,
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):has(:focus-visible) {
   border-color: var(--focus);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
 }
 
 .app-field [data-invalid] > :where(input, textarea, select),
-.app-field > :where(input, textarea, select)[aria-invalid='true'] {
+.app-field > :where(input, textarea, select)[aria-invalid='true'],
+.app-field[data-invalid] .app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
   border-color: var(--err);
 }
 
@@ -187,6 +197,13 @@
 
 .app-datetime__time {
   flex: 0 0 auto;
+}
+
+/* The active segment is a wash of the row's hover, not a solid block: the segment under the
+   caret reads as selected without shouting, and its text stays the field's ink. */
+.app-datetime :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 /* ---- AppAlert ----------------------------------------------------------------------------- */
@@ -1974,11 +1991,6 @@
   background: var(--hover);
 }
 
-.app-allowance__input:hover:not(:disabled):not(:focus-visible) {
-  border-color: var(--muted);
-  background: var(--hover);
-}
-
 .app-allowance__label {
   position: absolute;
   width: 1px;
@@ -1990,22 +2002,11 @@
   white-space: nowrap;
 }
 
+/* The grid's editor: the shared field surface (above) sized to its cell, figures in mono. */
 .app-allowance__input {
   width: 96px;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-sm);
-  background: var(--field);
-  color: var(--ink);
   font-family: var(--font-mono);
-  font-size: var(--text-13);
-  line-height: var(--text-13--line-height);
-}
-
-.app-allowance__input:focus-visible {
-  border-color: var(--focus);
-  outline: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .app-allowance__error {
