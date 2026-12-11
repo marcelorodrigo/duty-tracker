@@ -1,3 +1,4 @@
+import { PopoverContent } from '@ui-sdk/vue/popover'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import AppTimeInput from '~/components/AppTimeInput.vue'
@@ -86,6 +87,19 @@ describe('AppTimeInput', () => {
     )
     expect(button.find('svg').exists()).toBe(true)
     expect(button.attributes('aria-label')).toBe('Choose a time, currently 09:30')
+  })
+
+  it('anchors the picker panel to the whole field, so it opens below the input', async () => {
+    const wrapper = render()
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    // Anchored to the field root, not the clock trigger at its end: from the trigger the
+    // panel would spill right of the input instead of opening below it.
+    expect(wrapper.findComponent(PopoverContent).props('anchor')).toBe(
+      wrapper.find('.app-time').element
+    )
   })
 
   it('lets the reader pick the time from the clock, in 24-hour hours and minutes', async () => {

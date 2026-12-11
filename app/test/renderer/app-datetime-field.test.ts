@@ -192,6 +192,16 @@ describe('AppDateTimeField', () => {
     expect(wrapper.find('.app-field__error').exists()).toBe(false)
   })
 
+  it('keeps the calendar trigger out of the date row flow, so the date box ends at its field end', () => {
+    const wrapper = render()
+
+    // The row wrapping the date text and its trigger is the trigger's positioning context:
+    // the trigger sits absolutely inside the field's end (app.css), taking no part in the
+    // row's flex layout, so the date text cannot grow past the field's end and over the
+    // gap into the time box beside it.
+    expect(dateRoot(wrapper).element.parentElement?.classList.contains('relative')).toBe(true)
+  })
+
   it('offers a calendar beside the date text, opening on the selected month', async () => {
     const wrapper = render()
 

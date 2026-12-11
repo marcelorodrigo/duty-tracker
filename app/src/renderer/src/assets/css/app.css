@@ -211,9 +211,8 @@ a.app-button {
 }
 
 /* The date text takes the row's remaining width, and its calendar trigger sits inside the
-   field's end — the part's own placement, deepened to clear our 34 px icon button — so the
-   field reads as one surface, like a settings field with its prefix glyph. The text's end
-   padding keeps the caret clear of the trigger. */
+   field's end, out of flow — so the field reads as one surface, like a settings field with
+   its prefix glyph. The text's end padding keeps the caret clear of the trigger. */
 .app-datetime .app-datetime__input {
   flex: 1 1 auto;
   min-width: 0;
@@ -221,11 +220,17 @@ a.app-button {
 }
 
 .app-datetime [data-slot='date-picker-trigger'] {
-  flex: 0 0 auto;
-  margin-inline-start: -38px;
-  /* Inset below the field's full height: at 34 px the trigger's hover wash reached the
-     field's own edge and spilled square-cornered past its rounded corner. */
-  align-self: center;
+  /* Absolute, as the time field's clock trigger is: in flow, its negative margin left free
+     space in this row that the date text's flex-grow swallowed, pushing the date box past
+     its own end and over the gap into the time box beside it. `margin: 0` also clears the
+     part's own negative-margin placement, layered under this sheet. Inset below the field's
+     full height, so at 28 px the trigger's hover wash cannot reach the field's rounded
+     corner. */
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
   width: 28px;
   height: 28px;
   padding: 0;

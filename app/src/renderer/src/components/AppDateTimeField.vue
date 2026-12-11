@@ -210,7 +210,7 @@ function select(half: 'date' | 'time', value: string | null) {
         :disabled="props.disabled"
         @update:value="onDateValue"
       >
-        <div class="flex items-center">
+        <div class="relative flex items-center">
           <DatePickerInput
             :id="dateId"
             class="app-datetime__input"

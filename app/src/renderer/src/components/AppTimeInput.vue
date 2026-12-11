@@ -20,8 +20,10 @@ import AppIcon from '~/components/AppIcon.vue'
  * date library is imported and no machine zone can move a value.
  *
  * The clock trigger opens a 24-hour hour/minute popover, the part having no picker of its
- * own. Each column is a Listbox with manual activation: arrow keys browse, a press chooses.
- * It publishes only a whole chosen time; closing halfway changes nothing.
+ * own. The panel is anchored to this field's root, not to the 28 px trigger at its end, so
+ * it opens below the whole input instead of spilling right from the trigger. Each column is
+ * a Listbox with manual activation: arrow keys browse, a press chooses. It publishes only a
+ * whole chosen time; closing halfway changes nothing.
  */
 const props = defineProps<{
   id?: string
@@ -44,6 +46,9 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '
 const MINUTES = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'))
 
 const open = ref(false)
+
+/** The field's root: the popover's anchor, so the panel opens below the input as a whole. */
+const anchor = ref<HTMLElement | null>(null)
 
 const hour = computed(() => model.value.slice(0, 2) || null)
 const minute = computed(() => model.value.slice(3, 5) || null)
@@ -110,7 +115,10 @@ watch(open, (isOpen) => {
 </script>
 
 <template>
-  <div class="app-time">
+  <div
+    ref="anchor"
+    class="app-time"
+  >
     <TimeInput
       :id="id"
       v-model:value="timeValue"
@@ -133,6 +141,7 @@ watch(open, (isOpen) => {
 
       <PopoverContent
         class="app-time-picker"
+        :anchor="anchor"
         side="bottom"
         align="start"
         :side-offset="6"

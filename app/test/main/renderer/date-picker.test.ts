@@ -25,12 +25,17 @@ describe('the calendar popup’s surface (#603)', () => {
   })
 
   it('keeps the calendar trigger inside the field without covering the text', () => {
-    // The coupled pair: the trigger is pulled inside the field's end, and the text's end
-    // padding clears the 34 px icon button it overlaps.
+    // The coupled pair: the trigger sits absolutely inside the field's end, out of the row's
+    // flow, and the text's end padding clears the space it occupies. In flow, its negative
+    // margin left free space the date text's flex-grow swallowed, pushing the date box past
+    // its field's end and over the gap into the time box beside it.
+    const trigger = rule(".app-datetime [data-slot='date-picker-trigger']")
+
     expect(rule('.app-datetime .app-datetime__input')).toContain('padding-inline-end: 44px')
-    expect(rule(".app-datetime [data-slot='date-picker-trigger']")).toContain(
-      'margin-inline-start: -38px'
-    )
+    expect(trigger).toContain('position: absolute')
+    expect(trigger).toContain('inset-inline-end: 3px')
+    expect(trigger).toContain('margin: 0')
+    expect(trigger).not.toContain('margin-inline-start: -')
   })
 
   it('wears the field surface on its text input and on settings time inputs', () => {
