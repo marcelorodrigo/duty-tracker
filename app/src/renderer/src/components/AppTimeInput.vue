@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  createListboxController,
+  Listbox,
+  ListboxItem,
+  type ListboxController
+} from '@ui-sdk/vue/listbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@ui-sdk/vue/popover'
 import { TimeInput } from '@ui-sdk/vue/time-input'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -14,7 +20,8 @@ import AppIcon from '~/components/AppIcon.vue'
  * date library is imported and no machine zone can move a value.
  *
  * The clock trigger opens a 24-hour hour/minute popover, the part having no picker of its
- * own. It publishes only a whole chosen time; closing halfway changes nothing.
+ * own. Each column is a Listbox with manual activation: arrow keys browse, a press chooses.
+ * It publishes only a whole chosen time; closing halfway changes nothing.
  */
 const props = defineProps<{
   id?: string
@@ -25,15 +32,18 @@ const props = defineProps<{
 
 const model = defineModel<string>({ required: true })
 
-function onValue(value: string | null): void {
-  model.value = value ?? ''
-}
+/** The TimeInput's `string | null` value over the text model: empty text is no time yet. */
+const timeValue = computed<string | null>({
+  get: () => (model.value === '' ? null : model.value),
+  set: (value) => {
+    model.value = value ?? ''
+  }
+})
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
 const MINUTES = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'))
 
 const open = ref(false)
-const timeRoot = ref<HTMLElement | null>(null)
 
 const hour = computed(() => model.value.slice(0, 2) || null)
 const minute = computed(() => model.value.slice(3, 5) || null)
@@ -44,17 +54,28 @@ const pickedMinute = ref<string | null>(null)
 const shownHour = computed(() => pickedHour.value ?? hour.value)
 const shownMinute = computed(() => pickedMinute.value ?? minute.value)
 
-function pickHour(value: string): void {
+const hourController = createListboxController()
+const minuteController = createListboxController()
+
+function pickHour(value: string | null): void {
+  if (value === null) {
+    return
+  }
+
   pickedHour.value = value
 
   if (pickedMinute.value !== null) {
     publish(value, pickedMinute.value)
   } else {
-    focusOption('Minute', shownMinute.value ?? '00')
+    focusColumn(minuteController, shownMinute.value ?? '00')
   }
 }
 
-function pickMinute(value: string): void {
+function pickMinute(value: string | null): void {
+  if (value === null) {
+    return
+  }
+
   pickedMinute.value = value
 
   const chosenHour = pickedHour.value ?? hour.value
@@ -62,30 +83,20 @@ function pickMinute(value: string): void {
   if (chosenHour !== null) {
     publish(chosenHour, value)
   } else {
-    focusOption('Hour', shownHour.value ?? '00')
+    focusColumn(hourController, shownHour.value ?? '00')
   }
 }
-
-/** The two columns the popover draws: hours beside minutes, each marking its shown choice. */
-const columns = computed(() => [
-  { label: 'Hour', options: HOURS, shown: shownHour.value, pick: pickHour },
-  { label: 'Minute', options: MINUTES, shown: shownMinute.value, pick: pickMinute }
-])
 
 function publish(pickedHourValue: string, pickedMinuteValue: string): void {
   model.value = `${pickedHourValue}:${pickedMinuteValue}`
   open.value = false
 }
 
-/** Bring the column's current choice into view and onto the keyboard's doorstep. */
-function focusOption(label: string, value: string): void {
+/** Highlight a choice in a column — scrolled into view by the listbox — and move focus onto it. */
+function focusColumn(controller: ListboxController, value: string): void {
   void nextTick(() => {
-    const option = timeRoot.value?.querySelector<HTMLElement>(
-      `[aria-label="${label}"] [data-value="${value}"]`
-    )
-
-    option?.scrollIntoView?.({ block: 'center' })
-    option?.focus()
+    controller.highlight(value)
+    controller.focus()
   })
 }
 
@@ -93,26 +104,22 @@ watch(open, (isOpen) => {
   if (isOpen) {
     pickedHour.value = null
     pickedMinute.value = null
-    focusOption('Hour', hour.value ?? '00')
+    focusColumn(hourController, hour.value ?? '00')
   }
 })
 </script>
 
 <template>
-  <div
-    ref="timeRoot"
-    class="app-time"
-  >
+  <div class="app-time">
     <TimeInput
       :id="id"
+      v-model:value="timeValue"
       :name="name"
-      :value="model === '' ? null : model"
       granularity="minute"
       :hour-cycle="24"
       locale="en-GB"
       :required="required"
       :disabled="disabled"
-      @update:value="onValue"
     />
 
     <Popover v-model:open="open">
@@ -132,32 +139,52 @@ watch(open, (isOpen) => {
         :collision-padding="8"
         aria-label="Choose a time"
       >
-        <div
-          v-for="column in columns"
-          :key="column.label"
-          class="app-time-picker__group"
-        >
+        <div class="app-time-picker__group">
           <p class="app-time-picker__heading">
-            {{ column.label }}
+            Hour
           </p>
-          <div
+          <Listbox
             class="app-time-picker__column"
-            role="group"
-            :aria-label="column.label"
+            aria-label="Hour"
+            activation="manual"
+            :deselectable="false"
+            :value="shownHour"
+            :controller="hourController"
+            @value-change="pickHour"
           >
-            <button
-              v-for="value in column.options"
-              :key="value"
-              type="button"
+            <ListboxItem
+              v-for="option in HOURS"
+              :key="option"
               class="app-time-picker__option"
-              :data-value="value"
-              :data-selected="value === column.shown || undefined"
-              :aria-pressed="value === column.shown"
-              @click="column.pick(value)"
+              :value="option"
             >
-              {{ value }}
-            </button>
-          </div>
+              {{ option }}
+            </ListboxItem>
+          </Listbox>
+        </div>
+
+        <div class="app-time-picker__group">
+          <p class="app-time-picker__heading">
+            Minute
+          </p>
+          <Listbox
+            class="app-time-picker__column"
+            aria-label="Minute"
+            activation="manual"
+            :deselectable="false"
+            :value="shownMinute"
+            :controller="minuteController"
+            @value-change="pickMinute"
+          >
+            <ListboxItem
+              v-for="option in MINUTES"
+              :key="option"
+              class="app-time-picker__option"
+              :value="option"
+            >
+              {{ option }}
+            </ListboxItem>
+          </Listbox>
         </div>
       </PopoverContent>
     </Popover>

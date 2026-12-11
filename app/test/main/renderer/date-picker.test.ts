@@ -27,7 +27,7 @@ describe('the calendar popup’s surface (#603)', () => {
   it('keeps the calendar trigger inside the field without covering the text', () => {
     // The coupled pair: the trigger is pulled inside the field's end, and the text's end
     // padding clears the 34 px icon button it overlaps.
-    expect(rule('.app-datetime__input')).toContain('padding-inline-end: 44px')
+    expect(rule('.app-datetime .app-datetime__input')).toContain('padding-inline-end: 44px')
     expect(rule(".app-datetime [data-slot='date-picker-trigger']")).toContain(
       'margin-inline-start: -38px'
     )

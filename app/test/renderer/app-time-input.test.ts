@@ -95,32 +95,42 @@ describe('AppTimeInput', () => {
     await flushPromises()
 
     const documentBody = document.body
-    const hours = [...documentBody.querySelectorAll<HTMLElement>('[aria-label="Hour"] button')]
-    const minutes = [
-      ...documentBody.querySelectorAll<HTMLElement>('[aria-label="Minute"] button')
-    ]
+    const hours = optionsIn('Hour')
+    const minutes = optionsIn('Minute')
+
+    // Each column is a listbox on one tab stop, not a button per choice.
+    expect(documentBody.querySelector('[aria-label="Hour"]')?.getAttribute('role')).toBe(
+      'listbox'
+    )
+    expect(hours.filter((option) => option.getAttribute('tabindex') === '0')).toHaveLength(1)
+    expect(minutes.filter((option) => option.getAttribute('tabindex') === '0')).toHaveLength(1)
 
     // All 24 hours and all 60 minutes; no AM/PM.
-    expect(hours.map((option) => option.getAttribute('data-value'))).toEqual(
+    expect(hours.map((option) => option.textContent?.trim())).toEqual(
       Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
     )
     expect(minutes).toHaveLength(60)
     expect(documentBody.textContent).not.toContain('AM')
 
-    // The current choice is marked.
-    expect(hours.find((option) => option.hasAttribute('data-selected'))?.getAttribute('data-value'))
-      .toBe('09')
-    expect(minutes.find((option) => option.hasAttribute('data-selected'))?.getAttribute('data-value'))
-      .toBe('30')
+    // The current choice is marked, and focus opens on it in the hour column.
+    expect(hours.find((option) => option.hasAttribute('data-selected'))?.textContent?.trim()).toBe(
+      '09'
+    )
+    expect(
+      minutes.find((option) => option.hasAttribute('data-selected'))?.textContent?.trim()
+    ).toBe('30')
+    expect(document.activeElement?.textContent?.trim()).toBe('09')
 
-    hours.find((option) => option.getAttribute('data-value') === '14')?.click()
+    optionIn('Hour', '14')?.click()
     await flushPromises()
 
-    // The hour alone is not a time yet: nothing is published until the minute completes it.
+    // The hour alone is not a time yet, and focus moves on to the minute column:
+    // nothing is published until the minute completes it.
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(documentBody.querySelector('[aria-label="Hour"]')).not.toBeNull()
+    expect(document.activeElement?.textContent?.trim()).toBe('30')
 
-    minutes.find((option) => option.getAttribute('data-value') === '05')?.click()
+    optionIn('Minute', '05')?.click()
     await flushPromises()
 
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['14:05'])
@@ -135,16 +145,12 @@ describe('AppTimeInput', () => {
     expect(trigger(wrapper).attributes('aria-label')).toBe('Choose a time')
 
     // No hour chosen yet, and none is invented.
-    document.body.querySelector<HTMLElement & HTMLButtonElement>(
-      '[aria-label="Minute"] [data-value="07"]'
-    )?.click()
+    optionIn('Minute', '07')?.click()
     await flushPromises()
 
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
 
-    document.body.querySelector<HTMLElement & HTMLButtonElement>(
-      '[aria-label="Hour"] [data-value="07"]'
-    )?.click()
+    optionIn('Hour', '07')?.click()
     await flushPromises()
 
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['07:07'])
@@ -163,8 +169,20 @@ describe('AppTimeInput', () => {
   })
 })
 
+function optionsIn(label: string): HTMLElement[] {
+  return [
+    ...document.body.querySelectorAll<HTMLElement>(
+      `[aria-label="${label}"] [data-slot="listbox-item"]`
+    )
+  ]
+}
+
+function optionIn(label: string, value: string): HTMLElement | undefined {
+  return optionsIn(label).find((option) => option.textContent?.trim() === value)
+}
+
 function minutesOption(value: string) {
-  return document.body.querySelector<HTMLElement>(`[aria-label="Minute"] [data-value="${value}"]`)
+  return optionIn('Minute', value)
 }
 
 function trigger(wrapper: ReturnType<typeof render>) {
