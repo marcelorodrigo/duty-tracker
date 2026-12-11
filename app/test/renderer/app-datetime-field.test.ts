@@ -1,16 +1,18 @@
-import { DateInput } from '@ui-sdk/vue/date-input'
-import { TimeInput } from '@ui-sdk/vue/time-input'
+import { DatePicker } from '@ui-sdk/vue/date-picker'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import AppDateTimeField from '~/components/AppDateTimeField.vue'
+import AppTimeInput from '~/components/AppTimeInput.vue'
 import { appPlugins } from './support/app'
 
 /**
- * AppDateTimeField's contract (#603): one field made of two controls. The date control is at day
- * granularity and writes `YYYY-MM-DD`; the time control is at minute granularity on a 24-hour
- * clock and writes `HH:MM`. The wrapper joins them into the stored `YYYY-MM-DDTHH:MM` wall clock
- * and keeps the time already set when the date changes.
+ * AppDateTimeField's contract (#603): one field made of two controls. The date control is a
+ * picker at day granularity — typed (committed on Enter or when the field is left) or chosen
+ * from its calendar — writing
+ * `YYYY-MM-DD`; the time control is at minute granularity on a 24-hour clock and writes `HH:MM`.
+ * The wrapper joins them into the stored `YYYY-MM-DDTHH:MM` wall clock and keeps the time
+ * already set when the date changes.
  *
  * The locale is the wrapper's own decision: `en-GB` puts the day first, and no prop exposes it.
  * The model is text, so no date library is imported and no machine zone can shift a date.
@@ -31,7 +33,11 @@ function render(
 }
 
 function dateRoot(wrapper: ReturnType<typeof render>) {
-  return wrapper.find('[data-slot="date-input"]')
+  return wrapper.find('[data-slot="date-picker-input"]')
+}
+
+function dateText(wrapper: ReturnType<typeof render>) {
+  return (dateRoot(wrapper).element as HTMLInputElement).value
 }
 
 function timeRoot(wrapper: ReturnType<typeof render>) {
@@ -54,7 +60,7 @@ describe('AppDateTimeField', () => {
   it('puts the day first, as en-GB writes a date', () => {
     const wrapper = render()
 
-    expect(segments(dateRoot(wrapper))).toEqual(['day', 'month', 'year'])
+    expect(dateText(wrapper)).toBe('02/11/2026')
   })
 
   it('shows the time on a 24-hour clock at minute granularity', () => {
@@ -75,9 +81,7 @@ describe('AppDateTimeField', () => {
   it('shows both halves of the wall clock it is given', () => {
     const wrapper = render()
 
-    expect(valueOf(dateRoot(wrapper), 'day')).toBe('02')
-    expect(valueOf(dateRoot(wrapper), 'month')).toBe('11')
-    expect(valueOf(dateRoot(wrapper), 'year')).toBe('2026')
+    expect(dateText(wrapper)).toBe('02/11/2026')
     expect(valueOf(timeRoot(wrapper), 'hour')).toBe('14')
     expect(valueOf(timeRoot(wrapper), 'minute')).toBe('30')
   })
@@ -98,8 +102,8 @@ describe('AppDateTimeField', () => {
     const descriptionId = wrapper.find('.app-field__description').attributes('id')
 
     expect(new Set(ids).size).toBe(ids.length)
-    // The day order names a group, not one input, so the label has no `for` and names both.
-    expect(label.attributes('for')).toBeUndefined()
+    // The label points at the date text, the field's first control.
+    expect(label.attributes('for')).toBe(dateRoot(wrapper).attributes('id'))
 
     for (const root of roots) {
       expect(root.attributes('aria-labelledby')).toBe(labelId)
@@ -111,10 +115,22 @@ describe('AppDateTimeField', () => {
   it('keeps the time already set when the date is typed', async () => {
     const wrapper = render()
 
-    await dateRoot(wrapper).find('[data-type="month"]').setValue('12')
-    await dateRoot(wrapper).find('[data-type="day"]').setValue('24')
+    await dateRoot(wrapper).setValue('24/12/2026')
+    await dateRoot(wrapper).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
 
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2026-12-24T14:30'])
+  })
+
+  it('does not publish a date that cannot be read', async () => {
+    const wrapper = render()
+
+    await dateRoot(wrapper).setValue('not a date')
+    await dateRoot(wrapper).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(dateRoot(wrapper).attributes('aria-invalid')).toBe('true')
   })
 
   it('keeps the date already set when the time is typed', async () => {
@@ -131,8 +147,8 @@ describe('AppDateTimeField', () => {
 
     expect(wrapper.props('modelValue')).toBe('2026-11-02T14:30')
 
-    wrapper.findComponent(DateInput).vm.$emit('update:value', '2026-12-24')
-    wrapper.findComponent(TimeInput).vm.$emit('update:value', '09:05')
+    wrapper.findComponent(DatePicker).vm.$emit('update:value', '2026-12-24')
+    wrapper.findComponent(AppTimeInput).vm.$emit('update:modelValue', '09:05')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([
       ['2026-12-24T14:30'],
@@ -158,14 +174,41 @@ describe('AppDateTimeField', () => {
     expect(wrapper.find('.app-field__error').exists()).toBe(false)
   })
 
+  it('offers a calendar beside the date text, opening on the selected month', async () => {
+    const wrapper = render()
+
+    const trigger = wrapper.find('[data-slot="date-picker-trigger"]')
+
+    expect(trigger.exists()).toBe(true)
+
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const selected = wrapper.find('[data-slot="calendar-day"][data-selected]')
+
+    expect(selected.exists()).toBe(true)
+    expect(selected.attributes('data-value')).toBe('2026-11-02')
+  })
+
+  it('publishes the day picked from the calendar, keeping the time already set', async () => {
+    const wrapper = render()
+
+    await wrapper.find('[data-slot="date-picker-trigger"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-slot="calendar-day"][data-value="2026-11-24"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2026-11-24T14:30'])
+  })
+
   it('binds a day alone for the holiday list', async () => {
     const wrapper = render({ modelValue: '2026-01-06', granularity: 'day' })
 
     expect(timeRoot(wrapper).exists()).toBe(false)
-    expect(valueOf(dateRoot(wrapper), 'day')).toBe('06')
+    expect(dateText(wrapper)).toBe('06/01/2026')
 
-    wrapper.findComponent(DateInput).vm.$emit('update:value', '2026-12-24')
-    wrapper.findComponent(DateInput).vm.$emit('update:value', null)
+    wrapper.findComponent(DatePicker).vm.$emit('update:value', '2026-12-24')
+    wrapper.findComponent(DatePicker).vm.$emit('update:value', null)
     await flushPromises()
 
     // A day is the stored `YYYY-MM-DD`, never a wall clock with a midnight invented for it.

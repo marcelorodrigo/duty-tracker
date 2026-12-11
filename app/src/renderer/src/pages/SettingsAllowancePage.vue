@@ -6,6 +6,7 @@ import AppAlert from '~/components/AppAlert.vue'
 import AppButton from '~/components/AppButton.vue'
 import AppDialog from '~/components/AppDialog.vue'
 import AppField from '~/components/AppField.vue'
+import AppTimeInput from '~/components/AppTimeInput.vue'
 import { useAllowanceSlotForm } from '~/composables/useAllowanceSlotForm'
 import { useCompensationRates } from '~/composables/useCompensationRates'
 import { DAY_TYPE_LABELS, type SlotDraft } from '~/utils/compensation'
@@ -168,13 +169,11 @@ async function saveSlot(): Promise<void> {
             name="slot-time-from"
             :invalid="Boolean(fieldErrors.timeFrom)"
           >
-            <input
+            <AppTimeInput
               id="slot-time-from"
               v-model="timeFrom"
-              aria-label="From"
-              type="time"
               :disabled="saving"
-            >
+            />
             <template
               v-if="fieldErrors.timeFrom"
               #error
@@ -189,13 +188,11 @@ async function saveSlot(): Promise<void> {
             name="slot-time-to"
             :invalid="Boolean(fieldErrors.timeTo)"
           >
-            <input
+            <AppTimeInput
               id="slot-time-to"
               v-model="timeTo"
-              aria-label="To"
-              type="time"
               :disabled="saving"
-            >
+            />
             <template
               v-if="fieldErrors.timeTo"
               #error

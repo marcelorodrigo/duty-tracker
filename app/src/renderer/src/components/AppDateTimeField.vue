@@ -1,13 +1,29 @@
 <script setup lang="ts">
-import { DateInput } from '@ui-sdk/vue/date-input'
-import { TimeInput } from '@ui-sdk/vue/time-input'
+import {
+  CalendarDay,
+  CalendarGrid,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarWeekday,
+  CalendarWeekdays,
+  CalendarWeeks,
+  DatePicker,
+  DatePickerContent,
+  DatePickerInput,
+  DatePickerTrigger,
+  type DatePickerValue
+} from '@ui-sdk/vue/date-picker'
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import AppIcon from '~/components/AppIcon.vue'
 import AppField from '~/components/AppField.vue'
+import AppTimeInput from '~/components/AppTimeInput.vue'
 
 /**
- * The app's one date and time field (#603): a date control at day granularity beside a time
+ * The app's one date and time field (#603): a date picker at day granularity beside a time
  * control at minute granularity, joined into the stored `YYYY-MM-DDTHH:MM` Amsterdam wall clock.
- * The calendar popup cannot carry time, and one date plus one time is what the reader types.
+ * The calendar popup cannot carry time, and one date plus one time is what the reader enters:
+ * the date is typed or picked from the calendar, the time is typed.
  *
  * The model is text — `date` + `T` + `time` — so no date library is imported and no machine zone
  * can move a value into another day. A change to either half keeps the other half already set.
@@ -28,6 +44,9 @@ const props = defineProps<{
 }>()
 
 const dayOnly = computed(() => props.granularity === 'day')
+
+/** The calendar's icon buttons, in the ghost shape every icon-only control in the shell wears. */
+const iconButtonClass = 'app-button app-button--ghost app-button--icon'
 
 const model = defineModel<string>({ required: true })
 
@@ -90,6 +109,20 @@ function publish() {
   })
 }
 
+function onDateValue(value: DatePickerValue): void {
+  // Single mode writes a string or null (a cleared input). Anything else is not this field's
+  // to publish: it would read as a silent clear rather than a date.
+  if (typeof value === 'string' || value === null) {
+    select('date', value)
+  }
+}
+
+/** The time half as the time wrapper's text model: an unset half is empty text, not null. */
+const timeText = computed<string>({
+  get: () => time.value ?? '',
+  set: (value) => select('time', value === '' ? null : value)
+})
+
 function select(half: 'date' | 'time', value: string | null) {
   if (half === 'date') {
     date.value = value
@@ -110,29 +143,79 @@ function select(half: 'date' | 'time', value: string | null) {
     :disabled="props.disabled"
   >
     <div class="app-datetime">
-      <DateInput
-        :id="dateId"
-        :name="dateId"
+      <DatePicker
+        mode="single"
         class="app-datetime__date"
         :value="date"
-        granularity="day"
         locale="en-GB"
+        :week-starts-on="1"
+        weekday-format="short"
+        fixed-weeks
+        presentation="popover"
         :required="props.required"
         :disabled="props.disabled"
-        @update:value="select('date', $event)"
-      />
-      <TimeInput
+        @update:value="onDateValue"
+      >
+        <div class="flex items-center">
+          <DatePickerInput
+            :id="dateId"
+            class="app-datetime__input"
+          />
+          <DatePickerTrigger
+            :class="iconButtonClass"
+            data-variant="ghost"
+          >
+            <AppIcon name="calendar" />
+          </DatePickerTrigger>
+        </div>
+        <DatePickerContent
+          class="app-datetime__calendar"
+          side="bottom"
+          align="start"
+          :side-offset="6"
+          :collision-padding="8"
+        >
+          <div class="flex items-center justify-between">
+            <CalendarPrevious
+              :class="iconButtonClass"
+              data-variant="ghost"
+              aria-label="Previous month"
+            >
+              <AppIcon name="chevronLeft" />
+            </CalendarPrevious>
+            <CalendarHeading class="app-datetime__calendar-heading" />
+            <CalendarNext
+              :class="iconButtonClass"
+              data-variant="ghost"
+              aria-label="Next month"
+            >
+              <AppIcon name="chevronRight" />
+            </CalendarNext>
+          </div>
+          <CalendarGrid class="app-datetime__calendar-grid">
+            <CalendarWeekdays v-slot="{ index }">
+              <CalendarWeekday
+                :index="index"
+                class="app-datetime__calendar-weekday"
+              />
+            </CalendarWeekdays>
+            <CalendarWeeks v-slot="{ cell }">
+              <CalendarDay
+                :value="cell.date"
+                class="app-datetime__calendar-day"
+              />
+            </CalendarWeeks>
+          </CalendarGrid>
+        </DatePickerContent>
+      </DatePicker>
+      <AppTimeInput
         v-if="!dayOnly"
         :id="timeId"
+        v-model="timeText"
         :name="timeId"
         class="app-datetime__time"
-        :value="time"
-        granularity="minute"
-        :hour-cycle="24"
-        locale="en-GB"
         :required="props.required"
         :disabled="props.disabled"
-        @update:value="select('time', $event)"
       />
     </div>
     <template

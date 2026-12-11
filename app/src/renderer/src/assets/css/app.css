@@ -141,7 +141,8 @@
 .app-field > :where(input, textarea, select),
 .app-field__prefix-control > input,
 .app-allowance__input,
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
+.app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']),
+.app-field [data-slot='time-input'] {
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
@@ -158,7 +159,8 @@
 .app-field > :where(input, textarea, select):hover:not(:disabled):not(:focus-visible),
 .app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible),
 .app-allowance__input:hover:not(:disabled):not(:focus-visible),
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):hover:not(:focus-within) {
+.app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']):hover:not(:focus-within),
+.app-field [data-slot='time-input']:hover:not(:focus-within) {
   border-color: var(--muted);
   background: var(--hover);
 }
@@ -170,7 +172,9 @@
 .app-field > :where(input, textarea, select):focus-visible,
 .app-field__prefix-control > input:focus-visible,
 .app-allowance__input:focus-visible,
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):has(:focus-visible) {
+.app-datetime :is([data-slot='time-input']):has(:focus-visible),
+.app-field [data-slot='time-input']:has(:focus-visible),
+.app-datetime [data-slot='date-picker-input']:focus-visible {
   border-color: var(--focus);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
@@ -178,7 +182,9 @@
 
 .app-field [data-invalid] > :where(input, textarea, select),
 .app-field > :where(input, textarea, select)[aria-invalid='true'],
-.app-field[data-invalid] .app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
+.app-field[data-invalid] .app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']),
+.app-field[data-invalid] [data-slot='time-input'],
+.app-datetime [data-slot='date-picker'][data-invalid] [data-slot='date-picker-input'] {
   border-color: var(--err);
 }
 
@@ -199,11 +205,97 @@
   flex: 0 0 auto;
 }
 
+/* The date text takes the row's remaining width, and its calendar trigger sits inside the
+   field's end — the part's own placement, deepened to clear our 34 px icon button — so the
+   field reads as one surface, like a settings field with its prefix glyph. The text's end
+   padding keeps the caret clear of the trigger. */
+.app-datetime__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 44px;
+}
+
+.app-datetime [data-slot='date-picker-trigger'] {
+  flex: 0 0 auto;
+  margin-inline-start: -38px;
+}
+
 /* The active segment is a wash of the row's hover, not a solid block: the segment under the
    caret reads as selected without shouting, and its text stays the field's ink. */
-.app-datetime :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
+.app-field [data-slot='time-input-segment']:focus {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* The calendar popup is a panel like the menus, lifted by the same floating shadow, with room
+   for the grid. */
+.app-datetime__calendar {
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-datetime__calendar-heading {
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-datetime__calendar-grid {
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.app-datetime__calendar-weekday {
+  width: 34px;
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-align: center;
+}
+
+.app-datetime__calendar-day {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-align: center;
+  cursor: pointer;
+}
+
+.app-datetime__calendar-day:hover:not([data-disabled]) {
+  background: var(--hover);
+}
+
+.app-datetime__calendar-day[data-today] {
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+.app-datetime__calendar-day[data-selected] {
+  background: var(--ink);
+  color: var(--canvas);
+  font-weight: 500;
+}
+
+.app-datetime__calendar-day[data-outside] {
+  color: var(--muted);
+}
+
+.app-datetime__calendar-day[data-disabled] {
+  color: var(--muted);
+  cursor: default;
 }
 
 /* ---- AppAlert ----------------------------------------------------------------------------- */
@@ -681,10 +773,25 @@
 
 /* The popup grows out of its trigger: from the bottom-start corner, rising the last 36 px into
    place. The part has already put it in the top layer, above the shell, so the sidebar's own scroll
-   area cannot clip it. */
+   area cannot clip it. It is a destination list, not a row action set, so it takes the roomier
+   rhythm below — a fixed 240 px width and a shadow that lifts it off the sidebar — where the row
+   menus keep their compact 28 px rows. */
 .app-menu--corner {
+  width: 240px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
   transform-origin: bottom left;
   transition: transform 180ms ease-out, opacity 120ms ease-out;
+}
+
+.app-menu--corner .app-menu__item {
+  height: auto;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.app-menu--corner .app-menu__item [data-slot='menu-item-icon'] {
+  margin-inline-end: 12px;
 }
 
 .app-menu--corner[data-starting-style] {

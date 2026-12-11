@@ -1,10 +1,13 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   CalendarClock,
   CalendarOff,
   CalendarRange,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   Coins,
@@ -64,6 +67,10 @@ export const ICONS = {
   notFound: FileQuestion,
   /** Disclosure a reader opens in place, as a select does. */
   chevronDown: ChevronDown,
+  chevronLeft: ChevronLeft,
+  chevronRight: ChevronRight,
+  /** Opening a calendar to pick a day, as a date picker does. */
+  calendar: Calendar,
   more: Ellipsis,
   close: X,
   back: ArrowLeft,
