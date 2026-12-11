@@ -24,9 +24,14 @@ export function parseWorkingDays(column: string): DayOfWeek[] {
  * spells out the default lexicographic order instead of depending on it implicitly.
  */
 export function storeWorkingDays(days: readonly DayOfWeek[]): string {
-  return [...new Set(days)]
-    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-    .join(',')
+  return [...new Set(days)].sort(compareText).join(',')
+}
+
+/** Lexicographic order by UTF-16 code unit: the default `sort()` order, spelled out. */
+function compareText(left: string, right: string): number {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
 }
 
 /** The response's order: unique, Monday first. */
