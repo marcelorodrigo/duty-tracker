@@ -1,5 +1,6 @@
 import {
   computed,
+  nextTick,
   ref,
   shallowRef,
   toValue,
@@ -42,8 +43,6 @@ export interface UseIncidentFormResult {
   /** The complaint each date field shows: a settled field error, else unreadable text. */
   startError: ComputedRef<string | undefined>
   endError: ComputedRef<string | undefined>
-  /** Whether every local rule passes. Nothing submits while this is false. */
-  canSave: ComputedRef<boolean>
   saving: Ref<boolean>
   submit: () => Promise<void>
 }
@@ -139,6 +138,13 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
       return
     }
 
+    // The fields sample the picker's verdict a tick on, twice (`AppDateTimeField`), and a press
+    // on the footer lands right after leaving the field, in the same beat. Let that sampling
+    // settle before the rules read it, or text that cannot be read would submit the stale model
+    // it never replaced.
+    await nextTick()
+    await nextTick()
+
     const start = startDateTime.value
     const end = endDateTime.value
     const errors = localErrors(start, end)
@@ -162,9 +168,6 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
     }
   }
 
-  const canSave = computed(
-    () => Object.keys(localErrors(startDateTime.value, endDateTime.value)).length === 0
-  )
   const startError = computed(
     () =>
       fieldErrors.value.startDateTime ??
@@ -184,7 +187,6 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
     readable,
     startError,
     endError,
-    canSave,
     saving,
     submit
   }

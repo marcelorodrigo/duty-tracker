@@ -1,4 +1,12 @@
-import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  shallowRef,
+  type ComputedRef,
+  type Ref,
+  type ShallowRef
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Holiday, OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
@@ -29,8 +37,6 @@ export interface UseOnCallPeriodFormResult {
   endError: ComputedRef<string | undefined>
   /** The holiday date field's complaint, likewise. */
   holidayFieldError: ComputedRef<string | undefined>
-  /** Both ends present and readable, end after start. Nothing saves while this is false. */
-  canSave: ComputedRef<boolean>
   saving: Ref<boolean>
   addHoliday: () => void
   removeHoliday: (date: string) => void
@@ -199,15 +205,6 @@ export function useOnCallPeriodForm(
     return errors
   }
 
-  const canSave = computed(
-    () =>
-      readable.value.start &&
-      readable.value.end &&
-      startDateTime.value !== '' &&
-      endDateTime.value !== '' &&
-      endDateTime.value > startDateTime.value
-  )
-
   const startError = computed(
     () => fieldErrors.value.startDateTime ?? (readable.value.start ? undefined : 'Enter a valid start date and time.')
   )
@@ -222,6 +219,13 @@ export function useOnCallPeriodForm(
     if (saving.value) {
       return false
     }
+
+    // The fields sample the picker's verdict a tick on, twice (`AppDateTimeField`), and a press
+    // on the footer lands right after leaving the field, in the same beat. Let that sampling
+    // settle before the rules read it, or text that cannot be read would submit the stale model
+    // it never replaced.
+    await nextTick()
+    await nextTick()
 
     customHolidayError.value = null
 
@@ -307,7 +311,6 @@ export function useOnCallPeriodForm(
     startError,
     endError,
     holidayFieldError,
-    canSave,
     saving,
     addHoliday,
     removeHoliday,

@@ -47,7 +47,7 @@ const isOpen = computed({
   }
 })
 
-const { name, startDateTime, endDateTime, fieldErrors, readable, startError, endError, canSave, saving, submit } =
+const { name, startDateTime, endDateTime, fieldErrors, readable, startError, endError, saving, submit } =
   useIncidentForm({
   incident: props.incident ?? null,
   period: props.period,
@@ -139,7 +139,7 @@ const confirmLabel = computed(() =>
       <AppButton
         variant="primary"
         :loading="saving"
-        :disabled="saving || !canSave"
+        :disabled="saving"
         autofocus
         data-test="incident-save"
         @click="submit"

@@ -91,7 +91,6 @@ describe('useIncidentForm', () => {
     fillWindow(result)
     result.readable.value.start = false
 
-    expect(result.canSave.value).toBe(false)
     expect(result.startError.value).toBe('Enter a valid start date and time.')
 
     await result.submit()

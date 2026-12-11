@@ -44,15 +44,14 @@ const {
   startError,
   endError,
   holidayFieldError,
-  canSave,
   saving,
   addHoliday,
   removeHoliday,
   save
 } = useOnCallPeriodForm({ mode: props.mode, period: props.period })
 
-// The footer's press: `save` answers whether it landed; `canSave` keeps it disabled while invalid.
-defineExpose({ save, isSaving: () => saving.value, canSave: () => canSave.value })
+// The footer's press: `save` answers whether it landed, and names its refusals on the fields.
+defineExpose({ save, isSaving: () => saving.value })
 </script>
 
 <template>

@@ -6,7 +6,13 @@ import { usePeriodSheet } from '~/composables/usePeriodSheet'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PERIOD } from './support/data'
-import { SET_UP, installMockBridge, success, type BridgeHandler } from './support/mock-bridge'
+import {
+  SET_UP,
+  installMockBridge,
+  recording,
+  success,
+  type BridgeHandler
+} from './support/mock-bridge'
 
 /**
  * The period sheet (#609): `New` and `Edit` are one surface, mounted through the shell the way the
@@ -127,19 +133,24 @@ describe('the period sheet', () => {
     expect(values).toContain('Company day')
   })
 
-  it('holds Save disabled while either end of a new period is missing', async () => {
-    installMockBridge(answerPeriods())
+  it('names the missing ends when Create is pressed on an empty form, instead of holding save disabled in silence', async () => {
+    const create = recording(success(PERIOD))
+
+    installMockBridge(answerPeriods({ 'onCallPeriods:create': create }))
 
     await openSheet('/periods', 'New period')
 
     const save = sheet()?.querySelector<HTMLButtonElement>('[data-test="period-save"]')
 
-    expect(save?.disabled).toBe(true)
+    expect(save?.disabled).toBe(false)
 
     save?.click()
     await flushPromises()
 
     expect(sheet()).not.toBeNull()
+    expect(sheet()?.textContent).toContain('Choose the start date and time.')
+    expect(sheet()?.textContent).toContain('Choose the end date and time.')
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('puts Delete apart at the start of the footer, with Cancel a bordered button like the rest', async () => {
@@ -164,10 +175,12 @@ describe('the period sheet', () => {
     expect(buttons[2]?.classList.contains('app-button--primary')).toBe(true)
   })
 
-  it('disables Save while the start holds a date that cannot be read', async () => {
-    installMockBridge(answerPeriods())
+  it('refuses to save while the start holds a date that cannot be read, though the model still holds the old one', async () => {
+    const update = recording(success({ ...PERIOD, endDateTime: '2026-01-12T15:00:00' }))
 
-    const { wrapper } = await openSheet(`/oncall/${PERIOD.id}`, 'Edit')
+    installMockBridge(answerPeriods({ 'onCallPeriods:update': update }))
+
+    await openSheet(`/oncall/${PERIOD.id}`, 'Edit')
 
     const start = sheet()?.querySelector<HTMLInputElement>(
       '[data-test="period-start"] [data-slot="date-picker-input"]'
@@ -180,25 +193,15 @@ describe('the period sheet', () => {
     start!.value = '39/11/2026'
     start!.dispatchEvent(new Event('input', { bubbles: true }))
     start!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    // Leaving the field is what a press on Save does first; the verdict is read then.
+    // Leaving the field is what a press on Save does first, in the same beat; the verdict is
+    // read then, and the stored start the model still holds must not be saved over the text.
     start!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    save?.click()
     await flushPromises()
 
+    expect(sheet()).not.toBeNull()
     expect(sheet()?.textContent).toContain('Enter a valid start date and time.')
-    expect(save?.disabled).toBe(true)
-
-    const repairedWrapper = wrapper.find(
-      '[data-test="period-start"] [data-slot="date-picker-input"]'
-    )
-
-    await repairedWrapper.setValue('06/01/2026')
-    await repairedWrapper.trigger('keydown', { key: 'Enter' })
-    await flushPromises()
-    await repairedWrapper.trigger('blur')
-    await repairedWrapper.trigger('focusout')
-    await flushPromises()
-
-    expect(save?.disabled).toBe(false)
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('closes on Cancel without writing anything', async () => {

@@ -316,7 +316,10 @@ describe('useOnCallPeriodForm', () => {
   it('does not save while a field typed invalid stays unreadable, though the model still holds the old value', async () => {
     const create = recording(success(PERIOD))
 
-    installMockBridge({ 'onCallPeriods:create': create })
+    installMockBridge({
+      'onCallPeriods:create': create,
+      'onCallPeriods:replaceHolidays': () => success([])
+    })
 
     const { result } = await mountForm('create')
 
@@ -324,8 +327,6 @@ describe('useOnCallPeriodForm', () => {
     result.endDateTime.value = '2026-02-09T14:00'
     // The picker holds `39/11/2026` on screen; the model still holds the old value.
     result.readable.value.start = false
-
-    expect(result.canSave.value).toBe(false)
 
     await result.save()
 
@@ -336,21 +337,19 @@ describe('useOnCallPeriodForm', () => {
 
     result.readable.value.start = true
 
-    expect(result.canSave.value).toBe(true)
+    await result.save()
+
+    expect(create).toHaveBeenCalledTimes(1)
   })
 
-  it('cannot save while either end is missing, though a direct save still names both', async () => {
+  it('names the missing end when a save is pressed with either end missing', async () => {
     const create = recording(success(PERIOD))
 
     installMockBridge({ 'onCallPeriods:create': create })
 
     const { result } = await mountForm('create')
 
-    expect(result.canSave.value).toBe(false)
-
     result.startDateTime.value = '2026-02-02T14:00'
-
-    expect(result.canSave.value).toBe(false)
 
     await result.save()
 
@@ -379,7 +378,6 @@ describe('useOnCallPeriodForm', () => {
 
     expect(result.customHolidayError.value).toBe('Enter a valid date.')
     expect(result.holidays.value).toEqual([])
-    expect(result.canSave.value).toBe(true)
 
     await result.save()
 
