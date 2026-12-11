@@ -130,7 +130,16 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     }
 
     if (!options.eligibility.eligible) {
-      await reportIneligible(interactive)
+      if (interactive) {
+        await options.showMessageBox({
+          type: 'info',
+          title: 'Check for Updates',
+          message: `Duty Tracker ${options.currentVersion}`,
+          detail: options.eligibility.detail
+        })
+      } else {
+        log(`[updates] self-update is unavailable: ${options.eligibility.reason}`)
+      }
 
       return { kind: 'failed', message: options.eligibility.detail }
     }
@@ -140,19 +149,6 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     await reportOutcome(outcome, interactive)
 
     return outcome
-  }
-
-  async function reportIneligible(interactive: boolean): Promise<void> {
-    if (!options.eligibility.eligible && interactive) {
-      await options.showMessageBox({
-        type: 'info',
-        title: 'Check for Updates',
-        message: `Duty Tracker ${options.currentVersion}`,
-        detail: options.eligibility.detail
-      })
-    } else if (!options.eligibility.eligible) {
-      log(`[updates] self-update is unavailable: ${options.eligibility.reason}`)
-    }
   }
 
   function startCheck(): Promise<UpdateOutcome> {
