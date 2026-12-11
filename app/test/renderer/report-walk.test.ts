@@ -241,7 +241,7 @@ describe('the walk', () => {
     expect(sheet()).toBeNull()
     expect(document.activeElement).toBe(trigger.element)
     // The report behind the sheet is untouched: same summary, same displays.
-    expect(wrapper.get('.app-report-summary').text()).toContain('1 Dec 2025 → 8 Dec 2025')
+    expect(wrapper.get('.app-report-summary').text()).toContain('1 Dec 2025 14:00 → 8 Dec 2025 14:00')
   })
 
   it('starts a reopened walk at entry 1 and reads the answer only once', async () => {

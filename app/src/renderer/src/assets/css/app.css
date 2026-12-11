@@ -1454,6 +1454,14 @@ a.app-button {
   min-width: 0;
 }
 
+/* The state badge shares the title's line, centred on it, rather than sitting at the top of the
+   title block (title plus handover line) as a sibling of the whole block would. */
+.app-workspace__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .app-workspace__range {
   margin: 0;
   color: var(--ink);

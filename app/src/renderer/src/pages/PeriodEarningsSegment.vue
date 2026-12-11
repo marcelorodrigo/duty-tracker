@@ -23,9 +23,11 @@ const props = defineProps<{ periodId: number }>()
 const { earnings, pending, error, refetch } = useEarnings(() => props.periodId)
 
 // The fixed widths carry the longest line each column prints — a two-digit day's date
-// (`25 May 2026`), `Wednesday`, and the hours figure with its `Capped at 15h` badge on one
-// line — plus the cell padding; narrower, and the cell truncates with an ellipsis instead of
-// widening. `docs/design/data-display.md` § Column widths has the arithmetic.
+// (`25 May 2026`), `Wednesday`, and the hours figure with its `Capped at 15h` badge before it
+// on one line — plus the cell padding; narrower, and the cell truncates with an ellipsis instead
+// of widening. `docs/design/data-display.md` § Column widths has the arithmetic. The badge
+// precedes the figure so the figure keeps the column's right edge and capped rows align with
+// the uncapped ones.
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 112, align: 'start', figure: true },
   { key: 'dayLabel', label: 'Day', width: 104, align: 'start' },
@@ -98,12 +100,12 @@ const incidentRows = computed(() => earnings.value?.incidentLines ?? [])
             empty="No standby days in this period."
           >
             <template #cell-hours="{ row }">
-              {{ row.hours }}
               <AppBadge
                 v-if="row.capped"
                 tone="attention"
                 label="Capped at 15h"
               />
+              {{ row.hours }}
             </template>
             <template #cell-amount="{ row }">
               €{{ row.amount }}

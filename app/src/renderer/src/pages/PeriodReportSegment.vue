@@ -37,7 +37,9 @@ const { report, pending, error, refetch } = useOnCallPeriodReport(() => props.pe
 const { open } = useReportWalk()
 
 // The Earnings segment's standby widths: the longest date, `Wednesday`, and the hours figure
-// with its `Capped at 15h` badge, each plus the cell padding (see that segment's arithmetic).
+// with its `Capped at 15h` badge before it, each plus the cell padding (see that segment's
+// arithmetic). The badge precedes the figure so the figure keeps the column's right edge and
+// capped rows align with the uncapped ones.
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
   { key: 'date', label: 'Date', width: 112, align: 'start', figure: true },
   { key: 'dayLabel', label: 'Day', width: 104, align: 'start' },
@@ -75,12 +77,6 @@ const overtimeRows = computed(() =>
   }))
 )
 
-const periodRange = computed(() =>
-  report.value === undefined
-    ? ''
-    : `${formatDate(report.value.periodStart)} → ${formatDate(report.value.periodEnd)}`
-)
-
 const handover = computed(() =>
   report.value === undefined
     ? ''
@@ -88,7 +84,7 @@ const handover = computed(() =>
 )
 
 const NOTE =
-  'A day off, or a part-time day, is time-for-time, not overtime — discuss it with your manager.'
+  'A day off, or a part-time day, is time-for-time, not overtime. Discuss it with your manager.'
 </script>
 
 <template>
@@ -123,10 +119,6 @@ const NOTE =
       <template v-else-if="report">
         <section class="app-report-summary">
           <dl class="app-report-summary__list">
-            <div class="app-report-summary__row">
-              <dt>Period</dt>
-              <dd>{{ periodRange }}</dd>
-            </div>
             <div class="app-report-summary__row">
               <dt>Handover</dt>
               <dd>{{ handover }}</dd>
@@ -171,7 +163,7 @@ const NOTE =
           :data-test="`standby-${group.rateType}`"
         >
           <h2 class="app-group__heading">
-            Standby — {{ group.option }}
+            Standby: {{ group.option }}
           </h2>
           <p class="app-group__hint">
             {{ group.rows.length }} standby {{ group.rows.length === 1 ? 'day' : 'days' }} ·
@@ -184,12 +176,12 @@ const NOTE =
             row-key="date"
           >
             <template #cell-hours="{ row }">
-              {{ row.hours }}
               <AppBadge
                 v-if="row.capped"
                 tone="attention"
                 label="Capped at 15h"
               />
+              {{ row.hours }}
             </template>
           </AppDataDisplay>
         </section>

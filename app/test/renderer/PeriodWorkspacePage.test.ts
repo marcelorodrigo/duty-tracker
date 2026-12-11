@@ -149,6 +149,8 @@ describe('the workspace header', () => {
 
     expect(wrapper.text()).toContain('Ended')
     expect(wrapper.text()).not.toContain('Past')
+    // The badge shares the title's line, so it centres on the heading rather than the title block.
+    expect(wrapper.get('.app-workspace__heading .app-badge').text()).toContain('Ended')
   })
 
   it('shows the envelope message and offers the read again when the period cannot be read', async () => {
