@@ -934,9 +934,11 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  right: -12px;
+  /* Confined to the sidebar-inner's 8px right padding, so the strip never overlays a navigation
+     row: a press here resizes, and every press on a row itself still opens its destination. */
+  right: 0;
   z-index: 3;
-  width: 24px;
+  width: 8px;
   border: 0;
   border-right: 1px solid transparent;
   cursor: col-resize;

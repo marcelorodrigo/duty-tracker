@@ -183,5 +183,10 @@ function parseDirection(raw: string): SortDirection {
 
 /** Formats the whitelist as the message spells it: sorted, with brackets. */
 function allowedFields(sortableFields: readonly string[]): string {
-  return `[${[...sortableFields].sort().join(', ')}]`
+  return `[${[...sortableFields].sort(compareText).join(', ')}]`
+}
+
+/** Lexicographic order by UTF-16 code unit: the default `sort()` order, spelled out. */
+function compareText(left: string, right: string): number {
+  return (left < right ? -1 : 0) + (left > right ? 1 : 0)
 }

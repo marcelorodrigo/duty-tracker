@@ -256,7 +256,6 @@ onBeforeUnmount(() => {
           v-if="sidebar.visible.value"
           class="app-sidebar-resize"
           aria-orientation="vertical"
-          role="separator"
           aria-label="Resize sidebar"
           aria-controls="app-sidebar"
           tabindex="0"
