@@ -148,11 +148,15 @@
   line-height: var(--text-13--line-height);
 }
 
+/* One soft ring, not two: the border takes the focus ink and a faint halo hugs it. The full
+   offset outline the base floor draws is right for buttons and links, but on a text field it
+   stacked a second, floating border outside the first. The border itself stays the 3:1 focus
+   edge; the halo is only emphasis. */
 .app-field > :where(input, textarea, select):focus-visible,
 .app-field__prefix-control > input:focus-visible {
   border-color: var(--focus);
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
 }
 
 .app-field [data-invalid] > :where(input, textarea, select),
