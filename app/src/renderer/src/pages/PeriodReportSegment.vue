@@ -36,10 +36,12 @@ const props = defineProps<{ periodId: number }>()
 const { report, pending, error, refetch } = useOnCallPeriodReport(() => props.periodId)
 const { open } = useReportWalk()
 
+// The Earnings segment's standby widths: the longest date, `Wednesday`, and the hours figure
+// with its `Capped at 15h` badge, each plus the cell padding (see that segment's arithmetic).
 const STANDBY_COLUMNS: DataDisplayColumn[] = [
-  { key: 'date', label: 'Date', width: 96, align: 'start', figure: true },
-  { key: 'dayLabel', label: 'Day', width: 88, align: 'start' },
-  { key: 'hours', label: 'Hours', width: 132, align: 'end', figure: true }
+  { key: 'date', label: 'Date', width: 112, align: 'start', figure: true },
+  { key: 'dayLabel', label: 'Day', width: 104, align: 'start' },
+  { key: 'hours', label: 'Hours', width: 144, align: 'end', figure: true }
 ]
 
 const OVERTIME_COLUMNS: DataDisplayColumn[] = [
