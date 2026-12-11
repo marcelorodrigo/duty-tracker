@@ -1,7 +1,9 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  APP_ORIGIN,
   appPathFor,
+  appRequestTarget,
   contentSecurityPolicy,
   devServerRequestUrl
 } from '../../src/main/platform/protocol-rules'
@@ -21,6 +23,22 @@ describe('appPathFor', () => {
     expect(appPathFor(rendererRoot, '/%2e%2e/%2e%2e/etc/passwd')).toBeNull()
     expect(appPathFor(rendererRoot, '/assets/../../../etc/passwd')).toBeNull()
     expect(appPathFor(rendererRoot, '/%zz')).toBeNull()
+  })
+})
+
+describe('appRequestTarget', () => {
+  it("hands on only the path and query of this bundle's own origin", () => {
+    expect(appRequestTarget(`${APP_ORIGIN}/assets/main.js?v=1`)).toEqual({
+      pathname: '/assets/main.js',
+      search: '?v=1'
+    })
+  })
+
+  it('refuses another origin, a look-alike host, and an unparseable URL', () => {
+    expect(appRequestTarget('https://evil.example/assets/main.js')).toBeNull()
+    expect(appRequestTarget('app://bundle.evil.example/secret')).toBeNull()
+    expect(appRequestTarget('file:///etc/passwd')).toBeNull()
+    expect(appRequestTarget('not a url')).toBeNull()
   })
 })
 

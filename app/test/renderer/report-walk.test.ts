@@ -206,7 +206,8 @@ describe('the walk', () => {
 
     const announcement = document.querySelector<HTMLElement>('[data-test="walk-announcement"]')
 
-    expect(announcement?.getAttribute('role')).toBe('status')
+    // An <output> carries the status role implicitly; no explicit role is declared.
+    expect(announcement?.tagName).toBe('OUTPUT')
     expect(announcement?.getAttribute('aria-live')).toBe('polite')
     expect(announcement?.textContent?.trim()).toBe(
       'Entry 7 of 16. NL Allowances - Standby allowance. Sunday/Holiday. 4 December 2025. 24 hours.'

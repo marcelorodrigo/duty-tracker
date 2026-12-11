@@ -1,7 +1,13 @@
 import { net, protocol } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { APP_SCHEME, appPathFor, contentSecurityPolicy, devServerRequestUrl } from './protocol-rules'
+import {
+  APP_SCHEME,
+  appPathFor,
+  appRequestTarget,
+  contentSecurityPolicy,
+  devServerRequestUrl
+} from './protocol-rules'
 
 const rendererRoot = join(__dirname, '../renderer')
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
@@ -30,7 +36,16 @@ export function registerAppProtocol(): void {
   const policy = contentSecurityPolicy(devServerUrl)
 
   protocol.handle(APP_SCHEME, async (request) => {
-    const { pathname, search } = new URL(request.url)
+    const target = appRequestTarget(request.url)
+
+    if (target === null) {
+      return new Response('Not found', {
+        status: 404,
+        headers: { 'content-security-policy': policy }
+      })
+    }
+
+    const { pathname, search } = target
 
     if (devServerUrl) {
       return withPolicy(

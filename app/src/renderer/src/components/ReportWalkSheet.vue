@@ -167,14 +167,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
       </div>
 
-      <p
+      <output
         class="app-walk__announcement"
-        role="status"
         aria-live="polite"
         data-test="walk-announcement"
       >
         {{ announcement }}
-      </p>
+      </output>
     </div>
 
     <template #footer>

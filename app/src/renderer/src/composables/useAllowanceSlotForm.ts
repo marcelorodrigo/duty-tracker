@@ -145,12 +145,14 @@ export function useAllowanceSlotForm(
       const errors = detailsOf(error)
 
       fieldErrors.value = errors
-      formError.value =
-        Object.keys(errors).length === 0
-          ? isApiError(error) && error.code === DUPLICATE
+      formError.value = null
+
+      if (Object.keys(errors).length === 0) {
+        formError.value =
+          isApiError(error) && error.code === DUPLICATE
             ? duplicateComplaint()
             : messageForError(error)
-          : null
+      }
 
       return false
     } finally {
