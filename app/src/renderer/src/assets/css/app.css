@@ -390,14 +390,14 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 28px;
-  padding: 0 8px;
+  height: 36px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   background: var(--panel);
   color: var(--muted);
-  font-size: var(--text-11);
+  font-size: var(--text-12);
   font-weight: 500;
-  line-height: var(--text-11--line-height);
+  line-height: var(--text-12--line-height);
   letter-spacing: var(--tracking-label);
   text-align: start;
   white-space: nowrap;
@@ -407,11 +407,12 @@
   text-align: right;
 }
 
-/* One line, always: a row is 32 px and a value that does not fit truncates with the tooltip the
-   cell's text carries. */
+/* One line, always: a row is 44 px — air above and below the figure, the same height the
+   fields beside the tables now carry — and a value that does not fit truncates with the
+   tooltip the cell's text carries. */
 .app-data-display__cell {
-  height: 32px;
-  padding: 0 8px;
+  height: 44px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   overflow: hidden;
   text-align: start;
@@ -439,8 +440,8 @@
 
 /* The report's second row height: a rate type above the days it prices. */
 .app-data-display__group th {
-  height: 24px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--text-11);
@@ -451,8 +452,8 @@
 }
 
 .app-data-display__empty {
-  height: 32px;
-  padding: 0 8px;
+  height: 44px;
+  padding: 0 12px;
   color: var(--muted);
   font-size: var(--text-13);
   line-height: var(--text-13--line-height);
@@ -461,8 +462,8 @@
 }
 
 .app-data-display__total-label {
-  height: 40px;
-  padding: 0 8px;
+  height: 48px;
+  padding: 0 12px;
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--text-11);
@@ -472,8 +473,8 @@
 }
 
 .app-data-display__total-amount {
-  height: 40px;
-  padding: 0 8px;
+  height: 48px;
+  padding: 0 12px;
   border-top: 1px solid var(--rule);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -484,7 +485,7 @@
   text-align: right;
 }
 
-/* A sortable header is a button in the 28 px head, not a select above the table: one control, in the
+/* A sortable header is a button in the 36 px head, not a select above the table: one control, in the
    place the sort applies to (`docs/design/screens.md`). The indicator is the chevron the vocabulary
    already draws, turned over for the opposite order. */
 .app-data-display__sort {
@@ -584,7 +585,7 @@
 /* ---- AppMenu ------------------------------------------------------------------------------- */
 
 /* The row's own menu (#611): the trigger wears AppButton's compact ghost shape, and the popup is a
-   panel on the rule with the same 28 px item rhythm as the tables. */
+   panel on the rule with the same quiet item rhythm as the tables. */
 .app-menu {
   min-width: 160px;
   padding: 4px;
@@ -1842,7 +1843,7 @@
 
 .app-allowance__cell {
   width: 100%;
-  padding: 2px 6px;
+  padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
@@ -1871,15 +1872,16 @@
 }
 
 .app-allowance__input {
-  width: 80px;
-  height: 24px;
-  padding: 0 6px;
+  width: 96px;
+  height: 32px;
+  padding: 0 8px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sm);
   background: var(--field);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: var(--text-12);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
 }
 
 .app-allowance__input:focus-visible {
@@ -1890,8 +1892,8 @@
 .app-allowance__error {
   margin: 0;
   color: var(--err);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
 }
 
 /* ---- The calendar feed's two lists --------------------------------------------------------- */
