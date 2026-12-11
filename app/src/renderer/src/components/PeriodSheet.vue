@@ -28,6 +28,8 @@ const PERIOD_SEGMENTS = new Set(['period', 'period-earnings', 'period-report'])
 /** What the body exposes: the footer presses it, the body owns the state. */
 interface PeriodFormHandle {
   isSaving: () => boolean
+  /** Whether the press may save; it stays disabled until this holds. */
+  canSave: () => boolean
   save: () => Promise<boolean>
 }
 
@@ -37,6 +39,7 @@ const title = computed(() =>
   mode.value === 'create' ? 'New on-call period' : 'Edit on-call period'
 )
 const saving = computed(() => form.value?.isSaving() ?? false)
+const canSave = computed(() => form.value?.canSave() ?? false)
 
 // `⌘N` reads this before it opens a create, so the flag is kept in step synchronously.
 watch(saving, (isSaving) => setSavePending(isSaving), { flush: 'sync' })
@@ -93,17 +96,11 @@ function requestDelete(): void {
     />
 
     <template #footer>
-      <AppButton
-        variant="ghost"
-        :disabled="saving"
-        @click="close"
-      >
-        Cancel
-      </AppButton>
-
+      <!-- Delete apart at the start edge; Cancel bordered secondary, all one height. -->
       <AppButton
         v-if="mode === 'edit'"
         variant="destructive"
+        class="app-period-sheet__delete"
         :disabled="saving"
         data-test="period-delete"
         @click="requestDelete"
@@ -112,8 +109,17 @@ function requestDelete(): void {
       </AppButton>
 
       <AppButton
+        variant="secondary"
+        :disabled="saving"
+        @click="close"
+      >
+        Cancel
+      </AppButton>
+
+      <AppButton
         variant="primary"
         :loading="saving"
+        :disabled="saving || !canSave"
         autofocus
         data-test="period-save"
         @click="submit"

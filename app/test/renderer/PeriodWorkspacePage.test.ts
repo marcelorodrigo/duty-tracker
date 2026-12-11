@@ -308,7 +308,7 @@ describe('the period’s incidents', () => {
     expect(wrapper.find(`[data-test="incident-row-${INCIDENT.id}"]`).exists()).toBe(false)
   })
 
-  it('opens the sheet from the header action and validates before a payload leaves', async () => {
+  it('opens the sheet from the header action and holds its save until the form is valid', async () => {
     const log = recording(success(INCIDENT))
 
     installMockBridge(answers(PERIOD, { 'incidents:log': log }))
@@ -319,14 +319,13 @@ describe('the period’s incidents', () => {
     await flushPromises()
 
     expect(document.body.textContent).toContain('Log incident')
+    expect(
+      (inModal('[data-test="incident-save"]') as HTMLButtonElement | null)?.disabled
+    ).toBe(true)
     inModal('[data-test="incident-save"]')?.click()
     await flushPromises()
 
-    const text = document.body.textContent
-
-    expect(text).toContain('Enter the incident’s name.')
-    expect(text).toContain('Choose the start date and time.')
-    expect(text).toContain('Choose the end date and time.')
+    expect(document.body.textContent).toContain('Log incident')
     expect(log).not.toHaveBeenCalled()
   })
 

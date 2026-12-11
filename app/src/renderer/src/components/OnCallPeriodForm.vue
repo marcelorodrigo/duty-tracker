@@ -39,18 +39,20 @@ const {
   holidays,
   newHolidayDate,
   newHolidayName,
-  customHolidayError,
   fieldErrors,
+  readable,
+  startError,
+  endError,
+  holidayFieldError,
+  canSave,
   saving,
   addHoliday,
   removeHoliday,
   save
 } = useOnCallPeriodForm({ mode: props.mode, period: props.period })
 
-// The sheet's `Create period` / `Save changes` press: `save` answers whether it landed, so a
-// refused save keeps the sheet and its complaints on screen, and `isSaving` is what turns the
-// surface's dismissal off while the write is in flight.
-defineExpose({ save, isSaving: () => saving.value })
+// The footer's press: `save` answers whether it landed; `canSave` keeps it disabled while invalid.
+defineExpose({ save, isSaving: () => saving.value, canSave: () => canSave.value })
 </script>
 
 <template>
@@ -68,37 +70,39 @@ defineExpose({ save, isSaving: () => saving.value })
       <div class="app-pane__row app-pane__row--fields">
         <AppDateTimeField
           v-model="startDateTime"
+          v-model:readable="readable.start"
           label="Start"
           description="When this period begins."
           class="app-pane__field"
           data-test="period-start"
           required
-          :invalid="Boolean(fieldErrors.startDateTime)"
+          :invalid="Boolean(startError)"
           :disabled="saving"
         >
           <template
-            v-if="fieldErrors.startDateTime"
+            v-if="startError"
             #error
           >
-            {{ fieldErrors.startDateTime }}
+            {{ startError }}
           </template>
         </AppDateTimeField>
 
         <AppDateTimeField
           v-model="endDateTime"
+          v-model:readable="readable.end"
           label="End"
           description="When it hands over to the next period."
           class="app-pane__field"
           data-test="period-end"
           required
-          :invalid="Boolean(fieldErrors.endDateTime)"
+          :invalid="Boolean(endError)"
           :disabled="saving"
         >
           <template
-            v-if="fieldErrors.endDateTime"
+            v-if="endError"
             #error
           >
-            {{ fieldErrors.endDateTime }}
+            {{ endError }}
           </template>
         </AppDateTimeField>
       </div>
@@ -192,19 +196,20 @@ defineExpose({ save, isSaving: () => saving.value })
           <div class="app-settings-row__actions app-settings-row__actions--end">
             <AppDateTimeField
               v-model="newHolidayDate"
+              v-model:readable="readable.holiday"
               label="Date"
               class="app-period-form__holiday-date"
               granularity="day"
               required
               data-test="holiday-date"
-              :invalid="Boolean(customHolidayError)"
+              :invalid="Boolean(holidayFieldError)"
               :disabled="saving"
             >
               <template
-                v-if="customHolidayError"
+                v-if="holidayFieldError"
                 #error
               >
-                {{ customHolidayError }}
+                {{ holidayFieldError }}
               </template>
             </AppDateTimeField>
 
@@ -225,7 +230,7 @@ defineExpose({ save, isSaving: () => saving.value })
             <AppButton
               variant="primary"
               icon="create"
-              :disabled="saving"
+              :disabled="saving || !readable.holiday"
               @click="addHoliday"
             >
               Add

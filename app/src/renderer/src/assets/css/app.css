@@ -26,6 +26,11 @@
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
 
+/* A `to` is an anchor; without this it keeps the browser's underline and reads as a link. */
+a.app-button {
+  text-decoration: none;
+}
+
 .app-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -218,6 +223,13 @@
 .app-datetime [data-slot='date-picker-trigger'] {
   flex: 0 0 auto;
   margin-inline-start: -38px;
+  /* Inset below the field's full height: at 34 px the trigger's hover wash reached the
+     field's own edge and spilled square-cornered past its rounded corner. */
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
 }
 
 /* The active segment is a wash of the row's hover, not a solid block: the segment under the
@@ -296,6 +308,93 @@
 .app-datetime__calendar-day[data-disabled] {
   color: var(--muted);
   cursor: default;
+}
+
+/* ---- AppTimeInput ------------------------------------------------------------------------- */
+
+/* Room for the clock trigger at the field's end, as the date text clears its calendar trigger. */
+.app-time {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.app-time [data-slot='time-input'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 40px;
+}
+
+/* Inset inside the field's end, too small for its hover wash to reach the field's edge. */
+.app-time__trigger {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
+  color: var(--muted);
+}
+
+/* The picker panel is the calendar popup's panel, lifted by the same shadow. */
+.app-time-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-time-picker__heading {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-align: center;
+}
+
+.app-time-picker__column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 52px;
+  max-height: 216px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.app-time-picker__option {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-align: center;
+  cursor: pointer;
+}
+
+.app-time-picker__option:hover {
+  background: var(--hover);
+}
+
+.app-time-picker__option[data-selected] {
+  background: var(--ink);
+  color: var(--canvas);
+  font-weight: 500;
 }
 
 /* ---- AppAlert ----------------------------------------------------------------------------- */
@@ -428,6 +527,11 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* The period sheet's delete, apart at the footer's start edge. */
+.app-period-sheet__delete {
+  margin-right: auto;
 }
 
 .app-dialog__backdrop {

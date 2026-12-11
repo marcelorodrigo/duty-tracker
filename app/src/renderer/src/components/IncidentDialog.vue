@@ -47,7 +47,8 @@ const isOpen = computed({
   }
 })
 
-const { name, startDateTime, endDateTime, fieldErrors, saving, submit } = useIncidentForm({
+const { name, startDateTime, endDateTime, fieldErrors, readable, startError, endError, canSave, saving, submit } =
+  useIncidentForm({
   incident: props.incident ?? null,
   period: props.period,
   now: () => props.now,
@@ -94,40 +95,42 @@ const confirmLabel = computed(() =>
 
       <AppDateTimeField
         v-model="startDateTime"
+        v-model:readable="readable.start"
         label="Start"
         data-test="incident-start"
         required
-        :invalid="Boolean(fieldErrors.startDateTime)"
+        :invalid="Boolean(startError)"
         :disabled="saving"
       >
         <template
-          v-if="fieldErrors.startDateTime"
+          v-if="startError"
           #error
         >
-          {{ fieldErrors.startDateTime }}
+          {{ startError }}
         </template>
       </AppDateTimeField>
 
       <AppDateTimeField
         v-model="endDateTime"
+        v-model:readable="readable.end"
         label="End"
         data-test="incident-end"
         required
-        :invalid="Boolean(fieldErrors.endDateTime)"
+        :invalid="Boolean(endError)"
         :disabled="saving"
       >
         <template
-          v-if="fieldErrors.endDateTime"
+          v-if="endError"
           #error
         >
-          {{ fieldErrors.endDateTime }}
+          {{ endError }}
         </template>
       </AppDateTimeField>
     </form>
 
     <template #footer>
       <AppButton
-        variant="ghost"
+        variant="secondary"
         :disabled="saving"
         @click="emit('close')"
       >
@@ -136,6 +139,7 @@ const confirmLabel = computed(() =>
       <AppButton
         variant="primary"
         :loading="saving"
+        :disabled="saving || !canSave"
         autofocus
         data-test="incident-save"
         @click="submit"

@@ -122,15 +122,33 @@ describe('AppDateTimeField', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2026-12-24T14:30'])
   })
 
-  it('does not publish a date that cannot be read', async () => {
+  it('does not publish a date that cannot be read, and reports the field unreadable until it can', async () => {
     const wrapper = render()
 
-    await dateRoot(wrapper).setValue('not a date')
+    await dateRoot(wrapper).setValue('39/11/2026')
+    await dateRoot(wrapper).trigger('keydown', { key: 'Enter' })
+    await dateRoot(wrapper).trigger('focusout')
+    await flushPromises()
+
+    // The model keeps the last readable value, so validity is the only signal a form gets that
+    // what is on screen cannot be saved over.
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('update:readable')?.at(-1)).toEqual([false])
+    expect(dateRoot(wrapper).attributes('aria-invalid')).toBe('true')
+
+    // Changing the other half does not forgive the unreadable date: it is still on screen.
+    wrapper.findComponent(AppTimeInput).vm.$emit('update:modelValue', '09:05')
+    await flushPromises()
+
+    expect(wrapper.emitted('update:readable')?.at(-1)).toEqual([false])
+
+    await dateRoot(wrapper).setValue('24/12/2026')
     await dateRoot(wrapper).trigger('keydown', { key: 'Enter' })
     await flushPromises()
 
-    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
-    expect(dateRoot(wrapper).attributes('aria-invalid')).toBe('true')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2026-12-24T09:05'])
+    expect(wrapper.emitted('update:readable')?.at(-1)).toEqual([true])
+    expect(dateRoot(wrapper).attributes('aria-invalid')).toBeUndefined()
   })
 
   it('keeps the date already set when the time is typed', async () => {

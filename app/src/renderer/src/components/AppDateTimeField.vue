@@ -33,6 +33,9 @@ import AppTimeInput from '~/components/AppTimeInput.vue'
  * The locale and the clock are this wrapper's decision, never props: `en-GB` puts the day first
  * and a 24-hour clock matches the `HH:MM` the store keeps. The label, the description and the
  * inline error are the field wrapper's, so a screen never composes a field part itself.
+ *
+ * Unreadable text is never published, so the `readable` model is how the picker's verdict
+ * reaches a form that must not save over it. Empty is readable: the form's rules cover that.
  */
 const props = defineProps<{
   label: string
@@ -49,6 +52,14 @@ const dayOnly = computed(() => props.granularity === 'day')
 const iconButtonClass = 'app-button app-button--ghost app-button--icon'
 
 const model = defineModel<string>({ required: true })
+
+// Whether the text on screen can be read as a date; defaults to readable when unbound.
+const readable = defineModel<boolean>('readable', { default: true })
+
+// Date half only: the time segments clamp rather than hold unreadable text.
+const dateInvalid = ref(false)
+const inputInvalid = computed(() => dateInvalid.value)
+const fieldRoot = ref<HTMLElement | null>(null)
 
 const name = useId()
 const dateId = `${name}-date`
@@ -84,9 +95,45 @@ watch(
 
     date.value = halves.date
     time.value = halves.time
+    // An outside write replaces what the picker shows, invalid text included.
+    dateInvalid.value = false
   },
   { immediate: true }
 )
+
+watch(inputInvalid, (invalid) => {
+  readable.value = !invalid
+})
+
+function controlInvalid(control: Element | null): boolean {
+  // The picker's own mark on its root: on the input itself the surrounding field also writes
+  // `data-invalid` for our own verdict, which would read back as the picker's.
+  return control?.hasAttribute('data-invalid') === true
+}
+
+// Re-read the picker's verdict a tick on, twice: its marking lands behind the commit event.
+function syncInputValidity(): void {
+  void nextTick(() => {
+    readInputValidity()
+    void nextTick(readInputValidity)
+  })
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    syncInputValidity()
+  }
+}
+
+function readInputValidity(): void {
+  const root = fieldRoot.value
+
+  if (root === null) {
+    return
+  }
+
+  dateInvalid.value = controlInvalid(root.querySelector('[data-slot="date-picker"]'))
+}
 
 function publish() {
   let value = ''
@@ -126,6 +173,8 @@ const timeText = computed<string>({
 function select(half: 'date' | 'time', value: string | null) {
   if (half === 'date') {
     date.value = value
+    // A date arrived, so the date text can be read; the time half keeps its own verdict.
+    dateInvalid.value = false
   } else {
     time.value = value
   }
@@ -139,10 +188,15 @@ function select(half: 'date' | 'time', value: string | null) {
     :name="name"
     :label="props.label"
     :description="props.description"
-    :invalid="props.invalid"
+    :invalid="props.invalid || inputInvalid"
     :disabled="props.disabled"
   >
-    <div class="app-datetime">
+    <div
+      ref="fieldRoot"
+      class="app-datetime"
+      @focusout="syncInputValidity"
+      @keydown="onKeydown"
+    >
       <DatePicker
         mode="single"
         class="app-datetime__date"

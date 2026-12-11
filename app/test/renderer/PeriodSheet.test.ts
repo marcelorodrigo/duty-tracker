@@ -127,16 +127,78 @@ describe('the period sheet', () => {
     expect(values).toContain('Company day')
   })
 
-  it('keeps the sheet up when the form refuses the save, with the complaint on the input', async () => {
+  it('holds Save disabled while either end of a new period is missing', async () => {
     installMockBridge(answerPeriods())
 
     await openSheet('/periods', 'New period')
 
-    ;(sheet()?.querySelector('[data-test="period-save"]') as HTMLElement | null)?.click()
+    const save = sheet()?.querySelector<HTMLButtonElement>('[data-test="period-save"]')
+
+    expect(save?.disabled).toBe(true)
+
+    save?.click()
     await flushPromises()
 
     expect(sheet()).not.toBeNull()
-    expect(sheet()?.textContent).toContain('Choose the start date and time.')
+  })
+
+  it('puts Delete apart at the start of the footer, with Cancel a bordered button like the rest', async () => {
+    installMockBridge(answerPeriods())
+
+    await openSheet(`/oncall/${PERIOD.id}`, 'Edit')
+
+    const footer = sheet()?.querySelector('.app-dialog__footer')
+    const buttons = [...(footer?.querySelectorAll('button') ?? [])]
+
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      'Delete…',
+      'Cancel',
+      'Save changes'
+    ])
+    expect(buttons[0]?.classList.contains('app-period-sheet__delete')).toBe(true)
+    // One height, and Cancel bordered secondary rather than ghost.
+    for (const button of buttons) {
+      expect(button.classList.contains('app-button--compact')).toBe(false)
+    }
+    expect(buttons[1]?.classList.contains('app-button--secondary')).toBe(true)
+    expect(buttons[2]?.classList.contains('app-button--primary')).toBe(true)
+  })
+
+  it('disables Save while the start holds a date that cannot be read', async () => {
+    installMockBridge(answerPeriods())
+
+    const { wrapper } = await openSheet(`/oncall/${PERIOD.id}`, 'Edit')
+
+    const start = sheet()?.querySelector<HTMLInputElement>(
+      '[data-test="period-start"] [data-slot="date-picker-input"]'
+    )
+    const save = sheet()?.querySelector<HTMLButtonElement>('[data-test="period-save"]')
+
+    expect(start).toBeDefined()
+    expect(save?.disabled).toBe(false)
+
+    start!.value = '39/11/2026'
+    start!.dispatchEvent(new Event('input', { bubbles: true }))
+    start!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    // Leaving the field is what a press on Save does first; the verdict is read then.
+    start!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    await flushPromises()
+
+    expect(sheet()?.textContent).toContain('Enter a valid start date and time.')
+    expect(save?.disabled).toBe(true)
+
+    const repairedWrapper = wrapper.find(
+      '[data-test="period-start"] [data-slot="date-picker-input"]'
+    )
+
+    await repairedWrapper.setValue('06/01/2026')
+    await repairedWrapper.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    await repairedWrapper.trigger('blur')
+    await repairedWrapper.trigger('focusout')
+    await flushPromises()
+
+    expect(save?.disabled).toBe(false)
   })
 
   it('closes on Cancel without writing anything', async () => {

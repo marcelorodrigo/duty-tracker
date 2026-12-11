@@ -85,6 +85,23 @@ describe('useIncidentForm', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('refuses to submit while a date field holds text that cannot be read', async () => {
+    const { result, save } = await mountForm()
+
+    fillWindow(result)
+    result.readable.value.start = false
+
+    expect(result.canSave.value).toBe(false)
+    expect(result.startError.value).toBe('Enter a valid start date and time.')
+
+    await result.submit()
+
+    expect(result.fieldErrors.value).toEqual({
+      startDateTime: 'Enter a valid start date and time.'
+    })
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('refuses a window that leaves the on-call period on either side', async () => {
     // Without the clock, so only the period's bounds can refuse these two values: a window past the
     // period's end would otherwise also be a window in the future.

@@ -71,6 +71,8 @@ export const ICONS = {
   chevronRight: ChevronRight,
   /** Opening a calendar to pick a day, as a date picker does. */
   calendar: Calendar,
+  /** Opening a clock to pick a time, as a time picker does. */
+  clock: Clock,
   more: Ellipsis,
   close: X,
   back: ArrowLeft,

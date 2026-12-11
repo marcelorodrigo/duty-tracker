@@ -313,6 +313,79 @@ describe('useOnCallPeriodForm', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
+  it('does not save while a field typed invalid stays unreadable, though the model still holds the old value', async () => {
+    const create = recording(success(PERIOD))
+
+    installMockBridge({ 'onCallPeriods:create': create })
+
+    const { result } = await mountForm('create')
+
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
+    // The picker holds `39/11/2026` on screen; the model still holds the old value.
+    result.readable.value.start = false
+
+    expect(result.canSave.value).toBe(false)
+
+    await result.save()
+
+    expect(result.fieldErrors.value).toEqual({
+      startDateTime: 'Enter a valid start date and time.'
+    })
+    expect(create).not.toHaveBeenCalled()
+
+    result.readable.value.start = true
+
+    expect(result.canSave.value).toBe(true)
+  })
+
+  it('cannot save while either end is missing, though a direct save still names both', async () => {
+    const create = recording(success(PERIOD))
+
+    installMockBridge({ 'onCallPeriods:create': create })
+
+    const { result } = await mountForm('create')
+
+    expect(result.canSave.value).toBe(false)
+
+    result.startDateTime.value = '2026-02-02T14:00'
+
+    expect(result.canSave.value).toBe(false)
+
+    await result.save()
+
+    expect(result.fieldErrors.value).toEqual({
+      endDateTime: 'Choose the end date and time.'
+    })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('refuses to add a holiday typed unreadable, without gating the period save on text never added', async () => {
+    const create = recording(success(PERIOD))
+
+    installMockBridge({
+      'onCallPeriods:create': create,
+      'onCallPeriods:replaceHolidays': () => success([])
+    })
+
+    const { result } = await mountForm('create')
+
+    result.startDateTime.value = '2026-02-02T14:00'
+    result.endDateTime.value = '2026-02-09T14:00'
+    result.newHolidayDate.value = '2026-02-04'
+    result.readable.value.holiday = false
+
+    result.addHoliday()
+
+    expect(result.customHolidayError.value).toBe('Enter a valid date.')
+    expect(result.holidays.value).toEqual([])
+    expect(result.canSave.value).toBe(true)
+
+    await result.save()
+
+    expect(create).toHaveBeenCalled()
+  })
+
   it('shows a VALIDATION_FAILED detail on the field the contract named', async () => {
     installMockBridge({
       'onCallPeriods:create': () =>

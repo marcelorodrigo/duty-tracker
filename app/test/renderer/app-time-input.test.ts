@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import AppTimeInput from '~/components/AppTimeInput.vue'
 import { appPlugins } from './support/app'
 
@@ -12,11 +12,18 @@ import { appPlugins } from './support/app'
  * The model is text: an empty string is no time yet, never a midnight invented for it.
  */
 function render(props: Record<string, unknown> = {}) {
+  // Attached, because the picker is a popover: its panel renders outside the wrapper's own
+  // tree, in the top layer the way the calendar popup does.
   return mount(AppTimeInput, {
     props: { modelValue: '09:30', ...props },
-    global: { plugins: appPlugins() }
+    global: { plugins: appPlugins() },
+    attachTo: document.body
   })
 }
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 function root(wrapper: ReturnType<typeof render>) {
   return wrapper.find('[data-slot="time-input"]')
@@ -67,5 +74,100 @@ describe('AppTimeInput', () => {
     const wrapper = render({ disabled: true })
 
     expect(root(wrapper).attributes('data-disabled')).not.toBeUndefined()
+    expect(trigger(wrapper).attributes('disabled')).toBeDefined()
+  })
+
+  it('carries the clock trigger the calendar field carries, at the field end', () => {
+    const wrapper = render()
+    const button = trigger(wrapper)
+
+    expect(button.classes()).toEqual(
+      expect.arrayContaining(['app-button', 'app-button--ghost', 'app-time__trigger'])
+    )
+    expect(button.find('svg').exists()).toBe(true)
+    expect(button.attributes('aria-label')).toBe('Choose a time, currently 09:30')
+  })
+
+  it('lets the reader pick the time from the clock, in 24-hour hours and minutes', async () => {
+    const wrapper = render()
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    const documentBody = document.body
+    const hours = [...documentBody.querySelectorAll<HTMLElement>('[aria-label="Hour"] button')]
+    const minutes = [
+      ...documentBody.querySelectorAll<HTMLElement>('[aria-label="Minute"] button')
+    ]
+
+    // All 24 hours and all 60 minutes; no AM/PM.
+    expect(hours.map((option) => option.getAttribute('data-value'))).toEqual(
+      Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
+    )
+    expect(minutes).toHaveLength(60)
+    expect(documentBody.textContent).not.toContain('AM')
+
+    // The current choice is marked.
+    expect(hours.find((option) => option.hasAttribute('data-selected'))?.getAttribute('data-value'))
+      .toBe('09')
+    expect(minutes.find((option) => option.hasAttribute('data-selected'))?.getAttribute('data-value'))
+      .toBe('30')
+
+    hours.find((option) => option.getAttribute('data-value') === '14')?.click()
+    await flushPromises()
+
+    // The hour alone is not a time yet: nothing is published until the minute completes it.
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(documentBody.querySelector('[aria-label="Hour"]')).not.toBeNull()
+
+    minutes.find((option) => option.getAttribute('data-value') === '05')?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['14:05'])
+  })
+
+  it('invents no half: from empty, one pick alone publishes nothing until the other completes it', async () => {
+    const wrapper = render({ modelValue: '' })
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(trigger(wrapper).attributes('aria-label')).toBe('Choose a time')
+
+    // No hour chosen yet, and none is invented.
+    document.body.querySelector<HTMLElement & HTMLButtonElement>(
+      '[aria-label="Minute"] [data-value="07"]'
+    )?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    document.body.querySelector<HTMLElement & HTMLButtonElement>(
+      '[aria-label="Hour"] [data-value="07"]'
+    )?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['07:07'])
+  })
+
+  it('completes a pick from one half beside the half already set', async () => {
+    const wrapper = render()
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    minutesOption('45')?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['09:45'])
   })
 })
+
+function minutesOption(value: string) {
+  return document.body.querySelector<HTMLElement>(`[aria-label="Minute"] [data-value="${value}"]`)
+}
+
+function trigger(wrapper: ReturnType<typeof render>) {
+  return wrapper.find('.app-time__trigger')
+}
+
