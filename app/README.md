@@ -838,7 +838,12 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader matches against a dropdown,
   and an allowance line keeps the screen's `50% allowance`, because MyHR offers two option names for
   a bracket and the report does not know which one a reader's form shows. The action slot holds
-  `Enter in MyHR`, which opens the report's walk.
+  `Enter in MyHR`, which opens the report's walk. Fixed column widths are dimensioned where they
+  are declared, in each segment's `STANDBY_COLUMNS`: a fixed column is its longest printable
+  line — a two-digit day's date (`25 May 2026`), `Wednesday`, the hours figure with its
+  `Capped at 15h` badge before it on one line, and the amount figure — plus the cell's 12 px
+  padding on each side,
+  because `AppDataDisplay` lays out fixed and truncates what does not fit rather than widening.
 - **The settings screens.** `ProfileForm` edits the one profile and `useProfileForm` holds its
   state: the days as toggles, the window as two `type="time"` inputs, the three decimals as text so
   they stay exact, and the feed URL as typed. The rules that need a value — the window advancing, the

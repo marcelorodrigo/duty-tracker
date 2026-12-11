@@ -150,6 +150,43 @@ describe('AppTimeInput', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['14:05'])
   })
 
+  it('publishes the already-shown minute when it is chosen after a new hour', async () => {
+    const wrapper = render()
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    optionIn('Hour', '14')?.click()
+    await flushPromises()
+
+    // The hour alone is not a time yet.
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    // `30` is already the shown minute, so choosing it changes no selection: the press
+    // itself must still complete the pick, with the hour just chosen retained.
+    minutesOption('30')?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['14:30'])
+  })
+
+  it('publishes the already-shown minute when Enter activates it after a new hour', async () => {
+    const wrapper = render()
+
+    await trigger(wrapper).trigger('click')
+    await flushPromises()
+
+    optionIn('Hour', '14')?.click()
+    await flushPromises()
+
+    minutesOption('30')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['14:30'])
+  })
+
   it('invents no half: from empty, one pick alone publishes nothing until the other completes it', async () => {
     const wrapper = render({ modelValue: '' })
 

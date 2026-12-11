@@ -23,7 +23,10 @@ import AppIcon from '~/components/AppIcon.vue'
  * own. The panel is anchored to this field's root, not to the 28 px trigger at its end, so
  * it opens below the whole input instead of spilling right from the trigger. Each column is
  * a Listbox with manual activation: arrow keys browse, a press chooses. It publishes only a
- * whole chosen time; closing halfway changes nothing.
+ * whole chosen time; closing halfway changes nothing. A minute press is handled on the item
+ * itself as well as through the list's selection change, because pressing the minute already
+ * shown changes no selection and `@value-change` does not fire for it: after a new hour is
+ * picked, re-choosing the shown minute must still complete the time.
  */
 const props = defineProps<{
   id?: string
@@ -77,7 +80,10 @@ function pickHour(value: string | null): void {
 }
 
 function pickMinute(value: string | null): void {
-  if (value === null) {
+  // One press can report through both the item and the list's selection change. The first
+  // report that completes a time publishes and closes the popover, so a second report of
+  // the same press finds it closed and must not publish again.
+  if (value === null || !open.value) {
     return
   }
 
@@ -89,6 +95,14 @@ function pickMinute(value: string | null): void {
     publish(chosenHour, value)
   } else {
     focusColumn(hourController, shownHour.value ?? '00')
+  }
+}
+
+/** A minute option's keyboard activation (Space/Enter in manual activation); click is separate. */
+function activateMinuteOnKeydown(value: string, event: KeyboardEvent): void {
+  if (event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault()
+    pickMinute(value)
   }
 }
 
@@ -190,6 +204,8 @@ watch(open, (isOpen) => {
               :key="option"
               class="app-time-picker__option"
               :value="option"
+              @click="pickMinute(option)"
+              @keydown="activateMinuteOnKeydown(option, $event)"
             >
               {{ option }}
             </ListboxItem>
