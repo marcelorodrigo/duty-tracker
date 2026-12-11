@@ -1634,6 +1634,38 @@
   min-width: 0;
 }
 
+/* Copy over controls: the text takes the card's full width and the field stretches under it,
+   for the one setting whose value is long enough to need the room (the feed URL). */
+.app-settings-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.app-settings-row--stacked .app-settings-row__copy {
+  flex: none;
+}
+
+.app-settings-row__actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 100%;
+}
+
+/* The long-value field and its button grow together: a taller input with room to read the
+   URL, and the button matched to its height so the pair still lines up. */
+.app-settings-row__actions--large .app-field > input {
+  height: 44px;
+  padding-inline: 16px;
+  font-size: var(--text-14);
+  line-height: var(--text-14--line-height);
+}
+
+.app-settings-row__actions--large .app-button {
+  height: 44px;
+}
+
 .app-settings-row__label {
   margin: 0;
   color: var(--ink);

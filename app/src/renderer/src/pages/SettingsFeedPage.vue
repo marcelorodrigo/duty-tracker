@@ -185,7 +185,7 @@ function canLog(event: CalendarFeedEvent): boolean {
         </h2>
 
         <div class="app-settings-group">
-          <div class="app-settings-row">
+          <div class="app-settings-row app-settings-row--stacked">
             <div class="app-settings-row__copy">
               <p class="app-settings-row__label">
                 Incident.io calendar feed URL
@@ -196,42 +196,43 @@ function canLog(event: CalendarFeedEvent): boolean {
               </p>
             </div>
 
-            <div class="app-settings-row__control app-settings-row__control--wide app-settings-row__control--grow">
-              <AppField
-                label="Incident.io calendar feed URL"
-                name="calendar-feed-url"
-                description="Preview what the feed would propose before anything is written."
-                :invalid="Boolean(urlError)"
-              >
-                <input
-                  id="calendar-feed-url"
-                  v-model="feedUrl"
-                  aria-label="Incident.io calendar feed URL"
-                  data-test="feed-url"
-                  type="url"
-                  placeholder="https://app.incident.io/…"
-                  :disabled="savingUrl"
-                  @change="saveUrl"
+            <div class="app-settings-row__actions app-settings-row__actions--large">
+              <div class="app-settings-row__control app-settings-row__control--grow">
+                <AppField
+                  label="Incident.io calendar feed URL"
+                  name="calendar-feed-url"
+                  :invalid="Boolean(urlError)"
                 >
-                <template
-                  v-if="urlError"
-                  #error
-                >
-                  {{ urlError }}
-                </template>
-              </AppField>
-            </div>
+                  <input
+                    id="calendar-feed-url"
+                    v-model="feedUrl"
+                    aria-label="Incident.io calendar feed URL"
+                    data-test="feed-url"
+                    type="url"
+                    placeholder="https://app.incident.io/…"
+                    :disabled="savingUrl"
+                    @change="saveUrl"
+                  >
+                  <template
+                    v-if="urlError"
+                    #error
+                  >
+                    {{ urlError }}
+                  </template>
+                </AppField>
+              </div>
 
-            <AppButton
-              type="button"
-              icon="refresh"
-              :loading="savingUrl || previewPending"
-              :disabled="savingUrl || previewPending"
-              data-test="refresh-feed"
-              @click="refreshFeed"
-            >
-              Refresh
-            </AppButton>
+              <AppButton
+                type="button"
+                icon="refresh"
+                :loading="savingUrl || previewPending"
+                :disabled="savingUrl || previewPending"
+                data-test="refresh-feed"
+                @click="refreshFeed"
+              >
+                Refresh
+              </AppButton>
+            </div>
           </div>
         </div>
 
