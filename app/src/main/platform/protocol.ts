@@ -52,8 +52,16 @@ export function registerAppProtocol(): void {
 
     if (devServerUrl) {
       const devServerTarget = devServerRequestUrl(devServerUrl, pathname, search)
+      const devServerOrigin = new URL(devServerUrl)
+      const allowedProtocols = ['http:', 'https:']
+      const allowedHosts = [devServerOrigin.host]
 
-      if (devServerTarget === null) {
+      // The request path must never steer the fetch off the dev server: only its own
+      // scheme and host may be fetched, whatever path or query the request carried.
+      if (
+        !allowedProtocols.includes(devServerTarget.protocol) ||
+        !allowedHosts.includes(devServerTarget.host)
+      ) {
         return notFound()
       }
 

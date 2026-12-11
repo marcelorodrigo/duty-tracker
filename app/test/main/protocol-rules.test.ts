@@ -45,16 +45,16 @@ describe('appRequestTarget', () => {
 describe('devServerRequestUrl', () => {
   it('stays on the dev server when the path starts with //', () => {
     // `new URL('//evil.example/x', base)` would resolve protocol-relatively, to another origin.
-    expect(devServerRequestUrl('http://localhost:5173/', '//evil.example/x', '')?.href).toBe(
+    expect(devServerRequestUrl('http://localhost:5173/', '//evil.example/x', '').href).toBe(
       'http://localhost:5173//evil.example/x'
     )
   })
 
   it('keeps the path and the query string of the request', () => {
-    expect(devServerRequestUrl('http://localhost:5173/', '/@vite/client', '')?.href).toBe(
+    expect(devServerRequestUrl('http://localhost:5173/', '/@vite/client', '').href).toBe(
       'http://localhost:5173/@vite/client'
     )
-    expect(devServerRequestUrl('http://localhost:5173/', '/src/main.ts', '?v=1')?.href).toBe(
+    expect(devServerRequestUrl('http://localhost:5173/', '/src/main.ts', '?v=1').href).toBe(
       'http://localhost:5173/src/main.ts?v=1'
     )
   })
@@ -63,9 +63,7 @@ describe('devServerRequestUrl', () => {
     for (const pathname of ['//evil.example/x', '/\\evil.example/x', '/%2f%2fevil.example/x']) {
       const url = devServerRequestUrl('http://localhost:5173/', pathname, '')
 
-      if (url !== null) {
-        expect(url.origin).toBe('http://localhost:5173')
-      }
+      expect(url.origin).toBe('http://localhost:5173')
     }
   })
 })

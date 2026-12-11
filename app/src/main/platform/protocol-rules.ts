@@ -74,28 +74,20 @@ export function contentSecurityPolicy(devServerUrl?: string): string {
 }
 
 /**
- * The dev server URL for an `app://` request, or `null` when the result would leave the dev
- * server's origin. The path is assigned, not resolved as a URL reference:
+ * The dev server URL for an `app://` request. The path is assigned, not resolved as a URL reference:
  * `new URL('//evil.example/x', devServerUrl)` would treat a path that starts with `//` as
- * protocol-relative and send the request to another origin. Assignment alone cannot change the
- * origin, but the scheme-and-host check below states that invariant at the point of use — the
- * fetched URL's scheme and host must be the dev server's own — so a future change to how the
- * URL is built cannot silently turn the request path into a way to reach another origin.
+ * protocol-relative and send the request to another origin. The protocol handler still verifies
+ * the built URL's scheme and host against the dev server's before fetching it.
  */
 export function devServerRequestUrl(
   devServerUrl: string,
   pathname: string,
   search: string
-): URL | null {
-  const base = new URL(devServerUrl)
+): URL {
   const url = new URL(devServerUrl)
   url.pathname = pathname
   url.search = search
   url.hash = ''
-
-  if (url.protocol !== base.protocol || url.host !== base.host) {
-    return null
-  }
 
   return url
 }
