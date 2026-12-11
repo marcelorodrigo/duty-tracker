@@ -11,7 +11,8 @@ import { SET_UP, failure, installMockBridge, recording, success } from './suppor
 /**
  * The profile pane (#503, #612), mounted through `App` so it renders in the destination a person
  * sees — the four-pane segment control, the `Appearance` control above the form, and the toaster
- * that confirms a save included.
+ * that confirms a save included. There is no save button: changes autosave (debounced), and the
+ * `submit` helper below is the form's Enter flush, which lands the settled values at once.
  */
 async function mountProfileScreen(
   answers: Parameters<typeof installMockBridge>[0] = {}
@@ -63,6 +64,10 @@ describe('the profile settings screen', () => {
 
     expect(wrapper.text()).toContain('Appearance')
     expect(wrapper.text()).toContain('Working days')
+    expect(wrapper.text()).toContain('Working hours')
+    // No save button: the debounce is the save. The hourly rate carries its € prefix.
+    expect(wrapper.find('[data-test="save-profile"]').exists()).toBe(false)
+    expect(wrapper.get('.app-field__prefix').text()).toBe('€')
     expect(wrapper.text()).toContain('Standby hours compensation')
 
     // The time input edits minutes; the stored seconds are not shown and not lost (see below).
@@ -105,6 +110,18 @@ describe('the profile settings screen', () => {
     // The confirmation is the mutation's toast, rendered by the shell's toaster. Its body is a
     // lazily loaded component, so it arrives a tick after the save settles.
     await vi.waitFor(() => expect(document.body.textContent).toContain('Profile saved'))
+  })
+
+  it('autosaves a change without any submit', async () => {
+    const update = recording(success(PROFILE))
+    const wrapper = await mountProfileScreen({ 'profile:update': update })
+
+    await field(wrapper, 'hourly-rate').setValue('42.50')
+
+    await vi.waitFor(
+      () => expect(update).toHaveBeenCalledWith(expect.objectContaining({ hourlyRate: '42.50' })),
+      { timeout: 3000 }
+    )
   })
 
   it('keeps the stored seconds of a window the form did not touch', async () => {

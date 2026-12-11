@@ -16,8 +16,9 @@ import { formatDateTime, minutePart } from '~/utils/dates'
  * written. It is a Settings pane, not a screen: it has no heading and no back button, because the
  * destination's title and its segment control are the navigation.
  *
- * The URL and the preview read the same field, so the pane owns the write too: saving the URL is
- * what makes the preview run, and a blank one clears it. The preview operation fetches and parses
+ * The URL and the preview read the same field, so the pane owns the write too: leaving the field
+ * saves the URL, which is what makes the preview run, and a blank one clears it. An invalid URL is
+ * refused by the operation and its complaint lands under the input, as before. The preview operation fetches and parses
  * in the main process, and its two lists are the events the app would propose — the parser drops
  * all-day events and sub-daily recurrences before they get here.
  *
@@ -80,8 +81,16 @@ watch(
   { immediate: true }
 )
 
+/** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
+const savedFeedUrl = computed(() => profile.value?.calendarFeedUrl?.trim() ?? null)
+
 async function saveUrl(): Promise<void> {
   if (savingUrl.value) {
+    return
+  }
+
+  // Leaving the field with the stored URL still in it is not an edit: no write, no toast.
+  if (savedFeedUrl.value !== null && feedUrl.value.trim() === savedFeedUrl.value) {
     return
   }
 
@@ -99,6 +108,24 @@ async function saveUrl(): Promise<void> {
   } finally {
     savingUrl.value = false
   }
+}
+
+/**
+ * The one re-read, beside the field: a URL that changed since it was stored saves first (leaving
+ * the field would have done it, but Refresh must never preview a URL that was never saved);
+ * otherwise it simply re-asks the feed. A refused save surfaces under the input and does not
+ * pretend to have refreshed.
+ */
+async function refreshFeed(): Promise<void> {
+  if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
+    await saveUrl()
+
+    if (urlError.value !== '') {
+      return
+    }
+  }
+
+  await refresh()
 }
 
 const upcoming = computed(() => preview.value?.upcoming ?? [])
@@ -165,11 +192,11 @@ function canLog(event: CalendarFeedEvent): boolean {
               </p>
               <p class="app-settings-row__description">
                 Only HTTPS URLs from app.incident.io are accepted, and an empty field clears the saved
-                one. Saving with a URL previews it.
+                one. Leaving the field saves it and previews the events.
               </p>
             </div>
 
-            <div class="app-settings-row__control app-settings-row__control--wide">
+            <div class="app-settings-row__control app-settings-row__control--wide app-settings-row__control--grow">
               <AppField
                 label="Incident.io calendar feed URL"
                 name="calendar-feed-url"
@@ -184,6 +211,7 @@ function canLog(event: CalendarFeedEvent): boolean {
                   type="url"
                   placeholder="https://app.incident.io/…"
                   :disabled="savingUrl"
+                  @change="saveUrl"
                 >
                 <template
                   v-if="urlError"
@@ -195,12 +223,14 @@ function canLog(event: CalendarFeedEvent): boolean {
             </div>
 
             <AppButton
-              type="submit"
-              variant="primary"
-              :loading="savingUrl"
-              data-test="save-feed-url"
+              type="button"
+              icon="refresh"
+              :loading="savingUrl || previewPending"
+              :disabled="savingUrl || previewPending"
+              data-test="refresh-feed"
+              @click="refreshFeed"
             >
-              Save and preview
+              Refresh
             </AppButton>
           </div>
         </div>
@@ -228,23 +258,9 @@ function canLog(event: CalendarFeedEvent): boolean {
         v-else
         class="app-pane__section"
       >
-        <div class="app-pane__row">
-          <h2 class="app-group__heading">
-            Events
-          </h2>
-          <AppButton
-            v-if="failure === null"
-            class="app-pane__push"
-            icon="refresh"
-            size="compact"
-            :loading="previewPending"
-            :disabled="previewPending"
-            data-test="refresh-feed"
-            @click="refresh"
-          >
-            Refresh
-          </AppButton>
-        </div>
+        <h2 class="app-group__heading">
+          Events
+        </h2>
 
         <AppAlert
           v-if="failure !== null"
@@ -257,7 +273,7 @@ function canLog(event: CalendarFeedEvent): boolean {
             <AppButton
               icon="refresh"
               data-test="retry-feed"
-              @click="refresh"
+              @click="refreshFeed"
             >
               Try again
             </AppButton>

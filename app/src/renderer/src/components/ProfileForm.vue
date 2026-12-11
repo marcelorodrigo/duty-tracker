@@ -16,7 +16,8 @@ import { DAY_LABELS, useProfileForm } from '~/composables/useProfileForm'
  *
  * The feed URL left this form for the pane named after it, so the form sends the profile's five
  * rate and schedule fields and nothing about the calendar: a save here cannot clear or rewrite a
- * URL the feed pane owns.
+ * URL the feed pane owns. There is no save button: the composable autosaves every change (debounced),
+ * and the form submit that remains only flushes on Enter.
  */
 const props = defineProps<{
   profile: EngineerProfile
@@ -89,7 +90,15 @@ const {
             {{ fieldErrors.workingDays }}
           </p>
         </div>
+      </div>
+    </section>
 
+    <section class="app-pane__section">
+      <h2 class="app-group__heading">
+        Working hours
+      </h2>
+
+      <div class="app-settings-group">
         <div class="app-settings-row">
           <div class="app-settings-row__copy">
             <p class="app-settings-row__label">
@@ -169,14 +178,20 @@ const {
               name="hourly-rate"
               :invalid="Boolean(fieldErrors.hourlyRate)"
             >
-              <input
-                id="hourly-rate"
-                v-model="hourlyRate"
-                aria-label="Hourly rate"
-                inputmode="decimal"
-                placeholder="42.50"
-                :disabled="saving"
-              >
+              <span class="app-field__prefix-control">
+                <span
+                  class="app-field__prefix"
+                  aria-hidden="true"
+                >€</span>
+                <input
+                  id="hourly-rate"
+                  v-model="hourlyRate"
+                  aria-label="Hourly rate"
+                  inputmode="decimal"
+                  placeholder="42.50"
+                  :disabled="saving"
+                >
+              </span>
               <template
                 v-if="fieldErrors.hourlyRate"
                 #error
@@ -264,16 +279,6 @@ const {
         </div>
       </div>
     </section>
-
-    <div class="app-pane__actions">
-      <AppButton
-        type="submit"
-        variant="primary"
-        data-test="save-profile"
-      >
-        Save profile
-      </AppButton>
-    </div>
 
     <AppDialog
       :open="confirming"
