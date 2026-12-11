@@ -1,4 +1,14 @@
-import { ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref, type ShallowRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  shallowRef,
+  toValue,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type Ref,
+  type ShallowRef
+} from 'vue'
 import type { Incident } from '../../../contract/incident'
 import type { OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
@@ -28,6 +38,11 @@ export interface UseIncidentFormResult {
   startDateTime: ShallowRef<string>
   endDateTime: ShallowRef<string>
   fieldErrors: Ref<Record<string, string>>
+  /** Whether each date field's on-screen text can be read; bound from the fields. */
+  readable: Ref<{ start: boolean; end: boolean }>
+  /** The complaint each date field shows: a settled field error, else unreadable text. */
+  startError: ComputedRef<string | undefined>
+  endError: ComputedRef<string | undefined>
   saving: Ref<boolean>
   submit: () => Promise<void>
 }
@@ -57,6 +72,7 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
   )
 
   const fieldErrors = ref<Record<string, string>>({})
+  const readable = ref({ start: true, end: true })
   const saving = ref(false)
 
   /** The period's window at the store's minute, inclusive at both ends, as the domain reads it. */
@@ -81,6 +97,14 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
 
     if (start === '' || end === '') {
       return errors
+    }
+
+    if (!readable.value.start) {
+      errors.startDateTime ??= 'Enter a valid start date and time.'
+    }
+
+    if (!readable.value.end) {
+      errors.endDateTime ??= 'Enter a valid end date and time.'
     }
 
     const now = toValue(options.now)
@@ -114,6 +138,13 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
       return
     }
 
+    // The fields sample the picker's verdict a tick on, twice (`AppDateTimeField`), and a press
+    // on the footer lands right after leaving the field, in the same beat. Let that sampling
+    // settle before the rules read it, or text that cannot be read would submit the stale model
+    // it never replaced.
+    await nextTick()
+    await nextTick()
+
     const start = startDateTime.value
     const end = endDateTime.value
     const errors = localErrors(start, end)
@@ -137,5 +168,26 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
     }
   }
 
-  return { name, startDateTime, endDateTime, fieldErrors, saving, submit }
+  const startError = computed(
+    () =>
+      fieldErrors.value.startDateTime ??
+      (readable.value.start ? undefined : 'Enter a valid start date and time.')
+  )
+  const endError = computed(
+    () =>
+      fieldErrors.value.endDateTime ??
+      (readable.value.end ? undefined : 'Enter a valid end date and time.')
+  )
+
+  return {
+    name,
+    startDateTime,
+    endDateTime,
+    fieldErrors,
+    readable,
+    startError,
+    endError,
+    saving,
+    submit
+  }
 }

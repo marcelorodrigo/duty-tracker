@@ -8,8 +8,8 @@ import { QUERY_KEYS } from '~/queries/keys'
  * names the running version and any staged build without reaching the network; the restart is the
  * #507 mutation below.
  *
- * There is no success toast: a staged build is announced by the pane and the source list's footer,
- * and the restart quits before a toast could be read.
+ * There is no success toast: a staged build is announced by the pane and the floating notice at
+ * the window's top right, and the restart quits before a toast could be read.
  */
 export const updateStatusQuery = defineQueryOptions({
   key: QUERY_KEYS.update.status(),

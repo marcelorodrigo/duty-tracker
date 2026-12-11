@@ -1,10 +1,13 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   CalendarClock,
   CalendarOff,
   CalendarRange,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   Coins,
@@ -13,6 +16,7 @@ import {
   Ellipsis,
   FileQuestion,
   FileText,
+  Folder,
   History,
   Info,
   Pencil,
@@ -40,6 +44,8 @@ import type { LucideIcon } from '@lucide/vue'
 export const ICONS = {
   currentPeriod: Clock,
   periods: CalendarRange,
+  /** Browsing what already exists, as the periods ledger does. */
+  browse: Folder,
   settings: Settings,
   profile: User,
   database: Database,
@@ -64,6 +70,12 @@ export const ICONS = {
   notFound: FileQuestion,
   /** Disclosure a reader opens in place, as a select does. */
   chevronDown: ChevronDown,
+  chevronLeft: ChevronLeft,
+  chevronRight: ChevronRight,
+  /** Opening a calendar to pick a day, as a date picker does. */
+  calendar: Calendar,
+  /** Opening a clock to pick a time, as a time picker does. */
+  clock: Clock,
   more: Ellipsis,
   close: X,
   back: ArrowLeft,

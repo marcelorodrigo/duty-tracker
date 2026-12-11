@@ -70,18 +70,19 @@ const handover = computed(() =>
   <header class="app-workspace__header">
     <div class="app-workspace__title-row">
       <div class="app-workspace__title">
-        <h1 class="app-workspace__range">
-          {{ period === undefined ? heading : range }}
-        </h1>
+        <div class="app-workspace__heading">
+          <h1 class="app-workspace__range">
+            {{ period === undefined ? heading : range }}
+          </h1>
+          <OnCallPeriodStatusBadge
+            v-if="status"
+            :status="status"
+          />
+        </div>
         <p class="app-workspace__handover">
           {{ period === undefined ? subheading : `Handover ${handover}` }}
         </p>
       </div>
-
-      <OnCallPeriodStatusBadge
-        v-if="status"
-        :status="status"
-      />
 
       <div class="app-workspace__actions">
         <AppButton

@@ -345,7 +345,7 @@ src/
         ├── queries/            # defineQueryOptions / defineMutation per operation, and keys.ts
         ├── composables/        # thin use* wrappers: data/pending/error, never useQuery in a page;
         │                       #   useAppCommands turns a tray command into a route;
-        │                       #   useUpdateReady turns an update-ready command into the footer notice
+        │                       #   useUpdateReady turns an update-ready command into the floating notice
         ├── components/         # AppLogo, the period card, badge, delete modal and form,
         │                       #   the incident section, dialog, delete modal and
         │                       #   overtime summary, the capped-day badge both money
@@ -776,11 +776,13 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   one workspace around `<RouterView>`. The band is `--titlebar-height`, the same number main passes
   to `titleBarOverlay.height` (`src/contract/window.ts`, `docs/design/shell.md`), and it holds no
   control: a drag region swallows clicks. The source list is the three stateless destinations from
-  `destinations.ts` — `Current`, `Periods`, `Settings` — and its footer reserves 44 px for the one
-  app-level notice, the staged update. Under that notice, in the same footer in both sidebar modes
-  and the 64 px rail, one chrome control opens the four panes upward (#677): `ShellFooterMenu` reads
+  `destinations.ts` — `Current`, `Periods`, `Settings` — and its footer holds, in both sidebar modes
+  and the 64 px rail, one chrome control opening the four panes upward (#677): `ShellFooterMenu` reads
   `SETTINGS_PANES` too, marks the current pane and navigates by route name, so the footer is a
-  shortcut into Settings rather than a second navigation. Settings is the one destination that
+  shortcut into Settings rather than a second navigation. The one app-level notice, a staged update,
+  floats instead at the window's top right below the title-bar band: the source-list column is too
+  narrow for its glyph, the version and its two actions together, and the Restart button clipped at
+  the column's edge. Settings is the one destination that
   navigates in that column (#676): while a pane is open `SettingsSourceList` replaces the lockup and
   the source list with `Back to app`, the nav's name and the four rows of `SETTINGS_PANES`, the same
   list the layout reads for its `h1`. Back returns to the destination the window was on before
@@ -838,7 +840,12 @@ The renderer is a Vue application with hash-based routing, Pinia state and the `
   (`Monday-Saturday`, `Sunday/Holiday`) because that is a cell a reader matches against a dropdown,
   and an allowance line keeps the screen's `50% allowance`, because MyHR offers two option names for
   a bracket and the report does not know which one a reader's form shows. The action slot holds
-  `Enter in MyHR`, which opens the report's walk.
+  `Enter in MyHR`, which opens the report's walk. Fixed column widths are dimensioned where they
+  are declared, in each segment's `STANDBY_COLUMNS`: a fixed column is its longest printable
+  line — a two-digit day's date (`25 May 2026`), `Wednesday`, the hours figure with its
+  `Capped at 15h` badge before it on one line, and the amount figure — plus the cell's 12 px
+  padding on each side,
+  because `AppDataDisplay` lays out fixed and truncates what does not fit rather than widening.
 - **The settings screens.** `ProfileForm` edits the one profile and `useProfileForm` holds its
   state: the days as toggles, the window as two `type="time"` inputs, the three decimals as text so
   they stay exact, and the feed URL as typed. The rules that need a value — the window advancing, the

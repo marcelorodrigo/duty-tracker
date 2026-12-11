@@ -84,6 +84,10 @@ describe('the Earnings segment', () => {
 
     expect(monday?.text()).not.toContain('Capped at 15h')
     expect(wednesday?.text()).toContain('Capped at 15h')
+    // The badge precedes the figure, so capped hours keep the column's right edge.
+    expect(wednesday?.text().indexOf('Capped at 15h')).toBeLessThan(
+      wednesday?.text().lastIndexOf('15') ?? -1
+    )
   })
 
   it('says a period has no incident hours rather than showing an empty table', async () => {

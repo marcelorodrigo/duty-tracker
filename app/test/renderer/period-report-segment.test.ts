@@ -42,8 +42,14 @@ describe('the Report segment', () => {
     const wrapper = await mountReport()
     const summary = wrapper.get('.app-report-summary')
 
-    expect(summary.text()).toContain('5 Jan 2026 → 12 Jan 2026')
+    // One range, with the timing: no bare `Period` row restating the handover's dates.
+    expect(summary.findAll('dt').map((term) => term.text())).toEqual([
+      'Handover',
+      'Incidents',
+      'Holidays'
+    ])
     expect(summary.text()).toContain('5 Jan 2026 14:00 → 12 Jan 2026 14:00')
+    expect(summary.text()).not.toContain('5 Jan 2026 → 12 Jan 2026')
     expect(summary.text()).toContain('Incidents')
     expect(summary.text()).toContain('1')
 
@@ -59,7 +65,7 @@ describe('the Report segment', () => {
     const wrapper = await mountReport()
 
     expect(wrapper.get('[data-test="report-note"]').text()).toBe(
-      'A day off, or a part-time day, is time-for-time, not overtime — discuss it with your manager.'
+      'A day off, or a part-time day, is time-for-time, not overtime. Discuss it with your manager.'
     )
   })
 
@@ -78,9 +84,19 @@ describe('the Report segment', () => {
     expect(sundayHoliday.text()).toContain('Holiday')
     expect(sundayHoliday.text()).not.toContain('5 Jan 2026')
 
+    expect(mondayToSaturday.get('h2').text()).toBe('Standby: Monday-Saturday')
+    expect(sundayHoliday.get('h2').text()).toBe('Standby: Sunday/Holiday')
     expect(mondayToSaturday.text()).toContain('7')
     expect(mondayToSaturday.text()).toContain('15')
     expect(mondayToSaturday.text()).toContain('Capped at 15h')
+    // The badge precedes the figure, so capped hours keep the column's right edge.
+    const cappedRow = mondayToSaturday
+      .findAll('tbody tr')
+      .find((row) => row.text().includes('Capped at 15h'))
+
+    expect(cappedRow?.text().indexOf('Capped at 15h')).toBeLessThan(
+      cappedRow?.text().lastIndexOf('15') ?? -1
+    )
     expect(sundayHoliday.text()).toContain('24')
     // `7.0000` is the stored scale, not a figure a reader types.
     expect(wrapper.text()).not.toContain('7.0000')

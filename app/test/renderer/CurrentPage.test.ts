@@ -99,6 +99,15 @@ describe('Current', () => {
     )
     expect(empty.text()).toContain('New period')
     expect(empty.text()).toContain('Browse periods')
+    // A secondary button at the default height, like New period beside it.
+    const browse = empty.get('a[href="/periods"]')
+
+    expect(browse.classes()).toEqual(
+      expect.arrayContaining(['app-button', 'app-button--secondary'])
+    )
+    expect(browse.classes()).not.toContain('app-button--compact')
+    // A small glyph at the left, like New period's `+`: browsable, not a text link.
+    expect(browse.find('svg').exists()).toBe(true)
     // No blank table and no segment control: there is no period to navigate.
     expect(wrapper.find('.app-segments').exists()).toBe(false)
   })

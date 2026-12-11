@@ -4,6 +4,7 @@ import { DAYS_OF_WEEK } from '../../../contract/profile'
 import AppButton from '~/components/AppButton.vue'
 import AppDialog from '~/components/AppDialog.vue'
 import AppField from '~/components/AppField.vue'
+import AppTimeInput from '~/components/AppTimeInput.vue'
 import { DAY_LABELS, useProfileForm } from '~/composables/useProfileForm'
 
 /**
@@ -116,13 +117,11 @@ const {
               name="work-start-time"
               :invalid="Boolean(fieldErrors.workStartTime)"
             >
-              <input
+              <AppTimeInput
                 id="work-start-time"
                 v-model="workStartTime"
-                aria-label="Start time"
-                type="time"
                 :disabled="saving"
-              >
+              />
               <template
                 v-if="fieldErrors.workStartTime"
                 #error
@@ -136,13 +135,11 @@ const {
               name="work-end-time"
               :invalid="Boolean(fieldErrors.workEndTime)"
             >
-              <input
+              <AppTimeInput
                 id="work-end-time"
                 v-model="workEndTime"
-                aria-label="End time"
-                type="time"
                 :disabled="saving"
-              >
+              />
               <template
                 v-if="fieldErrors.workEndTime"
                 #error

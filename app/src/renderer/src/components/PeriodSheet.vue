@@ -93,17 +93,11 @@ function requestDelete(): void {
     />
 
     <template #footer>
-      <AppButton
-        variant="ghost"
-        :disabled="saving"
-        @click="close"
-      >
-        Cancel
-      </AppButton>
-
+      <!-- Delete apart at the start edge; Cancel bordered secondary, all one height. -->
       <AppButton
         v-if="mode === 'edit'"
         variant="destructive"
+        class="app-period-sheet__delete"
         :disabled="saving"
         data-test="period-delete"
         @click="requestDelete"
@@ -112,8 +106,17 @@ function requestDelete(): void {
       </AppButton>
 
       <AppButton
+        variant="secondary"
+        :disabled="saving"
+        @click="close"
+      >
+        Cancel
+      </AppButton>
+
+      <AppButton
         variant="primary"
         :loading="saving"
+        :disabled="saving"
         autofocus
         data-test="period-save"
         @click="submit"

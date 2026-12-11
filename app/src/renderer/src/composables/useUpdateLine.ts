@@ -28,7 +28,7 @@ export interface UseUpdateLineResult {
  * — `1.4.0 is ready` with `Restart to update` while a build is staged, `1.3.0 is the latest
  * version` once a check has answered that nothing newer exists, or the failure's reason. The staged
  * version comes from the status read, not from a notification this pane may have missed, and the
- * dismissal in the source list's footer is deliberately not consulted: the installed version is not
+ * dismissal of the floating notice is deliberately not consulted: the installed version is not
  * the latest one, and saying otherwise would contradict the restart action beside it.
  */
 export function useUpdateLine(): UseUpdateLineResult {

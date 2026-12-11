@@ -126,6 +126,35 @@ function fill(selector: string, value: string): void {
   input.dispatchEvent(new Event('input'))
 }
 
+/** Types a time into a time field's segments inside the sheet, as a reader would. */
+function fillTime(selector: string, value: string): void {
+  const root = inSheet(selector)
+  const [hour, minute] = value.split(':')
+
+  for (const [type, text] of [
+    ['hour', hour],
+    ['minute', minute]
+  ] as const) {
+    const segment = root?.querySelector(`[data-type="${type}"]`)
+
+    if (!(segment instanceof HTMLInputElement)) {
+      throw new Error(`the add sheet has no ${type} segment in ${selector}`)
+    }
+
+    segment.value = text ?? ''
+    segment.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+}
+
+/** The `HH:MM` a time field inside the sheet shows, from its two segments. */
+function timeOf(selector: string): string {
+  const root = inSheet(selector)
+  const hour = root?.querySelector('[data-type="hour"]')?.getAttribute('aria-valuetext')
+  const minute = root?.querySelector('[data-type="minute"]')?.getAttribute('aria-valuetext')
+
+  return `${hour}:${minute}`
+}
+
 function press(element: Element | null | undefined): void {
   if (!(element instanceof HTMLElement)) {
     throw new Error('the control is not in the document')
@@ -257,8 +286,8 @@ describe('the allowance pane', () => {
     expect(sheet()?.querySelector('.app-dialog__title')?.textContent).toBe('Add an allowance slot')
 
     press(inSheet('[data-test="day-type-SATURDAY"]'))
-    fill('#slot-time-from', '12:30')
-    fill('#slot-time-to', '13:30')
+    fillTime('#slot-time-from', '12:30')
+    fillTime('#slot-time-to', '13:30')
     fill('#slot-percentage', '42')
     await flushPromises()
 
@@ -291,8 +320,8 @@ describe('the allowance pane', () => {
     await wrapper.get('[data-test="no-slots"] button').trigger('click')
     await flushPromises()
 
-    fill('#slot-time-from', '06:00')
-    fill('#slot-time-to', '07:00')
+    fillTime('#slot-time-from', '06:00')
+    fillTime('#slot-time-to', '07:00')
     fill('#slot-percentage', '50')
     await flushPromises()
 
@@ -350,8 +379,8 @@ describe('the allowance pane', () => {
     await wrapper.get('[data-test="add-WEEKDAY-23:00"]').trigger('click')
     await flushPromises()
 
-    expect((inSheet('#slot-time-from') as HTMLInputElement).value).toBe('23:00')
-    expect((inSheet('#slot-time-to') as HTMLInputElement).value).toBe('00:00')
+    expect(timeOf('#slot-time-from')).toBe('23:00')
+    expect(timeOf('#slot-time-to')).toBe('00:00')
     expect(inSheet('[data-test="day-type-WEEKDAY"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 })

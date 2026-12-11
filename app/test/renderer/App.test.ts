@@ -38,7 +38,7 @@ afterEach(() => {
 /**
  * The shell (#608): the window's frame, not a screen. The header, its theme button and its settings
  * button are gone — the source list is the only navigation — and the three things the contract fixes
- * are the three destinations, the empty title-bar band and the reserved footer notice.
+ * are the three destinations, the empty title-bar band and the floating update notice.
  */
 describe('the shell', () => {
   it('offers exactly the three stateless destinations', async () => {
@@ -89,12 +89,12 @@ describe('the shell', () => {
     expect(wrapper.find('button[aria-label^="Switch to "]').exists()).toBe(false)
   })
 
-  it('reserves the source list footer for the one app-level notice', async () => {
+  it('keeps no update notice in the sidebar while nothing is staged', async () => {
     const { wrapper } = await mountApp()
-    const footer = wrapper.get('[data-test="source-list-footer"]')
 
-    expect(footer.element.closest('.app-shell__sidebar')).not.toBeNull()
-    expect(footer.find('[data-test="update-notice"]').exists()).toBe(false)
+    // The notice floats at the top right when a build is staged; the sidebar never carries it.
+    expect(wrapper.find('#app-sidebar [data-test="update-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="update-notice"]').exists()).toBe(false)
   })
 
   it('mounts the one toast region', async () => {

@@ -15,7 +15,9 @@ import type { IconName } from '~/icons'
  * There is no spinner anywhere in this app (#582).
  *
  * A `to` renders a router link: the part's link advice keeps the anchor's own semantics, and the
- * button's press runs before `navigate`, so a disabled or loading link does not navigate.
+ * button's press runs before `navigate`, so a disabled or loading link does not navigate. The
+ * anchor carries the classes itself, not only through the part's props, so `a.app-button` — the
+ * rule that keeps a link button from reading as a link — always matches.
  */
 const props = withDefaults(
   defineProps<{
@@ -104,6 +106,7 @@ function onClick(event: MouseEvent) {
       >
         <a
           v-bind="part"
+          :class="classes"
           :href="href"
           @click="navigate"
         >

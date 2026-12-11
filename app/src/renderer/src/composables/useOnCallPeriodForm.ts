@@ -1,4 +1,12 @@
-import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  shallowRef,
+  type ComputedRef,
+  type Ref,
+  type ShallowRef
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Holiday, OnCallPeriod } from '../../../contract/on-call-period'
 import { fieldErrors as detailsOf } from '~/api'
@@ -22,6 +30,13 @@ export interface UseOnCallPeriodFormResult {
   newHolidayName: Ref<string>
   customHolidayError: Ref<string | null>
   fieldErrors: Ref<Record<string, string>>
+  /** Whether each date field's on-screen text can be read; bound from the fields. */
+  readable: Ref<{ start: boolean; end: boolean; holiday: boolean }>
+  /** The complaint each range field shows: a settled field error, else unreadable text. */
+  startError: ComputedRef<string | undefined>
+  endError: ComputedRef<string | undefined>
+  /** The holiday date field's complaint, likewise. */
+  holidayFieldError: ComputedRef<string | undefined>
   saving: Ref<boolean>
   addHoliday: () => void
   removeHoliday: (date: string) => void
@@ -59,6 +74,8 @@ export function useOnCallPeriodForm(
   const newHolidayName = ref('')
   const customHolidayError = ref<string | null>(null)
   const fieldErrors = ref<Record<string, string>>({})
+  // Unreadable text never reaches the model, so readability is bound in from the fields.
+  const readable = ref({ start: true, end: true, holiday: true })
   const saving = ref(false)
 
   /** Set once a create has landed, so a retry saves the holidays of the period it already made. */
@@ -88,6 +105,12 @@ export function useOnCallPeriodForm(
     customHolidayError.value = null
 
     const date = newHolidayDate.value
+
+    if (!readable.value.holiday) {
+      customHolidayError.value = 'Enter a valid date.'
+
+      return
+    }
 
     if (date === '') {
       customHolidayError.value = 'Choose the holiday date.'
@@ -139,27 +162,70 @@ export function useOnCallPeriodForm(
     return { start: startDateTime.value, end: endDateTime.value }
   }
 
-  /** The form's own rules: both ends present, and the end after the start. */
-  function localErrors(range: { start: string; end: string } | null): Record<string, string> {
-    const errors: Record<string, string> = {}
-
-    if (startDateTime.value === '') {
-      errors.startDateTime = 'Choose the start date and time.'
+  /** One range end's complaint: missing, unreadable, or nothing. */
+  function rangeError(
+    value: string,
+    isReadable: boolean,
+    emptyMessage: string,
+    invalidMessage: string
+  ): string | undefined {
+    if (value === '') {
+      return emptyMessage
     }
 
-    if (endDateTime.value === '') {
-      errors.endDateTime = 'Choose the end date and time.'
-    } else if (range !== null && range.end <= range.start) {
+    return isReadable ? undefined : invalidMessage
+  }
+
+  /** The form's own rules (see `rangeError`), plus the end after the start. */
+  function localErrors(range: { start: string; end: string } | null): Record<string, string> {
+    const errors: Record<string, string> = {}
+    const startError = rangeError(
+      startDateTime.value,
+      readable.value.start,
+      'Choose the start date and time.',
+      'Enter a valid start date and time.'
+    )
+    const endError = rangeError(
+      endDateTime.value,
+      readable.value.end,
+      'Choose the end date and time.',
+      'Enter a valid end date and time.'
+    )
+
+    if (startError !== undefined) {
+      errors.startDateTime = startError
+    }
+
+    if (endError !== undefined) {
+      errors.endDateTime = endError
+    } else if (range !== null && readable.value.start && range.end <= range.start) {
       errors.endDateTime = 'The end must be after the start.'
     }
 
     return errors
   }
 
+  const startError = computed(
+    () => fieldErrors.value.startDateTime ?? (readable.value.start ? undefined : 'Enter a valid start date and time.')
+  )
+  const endError = computed(
+    () => fieldErrors.value.endDateTime ?? (readable.value.end ? undefined : 'Enter a valid end date and time.')
+  )
+  const holidayFieldError = computed(
+    () => customHolidayError.value ?? (readable.value.holiday ? undefined : 'Enter a valid date.')
+  )
+
   async function save(): Promise<boolean> {
     if (saving.value) {
       return false
     }
+
+    // The fields sample the picker's verdict a tick on, twice (`AppDateTimeField`), and a press
+    // on the footer lands right after leaving the field, in the same beat. Let that sampling
+    // settle before the rules read it, or text that cannot be read would submit the stale model
+    // it never replaced.
+    await nextTick()
+    await nextTick()
 
     customHolidayError.value = null
 
@@ -241,6 +307,10 @@ export function useOnCallPeriodForm(
     newHolidayName,
     customHolidayError,
     fieldErrors,
+    readable,
+    startError,
+    endError,
+    holidayFieldError,
     saving,
     addHoliday,
     removeHoliday,

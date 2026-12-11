@@ -147,7 +147,11 @@ function edit(): void {
           >
             New period
           </AppButton>
-          <AppButton to="/periods">
+          <AppButton
+            variant="secondary"
+            icon="browse"
+            to="/periods"
+          >
             Browse periods
           </AppButton>
         </div>

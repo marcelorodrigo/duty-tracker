@@ -10,13 +10,13 @@ export interface UpdateReady {
   readonly restarting: ComputedRef<boolean>
   /** Ask main to swap the bundle and relaunch; the window goes away with the process. */
   restart(): Promise<void>
-  /** Hide the footer notice without touching the staged update. */
+  /** Hide the floating notice without touching the staged update. */
   dismiss(): void
 }
 
 /**
  * The window's side of the updater (#507). Main stages and verifies the bundle in the background and
- * sends `update-ready`; this turns that into the source list's footer notice (#608). The notice is
+ * sends `update-ready`; this turns that into the window's floating notice (#608). The notice is
  * the whole point of the check being quiet: a user with a half-filled form is never restarted under
  * it.
  */

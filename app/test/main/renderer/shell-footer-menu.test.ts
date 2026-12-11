@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { APP_CSS, bodyAt, rule, stripComments } from './support/app-css'
 
 /**
  * The footer menu's motion contract (#677), read from `app.css` as text.
@@ -11,42 +9,9 @@ import { describe, expect, it } from 'vitest'
  * proves the markup and the focus lifecycle; this one pins the numbers the ticket fixed, so a
  * re-time or a lost `pointer-events` fails here rather than in the window.
  */
-const CSS = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), '../../../src/renderer/src/assets/css/app.css'),
-  'utf8'
-)
-
-function stripComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '')
-}
-
-/** The body of the block that opens at `open`, scanned to its balanced closing brace, folded. */
-function bodyAt(source: string, open: number): string {
-  let depth = 0
-
-  for (let index = open; index < source.length; index++) {
-    if (source[index] === '{') depth++
-    else if (source[index] === '}' && --depth === 0) {
-      return source.slice(open + 1, index).replace(/\s+/g, ' ').trim()
-    }
-  }
-
-  throw new Error('unbalanced braces in app.css')
-}
-
-/** The declarations of the first rule whose selector list starts with `selector`, folded. */
-function rule(selector: string): string {
-  const source = stripComments(CSS)
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = new RegExp(`(?:^|\\n)${escaped}(?:\\s*,[^{}]*)?\\s*\\{`).exec(source)
-
-  expect(match, `no rule for ${selector}`).not.toBeNull()
-
-  return bodyAt(source, source.indexOf('{', match?.index ?? 0))
-}
 
 describe('the footer menu’s geometry (#677)', () => {
-  it('keeps a 36 px footer row under the reserved update row', () => {
+  it('keeps a 36 px footer row at the foot of the sidebar', () => {
     const row = rule('.app-shell__footer-menu')
 
     expect(row).toContain('height: 36px')
@@ -55,10 +20,31 @@ describe('the footer menu’s geometry (#677)', () => {
 
   it('gives the sidebar a row for it in both modes', () => {
     expect(rule('.app-shell__sidebar-inner')).toContain(
-      'grid-template-rows: auto minmax(0, 1fr) auto auto'
+      'grid-template-rows: auto minmax(0, 1fr) auto'
     )
     expect(rule('.app-shell__sidebar-inner--settings')).toContain(
-      'grid-template-rows: minmax(0, 1fr) auto auto'
+      'grid-template-rows: minmax(0, 1fr) auto'
+    )
+  })
+})
+
+describe('the footer menu’s spacing (#677)', () => {
+  it('is a roomy 240 px destination list, not a compact row menu', () => {
+    const corner = rule('.app-menu--corner')
+
+    expect(corner).toContain('width: 240px')
+    expect(corner).toContain('padding: 6px')
+    expect(corner).toContain('box-shadow: 0 12px 32px rgb(0 0 0 / 0.18)')
+  })
+
+  it('gives its rows 36 px and a wider icon gap than the row menus', () => {
+    const item = rule('.app-menu--corner .app-menu__item')
+
+    expect(item).toContain('height: auto')
+    expect(item).toContain('min-height: 36px')
+    expect(item).toContain('padding: 0 10px')
+    expect(rule(".app-menu--corner .app-menu__item [data-slot='menu-item-icon']")).toContain(
+      'margin-inline-end: 12px'
     )
   })
 })
@@ -87,7 +73,7 @@ describe('the footer menu’s motion (#677)', () => {
   })
 
   it('carries no translate at all under reduced motion', () => {
-    const source = stripComments(CSS)
+    const source = stripComments(APP_CSS)
     const reduced = source.indexOf('@media (prefers-reduced-motion: reduce)')
     const block = bodyAt(source, source.indexOf('{', reduced))
 

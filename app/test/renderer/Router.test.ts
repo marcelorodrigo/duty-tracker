@@ -201,7 +201,7 @@ describe('the two sheets', () => {
     expect(sheet()?.textContent).toContain('No holidays for this period.')
     // Two range fields carry a date and a time; the empty holiday list adds one day field and one
     // name field, and no row of its own.
-    expect(sheet()?.querySelectorAll('[data-slot="date-input"]')).toHaveLength(3)
+    expect(sheet()?.querySelectorAll('[data-slot="date-picker-input"]')).toHaveLength(3)
     expect(sheet()?.querySelectorAll('[data-slot="time-input"]')).toHaveLength(2)
     expect(sheet()?.querySelector('input[placeholder="e.g. Company day off"]')).not.toBeNull()
   })

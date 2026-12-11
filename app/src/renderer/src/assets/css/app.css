@@ -26,6 +26,11 @@
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
 
+/* A `to` is an anchor; without this it keeps the browser's underline and reads as a link. */
+a.app-button {
+  text-decoration: none;
+}
+
 .app-button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -141,7 +146,8 @@
 .app-field > :where(input, textarea, select),
 .app-field__prefix-control > input,
 .app-allowance__input,
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
+.app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']),
+.app-field [data-slot='time-input'] {
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
@@ -158,7 +164,8 @@
 .app-field > :where(input, textarea, select):hover:not(:disabled):not(:focus-visible),
 .app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible),
 .app-allowance__input:hover:not(:disabled):not(:focus-visible),
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):hover:not(:focus-within) {
+.app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']):hover:not(:focus-within),
+.app-field [data-slot='time-input']:hover:not(:focus-within) {
   border-color: var(--muted);
   background: var(--hover);
 }
@@ -170,7 +177,9 @@
 .app-field > :where(input, textarea, select):focus-visible,
 .app-field__prefix-control > input:focus-visible,
 .app-allowance__input:focus-visible,
-.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):has(:focus-visible) {
+.app-datetime :is([data-slot='time-input']):has(:focus-visible),
+.app-field [data-slot='time-input']:has(:focus-visible),
+.app-datetime [data-slot='date-picker-input']:focus-visible {
   border-color: var(--focus);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
@@ -178,7 +187,9 @@
 
 .app-field [data-invalid] > :where(input, textarea, select),
 .app-field > :where(input, textarea, select)[aria-invalid='true'],
-.app-field[data-invalid] .app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
+.app-field[data-invalid] .app-datetime :is([data-slot='date-picker-input'], [data-slot='time-input']),
+.app-field[data-invalid] [data-slot='time-input'],
+.app-datetime [data-slot='date-picker'][data-invalid] [data-slot='date-picker-input'] {
   border-color: var(--err);
 }
 
@@ -199,11 +210,210 @@
   flex: 0 0 auto;
 }
 
+/* The date text takes the row's remaining width, and its calendar trigger sits inside the
+   field's end, out of flow — so the field reads as one surface, like a settings field with
+   its prefix glyph. The text's end padding keeps the caret clear of the trigger. */
+.app-datetime .app-datetime__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 44px;
+}
+
+.app-datetime [data-slot='date-picker-trigger'] {
+  /* Absolute, as the time field's clock trigger is: in flow, its negative margin left free
+     space in this row that the date text's flex-grow swallowed, pushing the date box past
+     its own end and over the gap into the time box beside it. `margin: 0` also clears the
+     part's own negative-margin placement, layered under this sheet. Inset below the field's
+     full height, so at 28 px the trigger's hover wash cannot reach the field's rounded
+     corner. */
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
+}
+
 /* The active segment is a wash of the row's hover, not a solid block: the segment under the
-   caret reads as selected without shouting, and its text stays the field's ink. */
-.app-datetime :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
+   caret reads as selected without shouting, and its text stays the field's ink. Both segment
+   kinds, and the placeholder and selection of the focused one: ui-sdk's own focus ink is its
+   primary-foreground, the canvas colour, which is near-black on the dark scheme's wash. */
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
   background: var(--hover);
   color: var(--ink);
+}
+
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus::placeholder {
+  color: var(--ink);
+}
+
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus::selection {
+  color: var(--ink);
+}
+
+/* The calendar popup is a panel like the menus, lifted by the same floating shadow, with room
+   for the grid. */
+.app-datetime__calendar {
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-datetime__calendar-heading {
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: var(--text-13--line-height);
+}
+
+.app-datetime__calendar-grid {
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.app-datetime__calendar-weekday {
+  width: 34px;
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-align: center;
+}
+
+.app-datetime__calendar-day {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-align: center;
+  cursor: pointer;
+}
+
+.app-datetime__calendar-day:hover:not([data-disabled]):not([data-selected]) {
+  background: var(--hover);
+}
+
+.app-datetime__calendar-day[data-today] {
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+.app-datetime__calendar-day[data-selected] {
+  background: var(--ink);
+  color: var(--canvas);
+  font-weight: 500;
+}
+
+.app-datetime__calendar-day[data-outside] {
+  color: var(--muted);
+}
+
+.app-datetime__calendar-day[data-disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* ---- AppTimeInput ------------------------------------------------------------------------- */
+
+/* Room for the clock trigger at the field's end, as the date text clears its calendar trigger. */
+.app-time {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.app-time [data-slot='time-input'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 40px;
+}
+
+/* Inset inside the field's end, too small for its hover wash to reach the field's edge. */
+.app-time__trigger {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
+  color: var(--muted);
+}
+
+/* The picker panel is the calendar popup's panel, lifted by the same shadow. */
+.app-time-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.app-time-picker__heading {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  text-align: center;
+}
+
+.app-time-picker__column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 52px;
+  max-height: 216px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.app-time-picker__option {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.app-time-picker__option:hover {
+  background: var(--hover);
+}
+
+.app-time-picker__option[data-selected] {
+  background: var(--ink);
+  color: var(--canvas);
+  font-weight: 500;
 }
 
 /* ---- AppAlert ----------------------------------------------------------------------------- */
@@ -336,6 +546,11 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* The period sheet's delete, apart at the footer's start edge. */
+.app-period-sheet__delete {
+  margin-right: auto;
 }
 
 .app-dialog__backdrop {
@@ -681,10 +896,25 @@
 
 /* The popup grows out of its trigger: from the bottom-start corner, rising the last 36 px into
    place. The part has already put it in the top layer, above the shell, so the sidebar's own scroll
-   area cannot clip it. */
+   area cannot clip it. It is a destination list, not a row action set, so it takes the roomier
+   rhythm below — a fixed 240 px width and a shadow that lifts it off the sidebar — where the row
+   menus keep their compact 28 px rows. */
 .app-menu--corner {
+  width: 240px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.1);
   transform-origin: bottom left;
   transition: transform 180ms ease-out, opacity 120ms ease-out;
+}
+
+.app-menu--corner .app-menu__item {
+  height: auto;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.app-menu--corner .app-menu__item [data-slot='menu-item-icon'] {
+  margin-inline-end: 12px;
 }
 
 .app-menu--corner[data-starting-style] {
@@ -916,7 +1146,7 @@
 
 .app-shell__sidebar-inner {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   width: var(--sidebar-width, 220px);
   height: 100%;
   min-height: 0;
@@ -924,10 +1154,10 @@
   overflow-y: auto;
 }
 
-/* Settings (#676) is a nav and the footer, not a lockup, a list and the footer: one content row and
-   the two rows the other mode keeps at the bottom. */
+/* Settings (#676) is a nav and the footer, not a lockup and a list: one content row and the
+   footer's row. */
 .app-shell__sidebar-inner--settings {
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .app-shell__sidebar--peek {
@@ -1103,24 +1333,23 @@
 
 /* ---- UpdateNotice -------------------------------------------------------------------------- */
 
-/* The footer's 44 px row is reserved on every destination, so an update arriving never moves the
-   list. The notice is a hairline above, the version, and the two words the state vocabulary gives
-   it. */
-.app-shell__footer {
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
+/* The one app-level notice (#608): a staged update floated at the window's top right, below the
+   title-bar band, over the workspace. It left the source-list footer when the column proved too
+   narrow for the glyph, the version and the two words together. */
 .app-update-notice {
+  position: absolute;
+  top: calc(var(--titlebar-height) + 8px);
+  right: 12px;
+  z-index: 60;
   display: flex;
-  flex: 1 1 auto;
   align-items: center;
   gap: 8px;
-  height: 100%;
-  min-width: 0;
-  padding: 0 8px;
-  border-top: 1px solid var(--rule);
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
   color: var(--ink);
 }
 
@@ -1146,16 +1375,9 @@
   gap: 4px;
 }
 
-/* The rail's copy of the action: the same glyph, icon-only, named for a reader. It sits outside the
-   text row so the 64 px source list does not have to fit a version and two words. */
-.app-update-notice__rail {
-  display: none;
-  margin-inline: auto;
-}
-
 /* Below 1080 px the source list becomes a 64 px icon rail in place: same rows, same accessible
-   names, no drawer and no third state (`docs/design/screens.md`). The notice collapses to its
-   action, because 64 px cannot hold the version and two words. */
+   names, no drawer and no third state (`docs/design/screens.md`). The floating update notice is
+   unaffected: it is no longer the column's to fit. */
 @media (max-width: 1079px) {
   .app-shell__sidebar-inner {
     padding-inline: 4px;
@@ -1189,16 +1411,6 @@
     padding-inline: 0;
   }
 
-  /* 64 px cannot hold the glyph, the version, the dismissal and the action. The row collapses to the
-     icon-only action, which names itself; the version stays in Settings → Data and `Not now`
-     returns with the full source list. */
-  .app-update-notice {
-    display: none;
-  }
-
-  .app-update-notice__rail {
-    display: inline-flex;
-  }
 }
 
 /* ---- The period workspace ---------------------------------------------------------------- */
@@ -1232,6 +1444,14 @@
 
 .app-workspace__title {
   min-width: 0;
+}
+
+/* The state badge shares the title's line, centred on it, rather than sitting at the top of the
+   title block (title plus handover line) as a sibling of the whole block would. */
+.app-workspace__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .app-workspace__range {

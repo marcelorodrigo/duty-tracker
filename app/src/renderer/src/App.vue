@@ -241,13 +241,6 @@ onBeforeUnmount(() => {
             <SourceList />
           </template>
 
-          <UpdateNotice
-            :version="version"
-            :restarting="restarting"
-            @restart="restart"
-            @dismiss="dismiss"
-          />
-
           <!-- The footer's one chrome control (#677): the shortcut into Settings, in both sidebar
                modes and the 64 px rail. -->
           <ShellFooterMenu />
@@ -271,6 +264,15 @@ onBeforeUnmount(() => {
       <main class="app-shell__workspace">
         <RouterView />
       </main>
+
+      <!-- The staged update (#608), floated at the window's top right: the source-list column
+           is too narrow for its glyph, version and two actions together. -->
+      <UpdateNotice
+        :version="version"
+        :restarting="restarting"
+        @restart="restart"
+        @dismiss="dismiss"
+      />
     </div>
   </SetupGate>
 

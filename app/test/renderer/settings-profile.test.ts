@@ -43,6 +43,29 @@ function field(wrapper: Awaited<ReturnType<typeof mount>>, id: string) {
   return wrapper.get(`#${id}`)
 }
 
+/** The `HH:MM` a time field shows: its two segments' values, empty while either is unset. */
+function timeText(wrapper: Awaited<ReturnType<typeof mount>>, id: string): string {
+  const hour = field(wrapper, id).get('[data-type="hour"]').attributes('aria-valuetext')
+  const minute = field(wrapper, id).get('[data-type="minute"]').attributes('aria-valuetext')
+
+  return hour === undefined || hour === 'Empty' || minute === undefined || minute === 'Empty'
+    ? ''
+    : `${hour}:${minute}`
+}
+
+/** Types a time into a field's segments, as a reader would. */
+async function fillTime(
+  wrapper: Awaited<ReturnType<typeof mount>>,
+  id: string,
+  value: string
+): Promise<void> {
+  const [hour, minute] = value === '' ? ['', ''] : value.split(':')
+
+  await field(wrapper, id).get('[data-type="hour"]').setValue(hour)
+  await field(wrapper, id).get('[data-type="minute"]').setValue(minute)
+  await flushPromises()
+}
+
 /** A modal renders outside the page, so its body is read from the document. */
 function inModal(selector: string): HTMLElement | null {
   return document.body.querySelector(selector)
@@ -71,8 +94,8 @@ describe('the profile settings screen', () => {
     expect(wrapper.text()).toContain('Standby hours compensation')
 
     // The time input edits minutes; the stored seconds are not shown and not lost (see below).
-    expect((field(wrapper, 'work-start-time').element as HTMLInputElement).value).toBe('09:00')
-    expect((field(wrapper, 'work-end-time').element as HTMLInputElement).value).toBe('17:00')
+    expect(timeText(wrapper, 'work-start-time')).toBe('09:00')
+    expect(timeText(wrapper, 'work-end-time')).toBe('17:00')
     expect((field(wrapper, 'hourly-rate').element as HTMLInputElement).value).toBe('1.00')
     expect((field(wrapper, 'standby-weekday-saturday').element as HTMLInputElement).value).toBe(
       '0.06700'
@@ -149,7 +172,7 @@ describe('the profile settings screen', () => {
       'profile:update': update
     })
 
-    await field(wrapper, 'work-start-time').setValue('10:00')
+    await fillTime(wrapper, 'work-start-time', '10:00')
     await submit(wrapper)
     expect(update).toHaveBeenLastCalledWith(
       expect.objectContaining({ workStartTime: '10:00:00' })
@@ -157,7 +180,7 @@ describe('the profile settings screen', () => {
 
     // Back to a window whose minute the form has now stored itself: the seconds are the ones the
     // save above wrote, not the ones the form was mounted with.
-    await field(wrapper, 'work-start-time').setValue('09:00')
+    await fillTime(wrapper, 'work-start-time', '09:00')
     await submit(wrapper)
     expect(update).toHaveBeenLastCalledWith(
       expect.objectContaining({ workStartTime: '09:00:00' })
@@ -168,7 +191,7 @@ describe('the profile settings screen', () => {
     const update = recording(success(PROFILE))
     const wrapper = await mountProfileScreen({ 'profile:update': update })
 
-    await field(wrapper, 'work-start-time').setValue('')
+    await fillTime(wrapper, 'work-start-time', '')
     await field(wrapper, 'hourly-rate').setValue('forty')
     await submit(wrapper)
 
@@ -185,8 +208,8 @@ describe('the profile settings screen', () => {
         ])
     })
 
-    await field(wrapper, 'work-start-time').setValue('18:00')
-    await field(wrapper, 'work-end-time').setValue('09:00')
+    await fillTime(wrapper, 'work-start-time', '18:00')
+    await fillTime(wrapper, 'work-end-time', '09:00')
     await submit(wrapper)
 
     expect(wrapper.text()).toContain('workEndTime must be after workStartTime')

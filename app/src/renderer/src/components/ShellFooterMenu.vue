@@ -15,8 +15,9 @@ import { useSidebar } from '~/composables/useSidebar'
 import { SETTINGS_PANES } from '~/destinations'
 
 /**
- * The sidebar footer's shortcut into Settings (#677): one ghost control under the update notice that
- * opens `SETTINGS_PANES` upward. The part owns the menu pattern; the focus lifecycle is this file's:
+ * The sidebar footer's shortcut into Settings (#677): one ghost control at the foot of the sidebar
+ * that opens `SETTINGS_PANES` upward. The part owns the menu pattern; the focus lifecycle is this
+ * file's:
  * an item press navigates without returning to the trigger, `Escape` and an outside press do return.
  */
 const route = useRoute()
