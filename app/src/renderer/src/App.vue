@@ -8,6 +8,7 @@ import PeriodSheet from '~/components/PeriodSheet.vue'
 import QuickOpenSheet from '~/components/QuickOpenSheet.vue'
 import SettingsSourceList from '~/components/SettingsSourceList.vue'
 import SetupGate from '~/components/SetupGate.vue'
+import ShellFooterMenu from '~/components/ShellFooterMenu.vue'
 import SourceList from '~/components/SourceList.vue'
 import ToastRegion from '~/components/ToastRegion.vue'
 import UpdateNotice from '~/components/UpdateNotice.vue'
@@ -246,6 +247,10 @@ onBeforeUnmount(() => {
             @restart="restart"
             @dismiss="dismiss"
           />
+
+          <!-- The footer's one chrome control (#677): the shortcut into Settings, in both sidebar
+               modes and the 64 px rail. -->
+          <ShellFooterMenu />
         </div>
         <hr
           v-if="sidebar.visible.value"
