@@ -16,6 +16,7 @@ import {
   Ellipsis,
   FileQuestion,
   FileText,
+  Folder,
   History,
   Info,
   Pencil,
@@ -43,6 +44,8 @@ import type { LucideIcon } from '@lucide/vue'
 export const ICONS = {
   currentPeriod: Clock,
   periods: CalendarRange,
+  /** Browsing what already exists, as the periods ledger does. */
+  browse: Folder,
   settings: Settings,
   profile: User,
   database: Database,

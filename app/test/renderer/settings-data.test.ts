@@ -60,7 +60,7 @@ describe('the update line', () => {
     expect(wrapper.find('[data-test="update-staged"]').exists()).toBe(false)
   })
 
-  it('names a staged build and offers the restart, even if the footer notice was dismissed', async () => {
+  it('names a staged build and offers the restart, even if the floating notice was dismissed', async () => {
     const restart = vi.fn<BridgeHandler>(() => success(undefined))
     const wrapper = await mountDataScreen({
       'update:status': () => success({ version: '1.3.0', staged: '1.4.0' }),

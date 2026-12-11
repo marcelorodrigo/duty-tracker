@@ -5,6 +5,7 @@ import App from '~/App.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
 import { HISTORY_PAGE, NOW, PROFILE, RATE_PAGE } from './support/data'
+import { emitAppCommand } from './support/bridge'
 import { SET_UP, installMockBridge, success } from './support/mock-bridge'
 
 /**
@@ -98,10 +99,16 @@ describe('the Settings sidebar', () => {
     expect(wrapper.findAll('h1').map((heading) => heading.text())).toEqual(['Profile'])
   })
 
-  it('keeps the update notice in the footer', async () => {
+  it('keeps the update notice out of the sidebar, floated at the top right', async () => {
     const { wrapper } = await mountAt()
 
-    expect(wrapper.get('[data-test="source-list-footer"]').element.closest('#app-sidebar')).not.toBeNull()
+    emitAppCommand({ type: 'update-ready', version: '1.3.0' })
+    await flushPromises()
+
+    const notice = wrapper.get('[data-test="update-notice"]')
+
+    expect(notice.element.closest('#app-sidebar')).toBeNull()
+    expect(notice.element.closest('.app-shell')).not.toBeNull()
   })
 
   it.each(PANES)('marks the $label row and titles the workspace with it', async ({ label, path, text }) => {

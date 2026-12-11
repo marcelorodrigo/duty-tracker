@@ -44,7 +44,7 @@ export const appCommandSchema = z.discriminatedUnion('type', [
   /** Open a period's report. */
   z.object({ type: z.literal('open-report'), periodId: z.int().positive() }),
   /**
-   * A signed update has been downloaded and staged; the source list's footer shows its non-blocking
+   * A signed update has been downloaded and staged; the window's top right shows its non-blocking
    * notice. It carries the version so the notice names what is about to be installed.
    */
   z.object({ type: z.literal('update-ready'), version: z.string().min(1) })

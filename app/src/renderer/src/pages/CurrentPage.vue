@@ -149,6 +149,7 @@ function edit(): void {
           </AppButton>
           <AppButton
             variant="secondary"
+            icon="browse"
             to="/periods"
           >
             Browse periods

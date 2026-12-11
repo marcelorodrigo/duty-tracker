@@ -11,7 +11,7 @@ import { APP_CSS, bodyAt, rule, stripComments } from './support/app-css'
  */
 
 describe('the footer menu’s geometry (#677)', () => {
-  it('keeps a 36 px footer row under the reserved update row', () => {
+  it('keeps a 36 px footer row at the foot of the sidebar', () => {
     const row = rule('.app-shell__footer-menu')
 
     expect(row).toContain('height: 36px')
@@ -20,10 +20,10 @@ describe('the footer menu’s geometry (#677)', () => {
 
   it('gives the sidebar a row for it in both modes', () => {
     expect(rule('.app-shell__sidebar-inner')).toContain(
-      'grid-template-rows: auto minmax(0, 1fr) auto auto'
+      'grid-template-rows: auto minmax(0, 1fr) auto'
     )
     expect(rule('.app-shell__sidebar-inner--settings')).toContain(
-      'grid-template-rows: minmax(0, 1fr) auto auto'
+      'grid-template-rows: minmax(0, 1fr) auto'
     )
   })
 })

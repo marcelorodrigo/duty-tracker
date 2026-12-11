@@ -238,9 +238,19 @@ a.app-button {
 }
 
 /* The active segment is a wash of the row's hover, not a solid block: the segment under the
-   caret reads as selected without shouting, and its text stays the field's ink. */
-.app-field [data-slot='time-input-segment']:focus {
+   caret reads as selected without shouting, and its text stays the field's ink. Both segment
+   kinds, and the placeholder and selection of the focused one: ui-sdk's own focus ink is its
+   primary-foreground, the canvas colour, which is near-black on the dark scheme's wash. */
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
   background: var(--hover);
+  color: var(--ink);
+}
+
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus::placeholder {
+  color: var(--ink);
+}
+
+.app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus::selection {
   color: var(--ink);
 }
 
@@ -1136,7 +1146,7 @@ a.app-button {
 
 .app-shell__sidebar-inner {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   width: var(--sidebar-width, 220px);
   height: 100%;
   min-height: 0;
@@ -1144,10 +1154,10 @@ a.app-button {
   overflow-y: auto;
 }
 
-/* Settings (#676) is a nav and the footer, not a lockup, a list and the footer: one content row and
-   the two rows the other mode keeps at the bottom. */
+/* Settings (#676) is a nav and the footer, not a lockup and a list: one content row and the
+   footer's row. */
 .app-shell__sidebar-inner--settings {
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .app-shell__sidebar--peek {
@@ -1323,24 +1333,23 @@ a.app-button {
 
 /* ---- UpdateNotice -------------------------------------------------------------------------- */
 
-/* The footer's 44 px row is reserved on every destination, so an update arriving never moves the
-   list. The notice is a hairline above, the version, and the two words the state vocabulary gives
-   it. */
-.app-shell__footer {
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
+/* The one app-level notice (#608): a staged update floated at the window's top right, below the
+   title-bar band, over the workspace. It left the source-list footer when the column proved too
+   narrow for the glyph, the version and the two words together. */
 .app-update-notice {
+  position: absolute;
+  top: calc(var(--titlebar-height) + 8px);
+  right: 12px;
+  z-index: 60;
   display: flex;
-  flex: 1 1 auto;
   align-items: center;
   gap: 8px;
-  height: 100%;
-  min-width: 0;
-  padding: 0 8px;
-  border-top: 1px solid var(--rule);
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
   color: var(--ink);
 }
 
@@ -1366,16 +1375,9 @@ a.app-button {
   gap: 4px;
 }
 
-/* The rail's copy of the action: the same glyph, icon-only, named for a reader. It sits outside the
-   text row so the 64 px source list does not have to fit a version and two words. */
-.app-update-notice__rail {
-  display: none;
-  margin-inline: auto;
-}
-
 /* Below 1080 px the source list becomes a 64 px icon rail in place: same rows, same accessible
-   names, no drawer and no third state (`docs/design/screens.md`). The notice collapses to its
-   action, because 64 px cannot hold the version and two words. */
+   names, no drawer and no third state (`docs/design/screens.md`). The floating update notice is
+   unaffected: it is no longer the column's to fit. */
 @media (max-width: 1079px) {
   .app-shell__sidebar-inner {
     padding-inline: 4px;
@@ -1409,16 +1411,6 @@ a.app-button {
     padding-inline: 0;
   }
 
-  /* 64 px cannot hold the glyph, the version, the dismissal and the action. The row collapses to the
-     icon-only action, which names itself; the version stays in Settings → Data and `Not now`
-     returns with the full source list. */
-  .app-update-notice {
-    display: none;
-  }
-
-  .app-update-notice__rail {
-    display: inline-flex;
-  }
 }
 
 /* ---- The period workspace ---------------------------------------------------------------- */

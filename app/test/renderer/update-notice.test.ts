@@ -54,9 +54,9 @@ afterEach(() => {
 })
 
 /**
- * The reserved footer notice (#608, `docs/design/states.md`): the source list's one app-level
- * surface. It names the staged version and nothing earlier — main emits `update-ready` once a build
- * is on disk — and dismissal lasts the session.
+ * The floating notice (#608): the window's one app-level surface, at the top right below the
+ * title-bar band. It names the staged version and nothing earlier — main emits `update-ready`
+ * once a build is on disk — and dismissal lasts the session.
  */
 describe('the update notice', () => {
   it('stays away until an update has been staged', async () => {
@@ -65,7 +65,7 @@ describe('the update notice', () => {
     expect(notice()).toBeNull()
   })
 
-  it('names the staged version in the source list footer without blocking the screen', async () => {
+  it('names the staged version at the top right without blocking the screen', async () => {
     await mountApp()
 
     emitAppCommand({ type: 'update-ready', version: '1.1.0' })
@@ -73,7 +73,9 @@ describe('the update notice', () => {
 
     expect(notice()?.textContent).toContain('1.1.0 ready')
     expect(notice()?.textContent).toContain('Restart')
-    expect(notice()?.closest('[data-test="source-list-footer"]')).not.toBeNull()
+    // Floated over the workspace, outside the sidebar: the column could not hold the row.
+    expect(notice()?.closest('#app-sidebar')).toBeNull()
+    expect(notice()?.closest('.app-shell')).not.toBeNull()
     // The screen behind it still renders: this is a notice, not a sheet.
     expect(document.body.querySelector('.app-shell__workspace')).not.toBeNull()
   })
@@ -137,17 +139,14 @@ describe('the update notice', () => {
     expect(restart?.disabled).toBe(true)
   })
 
-  it('keeps an icon-only restart for the 64 px rail, named for a reader', async () => {
+  it('has no second, icon-only copy for the 64 px rail: the one floating notice carries it', async () => {
     await mountApp()
 
     emitAppCommand({ type: 'update-ready', version: '1.1.0' })
     await flushPromises()
 
-    const rail = document.body.querySelector('[data-test="update-restart-rail"]')
-
-    expect(rail?.getAttribute('aria-label')).toBe('Restart to update')
-    // Icon only: the glyph carries the meaning, so the control has no readable text of its own.
-    expect(rail?.textContent?.trim()).toBe('')
+    expect(document.body.querySelector('[data-test="update-restart-rail"]')).toBeNull()
+    expect(document.body.querySelectorAll('[data-test="update-restart"]')).toHaveLength(1)
   })
 
   it('can be dismissed for the session without touching the staged update', async () => {

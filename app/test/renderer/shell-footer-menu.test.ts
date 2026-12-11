@@ -72,10 +72,9 @@ afterEach(() => {
 })
 
 describe('the sidebar footer’s Settings control (#677)', () => {
-  it('is one icon-only control pinned below the update notice', async () => {
+  it('is one icon-only control pinned at the foot of the sidebar', async () => {
     const { wrapper } = await mountApp()
     const control = trigger(wrapper)
-    const footer = wrapper.get('[data-test="source-list-footer"]')
 
     expect(control.attributes('aria-label')).toBe('Settings')
     expect(control.attributes('aria-haspopup')).toBe('menu')
@@ -85,12 +84,9 @@ describe('the sidebar footer’s Settings control (#677)', () => {
     expect(control.classes()).toEqual(
       expect.arrayContaining(['app-button', 'app-button--ghost', 'app-button--icon'])
     )
-    // The notice keeps its row; the control sits under it, still inside the sidebar.
+    // The footer's only control: the update notice floats at the top right instead.
     expect(control.element.closest('.app-shell__sidebar')).not.toBeNull()
-    expect(
-      footer.element.compareDocumentPosition(control.element) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
+    expect(wrapper.findAll('.app-shell__sidebar [data-test="update-notice"]')).toHaveLength(0)
   })
 
   it('opens a menu of exactly the four panes, in the sidebar’s order, each with its glyph', async () => {

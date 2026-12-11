@@ -38,6 +38,22 @@ describe('the calendar popup’s surface (#603)', () => {
     expect(trigger).not.toContain('margin-inline-start: -')
   })
 
+  it('keeps the active segment’s ink on the hover wash, placeholder included', () => {
+    // ui-sdk's own focus ink is its primary-foreground — the canvas colour, near-black in the
+    // dark scheme — so the wash and the ink are pinned together for both segment kinds. The
+    // tokens suite already proves ink-on-hover clears its ratio in light and in dark.
+    const segment = rule(
+      ".app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus"
+    )
+    const placeholder = rule(
+      ".app-field :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus::placeholder"
+    )
+
+    expect(segment).toContain('background: var(--hover)')
+    expect(segment).toContain('color: var(--ink)')
+    expect(placeholder).toContain('color: var(--ink)')
+  })
+
   it('wears the field surface on its text input and on settings time inputs', () => {
     const source = stripComments(APP_CSS)
 
