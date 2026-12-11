@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/marcelorodrigo/duty-tracker/compare/v0.1.2...v0.1.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **app:** calendar date picker, one shared time field and roomier settings menu ([#688](https://github.com/marcelorodrigo/duty-tracker/issues/688)) ([7c45d4b](https://github.com/marcelorodrigo/duty-tracker/commit/7c45d4b4e41dcbb8a7d333446cf582fd38eec054))
+
 ## [0.1.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.1.1...v0.1.2) (2026-12-11)
 
 
