@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js'
-import { ref, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import {
   DAYS_OF_WEEK,
   type DayOfWeek,
@@ -19,6 +19,13 @@ import { toggleWorkingDay } from '~/utils/working-days'
  *
  * The calendar feed URL is not here: it left this form for Settings → Calendar feed (#612), which
  * owns the one field that writes it.
+ *
+ * There is no save button: every change saves. A watcher debounces the burst of keystrokes in a
+ * decimal field into one write, and the day toggles ride the same debounce so a click and the
+ * seconds after it are one edit. The write still goes through `build`, so a half-typed number shows
+ * its complaint instead of reaching the operation, and a high hourly rate still stops for its
+ * confirmation — the watcher is parked while that dialog is open, because re-arming it behind the
+ * dialog would save a request nobody was shown.
  *
  * What is checked here is only what cannot leave the window: a missing time (an empty `type="time"`
  * input), a decimal that is not a number, and an empty set of working days. The first two would be
@@ -65,6 +72,7 @@ export interface UseProfileFormResult {
   /** A save that is waiting for the high-rate confirmation. */
   confirming: Ref<boolean>
   toggleDay: (day: DayOfWeek) => void
+  /** Flushes the settled values now — the form's Enter key and the autosave's timer both land here. */
   submit: () => Promise<void>
   confirmHighRate: () => Promise<void>
   cancelHighRate: () => void
@@ -172,6 +180,12 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
   }
 
   async function submit(): Promise<void> {
+    // A flush consumes the pending autosave: the settled values are already being sent.
+    if (autosaveTimer !== undefined) {
+      clearTimeout(autosaveTimer)
+      autosaveTimer = undefined
+    }
+
     if (saving.value) {
       return
     }
@@ -203,6 +217,44 @@ export function useProfileForm(options: UseProfileFormOptions): UseProfileFormRe
     pendingRequest.value = null
     confirming.value = false
   }
+
+  let autosaveTimer: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * The autosave: one debounced write for every field. The watcher only arms the timer; `submit`
+   * re-reads the fields when it fires, so the values sent are the settled ones, not the ones at the
+   * first keystroke. Parked while a save is in flight or the high-rate confirmation is open.
+   */
+  onScopeDispose(() => {
+    if (autosaveTimer !== undefined) {
+      clearTimeout(autosaveTimer)
+    }
+  })
+
+  watch(
+    [
+      workingDays,
+      workStartTime,
+      workEndTime,
+      hourlyRate,
+      standbyWeekdaySaturdayPercentage,
+      standbyWeekdaySundayHolidayPercentage
+    ],
+    () => {
+      if (autosaveTimer !== undefined) {
+        clearTimeout(autosaveTimer)
+      }
+
+      autosaveTimer = setTimeout(() => {
+        autosaveTimer = undefined
+
+        if (!confirming.value) {
+          void submit()
+        }
+      }, 500)
+    },
+    { deep: true }
+  )
 
   return {
     workingDays,

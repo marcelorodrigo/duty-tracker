@@ -11,8 +11,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 8px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -69,19 +69,19 @@
 }
 
 .app-button--compact {
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--text-12);
-  line-height: var(--text-12--line-height);
+  height: 32px;
+  padding: 0 12px;
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
 }
 
 .app-button--icon {
-  width: 28px;
+  width: 34px;
   padding: 0;
 }
 
 .app-button--icon.app-button--compact {
-  width: 24px;
+  width: 32px;
 }
 
 .app-button:disabled,
@@ -106,37 +106,44 @@
 
 .app-field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .app-field__label {
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: var(--text-11);
+  font-size: var(--text-13);
   font-weight: 500;
-  line-height: var(--text-11--line-height);
-  letter-spacing: var(--tracking-label);
+  line-height: 19px;
 }
 
 .app-field__description {
   color: var(--muted);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  text-wrap: pretty;
 }
 
 .app-field__error {
   color: var(--err);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
 }
 
-/* The field's own control, and only that: a descendant combinator would reach into a part's
-   internals — `AppDateTimeField`'s date and time segments are inputs too — and crush the segments
-   into 20 px boxes with the year clipped. The control is the slot's direct node, so `>` is the
-   scope (`AppField` clones the node and adds nothing around it). */
-.app-field > :where(input, textarea, select) {
-  min-height: 28px;
-  padding: 0 8px;
+/* The one field surface, everywhere a value is typed: the slotted control, the wrapped
+   hourly-rate input, the allowance grid's lone editor, and the date/time roots — one height,
+   one border, one radius, one padding, so no screen can drift its own copy. A descendant
+   combinator would reach into a part's internals — `AppDateTimeField`'s segments are inputs
+   too — and crush the segments into 20 px boxes with the year clipped, so the scope is the
+   slot's direct node (`>`), plus the named wrappings: the prefix span, whose input `AppField`
+   still puts the id on (see `withId` there), and the date/time roots themselves (their
+   segments keep their own size, below). */
+.app-field > :where(input, textarea, select),
+.app-field__prefix-control > input,
+.app-allowance__input,
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
+  min-height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sm);
   background: var(--field);
@@ -146,14 +153,32 @@
   line-height: var(--text-13--line-height);
 }
 
-.app-field > :where(input, textarea, select):focus-visible {
+/* Hover says "editable": the field deepens a step and its edge firms up, so the pointer
+   knows a click will land in text before it tries. Focus keeps its own ring and wins. */
+.app-field > :where(input, textarea, select):hover:not(:disabled):not(:focus-visible),
+.app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible),
+.app-allowance__input:hover:not(:disabled):not(:focus-visible),
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):hover:not(:focus-within) {
+  border-color: var(--muted);
+  background: var(--hover);
+}
+
+/* One soft ring, not two: the border takes the focus ink and a faint halo hugs it. The full
+   offset outline the base floor draws is right for buttons and links, but on a text field it
+   stacked a second, floating border outside the first. The border itself stays the 3:1 focus
+   edge; the halo is only emphasis. */
+.app-field > :where(input, textarea, select):focus-visible,
+.app-field__prefix-control > input:focus-visible,
+.app-allowance__input:focus-visible,
+.app-datetime :is([data-slot='date-input'], [data-slot='time-input']):has(:focus-visible) {
   border-color: var(--focus);
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
 }
 
 .app-field [data-invalid] > :where(input, textarea, select),
-.app-field > :where(input, textarea, select)[aria-invalid='true'] {
+.app-field > :where(input, textarea, select)[aria-invalid='true'],
+.app-field[data-invalid] .app-datetime :is([data-slot='date-input'], [data-slot='time-input']) {
   border-color: var(--err);
 }
 
@@ -172,6 +197,13 @@
 
 .app-datetime__time {
   flex: 0 0 auto;
+}
+
+/* The active segment is a wash of the row's hover, not a solid block: the segment under the
+   caret reads as selected without shouting, and its text stays the field's ink. */
+.app-datetime :is([data-slot='date-input-segment'], [data-slot='time-input-segment']):focus {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 /* ---- AppAlert ----------------------------------------------------------------------------- */
@@ -283,6 +315,10 @@
   width: 480px;
 }
 
+.app-dialog[data-size='large'] {
+  width: 680px;
+}
+
 .app-dialog__title {
   color: var(--ink);
   font-size: var(--text-15);
@@ -387,14 +423,14 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 28px;
-  padding: 0 8px;
+  height: 36px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   background: var(--panel);
   color: var(--muted);
-  font-size: var(--text-11);
+  font-size: var(--text-12);
   font-weight: 500;
-  line-height: var(--text-11--line-height);
+  line-height: var(--text-12--line-height);
   letter-spacing: var(--tracking-label);
   text-align: start;
   white-space: nowrap;
@@ -404,11 +440,12 @@
   text-align: right;
 }
 
-/* One line, always: a row is 32 px and a value that does not fit truncates with the tooltip the
-   cell's text carries. */
+/* One line, always: a row is 44 px — air above and below the figure, the same height the
+   fields beside the tables now carry — and a value that does not fit truncates with the
+   tooltip the cell's text carries. */
 .app-data-display__cell {
-  height: 32px;
-  padding: 0 8px;
+  height: 44px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   overflow: hidden;
   text-align: start;
@@ -436,8 +473,8 @@
 
 /* The report's second row height: a rate type above the days it prices. */
 .app-data-display__group th {
-  height: 24px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--text-11);
@@ -448,8 +485,8 @@
 }
 
 .app-data-display__empty {
-  height: 32px;
-  padding: 0 8px;
+  height: 44px;
+  padding: 0 12px;
   color: var(--muted);
   font-size: var(--text-13);
   line-height: var(--text-13--line-height);
@@ -458,8 +495,8 @@
 }
 
 .app-data-display__total-label {
-  height: 40px;
-  padding: 0 8px;
+  height: 48px;
+  padding: 0 12px;
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--text-11);
@@ -469,8 +506,8 @@
 }
 
 .app-data-display__total-amount {
-  height: 40px;
-  padding: 0 8px;
+  height: 48px;
+  padding: 0 12px;
   border-top: 1px solid var(--rule);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -481,7 +518,7 @@
   text-align: right;
 }
 
-/* A sortable header is a button in the 28 px head, not a select above the table: one control, in the
+/* A sortable header is a button in the 36 px head, not a select above the table: one control, in the
    place the sort applies to (`docs/design/screens.md`). The indicator is the chevron the vocabulary
    already draws, turned over for the opposite order. */
 .app-data-display__sort {
@@ -581,7 +618,7 @@
 /* ---- AppMenu ------------------------------------------------------------------------------- */
 
 /* The row's own menu (#611): the trigger wears AppButton's compact ghost shape, and the popup is a
-   panel on the rule with the same 28 px item rhythm as the tables. */
+   panel on the rule with the same quiet item rhythm as the tables. */
 .app-menu {
   min-width: 160px;
   padding: 4px;
@@ -1183,7 +1220,7 @@
 
 .app-workspace__header {
   flex: none;
-  padding: 16px 24px 8px;
+  padding: 20px 32px 0;
 }
 
 .app-workspace__title-row {
@@ -1200,17 +1237,17 @@
 .app-workspace__range {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-20);
+  font-size: var(--text-26);
   font-weight: 600;
-  line-height: var(--text-20--line-height);
-  letter-spacing: -0.015em;
+  line-height: var(--text-26--line-height);
+  letter-spacing: -0.7px;
 }
 
 .app-workspace__handover {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
-  font-size: var(--text-12);
-  line-height: var(--text-12--line-height);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
 }
 
 .app-workspace__actions {
@@ -1220,8 +1257,39 @@
   margin-left: auto;
 }
 
+/* The period's segments are text tabs on a rule, not a pill track: the labels sit on the
+   header's bottom border, the checked one carries a 2px ink bar on that rule, and the rule
+   runs the header's full width so the table below starts from the same line. The pill
+   treatment stays on `.app-segments` everywhere else (Appearance, dialogs). */
 .app-workspace__header > .app-segments {
-  margin-top: 8px;
+  display: flex;
+  width: 100%;
+  height: auto;
+  margin-top: 20px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  gap: 28px;
+}
+
+.app-workspace__header > .app-segments [data-slot='segmented-control-item'] {
+  flex: none;
+  height: 40px;
+  padding-inline: 2px;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--text-14);
+  line-height: var(--text-14--line-height);
+}
+
+.app-workspace__header > .app-segments [data-slot='segmented-control-indicator'] {
+  top: calc(100% - 1px);
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
 }
 
 .app-workspace__body {
@@ -1229,7 +1297,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 24px 0;
+  padding: 20px 32px 24px;
   overflow: hidden;
 }
 
@@ -1246,7 +1314,7 @@
 /* The segment control is the only navigation inside a period (#610). It is one control with three
    choices, announced as one, and the indicator is the checked item's own fill. */
 .app-segments {
-  height: 28px;
+  height: 36px;
   padding: 1px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
@@ -1255,12 +1323,12 @@
 }
 
 .app-segments [data-slot='segmented-control-item'] {
-  height: 24px;
-  padding-inline: 12px;
+  height: 32px;
+  padding-inline: 16px;
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: var(--text-12);
+  font-size: var(--text-13);
   line-height: 1;
 }
 
@@ -1321,17 +1389,17 @@
 .app-group__heading {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-13);
+  font-size: var(--text-14);
   font-weight: 600;
-  line-height: var(--text-13--line-height);
+  line-height: var(--text-14--line-height);
 }
 
 .app-group__hint {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
-  letter-spacing: var(--tracking-label);
+  font-size: var(--text-12);
+  line-height: 18px;
+  text-wrap: pretty;
 }
 
 .app-loading {
@@ -1565,14 +1633,250 @@
 .app-pane {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 720px;
+  gap: 28px;
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
 }
 
 .app-pane__section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+}
+
+/* The settings column: title and pane share one centred measure, so the heading never sits
+   wider than the cards under it. */
+.app-settings {
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
+  padding: 24px 0 40px;
+}
+
+.app-settings__title {
+  margin: 0 0 24px;
+  color: var(--ink);
+  font-size: var(--text-26);
+  font-weight: 600;
+  line-height: var(--text-26--line-height);
+  letter-spacing: -0.7px;
+}
+
+/* A settings group is one card holding labelled rows: copy on the left, the control it names
+   on the right, a hairline between rows. */
+.app-settings-group {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04);
+  overflow: hidden;
+}
+
+.app-settings-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  min-height: 76px;
+  padding: 18px 20px;
+}
+
+.app-settings-row + .app-settings-row::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 20px;
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
+}
+
+.app-settings-row__copy {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* Copy over controls: the text takes the card's full width and the field stretches under it,
+   for the one setting whose value is long enough to need the room (the feed URL). */
+.app-settings-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.app-settings-row--stacked .app-settings-row__copy {
+  flex: none;
+}
+
+.app-settings-row__actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 100%;
+}
+
+/* The long-value field and its button grow together: a taller input with room to read the
+   URL, and the button matched to its height so the pair still lines up. */
+.app-settings-row__actions--large .app-field > input {
+  height: 44px;
+  padding-inline: 16px;
+  font-size: var(--text-14);
+  line-height: var(--text-14--line-height);
+}
+
+.app-settings-row__actions--large .app-button {
+  height: 44px;
+}
+
+.app-settings-row__label {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.app-settings-row__description {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.app-settings-row__control {
+  flex: none;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.app-settings-row__fields {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.app-settings-row__fields .app-field {
+  flex: 0 0 185px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-settings-row__control .app-field {
+  width: 185px;
+  max-width: 100%;
+}
+
+.app-settings-row__control--wide .app-field {
+  width: auto;
+}
+
+.app-settings-row__control--wide .app-field > input {
+  width: 280px;
+  max-width: 100%;
+}
+
+.app-settings-row__control--grow {
+  flex: 1 1 320px;
+}
+
+/* The field itself stretches with its growing control — the 185px pin above named the
+   control's width, not the input's, so widening only the input left it shrink-wrapped. */
+.app-settings-row__control--grow .app-field {
+  width: auto;
+}
+
+.app-settings-row__control--grow .app-field > input {
+  width: 100%;
+}
+
+/* A row already names its control in the copy on the left, so the field's own label goes
+   visually hidden there (it stays the accessible name); the paired fields row keeps both. */
+.app-settings-row__actions--end {
+  align-items: flex-end;
+}
+
+/* A field beside a fixed date reads as the row's value, not its own label: the label stays
+   the accessible name (the date beside it needs no second heading) and leaves the layout. */
+.app-field--quiet-label .app-field__label,
+.app-settings-row__control .app-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-settings-row__error {
+  flex-basis: 100%;
+}
+
+/* The period form's holiday rows and add row (OnCallPeriodForm): the same row rhythm as
+   Settings, with the date as the row's label and the name field taking the flexible middle. */
+.app-period-form__holiday-row {
+  min-height: 64px;
+}
+
+.app-period-form__holiday-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.app-period-form__holiday-date {
+  flex: 0 0 200px;
+  max-width: 100%;
+}
+
+.app-period-form__holiday-name-field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+
+/* The hourly rate's currency prefix: a quiet € inside the field's left edge, never part of
+   the value — the input keeps the bare decimal the operation reads. */
+.app-field__prefix-control {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.app-field__prefix-control > input {
+  width: 100%;
+  padding-inline-start: 30px;
+}
+
+.app-field__prefix {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+  pointer-events: none;
+}
+
+@media (max-width: 620px) {
+  .app-settings-row {
+    gap: 10px 12px;
+    padding-inline: 16px;
+  }
+
+  .app-settings-row__control,
+  .app-settings-row__fields {
+    margin-inline-start: 0;
+  }
+
+  .app-settings-row__fields .app-field {
+    flex: 1 1 140px;
+  }
 }
 
 .app-pane__group {
@@ -1616,7 +1920,8 @@
    percentages as 200 px boxes with the label stranded at the top (#617's visual pass). */
 .app-pane__field--short {
   flex: 0 0 auto;
-  max-width: 200px;
+  max-width: 240px;
+  width: 100%;
 }
 
 /* A complaint about a group of fields rather than one input: the working-day set, the allowance
@@ -1668,7 +1973,7 @@
 
 .app-allowance__cell {
   width: 100%;
-  padding: 2px 6px;
+  padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
@@ -1682,7 +1987,8 @@
 }
 
 .app-allowance__cell:hover {
-  border-color: var(--rule-strong);
+  border-color: var(--muted);
+  background: var(--hover);
 }
 
 .app-allowance__label {
@@ -1696,28 +2002,18 @@
   white-space: nowrap;
 }
 
+/* The grid's editor: the shared field surface (above) sized to its cell, figures in mono. */
 .app-allowance__input {
-  width: 80px;
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-sm);
-  background: var(--field);
-  color: var(--ink);
+  width: 96px;
   font-family: var(--font-mono);
-  font-size: var(--text-12);
-}
-
-.app-allowance__input:focus-visible {
-  border-color: var(--focus);
-  outline: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .app-allowance__error {
   margin: 0;
   color: var(--err);
-  font-size: var(--text-11);
-  line-height: var(--text-11--line-height);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
 }
 
 /* ---- The calendar feed's two lists --------------------------------------------------------- */

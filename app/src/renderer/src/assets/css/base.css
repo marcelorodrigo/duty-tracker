@@ -2,14 +2,14 @@
    and a utility on the element that uses it.
    The contract is docs/design/tokens.md § Files and the import order (#607): html/body, ::selection,
    :focus-visible, the scrollbars and the prefers-reduced-motion reset, and nothing more.
-   Of the four authored files — fonts.css, tokens.css, base.css, app.css — this is the only one in a
+   Of the three authored files — tokens.css, base.css, app.css — this is the only one in a
    layer. base sits before components and before the unlayered files, so a wrapper's own rule always
    wins here, and nothing here needs an !important to be overridden. The motion reset is the one
    !important in the tree, and it is deliberate: it has to reach a transition app.css declares in the
    unlayered part of the cascade. */
 
 @layer base {
-  /* One document, one type ramp: Plex Sans at the body step, ink on canvas. html carries the
+  /* One document, one type ramp: the system sans at the body step, ink on canvas. html carries the
      background so the window has the right colour before anything renders. `scrollbar-color` is
      inherited, so one rule themes every scrolling pane; a thumb is a control edge, so it takes the
      3 : 1 token rather than the hairline. */
@@ -20,6 +20,8 @@
     font-family: var(--font-sans);
     font-size: var(--text-13);
     line-height: var(--text-13--line-height);
+    letter-spacing: -0.012em;
+    -webkit-font-smoothing: antialiased;
     scrollbar-color: var(--rule-strong) transparent;
   }
 

@@ -10,8 +10,9 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/
  * `dismissible` is what a pending destructive confirmation turns off, and the primary control takes
  * focus by carrying `autofocus`, the attribute the part tries before the first focusable.
  *
- * The geometry is a name, never a width: `default` is the period sheet and `compact` the incident
- * sheet. The classes in `assets/css/app.css` are the only place those exist.
+ * The geometry is a name, never a width: `large` is the period sheet, `default` the ordinary
+ * sheets and `compact` the incident sheet. The classes in `assets/css/app.css` are the only
+ * place those exist.
  */
 const open = defineModel<boolean>('open', { required: true })
 
@@ -19,7 +20,7 @@ withDefaults(
   defineProps<{
     title: string
     dismissible?: boolean
-    size?: 'default' | 'compact'
+    size?: 'default' | 'compact' | 'large'
   }>(),
   {
     dismissible: true,

@@ -37,6 +37,26 @@ describe('AppField', () => {
     expect(input.attributes('name')).toBe('standby-rate')
   })
 
+  it('puts the id on the control inside a plain wrapping element, for a dressed control', async () => {
+    const wrapper = mount(AppField, {
+      props: { label: 'Hourly rate', name: 'hourly-rate' },
+      slots: {
+        default: () =>
+          h('span', { class: 'prefix-control' }, [
+            h('span', { class: 'prefix', 'aria-hidden': 'true' }, '€'),
+            h('input', { type: 'text', value: '42.50' })
+          ])
+      },
+      global: { plugins: appPlugins() }
+    })
+    await flushPromises()
+
+    // The label names the input, not the dressing around it.
+    expect(wrapper.find('label').attributes('for')).toBe('hourly-rate')
+    expect(wrapper.find('input').attributes('id')).toBe('hourly-rate')
+    expect(wrapper.find('.prefix-control').attributes('id')).toBeUndefined()
+  })
+
   it('shows an optional description and links it to the control', () => {
     const wrapper = render({ description: 'A percentage of the hourly rate.' })
     const input = wrapper.find('input')

@@ -40,23 +40,33 @@ function chooseTheme(value: string): void {
 <template>
   <div class="app-pane">
     <section class="app-pane__section">
-      <div>
-        <h2 class="app-group__heading">
-          Appearance
-        </h2>
-        <p class="app-group__hint">
-          The window follows your Mac on System, or keeps the one you pick here.
-        </p>
-      </div>
+      <h2 class="app-group__heading">
+        Appearance
+      </h2>
 
-      <AppSegmentedControl
-        :items="THEMES"
-        :value="preference"
-        label="Appearance"
-        :aria-busy="savingTheme"
-        data-test="appearance"
-        @change="chooseTheme"
-      />
+      <div class="app-settings-group">
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <p class="app-settings-row__label">
+              Appearance
+            </p>
+            <p class="app-settings-row__description">
+              The window follows your Mac on System, or keeps the one you pick here.
+            </p>
+          </div>
+
+          <div class="app-settings-row__control app-settings-row__control--wide">
+            <AppSegmentedControl
+              :items="THEMES"
+              :value="preference"
+              label="Appearance"
+              :aria-busy="savingTheme"
+              data-test="appearance"
+              @change="chooseTheme"
+            />
+          </div>
+        </div>
+      </div>
 
       <AppAlert
         v-if="themeError !== null"

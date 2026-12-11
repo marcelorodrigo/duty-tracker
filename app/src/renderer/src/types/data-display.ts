@@ -1,6 +1,6 @@
 /**
  * The column anatomy of `AppDataDisplay` (#604), from `docs/design/data-display.md`: every column
- * carries a key, a label and an alignment, a figure column is right-aligned in Plex Mono tabular
+ * carries a key, a label and an alignment, a figure column is right-aligned in the system mono, tabular
  * figures, and a width is a fixed content width on the 4 px grid — never a percentage, because a
  * figure column does not grow because the window did.
  */

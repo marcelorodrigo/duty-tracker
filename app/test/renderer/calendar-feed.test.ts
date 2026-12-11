@@ -99,16 +99,17 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Backup')
   })
 
-  it('saves a typed URL to the profile, which is where the preview reads it', async () => {
-    const update = recording(success<EngineerProfile>({ ...PROFILE, calendarFeedUrl: FEED_URL }))
+  it('saves a typed URL when the field is left, which is where the preview reads it', async () => {
+    const otherUrl = 'https://app.incident.io/other.ics'
+    const update = recording(success<EngineerProfile>({ ...PROFILE, calendarFeedUrl: otherUrl }))
     const wrapper = await mountSettingsFeedPage({ 'profile:update': update })
 
-    await feedUrlInput(wrapper).setValue(FEED_URL)
-    await wrapper.get('[data-test="save-feed-url"]').trigger('click')
+    await feedUrlInput(wrapper).setValue(otherUrl)
+    await feedUrlInput(wrapper).trigger('change')
     await flushPromises()
 
     // The request is the one field this screen owns; the operation keeps every value it omits.
-    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: FEED_URL })
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: otherUrl })
   })
 
   it('shows the operation\'s complaint under the URL input', async () => {
@@ -120,7 +121,7 @@ describe('the calendar feed screen', () => {
     })
 
     await feedUrlInput(wrapper).setValue('https://example.com/feed.ics')
-    await wrapper.get('[data-test="save-feed-url"]').trigger('click')
+    await feedUrlInput(wrapper).trigger('change')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
@@ -191,7 +192,7 @@ describe('the calendar feed screen', () => {
     )
   })
 
-  it('offers `Refresh` exactly once, and the failure as `Try again`', async () => {
+  it('offers `Refresh` exactly once beside the field, and the failure as `Try again`', async () => {
     const wrapper = await mountSettingsFeedPage()
     const refreshes = wrapper.findAll('button').filter((button) => button.text() === 'Refresh')
 
@@ -204,11 +205,11 @@ describe('the calendar feed screen', () => {
     await vi.waitFor(() =>
       expect(failed.get('[data-test="retry-feed"]').text()).toBe('Try again')
     )
-    // A failed preview offers the vocabulary's one way back — `Try again` — and not a second name
-    // for the same read beside it.
+    // The field's `Refresh` is still the one re-read beside the URL; the alert's way back is
+    // `Try again`, the same action in the failure's own words.
     expect(
       failed.findAll('button').filter((button) => button.text() === 'Refresh')
-    ).toHaveLength(0)
+    ).toHaveLength(1)
   })
 
   it('tells an authentication failure apart from a fetch failure', async () => {
