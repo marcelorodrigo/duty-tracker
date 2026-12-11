@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.0.3...v0.1.0) (2026-12-11)
+
+
+### Features
+
+* **app:** add a title-bar toggle to hide and show the sidebar ([#678](https://github.com/marcelorodrigo/duty-tracker/issues/678)) ([22f8629](https://github.com/marcelorodrigo/duty-tracker/commit/22f8629b433aaacd7603d96a5ae8ee5a2bff53c3)), closes [#675](https://github.com/marcelorodrigo/duty-tracker/issues/675)
+* **app:** move Settings navigation into the sidebar ([#681](https://github.com/marcelorodrigo/duty-tracker/issues/681)) ([5300cff](https://github.com/marcelorodrigo/duty-tracker/commit/5300cff36733ffa757213444927ddabceaca73e3)), closes [#676](https://github.com/marcelorodrigo/duty-tracker/issues/676)
+* **app:** open Settings from a sidebar-footer menu ([#682](https://github.com/marcelorodrigo/duty-tracker/issues/682)) ([0374f8f](https://github.com/marcelorodrigo/duty-tracker/commit/0374f8fec73219be7344ed3949865e2278497b3e))
+
 ## [0.0.3](https://github.com/marcelorodrigo/duty-tracker/compare/v0.0.2...v0.0.3) (2026-12-10)
 
 
