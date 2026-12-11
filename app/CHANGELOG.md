@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.1.0...v0.1.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **app:** resolve SonarCloud reliability issues without behaviour change ([#683](https://github.com/marcelorodrigo/duty-tracker/issues/683)) ([854d738](https://github.com/marcelorodrigo/duty-tracker/commit/854d738319ec8ff1923e571e87cebf2a80d2f624))
+* **app:** resolve top SonarCloud issues (SSRF guard, a11y, complexity) ([#685](https://github.com/marcelorodrigo/duty-tracker/issues/685)) ([2d9033b](https://github.com/marcelorodrigo/duty-tracker/commit/2d9033b970c209f8af4a60a86d75c65766c35ab6))
+
 ## [0.1.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.0.3...v0.1.0) (2026-12-11)
 
 
