@@ -148,6 +148,14 @@
   line-height: var(--text-13--line-height);
 }
 
+/* Hover says "editable": the field deepens a step and its edge firms up, so the pointer
+   knows a click will land in text before it tries. Focus keeps its own ring and wins. */
+.app-field > :where(input, textarea, select):hover:not(:disabled):not(:focus-visible),
+.app-field__prefix-control > input:hover:not(:disabled):not(:focus-visible) {
+  border-color: var(--muted);
+  background: var(--hover);
+}
+
 /* One soft ring, not two: the border takes the focus ink and a faint halo hugs it. The full
    offset outline the base floor draws is right for buttons and links, but on a text field it
    stacked a second, floating border outside the first. The border itself stays the 3:1 focus
@@ -1899,7 +1907,13 @@
 }
 
 .app-allowance__cell:hover {
-  border-color: var(--rule-strong);
+  border-color: var(--muted);
+  background: var(--hover);
+}
+
+.app-allowance__input:hover:not(:disabled):not(:focus-visible) {
+  border-color: var(--muted);
+  background: var(--hover);
 }
 
 .app-allowance__label {
