@@ -1655,6 +1655,21 @@
   max-width: 100%;
 }
 
+.app-settings-row__fields {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.app-settings-row__fields .app-field {
+  flex: 0 0 185px;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .app-settings-row__control .app-field {
   width: 185px;
   max-width: 100%;
@@ -1692,19 +1707,6 @@
   flex-basis: 100%;
 }
 
-.app-settings-row__fields {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-inline-start: auto;
-  max-width: 100%;
-}
-
-.app-settings-row__fields .app-field {
-  flex: 1 1 140px;
-  min-width: 0;
-}
 
 /* The hourly rate's currency prefix: a quiet € inside the field's left edge, never part of
    the value — the input keeps the bare decimal the operation reads. */
@@ -1739,6 +1741,10 @@
   .app-settings-row__control,
   .app-settings-row__fields {
     margin-inline-start: 0;
+  }
+
+  .app-settings-row__fields .app-field {
+    flex: 1 1 140px;
   }
 }
 
