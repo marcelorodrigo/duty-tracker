@@ -52,7 +52,7 @@ export function registerAppProtocol(): void {
   })
 }
 
-async function withPolicy(response: Response, policy: string): Promise<Response> {
+function withPolicy(response: Response, policy: string): Response {
   const headers = new Headers(response.headers)
   headers.set('content-security-policy', policy)
 

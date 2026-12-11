@@ -183,5 +183,8 @@ function parseDirection(raw: string): SortDirection {
 
 /** Formats the whitelist as the message spells it: sorted, with brackets. */
 function allowedFields(sortableFields: readonly string[]): string {
-  return `[${[...sortableFields].sort().join(', ')}]`
+  const sorted = [...sortableFields].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0
+  )
+  return `[${sorted.join(', ')}]`
 }
