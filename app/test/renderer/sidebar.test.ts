@@ -607,8 +607,17 @@ describe('shell peek gestures (#675)', () => {
     const { wrapper } = await mountApp()
     const sidebar = useSidebar()
     const before = sidebar.preferredWidth.value
+    const separator = wrapper.get('.app-sidebar-resize')
 
-    await wrapper.get('.app-sidebar-resize').trigger('keydown', { key: 'ArrowRight' })
+    // A native button is focusable without a tabindex (S6845), and the separator role keeps the
+    // window-splitter semantics the keyboard handler belongs to.
+    expect(separator.element.tagName).toBe('BUTTON')
+    expect(separator.attributes('tabindex')).toBeUndefined()
+    expect(separator.attributes('role')).toBe('separator')
+    ;(separator.element as HTMLElement).focus()
+    expect(document.activeElement).toBe(separator.element)
+
+    await separator.trigger('keydown', { key: 'ArrowRight' })
 
     expect(sidebar.preferredWidth.value).toBe(before + 16)
   })
