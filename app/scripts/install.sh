@@ -28,9 +28,9 @@ set -eu
 RELEASES_URL="${DUTY_TRACKER_RELEASES_URL:-https://github.com/marcelorodrigo/duty-tracker/releases/latest/download}"
 APPLICATIONS_DIR="${DUTY_TRACKER_APPLICATIONS_DIR:-$HOME/Applications}"
 
-# Color only when stderr is a terminal and the user has not opted out (NO_COLOR / TERM=dumb);
-# piped output stays plain so logs and scripts see clean text.
-if [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != 'dumb' ]; then
+# NO_COLOR / TERM=dumb opt out of color entirely; each helper additionally paints only onto a
+# terminal stream, so piped output stays plain and logs parse cleanly.
+if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != 'dumb' ]; then
   accent="$(printf '\033[34m')"
   danger="$(printf '\033[31m')"
   good="$(printf '\033[32m')"
@@ -42,23 +42,43 @@ else
   reset=''
 fi
 
+error_line() {
+  if [ -t 2 ]; then
+    printf '%sinstall:%s %s\n' "$danger" "$reset" "$1" >&2
+  else
+    printf 'install: %s\n' "$1" >&2
+  fi
+}
+
 fail() {
-  printf '%sinstall:%s %s\n' "$danger" "$reset" "$1" >&2
+  error_line "$1"
   exit 1
 }
 
 # Steps go to stderr and the result to stdout, so stdout stays parseable.
 info() {
-  printf '%s==>%s %s\n' "$accent" "$reset" "$1" >&2
+  if [ -t 2 ]; then
+    printf '%s==>%s %s\n' "$accent" "$reset" "$1" >&2
+  else
+    printf '==> %s\n' "$1" >&2
+  fi
 }
 
 completed() {
-  # The result goes to stdout, so its color follows stdout's terminal, not stderr's.
   if [ -t 1 ]; then
     printf '%s✓%s %s\n' "$good" "$reset" "$1"
   else
     printf '✓ %s\n' "$1"
   fi
+}
+
+# MAJOR.MINOR.PATCH and nothing else: exactly two dots, digits elsewhere, no empty component.
+is_release_version() {
+  case "$1" in
+    ''|*[!0-9.]*|.*|*.|*..*|*.*.*.*) return 1 ;;
+    *.*.*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 usage() {
@@ -85,6 +105,12 @@ Examples:
 EOF
 }
 
+fail_usage() {
+  error_line "$1"
+  usage >&2
+  exit 2
+}
+
 requested_version=''
 launch=true
 while [ "$#" -gt 0 ]; do
@@ -95,13 +121,12 @@ while [ "$#" -gt 0 ]; do
       ;;
     --version)
       case "${2:-}" in
-        ''|-*)
-          printf '%sinstall:%s --version requires a version argument\n' "$danger" "$reset" >&2
-          usage >&2
-          exit 2
-          ;;
+        ''|-*) fail_usage '--version requires a version argument' ;;
       esac
-      requested_version="$2"
+      if ! is_release_version "${2#v}"; then
+        fail_usage "--version must be a version like 0.1.8 (got '$2')"
+      fi
+      requested_version="${2#v}"
       shift 2
       ;;
     --no-launch)
@@ -109,17 +134,17 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     *)
-      printf '%sinstall:%s unknown option: %s\n' "$danger" "$reset" "$1" >&2
-      usage >&2
-      exit 2
+      fail_usage "unknown option: $1"
       ;;
   esac
 done
 
 # A pinned version reads that release's own manifest, which carries the same
 # size/SHA-256 checks as the latest release's.
-requested_version="${requested_version#v}"
 if [ -n "$requested_version" ]; then
+  case "$RELEASES_URL" in
+    */) RELEASES_URL="${RELEASES_URL%/}" ;;
+  esac
   case "$RELEASES_URL" in
     */latest/download) RELEASES_URL="${RELEASES_URL%/latest/download}/download/v$requested_version" ;;
     *) RELEASES_URL="$RELEASES_URL/download/v$requested_version" ;;
@@ -182,7 +207,6 @@ else
   size_display="$size bytes"
 fi
 info "Downloading Duty Tracker $version ($size_display)"
-# A progress bar only earns its place on a terminal; piped runs stay quiet.
 download_progress='-s'
 if [ -t 2 ]; then
   download_progress='--progress-bar'
@@ -230,7 +254,9 @@ if pgrep -f "$pgrep_pattern" >/dev/null 2>&1; then
 fi
 
 # Display only: naming the version being replaced must never skip the reinstall, which is
-# also the repair path when an update could not replace the bundle.
+# also the repair path when an update could not replace the bundle. `defaults` is deliberately
+# not a required tool: it only feeds this line, so a PATH without it degrades to the plain
+# Installing line instead of failing the install.
 installed_version=''
 if [ -e "$target/Contents/Info.plist" ]; then
   installed_version="$(defaults read "$target/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || true)"

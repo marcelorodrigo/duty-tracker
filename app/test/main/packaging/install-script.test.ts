@@ -12,8 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
  * `ditto`, `open`, `pgrep`, `defaults` — is stubbed in a temporary `PATH`, because the properties
  * worth proving are the script's own decisions: refusing Intel, refusing a checksum mismatch,
  * replacing an existing install instead of nesting one, and never installing what it could not
- * verify. None of that needs a Mac. (The prerequisite check is the one behaviour with no case
- * here: a bin-only PATH cannot resolve the `sh` the harness spawns, so it is rehearsed by hand.)
+ * verify. None of that needs a Mac.
  */
 const script = fileURLToPath(new URL('../../../scripts/install.sh', import.meta.url))
 const directories: string[] = []
@@ -32,6 +31,8 @@ interface WorkspaceOptions {
   readonly running?: boolean
   /** What the `defaults` stub reports as the installed bundle's version. */
   readonly installedVersion?: string
+  /** A tool to leave unstubbed, for the prerequisite-check case. */
+  readonly omitStub?: string
 }
 
 interface Workspace {
@@ -81,6 +82,8 @@ function workspace(options: WorkspaceOptions = {}): Workspace {
   )
 
   const stub = (name: string, body: string): void => {
+    if (options.omitStub === name) return
+
     const path = join(bin, name)
 
     writeFileSync(path, `#!/bin/sh\n${body}\n`)
@@ -148,7 +151,9 @@ printf '%s\\n' "$FAKE_PROCESSES" | grep -E "$pattern" > /dev/null`
     rmSync(join(root, 'curl.log'), { force: true })
     rmSync(join(root, 'open.log'), { force: true })
 
-    const result = spawnSync('sh', [script, ...args], {
+    // `/bin/sh`, not `sh`: the prerequisite case runs with a bin-only PATH, which cannot
+    // resolve the shell by name.
+    const result = spawnSync('/bin/sh', [script, ...args], {
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -226,6 +231,35 @@ describe('scripts/install.sh', () => {
     expect(curlCalls(files.root)).toHaveLength(0)
   })
 
+  it('names a missing prerequisite tool before downloading anything', () => {
+    const files = workspace({ omitStub: 'curl' })
+    const result = files.run([], { PATH: join(files.root, 'bin') })
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("required tool 'curl' was not found")
+    expect(curlCalls(files.root)).toHaveLength(0)
+  })
+
+  it('refuses a --version that is not MAJOR.MINOR.PATCH, downloading nothing', () => {
+    const files = workspace()
+
+    for (const bad of ['v', 'foo', '1.2', '1.2.3.4', '../../x']) {
+      const result = files.run(['--version', bad])
+
+      expect(result.status, bad).toBe(2)
+      expect(result.stderr).toContain('--version must be a version like 0.1.8')
+      expect(curlCalls(files.root), bad).toHaveLength(0)
+    }
+  })
+
+  it('pins against a custom releases base with a trailing slash', () => {
+    const files = workspace()
+    const result = files.run(['--version', '1.2.3'], { DUTY_TRACKER_RELEASES_URL: 'https://example.test/custom/' })
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(curlCalls(files.root)[0]).toBe('https://example.test/custom/download/v1.2.3/latest.json')
+  })
+
   it('installs a pinned version from its own release tag, leading v optional', () => {
     const files = workspace()
     const result = files.run(['--version', 'v1.2.3'])
@@ -260,12 +294,17 @@ describe('scripts/install.sh', () => {
   })
 
   it('names the installed version it replaces, and still reinstalls the same version', () => {
+    const withInstalledPlist = (files: Workspace): string => {
+      const installed = join(files.applications, 'Duty Tracker.app')
+
+      mkdirSync(join(installed, 'Contents'), { recursive: true })
+      writeFileSync(join(installed, 'Contents/Info.plist'), 'not a real plist; the defaults stub answers')
+
+      return installed
+    }
+
     const upgrading = workspace({ installedVersion: '1.2.2' })
-    const installed = join(upgrading.applications, 'Duty Tracker.app')
-
-    mkdirSync(join(installed, 'Contents'), { recursive: true })
-    writeFileSync(join(installed, 'Contents/Info.plist'), 'not a real plist; the defaults stub answers')
-
+    const installed = withInstalledPlist(upgrading)
     const upgrade = upgrading.run()
 
     expect(upgrade.status, upgrade.stderr).toBe(0)
@@ -273,11 +312,7 @@ describe('scripts/install.sh', () => {
     expect(existsSync(join(installed, 'Contents/MacOS/bundle'))).toBe(true)
 
     const reinstalling = workspace({ installedVersion: '1.2.3' })
-    const reinstallTarget = join(reinstalling.applications, 'Duty Tracker.app')
-
-    mkdirSync(join(reinstallTarget, 'Contents'), { recursive: true })
-    writeFileSync(join(reinstallTarget, 'Contents/Info.plist'), 'not a real plist; the defaults stub answers')
-
+    const reinstallTarget = withInstalledPlist(reinstalling)
     const reinstall = reinstalling.run()
 
     expect(reinstall.status, reinstall.stderr).toBe(0)
