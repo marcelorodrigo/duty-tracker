@@ -2,7 +2,7 @@ import { useQueryCache } from '@pinia/colada'
 import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 import { appCommandSchema } from '../../../contract/commands'
 import { QUERY_KEYS } from '~/queries/keys'
-import { useRestartForUpdate } from '~/queries/update'
+import { useDismissForUpdate, useRestartForUpdate } from '~/queries/update'
 
 export interface UpdateReady {
   /** The staged version, or `null` while no update is waiting. */
@@ -10,7 +10,7 @@ export interface UpdateReady {
   readonly restarting: ComputedRef<boolean>
   /** Ask main to swap the bundle and relaunch; the window goes away with the process. */
   restart(): Promise<void>
-  /** Hide the floating notice without touching the staged update. */
+  /** Hide the floating notice for this launch, in every window, without touching the staged update. */
   dismiss(): void
 }
 
@@ -23,6 +23,7 @@ export interface UpdateReady {
 export function useUpdateReady(): UpdateReady {
   const version = ref<string | null>(null)
   const { mutateAsync: restartForUpdate, isLoading } = useRestartForUpdate()
+  const { mutateAsync: dismissForUpdate } = useDismissForUpdate()
   const queryCache = useQueryCache()
 
   const stop = window.api.commands.on((command) => {
@@ -50,7 +51,18 @@ export function useUpdateReady(): UpdateReady {
       }
     },
     dismiss() {
+      // The toast answers one click twice (cancel, then dismiss); only the first dismissal of a
+      // version is recorded in main.
+      if (version.value === null) {
+        return
+      }
+
       version.value = null
+      // Recorded in main so a window created later this launch is not shown the notice again;
+      // the staged bundle (and its install on quit) is main's and stays put either way.
+      void dismissForUpdate().catch(() => {
+        // The local hide stands; there is nothing the notice needs from the answer.
+      })
     }
   }
 }

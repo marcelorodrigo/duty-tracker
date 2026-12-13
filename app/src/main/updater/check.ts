@@ -118,6 +118,49 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
   }
 }
 
+export type PendingRecheck = 'keep' | 'discard'
+
+export interface PendingRecheckOptions {
+  currentVersion: string
+  manifestUrl: string
+  publicKey: string
+  source: UpdateSource
+  /** The version staged by an earlier launch. */
+  pendingVersion: string
+}
+
+/**
+ * Whether a pending update survives a fresh look at the published manifest. Only the manifest is
+ * fetched: the archive is already on disk and locally re-validated by `updater/pending.ts`.
+ *
+ * A manifest that cannot be read or verified answers `keep`, not `discard`: the pending update
+ * was signed and checksummed when it downloaded, and a broken or unreachable feed must not throw
+ * it away — the next launch rechecks. A signed manifest discards a pending build it has moved
+ * past in either direction: a newer release supersedes it (the caller downloads that instead),
+ * a yanked one must not install, and one the running build already matches is simply done.
+ */
+export async function recheckPendingUpdate(
+  options: PendingRecheckOptions
+): Promise<PendingRecheck> {
+  let manifest: UpdateManifest
+
+  try {
+    manifest = parseManifest(await options.source.fetchManifest(options.manifestUrl))
+  } catch {
+    return 'keep'
+  }
+
+  if (!verifyManifestSignature(manifest, options.publicKey)) {
+    return 'keep'
+  }
+
+  if (compareVersions(manifest.version, options.currentVersion) <= 0) {
+    return 'discard'
+  }
+
+  return manifest.version === options.pendingVersion ? 'keep' : 'discard'
+}
+
 function failure(error: unknown): UpdateOutcome {
   return error instanceof UpdateIntegrityError
     ? { kind: 'invalid', message: describe(error) }

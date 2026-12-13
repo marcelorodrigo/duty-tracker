@@ -96,6 +96,25 @@ export function createHandlers(
     // here as a quiet one: the pane answers on screen, so a dialog over it would say it twice.
     'update:status': () => updates.status(),
     'update:check': async () => updateCheckResult(await updates.check({ interactive: false })),
+    // Dismissal is recorded in main, so a window created later this launch does not replay the
+    // notice; the staged bundle and the install on quit are untouched by it.
+    'update:dismiss': () => {
+      updates.dismiss()
+
+      return updates.status()
+    },
+    // The pane's switch persists first, then the running service follows: off stops the checks
+    // and the quit install from here on, on asks for a check right away.
+    'update:setEnabled': ({ enabled }) => {
+      store.settings.writeAutoUpdate(enabled)
+      updates.setEnabled(enabled)
+
+      if (enabled) {
+        void updates.check({ interactive: false })
+      }
+
+      return updates.status()
+    },
     'sidebar:set': ({ open }) => {
       onSidebarState(open)
     }
