@@ -24,9 +24,9 @@ import {
   type CalculationRateReader
 } from '../incident/calculate'
 import { standbyEntriesFor, type CalculationProfileReader } from './day-entries'
-import type { PeriodFinder } from './get'
-import type { PeriodId } from './inputs'
-import type { HolidayRow, PeriodRow } from './response'
+import type { PeriodFinder } from '../on-call-period'
+import type { PeriodId } from '../on-call-period'
+import type { HolidayRow, PeriodRow } from '../on-call-period'
 
 /**
  * `calculateEarnings` (#494): the money view of a period. Standby hours are priced with the

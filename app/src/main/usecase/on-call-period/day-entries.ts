@@ -7,9 +7,9 @@ import { HOURS_SCALE, formatDecimal } from '../../domain/money'
 import { standbyDayEntries, type StandbyDayEntry } from '../../domain/standby-hours'
 import { parseWorkingDays } from '../../domain/working-days'
 import type { ProfileRow } from '../profile'
-import type { PeriodFinder } from './get'
-import type { PeriodId } from './inputs'
-import type { HolidayRow, PeriodRow } from './response'
+import type { PeriodFinder } from '../on-call-period'
+import type { PeriodId } from '../on-call-period'
+import type { HolidayRow, PeriodRow } from '../on-call-period'
 
 /**
  * `calculateDayEntries` (#494): the day entries of one period, and the money view's

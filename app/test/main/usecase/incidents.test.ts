@@ -5,7 +5,7 @@ import {
   IncidentOverlapError,
   InvalidIncidentError
 } from '../../../src/main/domain/errors'
-import type { PeriodRow } from '../../../src/main/usecase/on-call-period/response'
+import type { PeriodRow } from '../../../src/main/usecase/on-call-period'
 import { deleteIncident } from '../../../src/main/usecase/incident'
 import { getIncident } from '../../../src/main/usecase/incident'
 import type { IncidentRow } from '../../../src/main/usecase/incident'

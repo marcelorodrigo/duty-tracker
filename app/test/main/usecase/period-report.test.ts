@@ -7,7 +7,7 @@ import {
 import type { RateRow } from '../../../src/main/usecase/compensation-rate'
 import type { IncidentRow } from '../../../src/main/usecase/incident'
 import { generatePeriodReport } from '../../../src/main/usecase/on-call-period/report'
-import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period/response'
+import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period'
 import type { ProfileRow } from '../../../src/main/usecase/profile'
 
 /**

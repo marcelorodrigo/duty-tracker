@@ -8,16 +8,10 @@ import { createCalendarFeedHandlers } from '../usecase/calendar-feed'
 import { createCompensationRateHandlers } from '../usecase/compensation-rate'
 import { calculateIncidentOvertime } from '../usecase/incident/calculate'
 import { createIncidentHandlers } from '../usecase/incident'
-import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { calculateDayEntries } from '../usecase/on-call-period/day-entries'
-import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
 import { calculateEarnings } from '../usecase/on-call-period/earnings'
-import { getOnCallPeriod } from '../usecase/on-call-period/get'
-import { getHolidays } from '../usecase/on-call-period/get-holidays'
-import { listOnCallPeriods } from '../usecase/on-call-period/list'
-import { replaceHolidays } from '../usecase/on-call-period/replace-holidays'
+import { createOnCallPeriodHandlers } from '../usecase/on-call-period'
 import { generatePeriodReport } from '../usecase/on-call-period/report'
-import { updateOnCallPeriod } from '../usecase/on-call-period/update'
 import { createProfileHandlers } from '../usecase/profile'
 import { createSetupHandlers } from '../usecase/setup'
 import { noUpdateService, type UpdateService } from '../updater/service'
@@ -53,17 +47,10 @@ export function createHandlers(
     // thing a caller could say — "skip" — is the same write as finishing.
     ...createSetupHandlers(store.setup, store.state, clock, store.settings, applyTheme),
     ...createThemeHandlers(store.settings, applyTheme),
-    'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
-    'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
-    'onCallPeriods:create': createOnCallPeriod(store.periods, clock),
-    // The update writes a range and prunes the holidays it no longer covers, so the use case gets the
-    // store's transaction: the two land together or not at all.
-    'onCallPeriods:update': updateOnCallPeriod(store.periods, store.holidays, store.database),
-    'onCallPeriods:delete': deleteOnCallPeriod(store.periods),
-    // The replace's delete and insert are one transaction inside the repository, so the use case
-    // hands it the set and nothing else.
-    'onCallPeriods:getHolidays': getHolidays(store.periods, store.holidays),
-    'onCallPeriods:replaceHolidays': replaceHolidays(store.periods, store.holidays),
+    // The update writes a range and prunes the holidays it no longer covers, so the period
+    // handlers get the store's transaction: the two land together or not at all. The replace's
+    // delete and insert are one transaction inside the repository.
+    ...createOnCallPeriodHandlers(store.periods, store.holidays, clock, store.database),
     // The two calculations read the period, its holidays, the one profile, its incidents and the
     // rate table, and write nothing: the golden fixtures replay them through these two channels.
     'onCallPeriods:calculate': calculateDayEntries(store.periods, store.holidays, store.profile),
