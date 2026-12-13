@@ -4,7 +4,7 @@ import type { Clock } from '../domain/clock'
 import { formatLocalDateTime } from '../domain/local-date-time'
 import type { CalendarFeedGateway } from '../gateway/calendar-feed'
 import type { Store } from '../store'
-import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
+import { createCalendarFeedHandlers } from '../usecase/calendar-feed'
 import { createCompensationRateHandlers } from '../usecase/compensation-rate'
 import { calculateIncidentOvertime } from '../usecase/incident/calculate'
 import { deleteIncident } from '../usecase/incident/delete'
@@ -106,7 +106,7 @@ export function createHandlers(
     ...createCompensationRateHandlers(store.rates),
     // The feed is fetched in the main process and parsed by the parser; the profile's URL is the only
     // input, as the endpoint had no body.
-    'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed),
+    ...createCalendarFeedHandlers(store.profile, clock, calendarFeed, parseCalendarFeed),
     // The window's half of the updater (#507, #612): main staged and verified the bundle, and the
     // banner asks for the swap. The service writes the detached script and quits, so this returns
     // before the process ends.
