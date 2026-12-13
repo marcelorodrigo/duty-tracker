@@ -131,7 +131,7 @@ export interface PageHolidayReader {
 }
 
 export interface UpdateHolidayStore {
-  findByPeriodId(periodId: number): HolidayRow[]
+  findByPeriodId(periodId: number): readonly HolidayRow[]
 
   /** A date the new range no longer covers stops being a holiday. */
   deleteOutOfRange(periodId: number, startDate: string, endDate: string): void
