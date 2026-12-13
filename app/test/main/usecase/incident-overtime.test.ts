@@ -11,7 +11,7 @@ import {
   loadOvertimeContext,
   overtimeEntriesFor
 } from '../../../src/main/usecase/incident/calculate'
-import type { IncidentRow } from '../../../src/main/usecase/incident/response'
+import type { IncidentRow } from '../../../src/main/usecase/incident'
 import type { HolidayRow } from '../../../src/main/usecase/on-call-period/response'
 import type { ProfileRow } from '../../../src/main/usecase/profile'
 

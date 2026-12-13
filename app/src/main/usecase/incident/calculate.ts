@@ -17,9 +17,9 @@ import type { RateRow } from '../compensation-rate'
 import type { PeriodHolidayReader } from '../on-call-period/get'
 import type { HolidayRow } from '../on-call-period/response'
 import type { ProfileRow } from '../profile'
-import type { IncidentFinder } from './get'
-import type { IncidentId } from './inputs'
-import type { IncidentRow } from './response'
+import type { IncidentFinder } from '../incident'
+import type { IncidentId } from '../incident'
+import type { IncidentRow } from '../incident'
 
 /**
  * `calculateIncidentOvertime` (#495): an incident's overtime segments, priced

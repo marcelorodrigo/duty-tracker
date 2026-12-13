@@ -7,11 +7,7 @@ import type { Store } from '../store'
 import { createCalendarFeedHandlers } from '../usecase/calendar-feed'
 import { createCompensationRateHandlers } from '../usecase/compensation-rate'
 import { calculateIncidentOvertime } from '../usecase/incident/calculate'
-import { deleteIncident } from '../usecase/incident/delete'
-import { getIncident } from '../usecase/incident/get'
-import { listIncidents } from '../usecase/incident/list'
-import { logIncident } from '../usecase/incident/log'
-import { updateIncident } from '../usecase/incident/update'
+import { createIncidentHandlers } from '../usecase/incident'
 import { createOnCallPeriod } from '../usecase/on-call-period/create'
 import { calculateDayEntries } from '../usecase/on-call-period/day-entries'
 import { deleteOnCallPeriod } from '../usecase/on-call-period/delete'
@@ -89,9 +85,7 @@ export function createHandlers(
     ),
     // The incident operations read the period only to prove it exists and to bound the window, so
     // they get the two repositories they need and the clock that stamps a new row.
-    'incidents:log': logIncident(store.periods, store.incidents, clock),
-    'incidents:list': listIncidents(store.incidents),
-    'incidents:get': getIncident(store.incidents),
+    ...createIncidentHandlers(store.incidents, store.periods, clock),
     // The incident's overtime context: the profile, the period's holidays and the allowance table are
     // read once here for the one incident, and the batch seam (`loadOvertimeContext`) reads them once
     // per period.
@@ -101,8 +95,6 @@ export function createHandlers(
       store.holidays,
       store.rates
     ),
-    'incidents:update': updateIncident(store.incidents, store.periods, clock),
-    'incidents:delete': deleteIncident(store.incidents),
     ...createCompensationRateHandlers(store.rates),
     // The feed is fetched in the main process and parsed by the parser; the profile's URL is the only
     // input, as the endpoint had no body.

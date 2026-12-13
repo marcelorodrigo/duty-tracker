@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import type { RateCategory } from '../../../contract/compensation-rate'
 import type { Earnings, IncidentEarningLine, StandbyEarningLine } from '../../../contract/earnings'
-import type { IncidentRow } from '../incident/response'
+import type { IncidentRow } from '../incident'
 import type { ProfileRow } from '../profile'
 import { formatApiTimestamp } from '../../domain/api-timestamp'
 import {
