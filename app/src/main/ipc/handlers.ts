@@ -5,10 +5,7 @@ import { formatLocalDateTime } from '../domain/local-date-time'
 import type { CalendarFeedGateway } from '../gateway/calendar-feed'
 import type { Store } from '../store'
 import { previewCalendarFeed } from '../usecase/calendar-feed/preview'
-import { createCompensationRate } from '../usecase/compensation-rate/create'
-import { deleteCompensationRate } from '../usecase/compensation-rate/delete'
-import { listCompensationRates } from '../usecase/compensation-rate/list'
-import { updateCompensationRate } from '../usecase/compensation-rate/update'
+import { createCompensationRateHandlers } from '../usecase/compensation-rate'
 import { calculateIncidentOvertime } from '../usecase/incident/calculate'
 import { deleteIncident } from '../usecase/incident/delete'
 import { getIncident } from '../usecase/incident/get'
@@ -106,10 +103,7 @@ export function createHandlers(
     ),
     'incidents:update': updateIncident(store.incidents, store.periods, clock),
     'incidents:delete': deleteIncident(store.incidents),
-    'compensationRates:list': listCompensationRates(store.rates),
-    'compensationRates:create': createCompensationRate(store.rates),
-    'compensationRates:update': updateCompensationRate(store.rates),
-    'compensationRates:delete': deleteCompensationRate(store.rates),
+    ...createCompensationRateHandlers(store.rates),
     // The feed is fetched in the main process and parsed by the parser; the profile's URL is the only
     // input, as the endpoint had no body.
     'calendarFeed:preview': previewCalendarFeed(store.profile, clock, calendarFeed, parseCalendarFeed),

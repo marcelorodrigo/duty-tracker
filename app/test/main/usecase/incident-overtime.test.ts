@@ -5,7 +5,7 @@ import {
   IncidentNotFoundError,
   InvalidIncidentError
 } from '../../../src/main/domain/errors'
-import type { RateRow } from '../../../src/main/usecase/compensation-rate/response'
+import type { RateRow } from '../../../src/main/usecase/compensation-rate'
 import {
   calculateIncidentOvertime,
   loadOvertimeContext,

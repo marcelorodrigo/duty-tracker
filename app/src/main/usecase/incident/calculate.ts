@@ -13,7 +13,7 @@ import {
   type OvertimeEntry
 } from '../../domain/overtime'
 import { parseWorkingDays } from '../../domain/working-days'
-import type { RateRow } from '../compensation-rate/response'
+import type { RateRow } from '../compensation-rate'
 import type { PeriodHolidayReader } from '../on-call-period/get'
 import type { HolidayRow } from '../on-call-period/response'
 import type { ProfileRow } from '../profile'

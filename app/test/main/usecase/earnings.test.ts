@@ -6,7 +6,7 @@ import {
   ProfileNotFoundError
 } from '../../../src/main/domain/errors'
 import type { IncidentRow } from '../../../src/main/usecase/incident/response'
-import type { RateRow } from '../../../src/main/usecase/compensation-rate/response'
+import type { RateRow } from '../../../src/main/usecase/compensation-rate'
 import { calculateEarnings } from '../../../src/main/usecase/on-call-period/earnings'
 import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period/response'
 import type { ProfileRow } from '../../../src/main/usecase/profile'

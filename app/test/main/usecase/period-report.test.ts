@@ -4,7 +4,7 @@ import {
   OnCallPeriodNotFoundError,
   ProfileNotFoundError
 } from '../../../src/main/domain/errors'
-import type { RateRow } from '../../../src/main/usecase/compensation-rate/response'
+import type { RateRow } from '../../../src/main/usecase/compensation-rate'
 import type { IncidentRow } from '../../../src/main/usecase/incident/response'
 import { generatePeriodReport } from '../../../src/main/usecase/on-call-period/report'
 import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period/response'
