@@ -4,11 +4,7 @@ import type { Earnings, IncidentEarningLine, StandbyEarningLine } from '../../..
 import type { IncidentRow } from '../incident'
 import type { ProfileRow } from '../profile'
 import { formatApiTimestamp } from '../../domain/api-timestamp'
-import {
-  CompensationRateNotFoundError,
-  OnCallPeriodNotFoundError,
-  ProfileNotFoundError
-} from '../../domain/errors'
+import { CompensationRateNotFoundError, OnCallPeriodNotFoundError } from '../../domain/errors'
 import { formatLocalDate } from '../../domain/local-date'
 import {
   HOURS_SCALE,
@@ -21,6 +17,7 @@ import type { OvertimeEntry } from '../../domain/overtime'
 import {
   buildOvertimeContext,
   incidentsWithOvertime,
+  requireProfile,
   type CalculationRateReader
 } from '../incident/calculate'
 import { standbyEntriesFor, type CalculationProfileReader } from './day-entries'
@@ -70,11 +67,7 @@ export function calculateEarnings(
       throw new OnCallPeriodNotFoundError(input.id)
     }
 
-    const profile = profiles.find()
-
-    if (profile === undefined) {
-      throw new ProfileNotFoundError()
-    }
+    const profile = requireProfile(profiles)
 
     // The base rate is read before anything is calculated, so a table without one refuses
     // even a period that has no incidents and would not have used it.
