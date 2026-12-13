@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js'
 import type { RateCategory } from '../../../contract/compensation-rate'
 import type { OvertimeEntries } from '../../../contract/overtime'
 import {
@@ -161,6 +162,7 @@ export function toOvertimeEntriesResponse(
 ): OvertimeEntries {
   return {
     incidentId,
+    hoursSummary: hoursSummary(entries),
     entries: entries.map((entry) => ({
       incidentId,
       overtimeHours: entry.overtimeHours === null ? null : formatDecimal(entry.overtimeHours, HOURS_SCALE),
@@ -176,6 +178,58 @@ export function toOvertimeEntriesResponse(
       isAllowanceEntry: entry.isAllowanceEntry
     }))
   }
+}
+
+/**
+ * `buildHoursSummary`: the claimed base hours as one figure, then one figure per percentage, highest
+ * percentage first, joined with ` + `. The example app documented is `3h overtime + 2h 50% allowance
+ * + 1h 35% allowance`.
+ *
+ * Percentages group by numeric value, not by spelling: `50.0000` and `50.0` belong to one group.
+ * This is the one place the sentence is built — earnings incident lines and the standalone
+ * `incidents:calculate` answer both carry it, so no caller re-derives it.
+ */
+export function hoursSummary(entries: readonly OvertimeEntry[]): string {
+  let overtimeHours = new Decimal(0)
+  const allowanceByPercentage = new Map<string, { percentage: Decimal; hours: Decimal }>()
+
+  for (const entry of entries) {
+    if (!entry.isAllowanceEntry) {
+      overtimeHours = overtimeHours.plus(entry.overtimeHours!)
+      continue
+    }
+
+    const percentage = entry.allowancePercentage!
+    const key = percentage.toString()
+    const group = allowanceByPercentage.get(key)
+
+    if (group === undefined) {
+      allowanceByPercentage.set(key, { percentage, hours: entry.allowanceHours! })
+    } else {
+      group.hours = group.hours.plus(entry.allowanceHours!)
+    }
+  }
+
+  const parts: string[] = []
+
+  if (overtimeHours.greaterThan(0)) {
+    parts.push(`${plain(overtimeHours)}h overtime`)
+  }
+
+  const highestFirst = [...allowanceByPercentage.values()].sort((left, right) =>
+    right.percentage.comparedTo(left.percentage)
+  )
+
+  for (const group of highestFirst) {
+    parts.push(`${plain(group.hours)}h ${plain(group.percentage)}% allowance`)
+  }
+
+  return parts.join(' + ')
+}
+
+/** `stripTrailingZeros().toPlainString()`: `2.0000` is `'2'`, `2.5000` is `'2.5'`, `50.0000` is `'50'`. */
+function plain(value: Decimal): string {
+  return value.toFixed()
 }
 
 /**

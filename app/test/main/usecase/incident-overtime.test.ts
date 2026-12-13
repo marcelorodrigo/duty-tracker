@@ -100,6 +100,7 @@ describe('the incident overtime calculation', () => {
 
     expect(calculate({ id: 1 })).toEqual({
       incidentId: 1,
+      hoursSummary: '2h overtime + 2h 50% allowance',
       entries: [
         {
           incidentId: 1,
