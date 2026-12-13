@@ -9,7 +9,7 @@ import type { IncidentRow } from '../../../src/main/usecase/incident/response'
 import type { RateRow } from '../../../src/main/usecase/compensation-rate/response'
 import { calculateEarnings } from '../../../src/main/usecase/on-call-period/earnings'
 import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period/response'
-import type { ProfileRow } from '../../../src/main/usecase/profile/response'
+import type { ProfileRow } from '../../../src/main/usecase/profile'
 
 const PERIOD: PeriodRow = {
   id: 1,

@@ -13,7 +13,7 @@ import {
 } from '../../../src/main/usecase/incident/calculate'
 import type { IncidentRow } from '../../../src/main/usecase/incident/response'
 import type { HolidayRow } from '../../../src/main/usecase/on-call-period/response'
-import type { ProfileRow } from '../../../src/main/usecase/profile/response'
+import type { ProfileRow } from '../../../src/main/usecase/profile'
 
 const PROFILE: ProfileRow = {
   id: 1,

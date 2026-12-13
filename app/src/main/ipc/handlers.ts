@@ -25,10 +25,7 @@ import { listOnCallPeriods } from '../usecase/on-call-period/list'
 import { replaceHolidays } from '../usecase/on-call-period/replace-holidays'
 import { generatePeriodReport } from '../usecase/on-call-period/report'
 import { updateOnCallPeriod } from '../usecase/on-call-period/update'
-import { createProfile } from '../usecase/profile/create'
-import { deleteProfile } from '../usecase/profile/delete'
-import { getProfile } from '../usecase/profile/get'
-import { updateProfile } from '../usecase/profile/update'
+import { createProfileHandlers } from '../usecase/profile'
 import { completeSetup } from '../usecase/setup/complete'
 import { resetSetup } from '../usecase/setup/reset'
 import { noUpdateService, type UpdateService } from '../updater/service'
@@ -57,10 +54,7 @@ export function createHandlers(
   onSidebarState: (open: boolean | null) => void = () => {}
 ): OperationHandlers {
   return {
-    'profile:create': createProfile(store.profile, clock),
-    'profile:get': getProfile(store.profile),
-    'profile:update': updateProfile(store.profile),
-    'profile:delete': deleteProfile(store.profile),
+    ...createProfileHandlers(store.profile, clock),
     // The window's one clock read: the answer is the injected clock's minute in Amsterdam, the same
     // text a stored timestamp carries (#500).
     'clock:now': () => ({ now: formatLocalDateTime(clock.now()) }),
