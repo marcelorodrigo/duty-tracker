@@ -26,14 +26,11 @@ import { replaceHolidays } from '../usecase/on-call-period/replace-holidays'
 import { generatePeriodReport } from '../usecase/on-call-period/report'
 import { updateOnCallPeriod } from '../usecase/on-call-period/update'
 import { createProfileHandlers } from '../usecase/profile'
-import { completeSetup } from '../usecase/setup/complete'
-import { resetSetup } from '../usecase/setup/reset'
+import { createSetupHandlers } from '../usecase/setup'
 import { noUpdateService, type UpdateService } from '../updater/service'
 import type { UpdateOutcome } from '../updater/check'
 import type { UpdateCheckResult } from '../../contract/update'
-import { setupStatus } from '../usecase/setup/status'
-import { getTheme } from '../usecase/theme/get'
-import { setTheme, type ThemeApplier } from '../usecase/theme/set'
+import { createThemeHandlers, type ThemeApplier } from '../usecase/theme'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -61,17 +58,8 @@ export function createHandlers(
     // The first-run wizard (#504): the store answers whether it is due, records the minute it was
     // dealt with, and goes back to the seed when the data screen asks it to. No input, because the one
     // thing a caller could say — "skip" — is the same write as finishing.
-    'setup:status': setupStatus(store.setup, store.state),
-    'setup:complete': completeSetup(store.setup, clock, store.state),
-    'setup:reset': () => {
-      const status = resetSetup(store.setup, store.state)()
-
-      applyTheme(store.settings.readTheme())
-
-      return status
-    },
-    'theme:get': getTheme(store.settings),
-    'theme:set': setTheme(store.settings, applyTheme),
+    ...createSetupHandlers(store.setup, store.state, clock, store.settings, applyTheme),
+    ...createThemeHandlers(store.settings, applyTheme),
     'onCallPeriods:list': listOnCallPeriods(store.periods, store.holidays),
     'onCallPeriods:get': getOnCallPeriod(store.periods, store.holidays),
     'onCallPeriods:create': createOnCallPeriod(store.periods, clock),
