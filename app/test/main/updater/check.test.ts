@@ -171,6 +171,16 @@ describe('checkForUpdate', () => {
     })
   })
 
+  it('does not download when the caller turned updates off while the manifest was in flight', async () => {
+    const setup = options({ shouldDownload: () => false })
+
+    const outcome = await checkForUpdate(setup.options)
+
+    expect(outcome).toEqual({ kind: 'failed', message: 'Automatic updates are off.' })
+    expect(setup.source.download).not.toHaveBeenCalled()
+    expect(setup.stage).not.toHaveBeenCalled()
+  })
+
   it('reports a staging failure instead of claiming an update is ready', async () => {
     const setup = options()
     setup.stage.mockRejectedValue(new Error('the update archive must contain exactly one .app'))

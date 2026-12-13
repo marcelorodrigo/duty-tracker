@@ -13,7 +13,12 @@ import {
   type UpdateSource
 } from '../updater/check'
 import { stageUpdateArchive, writeReplacementScript } from '../updater/install'
-import { discardPendingUpdate, readPendingUpdate, writePendingUpdate } from '../updater/pending'
+import {
+  discardPendingUpdate,
+  readPendingUpdate,
+  refreshPendingBundle,
+  writePendingUpdate
+} from '../updater/pending'
 import { UPDATE_PUBLIC_KEY } from '../updater/public-key'
 import type { UpdateService } from '../updater/service'
 
@@ -105,8 +110,16 @@ export interface UpdateCheckerOptions {
   enabled?: boolean
   /** Begin the swap without quitting — the dispose path. Throws when the swap cannot start. */
   beginInstallOnDispose?(stagedBundle: string): void
-  /** A restored pending update was dropped as superseded or stale; its cache can go. */
-  onStagedCleared?(): void
+  /**
+   * A restored pending update was dropped as superseded, stale or unrestorable; its cache can
+   * go, and the version names whose notice any open window should forget.
+   */
+  onStagedCleared?(version: string): void
+  /**
+   * Rebuilds the restored bundle from its verified archive before the recheck judges it; answers
+   * null when nothing restorable remains, which drops the pending update like a discard.
+   */
+  restorePending?(): Promise<StagedUpdate | null>
   /** This launch dismissed the staged version; the window must not replay its notice. */
   onDismiss?(version: string): void
   showMessageBox(options: MessageBoxOptions): Promise<MessageBoxReturnValue>
@@ -141,6 +154,9 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   let announced = false
   let dismissedVersion: string | null = null
   let enabled = options.enabled ?? true
+  // Bumped by every setEnabled: a check that started under the old setting compares its ticket
+  // on return and discards its result instead of announcing against the user's new choice.
+  let generation = 0
   let running: Promise<UpdateOutcome> | null = null
   let timer: ReturnType<typeof setInterval> | null = null
   // One restart dialog at a time: the launch check and a menu click while it is open share it.
@@ -150,6 +166,8 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   let installing = false
 
   async function run(interactive: boolean): Promise<UpdateOutcome> {
+    const runGeneration = generation
+
     if (!enabled) {
       const detail =
         'Automatic updates are off. Turn them back on in Settings → Data to check for updates.'
@@ -169,6 +187,10 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     }
 
     await recheckRestored()
+
+    if (!enabled) {
+      return { kind: 'failed', message: 'Automatic updates are off.' }
+    }
 
     if (staged !== null) {
       if (!announced) {
@@ -198,20 +220,33 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
       return { kind: 'failed', message: options.eligibility.detail }
     }
 
-    const outcome = await startCheck()
+    const outcome = await startCheck(runGeneration)
+
+    if (generation !== runGeneration) {
+      // The switch moved while this check was in flight. A bundle that got staged anyway is
+      // cleared again, and nothing is announced: off was asked for, and off it stays.
+      if (outcome.kind === 'ready') {
+        options.onStagedCleared?.(outcome.version)
+      }
+
+      log('[updates] automatic updates changed during the check; its result was discarded')
+
+      return { kind: 'failed', message: 'Automatic updates are off.' }
+    }
 
     await reportOutcome(outcome, interactive)
 
     return outcome
   }
 
-  function startCheck(): Promise<UpdateOutcome> {
+  function startCheck(runGeneration: number): Promise<UpdateOutcome> {
     running ??= checkForUpdate({
       currentVersion: options.currentVersion,
       manifestUrl: MANIFEST_URL,
       publicKey: options.publicKey ?? UPDATE_PUBLIC_KEY,
       source: options.source,
-      stage: options.stage
+      stage: options.stage,
+      shouldDownload: () => enabled && generation === runGeneration
     }).finally(() => {
       running = null
     })
@@ -322,6 +357,20 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
     pendingRecheck ??= (async () => {
       try {
+        // The bundle on disk is rebuilt from its verified archive before anything judges it:
+        // the seed validated the archive, this replaces whatever a partial purge left unpacked.
+        if (options.restorePending !== undefined) {
+          const refreshed = await options.restorePending()
+
+          if (refreshed === null) {
+            dropStaged()
+
+            return
+          }
+
+          staged = refreshed
+        }
+
         const verdict = await recheckPendingUpdate({
           currentVersion: options.currentVersion,
           manifestUrl: MANIFEST_URL,
@@ -331,9 +380,7 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
         })
 
         if (verdict === 'discard') {
-          staged = null
-          dismissedVersion = null
-          options.onStagedCleared?.()
+          dropStaged()
         }
       } finally {
         restored = false
@@ -341,6 +388,19 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     })()
 
     return pendingRecheck
+  }
+
+  /** Drops the staged update and tells the platform its cache (and any open notice) can go. */
+  function dropStaged(): void {
+    if (staged === null) {
+      return
+    }
+
+    const { version } = staged
+
+    staged = null
+    dismissedVersion = null
+    options.onStagedCleared?.(version)
   }
 
   function recordDismissal(version: string): void {
@@ -433,6 +493,7 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
     setEnabled(next: boolean) {
       enabled = next
+      generation += 1
     },
 
     start() {
@@ -486,6 +547,7 @@ export const UPDATE_CACHE_DIRECTORY = 'com.marcelorodrigo.dutytracker'
 export function createPlatformUpdateChecker(options: {
   notifyReady(version: string): void
   onDismiss?(version: string): void
+  onStagedCleared?(version: string): void
   enabled?: boolean
 }): UpdateService {
   const executable = app.getPath('exe')
@@ -554,7 +616,15 @@ export function createPlatformUpdateChecker(options: {
     onDismiss: options.onDismiss,
     staged: restored,
     enabled: options.enabled,
-    onStagedCleared: () => discardPendingUpdate(pendingDirectory),
+    restorePending: () =>
+      refreshPendingBundle(pendingDirectory, {
+        currentVersion,
+        publicKey: UPDATE_PUBLIC_KEY
+      }),
+    onStagedCleared: (version) => {
+      discardPendingUpdate(pendingDirectory)
+      options.onStagedCleared?.(version)
+    },
     install: (stagedBundle) => {
       beginSwap(stagedBundle)
       app.quit()

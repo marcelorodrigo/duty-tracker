@@ -21,6 +21,7 @@ const {
   stageUpdateArchive,
   writeReplacementScript,
   findApplicationBundle,
+  unpackArchive,
   updateFetch
 } = vi.hoisted(() => {
   const fakeApp = {
@@ -58,6 +59,9 @@ const {
       () => undefined
     ),
     findApplicationBundle: vi.fn((directory: string) => `${directory}/Duty Tracker.app`),
+    unpackArchive: vi.fn<(_archivePath: string, _destination: string) => Promise<undefined>>(
+      async () => undefined
+    ),
     updateFetch: vi.fn<(url: string, init?: unknown) => Promise<Response>>(
       async () => new Response('{}', { status: 404 })
     )
@@ -78,7 +82,8 @@ vi.mock('node:child_process', () => ({ spawn }))
 vi.mock('../../../src/main/updater/install', () => ({
   stageUpdateArchive,
   writeReplacementScript,
-  findApplicationBundle
+  findApplicationBundle,
+  unpackArchive
 }))
 vi.mock('../../../src/main/updater/public-key', () => ({ UPDATE_PUBLIC_KEY: trustedKey.current }))
 
@@ -121,6 +126,7 @@ interface Harness {
   readonly beginInstallOnDispose: ReturnType<typeof vi.fn>
   readonly onDismiss: ReturnType<typeof vi.fn>
   readonly onStagedCleared: ReturnType<typeof vi.fn>
+  readonly restorePending: ReturnType<typeof vi.fn>
   readonly fetchManifest: ReturnType<typeof vi.fn>
   readonly download: ReturnType<typeof vi.fn>
   readonly stage: ReturnType<typeof vi.fn>
@@ -144,6 +150,7 @@ function harness(
   const beginInstallOnDispose = vi.fn()
   const onDismiss = vi.fn()
   const onStagedCleared = vi.fn()
+  const restorePending = vi.fn(async () => overrides.staged ?? null)
   const fetchManifest = vi.fn(async () => overrides.manifest ?? manifest())
   const download = vi.fn(async () => {
     if (overrides.downloadError !== undefined) {
@@ -164,6 +171,7 @@ function harness(
     beginInstallOnDispose,
     onDismiss,
     onStagedCleared,
+    restorePending,
     fetchManifest,
     download,
     stage,
@@ -183,6 +191,7 @@ function harness(
       enabled: overrides.enabled,
       beginInstallOnDispose,
       onStagedCleared,
+      restorePending,
       onDismiss,
       showMessageBox: show,
       setInterval: schedule,
@@ -511,6 +520,7 @@ describe('the update checker', () => {
     await test.checker.check({ interactive: false })
 
     expect(test.onStagedCleared).toHaveBeenCalledOnce()
+    expect(test.onStagedCleared).toHaveBeenCalledWith('1.1.0')
     expect(test.download).toHaveBeenCalledOnce()
     // The dismissal named the old version; the new staged one starts un-dismissed.
     expect(test.checker.status()).toEqual({
@@ -569,6 +579,78 @@ describe('the update checker', () => {
 
     expect(test.install).not.toHaveBeenCalled()
     expect(test.onStagedCleared).toHaveBeenCalledOnce()
+    expect(test.checker.status().staged).toBeNull()
+  })
+
+  it('rebuilds a restored bundle from its archive before offering it', async () => {
+    const test = harness({ staged: { version: '1.1.0', bundle: '/tmp/pending/old/Duty Tracker.app' } })
+
+    test.restorePending.mockResolvedValue({
+      version: '1.1.0',
+      bundle: '/tmp/pending/rebuilt/Duty Tracker.app'
+    })
+
+    await test.checker.check({ interactive: false })
+    await test.checker.restart()
+
+    expect(test.restorePending).toHaveBeenCalledOnce()
+    expect(test.install).toHaveBeenCalledWith('/tmp/pending/rebuilt/Duty Tracker.app')
+  })
+
+  it('drops a restored update whose bundle cannot be rebuilt, and checks afresh', async () => {
+    const test = harness({ staged: { version: '1.1.0', bundle: '/tmp/pending/Duty Tracker.app' } })
+
+    test.restorePending.mockResolvedValue(null)
+
+    await test.checker.check({ interactive: false })
+
+    expect(test.onStagedCleared).toHaveBeenCalledWith('1.1.0')
+    expect(test.stage).toHaveBeenCalledOnce()
+    expect(test.checker.status().staged).toBe('1.1.0')
+  })
+
+  it('does not download an update turned off while its manifest was in flight', async () => {
+    const test = harness()
+    let release: (() => void) | undefined
+
+    test.fetchManifest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(manifest())
+        })
+    )
+
+    const checking = test.checker.check({ interactive: false })
+
+    test.checker.setEnabled(false)
+    release?.()
+
+    await expect(checking).resolves.toEqual({ kind: 'failed', message: 'Automatic updates are off.' })
+    expect(test.download).not.toHaveBeenCalled()
+    expect(test.notifyReady).not.toHaveBeenCalled()
+    expect(test.checker.status().staged).toBeNull()
+  })
+
+  it('discards a bundle staged by a check that was turned off mid-download', async () => {
+    const test = harness()
+    let release: (() => void) | undefined
+
+    test.download.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(ARCHIVE)
+        })
+    )
+
+    const checking = test.checker.check({ interactive: false })
+
+    await vi.waitFor(() => expect(test.download).toHaveBeenCalledOnce())
+    test.checker.setEnabled(false)
+    release?.()
+
+    await expect(checking).resolves.toEqual({ kind: 'failed', message: 'Automatic updates are off.' })
+    expect(test.onStagedCleared).toHaveBeenCalledWith('1.1.0')
+    expect(test.notifyReady).not.toHaveBeenCalled()
     expect(test.checker.status().staged).toBeNull()
   })
 

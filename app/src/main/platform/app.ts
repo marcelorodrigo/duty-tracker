@@ -66,6 +66,9 @@ export function start(): void {
         windows.forgetDismissedUpdate(version)
         windows.send({ type: 'update-dismissed', version })
       },
+      // A restored update the recheck dropped must also leave the open windows: the same
+      // command hides its toast, and the renderer refetches the status behind Settings.
+      onStagedCleared: (version) => windows.send({ type: 'update-dismissed', version }),
       enabled: store.settings.readAutoUpdate()
     })
     // The menu and the tray ask for a check with a dialog as its answer: `check` is a promise for

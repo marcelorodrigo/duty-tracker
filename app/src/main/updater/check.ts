@@ -49,6 +49,12 @@ export interface UpdateCheckOptions {
   publicKey: string
   source: UpdateSource
   stage: StageUpdate
+  /**
+   * Consulted once the manifest has vouched for a newer build, before the archive downloads.
+   * The caller answers false when automatic updates were turned off while this check was in
+   * flight, so a check that started enabled does not download against the user's new setting.
+   */
+  shouldDownload?: () => boolean
 }
 
 export async function checkForUpdate(options: UpdateCheckOptions): Promise<UpdateOutcome> {
@@ -85,6 +91,10 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
 
   if (ordering === 0) {
     return { kind: 'up-to-date', version: options.currentVersion }
+  }
+
+  if (options.shouldDownload?.() === false) {
+    return { kind: 'failed', message: 'Automatic updates are off.' }
   }
 
   let archive: Uint8Array

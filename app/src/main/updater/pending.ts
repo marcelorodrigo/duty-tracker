@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { findApplicationBundle } from './install'
+import { findApplicationBundle, unpackArchive, type CommandRunner } from './install'
 import {
   checkArchive,
   compareVersions,
@@ -40,9 +40,17 @@ export function writePendingUpdate(directory: string, manifest: UpdateManifest):
   writeFileSync(join(directory, 'pending.json'), JSON.stringify(manifest))
 }
 
-/** Removes the whole staged update: archive, unpacked bundle and marker, whatever survived. */
+/**
+ * Removes the whole staged update: archive, unpacked bundle and marker, whatever survived.
+ * Never throws: an unusable cache (a directory the system made read-only between launches) must
+ * not block startup — the next stage or restore simply tries the removal again.
+ */
 export function discardPendingUpdate(directory: string): void {
-  rmSync(directory, { recursive: true, force: true })
+  try {
+    rmSync(directory, { recursive: true, force: true })
+  } catch {
+    // Left for the next attempt; nothing restorable is claimed from a directory we could not clear.
+  }
 }
 
 /**
@@ -57,21 +65,7 @@ export function readPendingUpdate(directory: string, options: PendingReadOptions
   }
 
   try {
-    const manifest = parseManifest(
-      JSON.parse(readFileSync(join(directory, 'pending.json'), 'utf8')) as unknown
-    )
-
-    if (!verifyManifestSignature(manifest, options.publicKey)) {
-      throw new Error('the pending manifest is not signed by the trusted key')
-    }
-
-    if (compareVersions(manifest.version, options.currentVersion) <= 0) {
-      throw new Error('the pending update is not ahead of the running build')
-    }
-
-    if (checkArchive(readFileSync(join(directory, 'update.zip')), manifest) !== 'ok') {
-      throw new Error('the pending archive no longer matches its manifest')
-    }
+    const manifest = validatedManifest(directory, options)
 
     return { version: manifest.version, bundle: findApplicationBundle(join(directory, 'unpacked')) }
   } catch {
@@ -79,4 +73,54 @@ export function readPendingUpdate(directory: string, options: PendingReadOptions
 
     return null
   }
+}
+
+/**
+ * The restored bundle, rebuilt from the verified archive rather than trusted as unpacked.
+ *
+ * The archive checksum vouches for `update.zip`, not for the directory unpacked from it last
+ * launch: a cache emptied half-way can leave an `.app` shell whose executable is gone, and
+ * installing that shell would replace the working app with a broken one — successfully, since
+ * the swap's moves still succeed. So restoration deletes the unpacked tree and unpacks the
+ * re-validated archive again (`ditto`, via `unpackArchive`); only the result is installable.
+ * Runs inside the checker's recheck, so no install path can race ahead of it.
+ */
+export async function refreshPendingBundle(
+  directory: string,
+  options: PendingReadOptions & { run?: CommandRunner }
+): Promise<PendingUpdate | null> {
+  try {
+    const manifest = validatedManifest(directory, options)
+    const unpacked = join(directory, 'unpacked')
+
+    rmSync(unpacked, { recursive: true, force: true })
+    await unpackArchive(join(directory, 'update.zip'), unpacked, options.run)
+
+    return { version: manifest.version, bundle: findApplicationBundle(unpacked) }
+  } catch {
+    discardPendingUpdate(directory)
+
+    return null
+  }
+}
+
+/** The marker's manifest, if the signature, ordering and kept archive all still vouch for it. */
+function validatedManifest(directory: string, options: PendingReadOptions): UpdateManifest {
+  const manifest = parseManifest(
+    JSON.parse(readFileSync(join(directory, 'pending.json'), 'utf8')) as unknown
+  )
+
+  if (!verifyManifestSignature(manifest, options.publicKey)) {
+    throw new Error('the pending manifest is not signed by the trusted key')
+  }
+
+  if (compareVersions(manifest.version, options.currentVersion) <= 0) {
+    throw new Error('the pending update is not ahead of the running build')
+  }
+
+  if (checkArchive(readFileSync(join(directory, 'update.zip')), manifest) !== 'ok') {
+    throw new Error('the pending archive no longer matches its manifest')
+  }
+
+  return manifest
 }

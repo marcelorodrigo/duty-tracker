@@ -761,7 +761,8 @@ The app updates itself without an Apple Developer ID. It checks
   `~/Applications`, rather than failing silently.
 - **Checks run on launch and every 4 hours.** A background check stays silent unless it stages an
   update; then main sends `update-ready` and the window shows a toast at the top right —
-  `Updated to v1.2.0` / `Restart to apply — or simply quit, and it installs then and there.` — with
+  `Updated to v1.2.0` / `Restart to apply — or quit while automatic updates are on, and it installs
+  then and there.` — with
   `Dismiss` and `Restart`. The restart dialog's default and cancel button is *Later*, so a stray
   Return or Escape never quits an app with a half-filled form. Checking from the menu while an
   update is staged offers the restart without downloading again.
@@ -774,8 +775,10 @@ The app updates itself without an Apple Developer ID. It checks
   into an already-staged build keeps working.
 - **A pending update is revalidated before it is trusted.** On the next launch the staged bundle
   is restored only if its manifest still parses and verifies, its version is ahead of the running
-  build, and the kept archive still matches the manifest's size and checksum; anything less
-  discards the pending cache wholesale. The launch check then fetches the published manifest: the
+  build, and the kept archive still matches the manifest's size and checksum — and even then the
+  bundle is rebuilt from that archive, because the checksum vouches for the archive, not for
+  files a half-emptied cache may have left unpacked. Anything less discards the pending cache
+  wholesale; discarding itself never throws, so an unusable cache cannot block startup. The launch check then fetches the published manifest: the
   same version keeps the pending update without re-downloading, a newer one supersedes it, and an
   unreachable feed keeps the locally verified one for the next launch to recheck.
 - **The key pair.** `pnpm updater:keygen` writes `.secrets/updater-signing-key.pem` (git-ignored) and

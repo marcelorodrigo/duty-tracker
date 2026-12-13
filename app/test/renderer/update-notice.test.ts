@@ -73,7 +73,7 @@ describe('the update notice', () => {
     await flushPromises()
 
     expect(notice()?.textContent).toContain('Updated to v1.1.0')
-    expect(notice()?.textContent).toContain('Restart to apply — or simply quit, and it installs then and there.')
+    expect(notice()?.textContent).toContain('Restart to apply — or quit while automatic updates are on, and it installs then and there.')
     expect(notice()?.textContent).toContain('Restart')
     // Floated over the workspace, outside the sidebar: the column could not hold the row.
     expect(notice()?.closest('#app-sidebar')).toBeNull()

@@ -38,7 +38,7 @@ watch(
 
     queue(`Updated to v${version}`, {
       id: UPDATE_ID,
-      description: 'Restart to apply — or simply quit, and it installs then and there.',
+      description: 'Restart to apply — or quit while automatic updates are on, and it installs then and there.',
       duration: Infinity,
       action: { label: 'Restart', onAction: () => emit('restart') },
       cancel: { label: 'Dismiss', onCancel: () => emit('dismiss') },
