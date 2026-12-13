@@ -14,12 +14,9 @@ import {
 } from '../../domain/overtime'
 import { parseWorkingDays } from '../../domain/working-days'
 import type { RateRow } from '../compensation-rate'
-import type { PeriodHolidayReader } from '../on-call-period'
-import type { HolidayRow } from '../on-call-period'
+import type { HolidayRow, PeriodHolidayReader } from '../on-call-period'
 import type { ProfileRow } from '../profile'
-import type { IncidentFinder } from '../incident'
-import type { IncidentId } from '../incident'
-import type { IncidentRow } from '../incident'
+import type { IncidentFinder, IncidentId, IncidentRow } from '../incident'
 
 /**
  * `calculateIncidentOvertime` (#495): an incident's overtime segments, priced

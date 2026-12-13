@@ -11,9 +11,12 @@ import {
 } from '../incident/calculate'
 import { standbyEntriesFor, toDayEntryResponse, type CalculationProfileReader } from './day-entries'
 import type { CalculationIncidentReader } from './earnings'
-import type { PeriodFinder, PeriodHolidayReader } from '../on-call-period'
-import type { PeriodId } from '../on-call-period'
-import { toHolidayResponse } from '../on-call-period'
+import {
+  toHolidayResponse,
+  type PeriodFinder,
+  type PeriodHolidayReader,
+  type PeriodId
+} from '../on-call-period'
 
 /**
  * `generatePeriodReport` (#496): the MyHR report for one period. It is the day entries

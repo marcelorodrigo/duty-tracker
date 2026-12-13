@@ -1,7 +1,11 @@
 import type { EngineerProfile } from '../../contract/profile'
 import type { Clock } from '../domain/clock'
-import type { ProfileInput, ProfileValues } from '../domain/engineer-profile'
-import { resolveProfileValues, validateProfileInput } from '../domain/engineer-profile'
+import {
+  resolveProfileValues,
+  validateProfileInput,
+  type ProfileInput,
+  type ProfileValues
+} from '../domain/engineer-profile'
 import { ProfileAlreadyExistsError, ProfileNotFoundError } from '../domain/errors'
 import { formatLocalDateTime } from '../domain/local-date-time'
 import { calendarOrder, parseWorkingDays, storeWorkingDays } from '../domain/working-days'

@@ -6,12 +6,14 @@ import {
   InvalidIncidentError
 } from '../../../src/main/domain/errors'
 import type { PeriodRow } from '../../../src/main/usecase/on-call-period'
-import { deleteIncident } from '../../../src/main/usecase/incident'
-import { getIncident } from '../../../src/main/usecase/incident'
-import type { IncidentRow } from '../../../src/main/usecase/incident'
-import { logIncident } from '../../../src/main/usecase/incident'
-import { listIncidents } from '../../../src/main/usecase/incident'
-import { updateIncident } from '../../../src/main/usecase/incident'
+import {
+  deleteIncident,
+  getIncident,
+  logIncident,
+  listIncidents,
+  type IncidentRow,
+  updateIncident
+} from '../../../src/main/usecase/incident'
 
 /** 13:00Z is 14:00 in Amsterdam, the minute every created row is stamped with. */
 const CLOCK = fixedClock('2026-01-05T13:00:00Z')

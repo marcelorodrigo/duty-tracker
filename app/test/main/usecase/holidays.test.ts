@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OnCallPeriodNotFoundError } from '../../../src/main/domain/errors'
-import { getHolidays } from '../../../src/main/usecase/on-call-period'
-import type { HolidayRow, PeriodRow } from '../../../src/main/usecase/on-call-period'
-import { replaceHolidays } from '../../../src/main/usecase/on-call-period'
+import {
+  getHolidays,
+  replaceHolidays,
+  type HolidayRow,
+  type PeriodRow
+} from '../../../src/main/usecase/on-call-period'
 
 const PERIOD: PeriodRow = {
   id: 1,
