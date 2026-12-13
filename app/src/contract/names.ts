@@ -3,7 +3,7 @@
  * from this array and must not import the schemas (and with them zod), so the list is written
  * out here. `operations.ts` is typed against `OperationName` below, so the compiler rejects an
  * operation the schemas do not answer and (by excess-property check) one the list does not name;
- * no runtime drift test is needed.
+ * the contract test re-checks the same agreement at runtime.
  */
 export const operationNames = [
   'profile:create',
