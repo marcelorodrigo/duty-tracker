@@ -36,6 +36,16 @@ export function useUpdateReady(): UpdateReady {
       // may have dismissed.
       void queryCache.invalidateQueries({ key: QUERY_KEYS.update.root() })
     }
+
+    if (
+      parsed.success &&
+      parsed.data.type === 'update-dismissed' &&
+      parsed.data.version === version.value
+    ) {
+      // Dismissed in main (the restart dialog's Later, or another window): hide here, and do not
+      // ask again — main already knows.
+      version.value = null
+    }
   })
 
   onScopeDispose(stop)

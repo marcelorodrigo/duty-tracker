@@ -151,6 +151,20 @@ describe('the update notice', () => {
     expect(document.body.querySelectorAll('[data-test="update-restart"]')).toHaveLength(1)
   })
 
+  it('hides when main reports the version dismissed elsewhere (the restart dialog’s Later)', async () => {
+    await mountApp()
+
+    emitAppCommand({ type: 'update-ready', version: '1.1.0' })
+    await flushPromises()
+
+    expect(notice()).not.toBeNull()
+
+    emitAppCommand({ type: 'update-dismissed', version: '1.1.0' })
+    await flushPromises()
+
+    expect(notice()).toBeNull()
+  })
+
   it('can be dismissed for the session without touching the staged update, and main is told', async () => {
     const dismiss = recording(
       success({ version: '1.3.0', staged: '1.1.0', dismissed: true, enabled: true })

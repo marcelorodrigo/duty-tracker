@@ -62,7 +62,10 @@ export function start(): void {
     // asks for the restart (#507). A background check never creates a window.
     const updates = createPlatformUpdateChecker({
       notifyReady: (version) => windows.send({ type: 'update-ready', version }),
-      onDismiss: (version) => windows.clearPendingUpdate(version),
+      onDismiss: (version) => {
+        windows.forgetDismissedUpdate(version)
+        windows.send({ type: 'update-dismissed', version })
+      },
       enabled: store.settings.readAutoUpdate()
     })
     // The menu and the tray ask for a check with a dialog as its answer: `check` is a promise for

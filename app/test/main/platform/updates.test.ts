@@ -141,7 +141,7 @@ function harness(
 ): Harness {
   const notifyReady = vi.fn()
   const install = vi.fn()
-  const beginInstallOnDispose = vi.fn(() => true)
+  const beginInstallOnDispose = vi.fn()
   const onDismiss = vi.fn()
   const onStagedCleared = vi.fn()
   const fetchManifest = vi.fn(async () => overrides.manifest ?? manifest())
@@ -217,7 +217,10 @@ describe('the update checker', () => {
         cancelId: 1
       })
     )
-    // The harness answers "Later": nothing is swapped under the user.
+    // The harness answers "Later": nothing is swapped under the user — but the dismissal is
+    // recorded, so this launch stops showing the update in every window.
+    await vi.waitFor(() => expect(test.checker.status().dismissed).toBe(true))
+    expect(test.onDismiss).toHaveBeenCalledWith('1.1.0')
     expect(test.install).not.toHaveBeenCalled()
   })
 
@@ -238,7 +241,7 @@ describe('the update checker', () => {
 
     expect(test.install).not.toHaveBeenCalled()
 
-    test.checker.restart()
+    await test.checker.restart()
 
     expect(test.install).toHaveBeenCalledWith('/tmp/staged/Duty Tracker.app')
   })
@@ -278,8 +281,7 @@ describe('the update checker', () => {
     test.checker.check({ interactive: false })
     await vi.waitFor(() => expect(test.notifyReady).toHaveBeenCalled())
 
-    test.checker.restart()
-    test.checker.restart()
+    await Promise.all([test.checker.restart(), test.checker.restart()])
 
     expect(test.install).toHaveBeenCalledOnce()
   })
@@ -294,9 +296,11 @@ describe('the update checker', () => {
       throw new Error('the replacement script could not be written')
     })
 
-    expect(() => test.checker.restart()).toThrow('the replacement script could not be written')
+    await expect(test.checker.restart()).rejects.toThrow(
+      'the replacement script could not be written'
+    )
 
-    test.checker.restart()
+    await test.checker.restart()
 
     expect(test.install).toHaveBeenCalledTimes(2)
   })
@@ -475,7 +479,7 @@ describe('the update checker', () => {
 
     expect(test.beginInstallOnDispose).not.toHaveBeenCalled()
 
-    test.checker.restart()
+    await test.checker.restart()
 
     expect(test.install).toHaveBeenCalledWith('/tmp/staged/Duty Tracker.app')
   })
@@ -527,6 +531,45 @@ describe('the update checker', () => {
     expect(test.checker.status().staged).toBe('1.1.0')
     expect(test.download).not.toHaveBeenCalled()
     expect(test.onStagedCleared).not.toHaveBeenCalled()
+  })
+
+  it('waits for the recheck before a restored bundle can be restarted into, and stands down on quit meanwhile', async () => {
+    const test = harness({ staged: { version: '1.1.0', bundle: '/tmp/pending/Duty Tracker.app' } })
+    let release: (() => void) | undefined
+
+    test.fetchManifest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(manifest())
+        })
+    )
+
+    const restarting = test.checker.restart()
+
+    await Promise.resolve()
+    expect(test.install).not.toHaveBeenCalled()
+
+    // Quitting mid-recheck installs nothing: the pending update stays cached for the next launch.
+    test.checker.dispose()
+    expect(test.beginInstallOnDispose).not.toHaveBeenCalled()
+
+    release?.()
+    await restarting
+
+    expect(test.install).toHaveBeenCalledWith('/tmp/pending/Duty Tracker.app')
+  })
+
+  it('does not restart into a restored bundle the recheck discards', async () => {
+    const test = harness({
+      staged: { version: '1.1.0', bundle: '/tmp/pending/Duty Tracker.app' },
+      manifest: manifest({ version: '1.2.0' })
+    })
+
+    await test.checker.restart()
+
+    expect(test.install).not.toHaveBeenCalled()
+    expect(test.onStagedCleared).toHaveBeenCalledOnce()
+    expect(test.checker.status().staged).toBeNull()
   })
 
   it('answers a quiet check with its outcome, so a caller can print it', async () => {
@@ -664,10 +707,10 @@ describe('the update checker', () => {
     expect(test.unschedule).toHaveBeenCalledOnce()
   })
 
-  it('restart() before anything is staged does nothing', () => {
+  it('restart() before anything is staged does nothing', async () => {
     const test = harness()
 
-    test.checker.restart()
+    await test.checker.restart()
 
     expect(test.install).not.toHaveBeenCalled()
   })
@@ -895,7 +938,7 @@ describe('the production wiring', () => {
     const checker = createPlatformUpdateChecker({ notifyReady: vi.fn() })
 
     await checker.check({ interactive: false })
-    checker.restart()
+    await checker.restart()
 
     const scriptPath = join(tmpdir(), `duty-tracker-update-${String(process.pid)}.sh`)
 
@@ -937,7 +980,7 @@ describe('the production wiring', () => {
       throw new Error('disk full')
     })
 
-    expect(() => checker.restart()).toThrow('disk full')
+    await expect(checker.restart()).rejects.toThrow('disk full')
     expect(spawn).not.toHaveBeenCalled()
     expect(app.quit).not.toHaveBeenCalled()
 

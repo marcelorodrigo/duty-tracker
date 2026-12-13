@@ -26,7 +26,7 @@ export interface MainWindowController {
    * Forgets a staged update the user dismissed this launch, so a window created later does not
    * replay its notice. A newer staged version is unaffected.
    */
-  clearPendingUpdate(version: string): void
+  forgetDismissedUpdate(version: string): void
   ownsSender(sender: unknown): boolean
 }
 
@@ -131,7 +131,7 @@ export function createMainWindowController(): MainWindowController {
       }
     },
 
-    clearPendingUpdate(version) {
+    forgetDismissedUpdate(version) {
       if (pendingUpdate?.type === 'update-ready' && pendingUpdate.version === version) {
         pendingUpdate = null
       }

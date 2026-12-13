@@ -18,6 +18,7 @@ import { noUpdateService, type UpdateService } from '../updater/service'
 import type { UpdateOutcome } from '../updater/check'
 import type { UpdateCheckResult } from '../../contract/update'
 import { createThemeHandlers, type ThemeApplier } from '../usecase/theme'
+import { createUpdateSettingsHandlers } from '../usecase/update-settings'
 
 /**
  * The operations this build answers, each wired to the use case that implements it. `OperationHandlers`
@@ -89,8 +90,8 @@ export function createHandlers(
     // The window's half of the updater (#507, #612): main staged and verified the bundle, and the
     // banner asks for the swap. The service writes the detached script and quits, so this returns
     // before the process ends.
-    'update:restart': () => {
-      updates.restart()
+    'update:restart': async () => {
+      await updates.restart()
     },
     // Settings → Data prints the one line the state vocabulary gives it. The check is asked for
     // here as a quiet one: the pane answers on screen, so a dialog over it would say it twice.
@@ -103,18 +104,8 @@ export function createHandlers(
 
       return updates.status()
     },
-    // The pane's switch persists first, then the running service follows: off stops the checks
-    // and the quit install from here on, on asks for a check right away.
-    'update:setEnabled': ({ enabled }) => {
-      store.settings.writeAutoUpdate(enabled)
-      updates.setEnabled(enabled)
-
-      if (enabled) {
-        void updates.check({ interactive: false })
-      }
-
-      return updates.status()
-    },
+    // The pane's switch is a use case over the settings write and the service, like the theme's.
+    ...createUpdateSettingsHandlers(store.settings, updates),
     'sidebar:set': ({ open }) => {
       onSidebarState(open)
     }

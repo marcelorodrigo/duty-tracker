@@ -317,7 +317,7 @@ describe('the commands main sends on its own (#507)', () => {
     const controller = createMainWindowController()
 
     controller.send({ type: 'update-ready', version: '1.1.0' })
-    controller.clearPendingUpdate('1.1.0')
+    controller.forgetDismissedUpdate('1.1.0')
     controller.show()
 
     expect(FakeWindow.instances[0]?.sent).toEqual([])
@@ -327,7 +327,7 @@ describe('the commands main sends on its own (#507)', () => {
     const controller = createMainWindowController()
 
     controller.send({ type: 'update-ready', version: '1.1.0' })
-    controller.clearPendingUpdate('1.2.0')
+    controller.forgetDismissedUpdate('1.2.0')
     controller.show()
 
     expect(FakeWindow.instances[0]?.sent).toContainEqual({ type: 'update-ready', version: '1.1.0' })

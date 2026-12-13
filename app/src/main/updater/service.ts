@@ -23,8 +23,11 @@ export interface UpdateService {
    * nothing. `dismissed` names the staged version only while this launch remembers dismissing it.
    */
   status(): UpdateStatus
-  /** Swaps the staged bundle in and relaunches. A no-op when nothing is staged. */
-  restart(): void
+  /**
+   * Swaps the staged bundle in and relaunches. A no-op when nothing is staged. A restored bundle
+   * installs only once its launch recheck has kept it, so the answer waits for that verdict.
+   */
+  restart(): Promise<void>
   /** Records this launch's dismissal of the staged version; the quit install is unaffected. */
   dismiss(): void
   /** Turns automatic updates on or off for this launch; Settings persists the choice. */
@@ -48,7 +51,7 @@ export function noUpdateService(): UpdateService {
       message: 'This build does not check for updates.'
     }),
     status: () => ({ version: '0.0.0', staged: null, dismissed: false, enabled: false }),
-    restart() {},
+    async restart() {},
     dismiss() {},
     setEnabled() {},
     start() {},

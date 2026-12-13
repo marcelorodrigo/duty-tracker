@@ -103,8 +103,8 @@ export interface UpdateCheckerOptions {
   staged?: StagedUpdate | null
   /** Whether automatic updates are on: off means no checks, no downloads and no install on quit. */
   enabled?: boolean
-  /** Begin the swap without quitting — the dispose path — and answer whether it started. */
-  beginInstallOnDispose?(stagedBundle: string): boolean
+  /** Begin the swap without quitting — the dispose path. Throws when the swap cannot start. */
+  beginInstallOnDispose?(stagedBundle: string): void
   /** A restored pending update was dropped as superseded or stale; its cache can go. */
   onStagedCleared?(): void
   /** This launch dismissed the staged version; the window must not replay its notice. */
@@ -133,8 +133,11 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
   let staged: StagedUpdate | null = options.staged ?? null
   // A restored bundle is rechecked against the published manifest once, at the first check:
-  // superseded or yanked, it is dropped and the fresh check below takes over.
+  // superseded or yanked, it is dropped and the fresh check below takes over. Until that verdict
+  // lands the bundle is not installable — `restored` stays set and every install path waits on
+  // (or, on quit, stands down for) the shared recheck promise.
   let restored = staged !== null
+  let pendingRecheck: Promise<void> | null = null
   let announced = false
   let dismissedVersion: string | null = null
   let enabled = options.enabled ?? true
@@ -165,23 +168,7 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
       return { kind: 'failed', message: 'Automatic updates are off.' }
     }
 
-    if (staged !== null && restored) {
-      restored = false
-
-      const verdict = await recheckPendingUpdate({
-        currentVersion: options.currentVersion,
-        manifestUrl: MANIFEST_URL,
-        publicKey: options.publicKey ?? UPDATE_PUBLIC_KEY,
-        source: options.source,
-        pendingVersion: staged.version
-      })
-
-      if (verdict === 'discard') {
-        staged = null
-        dismissedVersion = null
-        options.onStagedCleared?.()
-      }
-    }
+    await recheckRestored()
 
     if (staged !== null) {
       if (!announced) {
@@ -319,11 +306,56 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     })
 
     if (answer.response === 0) {
-      install()
+      await install()
+    } else {
+      // Later is a dismissal like the notice's own Dismiss: this launch stops showing the
+      // update, in every window, and the quit install is untouched.
+      recordDismissal(version)
     }
   }
 
-  function install(): void {
+  /** The one-shot recheck of a restored pending update, shared by every caller that arrives. */
+  function recheckRestored(): Promise<void> {
+    if (staged === null || !restored) {
+      return Promise.resolve()
+    }
+
+    pendingRecheck ??= (async () => {
+      try {
+        const verdict = await recheckPendingUpdate({
+          currentVersion: options.currentVersion,
+          manifestUrl: MANIFEST_URL,
+          publicKey: options.publicKey ?? UPDATE_PUBLIC_KEY,
+          source: options.source,
+          pendingVersion: staged?.version ?? ''
+        })
+
+        if (verdict === 'discard') {
+          staged = null
+          dismissedVersion = null
+          options.onStagedCleared?.()
+        }
+      } finally {
+        restored = false
+      }
+    })()
+
+    return pendingRecheck
+  }
+
+  function recordDismissal(version: string): void {
+    if (staged?.version !== version) {
+      return
+    }
+
+    dismissedVersion = version
+    options.onDismiss?.(version)
+  }
+
+  async function install(): Promise<void> {
+    // A restored bundle installs only once its recheck has kept it; a discard leaves nothing.
+    await recheckRestored()
+
     if (staged === null || installing) {
       return
     }
@@ -342,20 +374,26 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
   /**
    * The quit half of the same handoff: a staged bundle installs as the app quits, unless a manual
-   * restart already began the swap. A swap that cannot start leaves the pending update in place
-   * for the next launch — quitting must never fail because the cache could not be handed off.
+   * restart already began the swap. While a restored bundle's recheck is still in flight the quit
+   * stands down instead: the pending update stays cached and the next launch rechecks and installs
+   * it on that quit. A swap that cannot start likewise leaves it in place — quitting must never
+   * fail because the cache could not be handed off.
    */
   function installOnDispose(): void {
-    if (staged === null || installing || !enabled || options.beginInstallOnDispose === undefined) {
+    if (
+      staged === null ||
+      restored ||
+      installing ||
+      !enabled ||
+      options.beginInstallOnDispose === undefined
+    ) {
       return
     }
 
     installing = true
 
     try {
-      if (!options.beginInstallOnDispose(staged.bundle)) {
-        installing = false
-      }
+      options.beginInstallOnDispose(staged.bundle)
     } catch (error) {
       installing = false
       log('[updates] the update could not be prepared for install on quit', error)
@@ -384,16 +422,13 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
     },
 
     restart() {
-      install()
+      return install()
     },
 
     dismiss() {
-      if (staged === null) {
-        return
+      if (staged !== null) {
+        recordDismissal(staged.version)
       }
-
-      dismissedVersion = staged.version
-      options.onDismiss?.(staged.version)
     },
 
     setEnabled(next: boolean) {
@@ -526,8 +561,6 @@ export function createPlatformUpdateChecker(options: {
     },
     beginInstallOnDispose: (stagedBundle) => {
       beginSwap(stagedBundle)
-
-      return true
     },
     showMessageBox: (messageOptions) => dialog.showMessageBox(messageOptions)
   })

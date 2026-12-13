@@ -50,11 +50,12 @@ export const useRestartForUpdate = defineMutation(() => {
 /**
  * Dismissing the notice is recorded in main, so a window created later this launch does not
  * replay it. It is cosmetic either way — the staged bundle and the install on quit are main's —
- * so a refusal stays quiet and the local hide stands.
+ * and the local hide stands whatever the answer; a refusal is still reported like every write's.
  */
 export const useDismissForUpdate = defineMutation(() => {
   return useMutation({
-    mutation: () => call(() => api().update.dismiss())
+    mutation: () => call(() => api().update.dismiss()),
+    onError: (error: unknown) => reportFailure(error, 'Could not dismiss the update notice')
   })
 })
 

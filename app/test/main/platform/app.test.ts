@@ -92,7 +92,7 @@ vi.mock('../../../src/main/platform/window', () => ({
   createMainWindowController: () => ({
     show: showWindow,
     toggle: toggleWindow,
-    clearPendingUpdate: vi.fn()
+    forgetDismissedUpdate: vi.fn()
   })
 }))
 
