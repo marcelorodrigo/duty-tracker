@@ -165,31 +165,52 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
   // start a second installer after the first has already begun.
   let installing = false
 
+  /** The one answer while automatic updates are off; asked for, it explains the switch. */
+  async function whileOff(interactive: boolean): Promise<UpdateOutcome> {
+    if (interactive) {
+      await options.showMessageBox({
+        type: 'info',
+        title: 'Check for Updates',
+        message: `Duty Tracker ${options.currentVersion}`,
+        detail:
+          'Automatic updates are off. Turn them back on in Settings → Data to check for updates.'
+      })
+    } else {
+      log('[updates] automatic updates are off')
+    }
+
+    return { kind: 'failed', message: 'Automatic updates are off.' }
+  }
+
+  /**
+   * The switch moved while a check was in flight: a bundle that got staged anyway is cleared
+   * again, and nothing is announced — off was asked for, and off it stays.
+   */
+  function discardIfSwitchMoved(outcome: UpdateOutcome, runGeneration: number): boolean {
+    if (generation === runGeneration) {
+      return false
+    }
+
+    if (outcome.kind === 'ready') {
+      options.onStagedCleared?.(outcome.version)
+    }
+
+    log('[updates] automatic updates changed during the check; its result was discarded')
+
+    return true
+  }
+
   async function run(interactive: boolean): Promise<UpdateOutcome> {
     const runGeneration = generation
 
     if (!enabled) {
-      const detail =
-        'Automatic updates are off. Turn them back on in Settings → Data to check for updates.'
-
-      if (interactive) {
-        await options.showMessageBox({
-          type: 'info',
-          title: 'Check for Updates',
-          message: `Duty Tracker ${options.currentVersion}`,
-          detail
-        })
-      } else {
-        log('[updates] automatic updates are off')
-      }
-
-      return { kind: 'failed', message: 'Automatic updates are off.' }
+      return whileOff(interactive)
     }
 
     await recheckRestored()
 
     if (!enabled) {
-      return { kind: 'failed', message: 'Automatic updates are off.' }
+      return whileOff(false)
     }
 
     if (staged !== null) {
@@ -222,15 +243,7 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateServic
 
     const outcome = await startCheck(runGeneration)
 
-    if (generation !== runGeneration) {
-      // The switch moved while this check was in flight. A bundle that got staged anyway is
-      // cleared again, and nothing is announced: off was asked for, and off it stays.
-      if (outcome.kind === 'ready') {
-        options.onStagedCleared?.(outcome.version)
-      }
-
-      log('[updates] automatic updates changed during the check; its result was discarded')
-
+    if (discardIfSwitchMoved(outcome, runGeneration)) {
       return { kind: 'failed', message: 'Automatic updates are off.' }
     }
 

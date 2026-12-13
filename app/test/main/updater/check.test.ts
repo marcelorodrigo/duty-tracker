@@ -212,23 +212,13 @@ describe('recheckPendingUpdate', () => {
     expect(setup.source.download).not.toHaveBeenCalled()
   })
 
-  it('discards a pending update a newer release supersedes', async () => {
+  it.each([
+    ['a newer release supersedes', '1.2.0'],
+    ['the published manifest no longer names', '1.0.5'],
+    ['the running build has caught up with', '1.0.0']
+  ])('discards a pending update %s', async (_label, version) => {
     const setup = options()
-    setup.source.fetchManifest.mockResolvedValue(manifest({ version: '1.2.0' }))
-
-    expect(await recheck(setup)).toBe('discard')
-  })
-
-  it('discards a pending update the published manifest no longer names', async () => {
-    const setup = options()
-    setup.source.fetchManifest.mockResolvedValue(manifest({ version: '1.0.5' }))
-
-    expect(await recheck(setup)).toBe('discard')
-  })
-
-  it('discards a pending update the running build has caught up with', async () => {
-    const setup = options()
-    setup.source.fetchManifest.mockResolvedValue(manifest({ version: '1.0.0' }))
+    setup.source.fetchManifest.mockResolvedValue(manifest({ version }))
 
     expect(await recheck(setup)).toBe('discard')
   })
