@@ -184,6 +184,18 @@ export default defineConfig([
     }
   },
   {
+    // SonarCloud flagged un-awaited promises in `useOnCallPeriodForm` after the push, because
+    // this type-aware rule was not in the lane that runs before it (`pnpm lint`). It is scoped
+    // to `src/`: tests deliberately fire background work and observe it settle.
+    files: ['src/**/*.ts', 'src/**/*.vue'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname }
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error'
+    }
+  },
+  {
     // The one file that names a glyph: it imports each concept's icon by name, and the map is what
     // makes the bundle exactly the concepts. Node and Electron stay banned here as everywhere else.
     files: ['src/renderer/src/icons.ts'],
