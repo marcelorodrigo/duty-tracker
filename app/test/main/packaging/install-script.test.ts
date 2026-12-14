@@ -243,7 +243,7 @@ describe('scripts/install.sh', () => {
   it('refuses a --version that is not MAJOR.MINOR.PATCH, downloading nothing', () => {
     const files = workspace()
 
-    for (const bad of ['v', 'foo', '1.2', '1.2.3.4', '../../x']) {
+    for (const bad of ['v', 'foo', '1.2', '1.2.3.4', '../../x', '01.2.3', '1.02.3', '1.2.03']) {
       const result = files.run(['--version', bad])
 
       expect(result.status, bad).toBe(2)
@@ -267,6 +267,14 @@ describe('scripts/install.sh', () => {
     expect(result.status, result.stderr).toBe(0)
     expect(curlCalls(files.root)[0]).toBe('https://example.test/releases/download/v1.2.3/latest.json')
     expect(existsSync(join(files.applications, 'Duty Tracker.app'))).toBe(true)
+  })
+
+  it('accepts a zero first component, as in the real 0.1.8 release', () => {
+    const files = workspace()
+    const result = files.run(['--version', 'v0.1.8'])
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(curlCalls(files.root)[0]).toBe('https://example.test/releases/download/v0.1.8/latest.json')
   })
 
   it('installs without launching when --no-launch is given', () => {

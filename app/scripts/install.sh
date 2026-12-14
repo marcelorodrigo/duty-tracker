@@ -72,13 +72,21 @@ completed() {
   fi
 }
 
-# MAJOR.MINOR.PATCH and nothing else: exactly two dots, digits elsewhere, no empty component.
+# MAJOR.MINOR.PATCH and nothing else: exactly two dots, digits elsewhere, no empty component and
+# no leading zero (the pattern `scripts/sign-manifest.mjs` writes, so a tag that can exist).
 is_release_version() {
   case "$1" in
     ''|*[!0-9.]*|.*|*.|*..*|*.*.*.*) return 1 ;;
-    *.*.*) return 0 ;;
+    *.*.*) ;;
     *) return 1 ;;
   esac
+  rest="${1#*.}"
+  for part in "${1%%.*}" "${rest%%.*}" "${rest#*.}"; do
+    case "$part" in
+      0|[1-9]*) ;;
+      *) return 1 ;;
+    esac
+  done
 }
 
 usage() {
