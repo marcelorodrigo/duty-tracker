@@ -75,81 +75,101 @@ func newICSparseError(message string) error {
 // parseICS unfolds the content lines and builds the component tree. It rejects lines without a
 // colon and unbalanced BEGIN/END blocks the way ical.js's jCal parser does.
 func parseICS(ics string) (*icalComponent, error) {
-	lines := unfoldICalLines(ics)
-	var root *icalComponent
-	stack := make([]*icalComponent, 0)
-
-	for _, line := range lines {
+	parser := &icsParser{stack: make([]*icalComponent, 0)}
+	for _, line := range unfoldICalLines(ics) {
 		if line == "" {
 			continue
 		}
-
-		colon := findColonOutsideQuotes(line)
-		if colon < 0 {
-			return nil, newICSparseError(fmt.Sprintf("invalid line (no token \";\" or \":\") %q", line))
-		}
-
-		left := line[:colon]
-		value := line[colon+1:]
-		segments := splitOutsideQuotes(left, ';')
-		name := strings.ToLower(strings.TrimSpace(segments[0]))
-		if name == "" {
-			return nil, newICSparseError(fmt.Sprintf("invalid line (no token \";\" or \":\") %q", line))
-		}
-
-		if name == "begin" {
-			componentName := strings.ToLower(strings.TrimSpace(value))
-			component := &icalComponent{name: componentName}
-			if len(stack) == 0 {
-				if root != nil {
-					return nil, newICSparseError("unexpected component after the calendar root")
-				}
-				root = component
-			} else {
-				parent := stack[len(stack)-1]
-				component.parent = parent
-				parent.children = append(parent.children, component)
-			}
-			stack = append(stack, component)
-			continue
-		}
-
-		if name == "end" {
-			componentName := strings.ToLower(strings.TrimSpace(value))
-			if len(stack) == 0 || stack[len(stack)-1].name != componentName {
-				return nil, newICSparseError(fmt.Sprintf(
-					"invalid END:%s without a matching BEGIN",
-					strings.TrimSpace(value),
-				))
-			}
-			stack = stack[:len(stack)-1]
-			continue
-		}
-
-		if len(stack) == 0 {
-			return nil, newICSparseError(fmt.Sprintf("invalid line (no token \";\" or \":\") %q", line))
-		}
-
-		params, err := parseICalParams(segments[1:])
-		if err != nil {
+		if err := parser.readLine(line); err != nil {
 			return nil, err
 		}
-		current := stack[len(stack)-1]
-		current.properties = append(current.properties, icalProperty{
-			name:   name,
-			params: params,
-			value:  value,
-		})
 	}
 
-	if len(stack) != 0 {
+	if len(parser.stack) != 0 {
 		return nil, newICSparseError("invalid calendar: unterminated component")
 	}
-	if root == nil {
+	if parser.root == nil {
 		return nil, newICSparseError("invalid calendar: no component")
 	}
 
-	return root, nil
+	return parser.root, nil
+}
+
+type icsParser struct {
+	root  *icalComponent
+	stack []*icalComponent
+}
+
+func (p *icsParser) readLine(line string) error {
+	colon := findColonOutsideQuotes(line)
+	if colon < 0 {
+		return invalidICalLineError(line)
+	}
+
+	left := line[:colon]
+	value := line[colon+1:]
+	segments := splitOutsideQuotes(left, ';')
+	name := strings.ToLower(strings.TrimSpace(segments[0]))
+	if name == "" {
+		return invalidICalLineError(line)
+	}
+
+	switch name {
+	case "begin":
+		return p.beginComponent(value)
+	case "end":
+		return p.endComponent(value)
+	}
+	if len(p.stack) == 0 {
+		return invalidICalLineError(line)
+	}
+
+	params, err := parseICalParams(segments[1:])
+	if err != nil {
+		return err
+	}
+	current := p.stack[len(p.stack)-1]
+	current.properties = append(current.properties, icalProperty{
+		name:   name,
+		params: params,
+		value:  value,
+	})
+
+	return nil
+}
+
+func (p *icsParser) beginComponent(value string) error {
+	component := &icalComponent{name: strings.ToLower(strings.TrimSpace(value))}
+	if len(p.stack) == 0 {
+		if p.root != nil {
+			return newICSparseError("unexpected component after the calendar root")
+		}
+		p.root = component
+	} else {
+		parent := p.stack[len(p.stack)-1]
+		component.parent = parent
+		parent.children = append(parent.children, component)
+	}
+	p.stack = append(p.stack, component)
+
+	return nil
+}
+
+func (p *icsParser) endComponent(value string) error {
+	componentName := strings.ToLower(strings.TrimSpace(value))
+	if len(p.stack) == 0 || p.stack[len(p.stack)-1].name != componentName {
+		return newICSparseError(fmt.Sprintf(
+			"invalid END:%s without a matching BEGIN",
+			strings.TrimSpace(value),
+		))
+	}
+	p.stack = p.stack[:len(p.stack)-1]
+
+	return nil
+}
+
+func invalidICalLineError(line string) error {
+	return newICSparseError(fmt.Sprintf("invalid line (no token \";\" or \":\") %q", line))
 }
 
 func unfoldICalLines(ics string) []string {
