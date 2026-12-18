@@ -1,13 +1,12 @@
 package store
 
+import "github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
+
 // SetupRecord is what the store recorded about the first run (#504), kept in app_setting rather
 // than in the five data tables: this is setup bookkeeping, so the stored data does not carry it.
-type SetupRecord struct {
-	// CompletedAt is 'YYYY-MM-DDTHH:MM', the Europe/Amsterdam wall-clock minute the wizard was
-	// finished or skipped — or nil when it never ran, which is every store the migrations just
-	// created.
-	CompletedAt *string
-}
+// CompletedAt is 'YYYY-MM-DDTHH:MM', the Europe/Amsterdam wall-clock minute the wizard was finished
+// or skipped — or nil when it never ran, which is every store the migrations just created.
+type SetupRecord = usecase.SetupRecord
 
 // SetupRepository reads and writes the first-run bookkeeping.
 type SetupRepository interface {

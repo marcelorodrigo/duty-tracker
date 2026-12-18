@@ -4,6 +4,7 @@ package store
 // foundations that speak for it. Nothing above this package knows which driver is underneath.
 type Store struct {
 	Database Database
+	Profile  EngineerProfileRepository
 	State    StateRepository
 	Settings SettingsRepository
 	Setup    SetupRepository
@@ -35,6 +36,7 @@ func OpenStore(options OpenStoreOptions) (*Store, error) {
 
 	return &Store{
 		Database: database,
+		Profile:  newEngineerProfileRepository(database),
 		State:    newStateRepository(database),
 		Settings: newSettingsRepository(database),
 		Setup:    newSetupRepository(database),
