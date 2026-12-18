@@ -9,13 +9,11 @@ import { fileURLToPath } from 'node:url'
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const frontendRoot = join(appRoot, 'frontend')
 const coverageDir = join(appRoot, 'coverage')
-const environment = process.env
 
 function run(label, command, args, options = {}) {
   console.log(`\n==> ${label}: ${command} ${args.join(' ')}`)
   const result = spawnSync(command, args, {
     cwd: options.cwd ?? appRoot,
-    env: { ...environment, ...(options.env ?? {}) },
     stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024
@@ -48,7 +46,6 @@ function runGoTest() {
     ],
     {
       cwd: appRoot,
-      env: environment,
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024
     }
@@ -93,7 +90,6 @@ function checkGofmt() {
   console.log('\n==> gofmt: gofmt -l main.go main_test.go internal golden')
   const result = spawnSync('gofmt', ['-l', 'main.go', 'main_test.go', 'internal', 'golden'], {
     cwd: appRoot,
-    env: environment,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024
   })
