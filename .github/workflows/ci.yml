@@ -151,18 +151,6 @@ jobs:
           version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
           go install "github.com/wailsapp/wails/v3/cmd/wails3@${version}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Package the Wails skeleton
-        run: wails3 package GOOS=darwin GOARCH=arm64
-      - name: Verify the Wails bundle signature and metadata
-        run: |
-          app="bin/Duty Tracker.app"
-          test -d "$app"
-          codesign --verify --deep --strict "$app"
-          codesign -dv --verbose=2 "$app" 2>&1 | grep -F 'Identifier=com.marcelorodrigo.dutytracker'
-          version="$(node -p "require('./frontend/package.json').version")"
-          test "$(plutil -extract CFBundleName raw -o - "$app/Contents/Info.plist")" = "Duty Tracker"
-          test "$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")" = "Duty Tracker"
-          test "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")" = "com.marcelorodrigo.dutytracker"
-          test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$version"
-          test "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" = "$version"
-          test "$(plutil -extract LSMinimumSystemVersion raw -o - "$app/Contents/Info.plist")" = "12.0"
+      - name: Package and smoke test the Wails app
+        working-directory: app
+        run: node scripts/smoke-packaged.mjs
