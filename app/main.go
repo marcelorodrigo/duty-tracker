@@ -3,17 +3,17 @@ package main
 import (
 	"context"
 	"embed"
+	"io"
 	"log"
 	"os"
-	"path/filepath"
 
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/desktop"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/ipc"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/store"
+	internalupdater "github.com/marcelorodrigo/duty-tracker/app/internal/updater"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -57,58 +57,68 @@ func (t mainWindowTrust) Allows(ctx context.Context) bool {
 }
 
 func main() {
-	opened, err := openStore()
-	if err != nil {
-		// #767 moves this to the one-button Quit error dialog shown once the run loop is live.
-		log.Fatalf("[startup] %v", err)
-	}
-
 	clock := domain.SystemClock()
 	var controller *desktop.MainWindowController
+	var applicationMenu *desktop.ApplicationMenu
+
+	app := application.New(application.Options{
+		Name:        desktop.AppName,
+		Description: desktop.AppName,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
+			// If the tray could not be created, TrayWindowHooks quits on the main window closing.
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
+	})
+
+	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
+
+	var opened *store.Store
+	storeCloser := desktop.RunStartup(desktop.StartupOptions{
+		DatabasePath: desktop.DatabasePath(application.Path(application.PathDataHome)),
+		OpenStore: func(path string) (io.Closer, error) {
+			openedStore, err := store.OpenStore(store.OpenStoreOptions{File: path})
+			if err != nil {
+				return nil, err
+			}
+			opened = openedStore
+
+			return openedStore, nil
+		},
+		Events:            app.Event,
+		Quit:              app.Quit,
+		ShowFailureDialog: dialogs.ShowStartupFailure,
+		CreateWindow: func() {
+			controller.ApplyThemePreference(controller.ThemePreference())
+			controller.Show()
+		},
+		Stderr: os.Stderr,
+	})
+
+	// A failed store leaves no window and no tray: the run loop only presents the one-button Quit
+	// dialog registered on the application-finished-launching event (#767).
+	if storeCloser == nil {
+		if err := app.Run(); err != nil {
+			log.Fatal(err)
+		}
+
+		return
+	}
+
+	storedTheme, err := opened.Settings.ReadTheme()
+	if err != nil {
+		log.Printf("[startup] reading theme preference: %v", err)
+		storedTheme = domain.ThemeSystem
+	}
 
 	applyTheme := func(preference domain.ThemePreference) {
 		if controller != nil {
 			controller.ApplyThemePreference(desktop.ThemePreference(preference))
 		}
 	}
-
-	storedTheme, err := opened.Settings.ReadTheme()
-	if err != nil {
-		_ = opened.Close()
-		log.Fatalf("[startup] read theme preference: %v", err)
-	}
-
-	clockService := ipc.NewClockService(clock)
-	profileService := ipc.NewProfileService(opened.Profile, clock)
-	setupService := ipc.NewSetupService(opened.Setup, opened.State, clock, opened.Settings, applyTheme)
-	themeService := ipc.NewThemeService(opened.Settings, applyTheme)
-	sidebarService := ipc.NewSidebarService(mainWindowTrust{
-		controller: func() *desktop.MainWindowController { return controller },
-		resolve:    WindowSender,
-	}, func(*bool) {
-		// The application menu owns the sidebar state (#767); reports are validated here and
-		// forwarded once the shell menu is wired.
-	})
-
-	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
-	app := application.New(application.Options{
-		Name:        desktop.AppName,
-		Description: desktop.AppName,
-		Services: []application.Service{
-			application.NewServiceWithOptions(clockService, serviceOptions),
-			application.NewServiceWithOptions(profileService, serviceOptions),
-			application.NewServiceWithOptions(setupService, serviceOptions),
-			application.NewServiceWithOptions(themeService, serviceOptions),
-			application.NewServiceWithOptions(sidebarService, serviceOptions),
-		},
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
-		Mac: application.MacOptions{
-			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
-			ApplicationShouldTerminateAfterLastWindowClosed: false,
-		},
-	})
 
 	controller = desktop.NewMainWindowController(desktop.ControllerOptions{
 		NewWindow: func(options application.WebviewWindowOptions) desktop.RuntimeWindow {
@@ -118,16 +128,103 @@ func main() {
 		DarkMode:     app.Env,
 		InitialTheme: desktop.ThemePreference(storedTheme),
 	})
+
+	clockService := ipc.NewClockService(clock)
+	profileService := ipc.NewProfileService(opened.Profile, clock)
+	setupService := ipc.NewSetupService(opened.Setup, opened.State, clock, opened.Settings, applyTheme)
+	themeService := ipc.NewThemeService(opened.Settings, applyTheme)
+	sidebarService := ipc.NewSidebarService(mainWindowTrust{
+		controller: func() *desktop.MainWindowController { return controller },
+		resolve:    WindowSender,
+	}, func(open *bool) {
+		if applicationMenu != nil {
+			applicationMenu.ReportSidebarState(open)
+		}
+	})
+
+	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
+	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(profileService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(themeService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(sidebarService, serviceOptions))
+
+	// The old Electron updater staged a bundle in the bundle-id Caches directory. Remove only that
+	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738).
+	if err := internalupdater.CleanupObsoleteElectronUpdater(application.Path(application.PathCacheHome)); err != nil {
+		log.Printf("[startup] obsolete Electron updater cleanup: %v", err)
+	}
+
+	if err := desktop.ConfigureUpdater(app.Updater, desktop.UpdaterOptions{
+		CurrentVersion: desktop.AppVersion,
+	}); err != nil {
+		log.Printf("[updater] configuration failed: %v", err)
+	}
+
+	checkForUpdates := func() {
+		go func() {
+			if err := app.Updater.CheckAndInstall(context.Background()); err != nil {
+				log.Printf("[updater] check failed: %v", err)
+			}
+		}()
+	}
+
+	show := func(command contract.AppCommandPayload) {
+		controller.Show()
+		controller.Send(command)
+	}
+	periodCommand := func(commandType string) func(int) {
+		return func(periodID int) {
+			id := periodID
+			controller.Show()
+			controller.Send(contract.AppCommandPayload{Type: commandType, PeriodID: &id})
+		}
+	}
+
+	applicationMenu = desktop.NewApplicationMenu(&desktop.WailsMenuApplier{App: app}, desktop.ApplicationMenuOptions{
+		AppName:    desktop.AppName,
+		IsPackaged: !app.Env.Info().Debug,
+		Show:       show,
+		ToggleSidebar: func() {
+			controller.Send(contract.AppCommandPayload{Type: contract.AppCommandToggleSidebar})
+		},
+		CheckForUpdates: checkForUpdates,
+		OpenHelp: func() {
+			// #768 replaces this direct browser call with the external:open operation.
+			if err := app.Browser.OpenURL(desktop.RepositoryURL); err != nil {
+				log.Printf("[menu] could not open repository: %v", err)
+			}
+		},
+	})
+
+	tray := desktop.CreateTrayOrReport(desktop.TrayOptions{
+		ReadCurrent: periodReader(opened.Database, clock),
+		Actions: desktop.TrayMenuActions{
+			OpenApp:         controller.Show,
+			LogIncident:     periodCommand(contract.AppCommandLogIncident),
+			Report:          periodCommand(contract.AppCommandOpenReport),
+			CheckForUpdates: checkForUpdates,
+			Quit:            app.Quit,
+		},
+		ToggleWindow: controller.Toggle,
+		NewTray:      desktop.WailsTrayFactory(app),
+	}, log.Printf)
+
+	app.Window.OnCreate(func(window application.Window) {
+		if window == nil || window.Name() != desktop.MainWindowName {
+			return
+		}
+		desktop.AttachMainWindowEvents(window, desktop.TrayWindowHooks(tray, app.Quit))
+	})
+
 	app.OnShutdown(func() {
+		if tray != nil {
+			tray.Destroy()
+		}
 		controller.Close()
 		if err := opened.Close(); err != nil {
 			log.Printf("[shutdown] close store: %v", err)
 		}
-	})
-
-	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		controller.ApplyThemePreference(controller.ThemePreference())
-		controller.Show()
 	})
 
 	if err := app.Run(); err != nil {
@@ -136,11 +233,36 @@ func main() {
 	}
 }
 
-func openStore() (*store.Store, error) {
-	dir := filepath.Join(application.Path(application.PathDataHome), desktop.AppName)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
-	}
+// periodReader answers the tray's current period from the stored on-call rows and the business
+// clock. It is read again for every refresh, so the menu can never show yesterday's handover.
+func periodReader(database store.Database, clock domain.Clock) func() desktop.CurrentOnCall {
+	return func() desktop.CurrentOnCall {
+		rows, err := database.All(
+			"SELECT id, start_date_time, end_date_time, created_at FROM on_call_period",
+		)
+		if err != nil {
+			log.Printf("[tray] reading on-call periods: %v", err)
 
-	return store.OpenStore(store.OpenStoreOptions{File: filepath.Join(dir, "duty-tracker.db")})
+			return desktop.CurrentOnCall{Status: desktop.OnCallNone}
+		}
+
+		periods := make([]desktop.TrayPeriod, 0, len(rows))
+		for _, row := range rows {
+			id, hasID := row.Int("id")
+			start, hasStart := row.String("start_date_time")
+			end, hasEnd := row.String("end_date_time")
+			created, hasCreated := row.String("created_at")
+			if !hasID || !hasStart || !hasEnd || !hasCreated {
+				continue
+			}
+			periods = append(periods, desktop.TrayPeriod{
+				ID:            id,
+				StartDateTime: start,
+				EndDateTime:   end,
+				CreatedAt:     created,
+			})
+		}
+
+		return desktop.CurrentOnCallFor(periods, clock.Now())
+	}
 }
