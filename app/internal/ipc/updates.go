@@ -17,8 +17,7 @@ type UpdatesService struct {
 // NewUpdatesService wires the updater status/check/apply seams and the persisted switch.
 func NewUpdatesService(
 	status func() contract.UpdateStatus,
-	check func(),
-	apply func(),
+	check, apply func(),
 	settings usecase.UpdateSettingsWriter,
 	applyPolicy usecase.UpdatePolicy,
 ) *UpdatesService {

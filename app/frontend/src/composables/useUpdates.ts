@@ -4,6 +4,22 @@ import { api, call, reportFailure } from '~/api'
 import type { UpdateStatus } from '~/contract/updates'
 import { toast } from '~/toast'
 
+async function checkForUpdates(): Promise<void> {
+  try {
+    await call(() => api().updates.check())
+  } catch (error_) {
+    reportFailure(error_, 'The update check failed')
+  }
+}
+
+async function applyUpdate(): Promise<void> {
+  try {
+    await call(() => api().updates.apply())
+  } catch (error_) {
+    reportFailure(error_, 'The update could not be restarted')
+  }
+}
+
 export const useUpdatesStore = defineStore('updates', () => {
   const status = ref<UpdateStatus | undefined>()
   const savingAutomatic = ref(false)
@@ -39,22 +55,6 @@ export const useUpdatesStore = defineStore('updates', () => {
     }
   }
 
-  async function check(): Promise<void> {
-    try {
-      await call(() => api().updates.check())
-    } catch (failure) {
-      reportFailure(failure, 'The update check failed')
-    }
-  }
-
-  async function apply(): Promise<void> {
-    try {
-      await call(() => api().updates.apply())
-    } catch (failure) {
-      reportFailure(failure, 'The update could not be restarted')
-    }
-  }
-
   async function setAutomatic(enabled: boolean): Promise<void> {
     if (savingAutomatic.value) {
       return
@@ -65,8 +65,8 @@ export const useUpdatesStore = defineStore('updates', () => {
       if (status.value !== undefined) {
         setStatus({ ...status.value, automatic: saved.automatic })
       }
-    } catch (failure) {
-      reportFailure(failure, 'The update setting could not be saved')
+    } catch (error_) {
+      reportFailure(error_, 'The update setting could not be saved')
     } finally {
       savingAutomatic.value = false
     }
@@ -87,8 +87,8 @@ export const useUpdatesStore = defineStore('updates', () => {
     total,
     setStatus,
     refresh,
-    check,
-    apply,
+    check: checkForUpdates,
+    apply: applyUpdate,
     setAutomatic
   }
 })
@@ -100,7 +100,7 @@ export function useUpdateFeed(shellReady: Ref<boolean> | ComputedRef<boolean>): 
 
   function announceReady(): void {
     const status = store.status
-    if (status === undefined || status.state !== 'ready' || store.updateToastShown) {
+    if (status?.state !== 'ready' || store.updateToastShown) {
       return
     }
     store.updateToastShown = true

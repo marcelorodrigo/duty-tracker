@@ -68,7 +68,7 @@ export function createWailsBridge(): WailsBridge {
   return deepFreeze({
     ...namespaces,
     commands: { on: subscribeCommands },
-    updates: { ...(namespaces.updates ?? {}), on: subscribeUpdates }
+    updates: { ...namespaces.updates, on: subscribeUpdates }
   }) as WailsBridge
 }
 

@@ -188,14 +188,16 @@ func tickerCount(tickers *[]*fakeTicker, mu *sync.Mutex) int {
 	return len(*tickers)
 }
 
+type scheduleCase struct {
+	name      string
+	enabled   bool
+	setup     bool
+	automatic bool
+	want      bool
+}
+
 func TestUpdatesControllerAutomaticScheduleGate(t *testing.T) {
-	cases := []struct {
-		name      string
-		enabled   bool
-		setup     bool
-		automatic bool
-		want      bool
-	}{
+	cases := []scheduleCase{
 		{name: "packaged, set up and automatic", enabled: true, setup: true, automatic: true, want: true},
 		{name: "unpackaged", enabled: false, setup: true, automatic: true, want: false},
 		{name: "in the wizard", enabled: true, setup: false, automatic: true, want: false},
@@ -204,35 +206,44 @@ func TestUpdatesControllerAutomaticScheduleGate(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			controller, runner, _, tickers, tickersMu := newUpdatesHarness(t, func(options *UpdatesOptions) {
-				options.Enabled = tc.enabled
-				options.SetupComplete = tc.setup
-				options.Automatic = tc.automatic
-			})
-
-			controller.Start()
-			if tc.want {
-				waitFor(t, func() bool {
-					checks, _ := runner.count()
-					return checks == 1
-				}, "launch check did not start")
-				if got := tickerCount(tickers, tickersMu); got != 1 {
-					t.Fatalf("tickers = %d, want 1", got)
-				}
-				interval, _ := (*tickers)[0].snapshot()
-				if interval != UpdateCheckInterval {
-					t.Fatalf("ticker interval = %v, want %v", interval, UpdateCheckInterval)
-				}
-			} else {
-				time.Sleep(25 * time.Millisecond)
-				if checks, _ := runner.count(); checks != 0 {
-					t.Fatalf("checks = %d, want none", checks)
-				}
-				if got := tickerCount(tickers, tickersMu); got != 0 {
-					t.Fatalf("tickers = %d, want none", got)
-				}
-			}
+			assertAutomaticSchedule(t, tc)
 		})
+	}
+}
+
+func assertAutomaticSchedule(t *testing.T, tc scheduleCase) {
+	t.Helper()
+	controller, runner, _, tickers, tickersMu := newUpdatesHarness(t, func(options *UpdatesOptions) {
+		options.Enabled = tc.enabled
+		options.SetupComplete = tc.setup
+		options.Automatic = tc.automatic
+	})
+
+	controller.Start()
+	if !tc.want {
+		time.Sleep(25 * time.Millisecond)
+		assertScheduleCount(t, runner, tickers, tickersMu, 0, "none")
+
+		return
+	}
+
+	waitFor(t, func() bool {
+		checks, _ := runner.count()
+		return checks == 1
+	}, "launch check did not start")
+	assertScheduleCount(t, runner, tickers, tickersMu, 1, "1")
+	if interval, _ := (*tickers)[0].snapshot(); interval != UpdateCheckInterval {
+		t.Fatalf("ticker interval = %v, want %v", interval, UpdateCheckInterval)
+	}
+}
+
+func assertScheduleCount(t *testing.T, runner *fakeUpdateRunner, tickers *[]*fakeTicker, mu *sync.Mutex, want int, label string) {
+	t.Helper()
+	if checks, _ := runner.count(); checks != want {
+		t.Fatalf("checks = %d, want %s", checks, label)
+	}
+	if got := tickerCount(tickers, mu); got != want {
+		t.Fatalf("tickers = %d, want %s", got, label)
 	}
 }
 
@@ -487,6 +498,21 @@ func TestUpdatesControllerDownloadErrorNamesTheStageAndClearsTheRelease(t *testi
 	}
 }
 
+func awaitReady(t *testing.T, events *updateEvents) ([]string, contract.UpdateStatus) {
+	t.Helper()
+	var states []string
+	var final contract.UpdateStatus
+	for final.State != contract.UpdateStateReady {
+		final = events.next(t)
+		states = append(states, final.State)
+		if final.State == contract.UpdateStateDownloading && final.Written == 5 && final.Total != 10 {
+			t.Fatalf("progress total = %d, want 10", final.Total)
+		}
+	}
+
+	return states, final
+}
+
 func TestUpdatesControllerReadyFlowAndApply(t *testing.T) {
 	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
 	release := &updater.Release{Version: "1.2.0", Notes: "# Changes"}
@@ -509,17 +535,7 @@ func TestUpdatesControllerReadyFlowAndApply(t *testing.T) {
 	}
 
 	controller.Check()
-	var states []string
-	var final contract.UpdateStatus
-	for final.State != contract.UpdateStateReady {
-		final = events.next(t)
-		states = append(states, final.State)
-		if final.State == contract.UpdateStateDownloading && final.Written == 5 {
-			if final.Total != 10 {
-				t.Fatalf("progress total = %d, want 10", final.Total)
-			}
-		}
-	}
+	states, final := awaitReady(t, events)
 	want := []string{
 		contract.UpdateStateChecking,
 		contract.UpdateStateDownloading,
