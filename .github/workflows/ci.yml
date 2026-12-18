@@ -40,9 +40,6 @@ jobs:
       - name: Install dependencies
         working-directory: app/frontend
         run: pnpm install --frozen-lockfile
-      - name: Verify (lint, typecheck, arch, tests, build)
-        working-directory: app/frontend
-        run: pnpm verify
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -53,6 +50,18 @@ jobs:
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev libwayland-dev
+      - name: Install the pinned Wails CLI
+        run: |
+          version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${version}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Generate Wails bindings
+        run: node scripts/wails-bindings.mjs
+      - name: Check Wails bindings freshness
+        run: node scripts/wails-bindings.mjs --check
+      - name: Verify (lint, typecheck, arch, tests, build)
+        working-directory: app/frontend
+        run: pnpm verify
       - name: Check Go formatting
         run: |
           files="$(gofmt -l .)"
