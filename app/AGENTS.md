@@ -233,9 +233,6 @@ mirror and no renderer preflight validation.
   selects the first `darwin`/`arm64` entry in
   `artifacts[]` (`url`, `size`, `digestAlgo: sha512`, base64 SHA-512 `digest`), verifies size and
 digest before unpacking, and replaces the app in place; `scripts/install-sh.test.mjs` covers it.
-  Legacy Electron releases stop at 0.1.12: 0.2.0 was the first Wails release, and an installed
-  Electron client keeps working on its current build until `install.sh` is re-run once (README
-  § *One-time migration for Electron 0.1.x clients*).
 
 ## Tests and fixtures
 
