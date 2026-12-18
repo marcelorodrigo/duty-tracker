@@ -31,6 +31,9 @@ const mocks = vi.hoisted(() => ({
   periodsCreate: vi.fn(),
   periodsUpdate: vi.fn(),
   periodsDelete: vi.fn(),
+  periodsCalculate: vi.fn(),
+  periodsGetEarnings: vi.fn(),
+  periodsGetReport: vi.fn(),
   on: vi.fn()
 }))
 
@@ -83,6 +86,11 @@ vi.mock(
       Create: mocks.periodsCreate,
       Update: mocks.periodsUpdate,
       Delete: mocks.periodsDelete
+    },
+    OnCallPeriodCalculationService: {
+      Calculate: mocks.periodsCalculate,
+      GetEarnings: mocks.periodsGetEarnings,
+      GetReport: mocks.periodsGetReport
     }
   })
 )
@@ -180,10 +188,13 @@ describe('the Wails bridge adapter', () => {
       'update'
     ])
     expect(Object.keys(bridge.onCallPeriods).sort()).toEqual([
+      'calculate',
       'create',
       'delete',
       'get',
+      'getEarnings',
       'getHolidays',
+      'getReport',
       'list',
       'replaceHolidays',
       'update'
@@ -427,11 +438,53 @@ describe('the Wails bridge adapter', () => {
       createdAt: '2026-01-05T14:00:00'
     }
     const page = { content: [period], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+    const dayEntries = {
+      periodId: 1,
+      entries: [
+        {
+          date: '2025-12-07',
+          dayLabel: 'Sunday',
+          hours: '9.0000',
+          rateType: 'SUNDAY_HOLIDAY',
+          capped: false
+        }
+      ]
+    }
+    const earnings = {
+      periodId: 1,
+      periodStart: '2025-12-07T14:00:00',
+      periodEnd: '2025-12-07T23:00:00',
+      standbyLines: [
+        {
+          date: '2025-12-07',
+          dayLabel: 'Sunday',
+          compensationLabel: 'On-call Sunday / Holiday',
+          hours: '9.0000',
+          amount: '1.21',
+          capped: false
+        }
+      ],
+      incidentLines: [],
+      grandTotal: '1.21'
+    }
+    const report = {
+      periodId: 1,
+      periodStart: '2025-12-07T14:00:00',
+      periodEnd: '2025-12-07T23:00:00',
+      incidentCount: 0,
+      incidentIds: [],
+      holidays: [],
+      standbyLines: dayEntries.entries,
+      overtimeLines: []
+    }
     mocks.periodsList.mockResolvedValue(page)
     mocks.periodsGet.mockResolvedValue(period)
     mocks.periodsCreate.mockResolvedValue(period)
     mocks.periodsUpdate.mockResolvedValue(period)
     mocks.periodsDelete.mockResolvedValue(undefined)
+    mocks.periodsCalculate.mockResolvedValue(dayEntries)
+    mocks.periodsGetEarnings.mockResolvedValue(earnings)
+    mocks.periodsGetReport.mockResolvedValue(report)
     const bridge = createWailsBridge()
     const query = { page: 0, size: 20 }
     const range = { startDateTime: '2025-12-01T14:00', endDateTime: '2025-12-08T14:00' }
@@ -445,12 +498,27 @@ describe('the Wails bridge adapter', () => {
       ok: true,
       data: undefined
     })
+    await expect(bridge.onCallPeriods.calculate({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: dayEntries
+    })
+    await expect(bridge.onCallPeriods.getEarnings({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: earnings
+    })
+    await expect(bridge.onCallPeriods.getReport({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: report
+    })
 
     expect(mocks.periodsList).toHaveBeenCalledWith(query)
     expect(mocks.periodsGet).toHaveBeenCalledWith({ id: 1 })
     expect(mocks.periodsCreate).toHaveBeenCalledWith(range)
     expect(mocks.periodsUpdate).toHaveBeenCalledWith(update)
     expect(mocks.periodsDelete).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.periodsCalculate).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.periodsGetEarnings).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.periodsGetReport).toHaveBeenCalledWith({ id: 1 })
   })
 
   it('maps a profile refusal cause into {ok:false,error} with details', async () => {

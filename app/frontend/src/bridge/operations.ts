@@ -4,6 +4,7 @@ import {
   CompensationRateService,
   HolidayService,
   IncidentService,
+  OnCallPeriodCalculationService,
   OnCallPeriodService,
   ProfileService,
   SetupService,
@@ -19,6 +20,7 @@ import type {
   CompensationRateInput,
   CompensationRateList,
   CompensationRateResponse,
+  Earnings,
   EngineerProfileInput,
   EngineerProfileResponse,
   ExternalOpenRequest,
@@ -32,7 +34,9 @@ import type {
   IncidentResponse,
   IncidentUpdate,
   NewOnCallPeriod,
+  OnCallDayEntries,
   OnCallPeriodList,
+  OnCallPeriodReport,
   OnCallPeriodRequest,
   OnCallPeriodResponse,
   OnCallPeriodUpdate,
@@ -80,6 +84,9 @@ type GeneratedOperationSignatures = {
   readonly 'onCallPeriods:delete': (input: OnCallPeriodRequest) => Promise<void>
   readonly 'onCallPeriods:getHolidays': (input: HolidayPeriodRequest) => Promise<Holiday[] | null>
   readonly 'onCallPeriods:replaceHolidays': (input: HolidaySetRequest) => Promise<Holiday[] | null>
+  readonly 'onCallPeriods:calculate': (input: OnCallPeriodRequest) => Promise<OnCallDayEntries>
+  readonly 'onCallPeriods:getEarnings': (input: OnCallPeriodRequest) => Promise<Earnings>
+  readonly 'onCallPeriods:getReport': (input: OnCallPeriodRequest) => Promise<OnCallPeriodReport>
   readonly 'incidents:log': (input: IncidentLogRequest) => Promise<IncidentResponse>
   readonly 'incidents:list': (input: IncidentListQuery) => Promise<IncidentList>
   readonly 'incidents:get': (input: IncidentRequest) => Promise<IncidentResponse>
@@ -115,6 +122,9 @@ export const wailsOperations = {
   'onCallPeriods:delete': OnCallPeriodService.Delete,
   'onCallPeriods:getHolidays': HolidayService.GetHolidays,
   'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays,
+  'onCallPeriods:calculate': OnCallPeriodCalculationService.Calculate,
+  'onCallPeriods:getEarnings': OnCallPeriodCalculationService.GetEarnings,
+  'onCallPeriods:getReport': OnCallPeriodCalculationService.GetReport,
   'incidents:log': IncidentService.Log,
   'incidents:list': IncidentService.List,
   'incidents:get': IncidentService.Get,

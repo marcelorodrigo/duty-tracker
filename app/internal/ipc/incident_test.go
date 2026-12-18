@@ -20,6 +20,22 @@ func newFakeIncidents() *fakeIncidents {
 	return &fakeIncidents{rows: map[int]usecase.IncidentRow{}, nextID: 1}
 }
 
+func (f *fakeIncidents) FindByPeriodId(periodID int) ([]usecase.IncidentRow, error) {
+	rows := make([]usecase.IncidentRow, 0)
+	for _, row := range f.rows {
+		if row.OnCallPeriodID == periodID {
+			rows = append(rows, row)
+		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].StartDateTime != rows[j].StartDateTime {
+			return rows[i].StartDateTime < rows[j].StartDateTime
+		}
+		return rows[i].ID < rows[j].ID
+	})
+	return rows, nil
+}
+
 func (f *fakeIncidents) FindById(id int) (*usecase.IncidentRow, error) {
 	row, ok := f.rows[id]
 	if !ok {
