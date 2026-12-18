@@ -40,6 +40,7 @@ func WindowOptions(preference ThemePreference, systemDark bool) application.Webv
 		Hidden:           true,
 		URL:              "/",
 		BackgroundColour: ResolveWindowCanvasColour(preference, systemDark),
+		Permissions:      WindowPermissions(),
 		Mac: application.MacWindow{
 			TitleBar:                application.MacTitleBarHiddenInset,
 			InvisibleTitleBarHeight: TitlebarHeight,

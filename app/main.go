@@ -62,12 +62,19 @@ func main() {
 	var controller *desktop.MainWindowController
 	var applicationMenu *desktop.ApplicationMenu
 
+	webAssets, err := desktop.NewWebAssets(desktop.WebAssetsOptions{
+		FS:           assets,
+		RendererRoot: "frontend/dist",
+		DevServerURL: desktop.DevServerURLForBuild(),
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	app := application.New(application.Options{
 		Name:        desktop.AppName,
 		Description: desktop.AppName,
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
+		Assets:      webAssets.AssetOptions(),
 		Mac: application.MacOptions{
 			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
 			// If the tray could not be created, TrayWindowHooks quits on the main window closing.
@@ -150,6 +157,7 @@ func main() {
 			applicationMenu.ReportSidebarState(open)
 		}
 	})
+	externalService := desktop.NewExternalService(app.Browser.OpenURL)
 
 	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
 	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
@@ -160,6 +168,7 @@ func main() {
 	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(themeService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(sidebarService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(externalService, serviceOptions))
 
 	// The old Electron updater staged a bundle in the bundle-id Caches directory. Remove only that
 	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738).
@@ -202,8 +211,7 @@ func main() {
 		},
 		CheckForUpdates: checkForUpdates,
 		OpenHelp: func() {
-			// #768 replaces this direct browser call with the external:open operation.
-			if err := app.Browser.OpenURL(desktop.RepositoryURL); err != nil {
+			if err := desktop.OpenExternalURL(desktop.RepositoryURL, app.Browser.OpenURL); err != nil {
 				log.Printf("[menu] could not open repository: %v", err)
 			}
 		},
