@@ -3,9 +3,14 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"io"
 	"log"
 	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/desktop"
@@ -72,10 +77,23 @@ func main() {
 		log.Fatal(err)
 	}
 
+	smokeArgs, err := desktop.ParseSmokeArgs(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var smokeExitCode atomic.Int32
+
 	app := application.New(application.Options{
 		Name:        desktop.AppName,
 		Description: desktop.AppName,
 		Assets:      webAssets.AssetOptions(),
+		// In smoke mode a failed flow must still exit non-zero after the normal shutdown cleanup.
+		PostShutdown: func() {
+			if code := smokeExitCode.Load(); code != 0 {
+				os.Exit(int(code))
+			}
+		},
 		Mac: application.MacOptions{
 			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
 			// If the tray could not be created, TrayWindowHooks quits on the main window closing.
@@ -85,9 +103,20 @@ func main() {
 
 	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
 
+	realDataHome := application.Path(application.PathDataHome)
+	dataHome := realDataHome
+	var smokeHome desktop.SmokeDataHome
+	if smokeArgs.Enabled {
+		smokeHome, err = desktop.ResolveSmokeDataHome(smokeArgs, realDataHome, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		dataHome = smokeHome.Root
+	}
+
 	var opened *store.Store
 	storeCloser := desktop.RunStartup(desktop.StartupOptions{
-		DatabasePath: desktop.DatabasePath(application.Path(application.PathDataHome)),
+		DatabasePath: desktop.DatabasePath(dataHome),
 		OpenStore: func(path string) (io.Closer, error) {
 			openedStore, err := store.OpenStore(store.OpenStoreOptions{File: path})
 			if err != nil {
@@ -108,13 +137,42 @@ func main() {
 	})
 
 	// A failed store leaves no window and no tray: the run loop only presents the one-button Quit
-	// dialog registered on the application-finished-launching event (#767).
+	// dialog registered on the application-finished-launching event (#767). A smoke launch fails
+	// fast instead of waiting for a human to dismiss that dialog.
 	if storeCloser == nil {
+		if smokeArgs.Enabled {
+			log.Printf("[smoke] store could not be opened")
+			if err := smokeHome.Cleanup(); err != nil {
+				log.Printf("[smoke] cleanup data directory: %v", err)
+			}
+			os.Exit(1)
+		}
+
 		if err := app.Run(); err != nil {
 			log.Fatal(err)
 		}
 
 		return
+	}
+
+	var smokeResults chan desktop.SmokeOutcome
+	if smokeArgs.Enabled {
+		smokeResults = make(chan desktop.SmokeOutcome, 1)
+		app.Event.On(desktop.SmokeResultEvent, func(event *application.CustomEvent) {
+			outcome, decodeErr := desktop.DecodeSmokeOutcome(event.Data)
+			if decodeErr != nil {
+				outcome = desktop.SmokeOutcome{
+					OK:      false,
+					Stage:   "result",
+					Message: decodeErr.Error(),
+				}
+			}
+
+			select {
+			case smokeResults <- outcome:
+			default:
+			}
+		})
 	}
 
 	storedTheme, err := opened.Settings.ReadTheme()
@@ -184,9 +242,12 @@ func main() {
 	app.RegisterService(application.NewServiceWithOptions(externalService, serviceOptions))
 
 	// The old Electron updater staged a bundle in the bundle-id Caches directory. Remove only that
-	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738).
-	if err := internalupdater.CleanupObsoleteElectronUpdater(application.Path(application.PathCacheHome)); err != nil {
-		log.Printf("[startup] obsolete Electron updater cleanup: %v", err)
+	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738). Smoke runs stay
+	// isolated from the account's caches as well as its database.
+	if !smokeArgs.Enabled {
+		if err := internalupdater.CleanupObsoleteElectronUpdater(application.Path(application.PathCacheHome)); err != nil {
+			log.Printf("[startup] obsolete Electron updater cleanup: %v", err)
+		}
 	}
 
 	if err := desktop.ConfigureUpdater(app.Updater, desktop.UpdaterOptions{
@@ -274,20 +335,71 @@ func main() {
 			return
 		}
 		desktop.AttachMainWindowEvents(window, desktop.TrayWindowHooks(tray, app.Quit))
+		if smokeArgs.Enabled {
+			desktop.AttachSmokeScript(window)
+		}
 	})
 
-	app.OnShutdown(func() {
-		if tray != nil {
-			tray.Destroy()
-		}
-		controller.Close()
-		if err := opened.Close(); err != nil {
-			log.Printf("[shutdown] close store: %v", err)
-		}
-	})
+	var cleanupOnce sync.Once
+	cleanup := func() {
+		cleanupOnce.Do(func() {
+			if tray != nil {
+				tray.Destroy()
+			}
+			controller.Close()
+			if err := opened.Close(); err != nil {
+				log.Printf("[shutdown] close store: %v", err)
+			}
+			if smokeArgs.Enabled {
+				if err := smokeHome.Cleanup(); err != nil {
+					log.Printf("[smoke] cleanup data directory: %v", err)
+				}
+			}
+		})
+	}
+	app.OnShutdown(cleanup)
+
+	if smokeArgs.Enabled {
+		go runSmoke(smokeResults, desktop.SmokeTimeout, smokeExitCode.Store, app.Quit)
+	}
 
 	if err := app.Run(); err != nil {
-		_ = opened.Close()
+		cleanup()
 		log.Fatal(err)
 	}
+}
+
+// runSmoke waits for the page-driven smoke result (or its timeout), prints the outcome and quits
+// the shell. PostShutdown turns a recorded failure into a non-zero process exit code after the
+// normal cleanup has closed the store and removed the throwaway profile.
+func runSmoke(
+	results <-chan desktop.SmokeOutcome,
+	timeout time.Duration,
+	setExitCode func(int32),
+	quit func(),
+) {
+	var outcome desktop.SmokeOutcome
+	select {
+	case outcome = <-results:
+	case <-time.After(timeout):
+		outcome = desktop.SmokeOutcome{
+			OK:      false,
+			Stage:   "timeout",
+			Message: fmt.Sprintf("smoke did not finish within %s", timeout),
+		}
+	}
+
+	if outcome.OK {
+		fmt.Printf("[smoke] PASS stages=%s message=%s details=%v\n",
+			strings.Join(outcome.Stages, ","), outcome.Message, outcome.Details)
+		setExitCode(0)
+		quit()
+
+		return
+	}
+
+	setExitCode(1)
+	fmt.Fprintf(os.Stderr, "[smoke] FAIL stage=%s message=%s stages=%s\n",
+		outcome.Stage, outcome.Message, strings.Join(outcome.Stages, ","))
+	quit()
 }
