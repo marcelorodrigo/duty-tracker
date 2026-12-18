@@ -48,7 +48,8 @@ jobs:
   #
   # Endpoint fallback: if GitHub's releases/latest/download redirect drops the endpoint provider's
   # ?platform=&arch=&version= query string, set the repository variable WAILS_STATIC_MANIFEST_URL
-  # to a static manifest URL that preserves/accepts it (the pre-publish check enforces this).
+  # to a static manifest URL that preserves/accepts it. The pre-publish check enforces it and the
+  # package task compiles that URL into the app as internal/updater.ManifestURL.
   publish:
     needs: release-please
     if: ${{ always() && (github.ref_type == 'tag' || needs.release-please.outputs.released == 'true' || inputs.tag != '') }}
@@ -57,6 +58,7 @@ jobs:
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || needs.release-please.outputs.tag }}
       WAILS_UPDATER_PRIVATE_KEY: ${{ secrets.WAILS_UPDATER_PRIVATE_KEY }}
+      WAILS_STATIC_MANIFEST_URL: ${{ vars.WAILS_STATIC_MANIFEST_URL }}
     steps:
       - name: Check out the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,7 +166,6 @@ jobs:
       - name: Verify the manifest endpoint query-string handling
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          STATIC_MANIFEST_URL: ${{ vars.WAILS_STATIC_MANIFEST_URL }}
         run: |
           set -eu
           query="platform=darwin&arch=arm64&version=$VERSION"
@@ -175,27 +176,28 @@ jobs:
             body="$RUNNER_TEMP/endpoint-body.json"
             effective="$(curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors \
               -D "$headers" -o "$body" -w '%{url_effective}' "$url")" || return 1
+            has_params() {
+              case "$1" in
+                *platform=darwin*arch=arm64*"version=$VERSION"*) return 0 ;;
+                *) return 1 ;;
+              esac
+            }
             redirects="$(grep -i '^location:' "$headers" || true)"
             if [ -n "$redirects" ]; then
               printf '%s\n' "$redirects" > "$RUNNER_TEMP/endpoint-redirects.txt"
               while IFS= read -r line; do
-                case "$line" in *platform=darwin*) ;; *) return 1 ;; esac
-                case "$line" in *arch=arm64*) ;; *) return 1 ;; esac
-                case "$line" in *"version=$VERSION"*) ;; *) return 1 ;; esac
+                has_params "$line" || return 1
               done < "$RUNNER_TEMP/endpoint-redirects.txt"
             fi
-            case "$effective" in *platform=darwin*) ;; *) return 1 ;; esac
-            case "$effective" in *arch=arm64*) ;; *) return 1 ;; esac
-            case "$effective" in *"version=$VERSION"*) ;; *) return 1 ;; esac
-            return 0
+            has_params "$effective"
           }
           endpoint="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
           if preserves_params "$endpoint"; then
             echo "Manifest endpoint preserves endpoint query parameters: $endpoint"
             exit 0
           fi
-          if [ -n "${STATIC_MANIFEST_URL:-}" ] && preserves_params "$STATIC_MANIFEST_URL"; then
-            echo "::notice::GitHub dropped the endpoint query parameters; static manifest URL $STATIC_MANIFEST_URL preserves them."
+          if [ -n "${WAILS_STATIC_MANIFEST_URL:-}" ] && preserves_params "$WAILS_STATIC_MANIFEST_URL"; then
+            echo "::notice::GitHub dropped the endpoint query parameters; static manifest URL $WAILS_STATIC_MANIFEST_URL preserves them."
             exit 0
           fi
           echo "::error::The previous manifest endpoint dropped ?platform=darwin&arch=arm64&version=$VERSION. Set the repository variable WAILS_STATIC_MANIFEST_URL to a static manifest URL that preserves the query string, then re-run."
