@@ -170,6 +170,8 @@ func TestEndpointProviderSendsPlatformArchVersionAndRefusesNonNewer(t *testing.T
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			manifest := signedTestManifest(t, tc.manifestVer, "", artifactData, serverPublic, serverPrivate, true, nil, "app.bin")
+			manifest.Artifacts[0].Platform = "darwin"
+			manifest.Artifacts[0].Arch = "arm64"
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				lastQuery = r.URL.Query()
 				_ = json.NewEncoder(w).Encode(manifest)
