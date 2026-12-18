@@ -1,17 +1,18 @@
 package contract
 
-// DayOfWeek is the wire spelling of a day of the week, matching the stored column.
-type DayOfWeek string
+// DayOfWeek is the wire spelling of a day of the week, matching the stored column. It is an alias
+// for string so the generated bindings keep plain strings rather than a nominal enum.
+type DayOfWeek = string
 
 // The day names as stored in the working-days column.
 const (
-	DayMonday    DayOfWeek = "MONDAY"
-	DayTuesday   DayOfWeek = "TUESDAY"
-	DayWednesday DayOfWeek = "WEDNESDAY"
-	DayThursday  DayOfWeek = "THURSDAY"
-	DayFriday    DayOfWeek = "FRIDAY"
-	DaySaturday  DayOfWeek = "SATURDAY"
-	DaySunday    DayOfWeek = "SUNDAY"
+	DayMonday    = "MONDAY"
+	DayTuesday   = "TUESDAY"
+	DayWednesday = "WEDNESDAY"
+	DayThursday  = "THURSDAY"
+	DayFriday    = "FRIDAY"
+	DaySaturday  = "SATURDAY"
+	DaySunday    = "SUNDAY"
 )
 
 // DaysOfWeek is the contract's calendar order, Monday first.

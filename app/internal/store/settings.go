@@ -1,13 +1,15 @@
 package store
 
+import "github.com/marcelorodrigo/duty-tracker/app/internal/domain"
+
 // ThemePreference is the stored three-state theme choice.
-type ThemePreference string
+type ThemePreference = domain.ThemePreference
 
 // The three theme preferences the app stores.
 const (
-	ThemeSystem ThemePreference = "system"
-	ThemeLight  ThemePreference = "light"
-	ThemeDark   ThemePreference = "dark"
+	ThemeSystem = domain.ThemeSystem
+	ThemeLight  = domain.ThemeLight
+	ThemeDark   = domain.ThemeDark
 )
 
 const (

@@ -1,33 +1,18 @@
 package store
 
+import "github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
+
 // The shapes the five tables hand back and take in. Dates, times, timestamps and money stay the
 // strings the database stores: turning '0.06700' into money for a calculation is domain's job, and
 // turning '2026-04-27T09:00' into a wall-clock value is the same job. A repository that parsed
 // them here would give the domain two ways to interpret the same column.
 
-// EngineerProfileRecord is one row of engineer_profile.
-type EngineerProfileRecord struct {
-	ID                        int
-	WorkingDays               string
-	WorkStartTime             string
-	WorkEndTime               string
-	HourlyRate                string
-	StandbyWeekdaySaturdayPct string
-	StandbySundayHolidayPct   string
-	CalendarFeedURL           *string
-	CreatedAt                 string
-}
+// EngineerProfileRecord is one row of engineer_profile. It is the use-case layer's row shape,
+// which keeps the repository implementing the consumer-side port directly.
+type EngineerProfileRecord = usecase.ProfileRow
 
 // EngineerProfileValues is everything an update may write; CreatedAt is the row's own history.
-type EngineerProfileValues struct {
-	WorkingDays               string
-	WorkStartTime             string
-	WorkEndTime               string
-	HourlyRate                string
-	StandbyWeekdaySaturdayPct string
-	StandbySundayHolidayPct   string
-	CalendarFeedURL           *string
-}
+type EngineerProfileValues = usecase.ProfileColumns
 
 // EngineerProfileInsert is everything a create writes; the id is the database's.
 type EngineerProfileInsert struct {
