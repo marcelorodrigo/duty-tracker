@@ -3,19 +3,10 @@ package desktop
 import (
 	"sync"
 
+	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
-
-// AppCommandEvent is the one channel Go uses to send commands to the renderer (#506).
-const AppCommandEvent = "app:command"
-
-// WindowState tells the shell whether the native window is full screen (#614). Full screen hides
-// AppKit's title bar and traffic lights, so the renderer collapses its band.
-type WindowState struct {
-	Type       string `json:"type"`
-	Fullscreen bool   `json:"fullscreen"`
-}
 
 // RuntimeWindow is the subset of a Wails window the controller drives. It keeps the controller
 // testable without starting an AppKit/Wails runtime; *application.WebviewWindow satisfies it.
@@ -157,7 +148,7 @@ func (c *MainWindowController) Send(command any) {
 	c.mu.Unlock()
 
 	if window != nil {
-		window.EmitEvent(AppCommandEvent, command)
+		window.EmitEvent(contract.AppCommandChannel, command)
 	}
 }
 
@@ -283,7 +274,10 @@ func (c *MainWindowController) sendWindowState(window RuntimeWindow, fullscreen 
 		return
 	}
 
-	window.EmitEvent(AppCommandEvent, WindowState{Type: "window-state", Fullscreen: fullscreen})
+	window.EmitEvent(contract.AppCommandChannel, contract.AppCommandPayload{
+		Type:       contract.AppCommandWindowState,
+		Fullscreen: &fullscreen,
+	})
 }
 
 func (c *MainWindowController) onSystemThemeChanged() {

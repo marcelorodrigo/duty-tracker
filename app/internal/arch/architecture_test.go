@@ -86,6 +86,10 @@ func TestArchitectureRulesProveForbiddenAndAllowedEdges(t *testing.T) {
 			ImportPath: ModulePath + "/internal/gateway",
 			Imports:    []string{"net/http", ModulePath + "/internal/domain", ModulePath + "/internal/contract"},
 		},
+		{
+			ImportPath: ModulePath + "/internal/ipc",
+			Imports:    []string{"context", ModulePath + "/internal/domain", ModulePath + "/internal/contract", ModulePath + "/internal/usecase"},
+		},
 		{ImportPath: ModulePath + "/internal/store", Imports: []string{"database/sql", sqliteDriverPrefix}},
 		{
 			ImportPath: ModulePath,
@@ -139,19 +143,24 @@ func TestArchitectureRulesProveForbiddenAndAllowedEdges(t *testing.T) {
 			Violation{"gateway-layering", ModulePath + "/internal/gateway", ModulePath + "/internal/store"},
 		},
 		{
+			"ipc imports store",
+			Package{ImportPath: ModulePath + "/internal/ipc", Imports: []string{ModulePath + "/internal/store"}},
+			Violation{"ipc-layering", ModulePath + "/internal/ipc", ModulePath + "/internal/store"},
+		},
+		{
 			"sqlite outside store",
-			Package{ImportPath: ModulePath + "/internal/ipc", Imports: []string{sqliteDriverPrefix}},
-			Violation{"only-store-imports-sqlite", ModulePath + "/internal/ipc", sqliteDriverPrefix},
+			Package{ImportPath: ModulePath + "/internal/other", Imports: []string{sqliteDriverPrefix}},
+			Violation{"only-store-imports-sqlite", ModulePath + "/internal/other", sqliteDriverPrefix},
 		},
 		{
 			"sqlite subpackage outside store",
-			Package{ImportPath: ModulePath + "/internal/ipc", Imports: []string{sqliteDriverPrefix + "/lib"}},
-			Violation{"only-store-imports-sqlite", ModulePath + "/internal/ipc", sqliteDriverPrefix + "/lib"},
+			Package{ImportPath: ModulePath + "/internal/other", Imports: []string{sqliteDriverPrefix + "/lib"}},
+			Violation{"only-store-imports-sqlite", ModulePath + "/internal/other", sqliteDriverPrefix + "/lib"},
 		},
 		{
 			"wails application outside shell",
-			Package{ImportPath: ModulePath + "/internal/ipc", Imports: []string{wailsApplicationPath}},
-			Violation{"only-shell-imports-wails-application", ModulePath + "/internal/ipc", wailsApplicationPath},
+			Package{ImportPath: ModulePath + "/internal/other", Imports: []string{wailsApplicationPath}},
+			Violation{"only-shell-imports-wails-application", ModulePath + "/internal/other", wailsApplicationPath},
 		},
 		{
 			"forbidden edge in a test import",

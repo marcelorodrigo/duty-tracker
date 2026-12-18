@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -105,12 +106,17 @@ func (w *fakeWindow) fire(eventType events.WindowEventType) {
 	}
 }
 
-func (w *fakeWindow) windowStates(t *testing.T) []WindowState {
+type windowState struct {
+	Type       string `json:"type"`
+	Fullscreen bool   `json:"fullscreen"`
+}
+
+func (w *fakeWindow) windowStates(t *testing.T) []windowState {
 	t.Helper()
 
-	var states []WindowState
+	var states []windowState
 	for _, emitted := range w.emitted {
-		if emitted.name != AppCommandEvent {
+		if emitted.name != contract.AppCommandChannel {
 			continue
 		}
 
@@ -119,7 +125,7 @@ func (w *fakeWindow) windowStates(t *testing.T) []WindowState {
 			t.Fatalf("marshal command: %v", err)
 		}
 
-		var state WindowState
+		var state windowState
 		if err := json.Unmarshal(encoded, &state); err != nil {
 			t.Fatalf("unmarshal window state: %v", err)
 		}
@@ -335,9 +341,9 @@ func TestControllerSendsFullScreenStateChanges(t *testing.T) {
 	window.fire(events.Common.WindowUnFullscreen)
 
 	states := window.windowStates(t)
-	want := []WindowState{
-		{Type: "window-state", Fullscreen: true},
-		{Type: "window-state", Fullscreen: false},
+	want := []windowState{
+		{Type: contract.AppCommandWindowState, Fullscreen: true},
+		{Type: contract.AppCommandWindowState, Fullscreen: false},
 	}
 
 	if len(states) != len(want) || states[0] != want[0] || states[1] != want[1] {
@@ -360,7 +366,7 @@ func TestControllerResendsWindowStateAfterEveryLoad(t *testing.T) {
 	}
 
 	for i, state := range states {
-		if state != (WindowState{Type: "window-state", Fullscreen: true}) {
+		if state != (windowState{Type: contract.AppCommandWindowState, Fullscreen: true}) {
 			t.Errorf("state[%d] = %+v, want fullscreen true", i, state)
 		}
 	}
@@ -475,8 +481,8 @@ func TestControllerDoesNotCreateAWindowForSend(t *testing.T) {
 	window := fixture.created[0]
 	fixture.controller.Send(map[string]any{"type": "toggle-sidebar"})
 
-	if len(window.emitted) != 1 || window.emitted[0].name != AppCommandEvent {
-		t.Fatalf("emitted = %+v, want one %s command", window.emitted, AppCommandEvent)
+	if len(window.emitted) != 1 || window.emitted[0].name != contract.AppCommandChannel {
+		t.Fatalf("emitted = %+v, want one %s command", window.emitted, contract.AppCommandChannel)
 	}
 
 	encoded, err := json.Marshal(window.emitted[0].data)
