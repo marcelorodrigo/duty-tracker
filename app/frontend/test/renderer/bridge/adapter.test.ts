@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => ({
   ratesDelete: vi.fn(),
   holidaysGet: vi.fn(),
   holidaysReplace: vi.fn(),
+  periodsList: vi.fn(),
+  periodsGet: vi.fn(),
+  periodsCreate: vi.fn(),
+  periodsUpdate: vi.fn(),
+  periodsDelete: vi.fn(),
   on: vi.fn()
 }))
 
@@ -56,6 +61,13 @@ vi.mock(
     HolidayService: {
       GetHolidays: mocks.holidaysGet,
       ReplaceHolidays: mocks.holidaysReplace
+    },
+    OnCallPeriodService: {
+      List: mocks.periodsList,
+      Get: mocks.periodsGet,
+      Create: mocks.periodsCreate,
+      Update: mocks.periodsUpdate,
+      Delete: mocks.periodsDelete
     }
   })
 )
@@ -134,7 +146,15 @@ describe('the Wails bridge adapter', () => {
       'list',
       'update'
     ])
-    expect(Object.keys(bridge.onCallPeriods).sort()).toEqual(['getHolidays', 'replaceHolidays'])
+    expect(Object.keys(bridge.onCallPeriods).sort()).toEqual([
+      'create',
+      'delete',
+      'get',
+      'getHolidays',
+      'list',
+      'replaceHolidays',
+      'update'
+    ])
     expect(Object.keys(bridge.commands)).toEqual(['on'])
     expect(Object.keys(bridge)).not.toContain('invoke')
     expect(Object.isFrozen(bridge)).toBe(true)
@@ -277,6 +297,41 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.ratesDelete).toHaveBeenCalledWith({ id: 4 })
     expect(mocks.holidaysGet).toHaveBeenCalledWith({ id: 1 })
     expect(mocks.holidaysReplace).toHaveBeenCalledWith(holidaySet)
+  })
+
+  it('maps on-call period operations to their generated bindings', async () => {
+    const period = {
+      id: 1,
+      startDateTime: '2025-12-01T14:00:00',
+      endDateTime: '2025-12-08T14:00:00',
+      holidays: [{ date: '2025-12-02', name: 'Company day' }],
+      createdAt: '2026-01-05T14:00:00'
+    }
+    const page = { content: [period], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+    mocks.periodsList.mockResolvedValue(page)
+    mocks.periodsGet.mockResolvedValue(period)
+    mocks.periodsCreate.mockResolvedValue(period)
+    mocks.periodsUpdate.mockResolvedValue(period)
+    mocks.periodsDelete.mockResolvedValue(undefined)
+    const bridge = createWailsBridge()
+    const query = { page: 0, size: 20 }
+    const range = { startDateTime: '2025-12-01T14:00', endDateTime: '2025-12-08T14:00' }
+    const update = { id: 1, ...range }
+
+    await expect(bridge.onCallPeriods.list(query)).resolves.toEqual({ ok: true, data: page })
+    await expect(bridge.onCallPeriods.get({ id: 1 })).resolves.toEqual({ ok: true, data: period })
+    await expect(bridge.onCallPeriods.create(range)).resolves.toEqual({ ok: true, data: period })
+    await expect(bridge.onCallPeriods.update(update)).resolves.toEqual({ ok: true, data: period })
+    await expect(bridge.onCallPeriods.delete({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: undefined
+    })
+
+    expect(mocks.periodsList).toHaveBeenCalledWith(query)
+    expect(mocks.periodsGet).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.periodsCreate).toHaveBeenCalledWith(range)
+    expect(mocks.periodsUpdate).toHaveBeenCalledWith(update)
+    expect(mocks.periodsDelete).toHaveBeenCalledWith({ id: 1 })
   })
 
   it('maps a profile refusal cause into {ok:false,error} with details', async () => {

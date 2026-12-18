@@ -14,6 +14,7 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/ipc"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/store"
 	internalupdater "github.com/marcelorodrigo/duty-tracker/app/internal/updater"
+	"github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -133,6 +134,7 @@ func main() {
 	clockService := ipc.NewClockService(clock)
 	profileService := ipc.NewProfileService(opened.Profile, clock)
 	rateService := ipc.NewCompensationRateService(opened.Rates)
+	periodService := ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database)
 	holidayService := ipc.NewHolidayService(opened.Periods, opened.Holidays)
 	calendarFeedService := ipc.NewCalendarFeedService(
 		opened.Profile,
@@ -155,6 +157,7 @@ func main() {
 	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(profileService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(rateService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(periodService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(holidayService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(calendarFeedService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))
@@ -209,8 +212,34 @@ func main() {
 		},
 	})
 
+	readCurrent := usecase.ReadCurrentOnCall(opened.Periods, clock)
 	tray := desktop.CreateTrayOrReport(desktop.TrayOptions{
-		ReadCurrent: periodReader(opened.Database, clock),
+		ReadCurrent: func() desktop.CurrentOnCall {
+			current, err := readCurrent()
+			if err != nil {
+				log.Printf("[tray] reading on-call periods: %v", err)
+
+				return desktop.CurrentOnCall{Status: desktop.OnCallNone}
+			}
+			if current.Period == nil {
+				return desktop.CurrentOnCall{Status: desktop.OnCallNone}
+			}
+
+			period := desktop.TrayPeriod{
+				ID:            current.Period.ID,
+				StartDateTime: current.Period.StartDateTime,
+				EndDateTime:   current.Period.EndDateTime,
+				CreatedAt:     current.Period.CreatedAt,
+			}
+			switch current.Status {
+			case usecase.OnCallStatusActive:
+				return desktop.CurrentOnCall{Status: desktop.OnCallActive, Period: &period}
+			case usecase.OnCallStatusScheduled:
+				return desktop.CurrentOnCall{Status: desktop.OnCallScheduled, Period: &period}
+			default:
+				return desktop.CurrentOnCall{Status: desktop.OnCallNone}
+			}
+		},
 		Actions: desktop.TrayMenuActions{
 			OpenApp:         controller.Show,
 			LogIncident:     periodCommand(contract.AppCommandLogIncident),
@@ -242,39 +271,5 @@ func main() {
 	if err := app.Run(); err != nil {
 		_ = opened.Close()
 		log.Fatal(err)
-	}
-}
-
-// periodReader answers the tray's current period from the stored on-call rows and the business
-// clock. It is read again for every refresh, so the menu can never show yesterday's handover.
-func periodReader(database store.Database, clock domain.Clock) func() desktop.CurrentOnCall {
-	return func() desktop.CurrentOnCall {
-		rows, err := database.All(
-			"SELECT id, start_date_time, end_date_time, created_at FROM on_call_period",
-		)
-		if err != nil {
-			log.Printf("[tray] reading on-call periods: %v", err)
-
-			return desktop.CurrentOnCall{Status: desktop.OnCallNone}
-		}
-
-		periods := make([]desktop.TrayPeriod, 0, len(rows))
-		for _, row := range rows {
-			id, hasID := row.Int("id")
-			start, hasStart := row.String("start_date_time")
-			end, hasEnd := row.String("end_date_time")
-			created, hasCreated := row.String("created_at")
-			if !hasID || !hasStart || !hasEnd || !hasCreated {
-				continue
-			}
-			periods = append(periods, desktop.TrayPeriod{
-				ID:            id,
-				StartDateTime: start,
-				EndDateTime:   end,
-				CreatedAt:     created,
-			})
-		}
-
-		return desktop.CurrentOnCallFor(periods, clock.Now())
 	}
 }

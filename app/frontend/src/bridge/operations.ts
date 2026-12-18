@@ -3,6 +3,7 @@ import {
   ClockService,
   CompensationRateService,
   HolidayService,
+  OnCallPeriodService,
   ProfileService,
   SetupService,
   SidebarService,
@@ -21,6 +22,11 @@ import type {
   Holiday,
   HolidayPeriodRequest,
   HolidaySetRequest,
+  NewOnCallPeriod,
+  OnCallPeriodList,
+  OnCallPeriodRequest,
+  OnCallPeriodResponse,
+  OnCallPeriodUpdate,
   PageQuery,
   SetupStatus,
   SidebarSetRequest,
@@ -56,6 +62,11 @@ type GeneratedOperationSignatures = {
     input: CompensationRateEdit
   ) => Promise<CompensationRateResponse>
   readonly 'compensationRates:delete': (input: CompensationRateDeleteRequest) => Promise<void>
+  readonly 'onCallPeriods:list': (input: PageQuery) => Promise<OnCallPeriodList>
+  readonly 'onCallPeriods:get': (input: OnCallPeriodRequest) => Promise<OnCallPeriodResponse>
+  readonly 'onCallPeriods:create': (input: NewOnCallPeriod) => Promise<OnCallPeriodResponse>
+  readonly 'onCallPeriods:update': (input: OnCallPeriodUpdate) => Promise<OnCallPeriodResponse>
+  readonly 'onCallPeriods:delete': (input: OnCallPeriodRequest) => Promise<void>
   readonly 'onCallPeriods:getHolidays': (input: HolidayPeriodRequest) => Promise<Holiday[] | null>
   readonly 'onCallPeriods:replaceHolidays': (input: HolidaySetRequest) => Promise<Holiday[] | null>
 }
@@ -79,6 +90,11 @@ export const wailsOperations = {
   'compensationRates:create': CompensationRateService.Create,
   'compensationRates:update': CompensationRateService.Update,
   'compensationRates:delete': CompensationRateService.Delete,
+  'onCallPeriods:list': OnCallPeriodService.List,
+  'onCallPeriods:get': OnCallPeriodService.Get,
+  'onCallPeriods:create': OnCallPeriodService.Create,
+  'onCallPeriods:update': OnCallPeriodService.Update,
+  'onCallPeriods:delete': OnCallPeriodService.Delete,
   'onCallPeriods:getHolidays': HolidayService.GetHolidays,
   'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays
 } satisfies GeneratedOperationSignatures

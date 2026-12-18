@@ -38,26 +38,8 @@ type CompensationRateEdits struct {
 	Percentage string
 }
 
-// OnCallPeriodRecord is one row of on_call_period.
-type OnCallPeriodRecord struct {
-	ID            int
-	StartDateTime string
-	EndDateTime   string
-	CreatedAt     string
-}
-
-// OnCallPeriodValues is everything a create writes.
-type OnCallPeriodValues struct {
-	StartDateTime string
-	EndDateTime   string
-	CreatedAt     string
-}
-
-// OnCallPeriodEdits is the editable range of a period; CreatedAt is the row's own history.
-type OnCallPeriodEdits struct {
-	StartDateTime string
-	EndDateTime   string
-}
+// OnCallPeriodRecord is one row of on_call_period, in the use-case layer's row shape.
+type OnCallPeriodRecord = usecase.PeriodRow
 
 // HolidayRecord is one row of holiday, in the use-case layer's row shape.
 type HolidayRecord = usecase.HolidayRow
