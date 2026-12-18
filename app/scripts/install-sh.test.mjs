@@ -16,9 +16,9 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 
 /**
- * The one-liner installer against the Wails Update Manifest (#771). Every macOS tool it calls —
- * `uname`, `sysctl`, `curl`, `shasum`, `ditto`, `open`, `pgrep`, `defaults` — is stubbed in a
- * temporary `PATH`, because the properties worth proving are the script's own decisions: refusing
+ * The one-liner installer against the Wails Update Manifest (#771). The macOS tools that need the
+ * host — `uname`, `sysctl`, `curl`, `shasum`, `ditto`, `open`, `pgrep`, `defaults` — are stubbed in
+ * a temporary `PATH`, because the properties worth proving are the script's own decisions: refusing
  * Intel, picking the darwin/arm64 artifact, refusing a size or SHA-512 mismatch, replacing an
  * existing install instead of nesting one, and never installing what it could not verify. None of
  * that needs a Mac.

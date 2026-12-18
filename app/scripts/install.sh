@@ -150,7 +150,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 # A pinned version reads that release's own manifest, which carries the same
-# size/SHA-256 checks as the latest release's.
+# size/SHA-512 checks as the latest release's.
 if [ -n "$requested_version" ]; then
   case "$RELEASES_URL" in
     */) RELEASES_URL="${RELEASES_URL%/}" ;;
