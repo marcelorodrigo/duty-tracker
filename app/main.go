@@ -142,7 +142,7 @@ func main() {
 	profileService := ipc.NewProfileService(opened.Profile, clock)
 	rateService := ipc.NewCompensationRateService(opened.Rates)
 	periodService := ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database)
-	incidentService := ipc.NewIncidentService(opened.Incidents, opened.Periods, clock)
+	incidentService := ipc.NewIncidentService(opened.Incidents, opened.Periods, opened.Profile, opened.Holidays, opened.Rates, clock)
 	holidayService := ipc.NewHolidayService(opened.Periods, opened.Holidays)
 	calendarFeedService := ipc.NewCalendarFeedService(
 		opened.Profile,

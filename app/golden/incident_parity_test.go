@@ -41,20 +41,6 @@ var incidentCases = []incidentCase{
 	{fixture: "incident-update-writes-the-name-and-range"},
 }
 
-// The incident calculation fixtures call incidents:calculate, which #763 ports. They are named
-// explicitly so the completeness rule accounts for them instead of silently skipping them.
-var deferredIncidentCalculationFixtures = []string{
-	"overtime-crosses-midnight",
-	"overtime-during-working-hours-is-refused",
-	"overtime-on-a-holiday",
-	"overtime-rounds-each-rate-row-up",
-	"overtime-rounds-up-to-whole-hours",
-	"overtime-saturday-two-allowance-slots",
-	"overtime-uses-the-profile-work-window",
-	"overtime-weekday-before-working-hours",
-	"overtime-without-a-profile",
-}
-
 func expectedIncidentResponse(t *testing.T, raw json.RawMessage) contract.IncidentResponse {
 	t.Helper()
 
@@ -99,7 +85,7 @@ func expectedIncidentList(t *testing.T, raw json.RawMessage) contract.IncidentLi
 }
 
 func TestIncidentGoldenFixturesReplay(t *testing.T) {
-	t.Run("replays every non-calculation incident fixture in the directory", func(t *testing.T) {
+	t.Run("replays every incident fixture in the directory", func(t *testing.T) {
 		got := make([]string, len(incidentCases))
 		for i, tc := range incidentCases {
 			got[i] = tc.fixture
@@ -109,16 +95,6 @@ func TestIncidentGoldenFixturesReplay(t *testing.T) {
 
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("case table fixtures = %v, directory fixtures = %v", got, want)
-		}
-	})
-
-	t.Run("defers the incident calculation fixtures to #763", func(t *testing.T) {
-		got := append([]string(nil), deferredIncidentCalculationFixtures...)
-		sortStrings(got)
-		want := fixtureNames(t, "overtime-")
-
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("deferred fixtures = %v, directory calculation fixtures = %v", got, want)
 		}
 	})
 

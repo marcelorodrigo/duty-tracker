@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   incidentsLog: vi.fn(),
   incidentsList: vi.fn(),
   incidentsGet: vi.fn(),
+  incidentsCalculate: vi.fn(),
   incidentsUpdate: vi.fn(),
   incidentsDelete: vi.fn(),
   periodsList: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock(
       Log: mocks.incidentsLog,
       List: mocks.incidentsList,
       Get: mocks.incidentsGet,
+      Calculate: mocks.incidentsCalculate,
       Update: mocks.incidentsUpdate,
       Delete: mocks.incidentsDelete
     },
@@ -170,6 +172,7 @@ describe('the Wails bridge adapter', () => {
       'update'
     ])
     expect(Object.keys(bridge.incidents).sort()).toEqual([
+      'calculate',
       'delete',
       'get',
       'list',
@@ -337,7 +340,7 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.holidaysReplace).toHaveBeenCalledWith(holidaySet)
   })
 
-  it('maps incident CRUD operations to their generated bindings', async () => {
+  it('maps incident CRUD and calculation operations to their generated bindings', async () => {
     const incident = {
       id: 1,
       onCallPeriodId: 1,
@@ -347,9 +350,36 @@ describe('the Wails bridge adapter', () => {
       createdAt: '2026-01-05T14:00:00'
     }
     const page = { content: [incident], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+    const overtime = {
+      incidentId: 1,
+      hoursSummary: '1h overtime + 1h 50% allowance',
+      entries: [
+        {
+          incidentId: 1,
+          overtimeHours: '1.0000',
+          allowanceHours: null,
+          allowancePercentage: null,
+          date: '2025-12-01',
+          timeFrom: '03:00:00',
+          timeTo: '04:00:00',
+          isAllowanceEntry: false
+        },
+        {
+          incidentId: 1,
+          overtimeHours: null,
+          allowanceHours: '1.0000',
+          allowancePercentage: '50.0000',
+          date: '2025-12-01',
+          timeFrom: '03:00:00',
+          timeTo: '04:00:00',
+          isAllowanceEntry: true
+        }
+      ]
+    }
     mocks.incidentsLog.mockResolvedValue(incident)
     mocks.incidentsList.mockResolvedValue(page)
     mocks.incidentsGet.mockResolvedValue(incident)
+    mocks.incidentsCalculate.mockResolvedValue(overtime)
     mocks.incidentsUpdate.mockResolvedValue(incident)
     mocks.incidentsDelete.mockResolvedValue(undefined)
     const bridge = createWailsBridge()
@@ -370,6 +400,10 @@ describe('the Wails bridge adapter', () => {
     await expect(bridge.incidents.log(logRequest)).resolves.toEqual({ ok: true, data: incident })
     await expect(bridge.incidents.list(query)).resolves.toEqual({ ok: true, data: page })
     await expect(bridge.incidents.get({ id: 1 })).resolves.toEqual({ ok: true, data: incident })
+    await expect(bridge.incidents.calculate({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: overtime
+    })
     await expect(bridge.incidents.update(update)).resolves.toEqual({ ok: true, data: incident })
     await expect(bridge.incidents.delete({ id: 1 })).resolves.toEqual({
       ok: true,
@@ -379,6 +413,7 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.incidentsLog).toHaveBeenCalledWith(logRequest)
     expect(mocks.incidentsList).toHaveBeenCalledWith(query)
     expect(mocks.incidentsGet).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.incidentsCalculate).toHaveBeenCalledWith({ id: 1 })
     expect(mocks.incidentsUpdate).toHaveBeenCalledWith(update)
     expect(mocks.incidentsDelete).toHaveBeenCalledWith({ id: 1 })
   })

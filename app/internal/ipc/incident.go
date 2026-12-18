@@ -6,29 +6,34 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
 )
 
-// IncidentService is the bound service for the incidents namespace: log, list, get, update and
-// delete. The overtime calculation lives in a later slice (#763).
+// IncidentService is the bound service for the incidents namespace: log, list, get, calculate,
+// update and delete.
 type IncidentService struct {
-	log    func(usecase.NewIncident) (contract.IncidentResponse, error)
-	list   func(contract.IncidentListQuery) (contract.IncidentList, error)
-	get    func(contract.IncidentRequest) (contract.IncidentResponse, error)
-	update func(usecase.IncidentUpdate) (contract.IncidentResponse, error)
-	delete func(contract.IncidentRequest) error
+	log       func(usecase.NewIncident) (contract.IncidentResponse, error)
+	list      func(contract.IncidentListQuery) (contract.IncidentList, error)
+	get       func(contract.IncidentRequest) (contract.IncidentResponse, error)
+	calculate func(contract.IncidentRequest) (contract.OvertimeEntries, error)
+	update    func(usecase.IncidentUpdate) (contract.IncidentResponse, error)
+	delete    func(contract.IncidentRequest) error
 }
 
-// NewIncidentService wires the incident CRUD use cases to the incident and period repositories
-// and the business clock.
+// NewIncidentService wires the incident CRUD use cases to the incident and period repositories,
+// the overtime calculation to the profile, holiday and rate readers, and the business clock.
 func NewIncidentService(
 	incidents usecase.IncidentRepository,
 	periods usecase.PeriodFinder,
+	profiles usecase.ProfileReader,
+	holidays usecase.HolidayReader,
+	rates usecase.CalculationRateReader,
 	clock domain.Clock,
 ) *IncidentService {
 	return &IncidentService{
-		log:    usecase.LogIncident(periods, incidents, clock),
-		list:   usecase.ListIncidents(incidents),
-		get:    usecase.GetIncident(incidents),
-		update: usecase.UpdateIncident(incidents, periods),
-		delete: usecase.DeleteIncident(incidents),
+		log:       usecase.LogIncident(periods, incidents, clock),
+		list:      usecase.ListIncidents(incidents),
+		get:       usecase.GetIncident(incidents),
+		calculate: usecase.CalculateIncidentOvertime(incidents, profiles, holidays, rates),
+		update:    usecase.UpdateIncident(incidents, periods),
+		delete:    usecase.DeleteIncident(incidents),
 	}
 }
 
@@ -55,6 +60,13 @@ func (s *IncidentService) List(input contract.IncidentListQuery) (contract.Incid
 func (s *IncidentService) Get(input contract.IncidentRequest) (contract.IncidentResponse, error) {
 	return Execute("incidents:get", input, nil, func(input contract.IncidentRequest) (contract.IncidentResponse, error) {
 		return s.get(input)
+	})
+}
+
+// Calculate answers incidents:calculate.
+func (s *IncidentService) Calculate(input contract.IncidentRequest) (contract.OvertimeEntries, error) {
+	return Execute("incidents:calculate", input, nil, func(input contract.IncidentRequest) (contract.OvertimeEntries, error) {
+		return s.calculate(input)
 	})
 }
 
