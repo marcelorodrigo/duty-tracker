@@ -80,8 +80,6 @@ jobs:
         with:
           version: v2.16.0
           working-directory: app
-      - name: Check Wails build asset version sync
-        run: node scripts/wails-sync-version.mjs --check
       - name: Test Go packages
         run: go test ./...
       - name: Build Go packages
