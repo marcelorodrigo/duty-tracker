@@ -130,7 +130,7 @@ export default defineConfig([
     }
   },
   {
-    files: ['src/**/*.{ts,vue}', 'test/renderer/**/*.{ts,vue}'],
+    files: ['src/**/*.{ts,vue}', 'test/renderer/**/*.{ts,vue}', 'test/browser/**/*.{ts,vue}'],
     ignores: ['src/main/**', 'src/preload/**'],
     languageOptions: {
       globals: globals.browser
@@ -178,7 +178,7 @@ export default defineConfig([
     // Sonar's S5906 caught `expect(x.length).toBe(n)` in a pull request after the push, because
     // this rule was not in the lane that runs before it (`pnpm lint`). The rule is mechanical, so
     // it lives here rather than in CODING_STANDARDS.md.
-    files: ['test/renderer/**/*.{ts,vue}', 'test/main/**/*.ts'],
+    files: ['test/renderer/**/*.{ts,vue}', 'test/browser/**/*.{ts,vue}', 'test/main/**/*.ts'],
     plugins: { vitest: pluginVitest },
     rules: {
       'vitest/prefer-to-have-length': 'error'

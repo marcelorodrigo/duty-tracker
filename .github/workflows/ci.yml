@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         working-directory: app/frontend
         run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        working-directory: app/frontend
+        run: pnpm exec playwright install --with-deps chromium
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
