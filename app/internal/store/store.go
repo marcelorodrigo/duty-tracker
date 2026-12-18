@@ -3,14 +3,15 @@ package store
 // Store is what the rest of the app sees: an open, migrated database and the repository
 // foundations that speak for it. Nothing above this package knows which driver is underneath.
 type Store struct {
-	Database Database
-	Profile  EngineerProfileRepository
-	Rates    CompensationRateRepository
-	Periods  OnCallPeriodRepository
-	Holidays HolidayRepository
-	State    StateRepository
-	Settings SettingsRepository
-	Setup    SetupRepository
+	Database  Database
+	Profile   EngineerProfileRepository
+	Rates     CompensationRateRepository
+	Periods   OnCallPeriodRepository
+	Holidays  HolidayRepository
+	Incidents IncidentRepository
+	State     StateRepository
+	Settings  SettingsRepository
+	Setup     SetupRepository
 }
 
 // OpenStoreOptions names the file the platform layer chose inside the data directory.
@@ -38,14 +39,15 @@ func OpenStore(options OpenStoreOptions) (*Store, error) {
 	}
 
 	return &Store{
-		Database: database,
-		Profile:  newEngineerProfileRepository(database),
-		Rates:    newCompensationRateRepository(database),
-		Periods:  newOnCallPeriodRepository(database),
-		Holidays: newHolidayRepository(database),
-		State:    newStateRepository(database),
-		Settings: newSettingsRepository(database),
-		Setup:    newSetupRepository(database),
+		Database:  database,
+		Profile:   newEngineerProfileRepository(database),
+		Rates:     newCompensationRateRepository(database),
+		Periods:   newOnCallPeriodRepository(database),
+		Holidays:  newHolidayRepository(database),
+		Incidents: newIncidentRepository(database),
+		State:     newStateRepository(database),
+		Settings:  newSettingsRepository(database),
+		Setup:     newSetupRepository(database),
 	}, nil
 }
 

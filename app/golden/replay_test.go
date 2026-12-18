@@ -112,12 +112,13 @@ func readFixture(t *testing.T, name string) goldenFixture {
 
 // harness holds the real store and the services the golden fixtures currently replay through.
 type harness struct {
-	store    *store.Store
-	clock    domain.Clock
-	profile  *ipc.ProfileService
-	rates    *ipc.CompensationRateService
-	periods  *ipc.OnCallPeriodService
-	holidays *ipc.HolidayService
+	store     *store.Store
+	clock     domain.Clock
+	profile   *ipc.ProfileService
+	rates     *ipc.CompensationRateService
+	periods   *ipc.OnCallPeriodService
+	incidents *ipc.IncidentService
+	holidays  *ipc.HolidayService
 }
 
 func newHarness(t *testing.T) *harness {
@@ -145,12 +146,13 @@ func newHarness(t *testing.T) *harness {
 	}
 
 	return &harness{
-		store:    opened,
-		clock:    clock,
-		profile:  ipc.NewProfileService(opened.Profile, clock),
-		rates:    ipc.NewCompensationRateService(opened.Rates),
-		periods:  ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database),
-		holidays: ipc.NewHolidayService(opened.Periods, opened.Holidays),
+		store:     opened,
+		clock:     clock,
+		profile:   ipc.NewProfileService(opened.Profile, clock),
+		rates:     ipc.NewCompensationRateService(opened.Rates),
+		periods:   ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database),
+		incidents: ipc.NewIncidentService(opened.Incidents, opened.Periods, clock),
+		holidays:  ipc.NewHolidayService(opened.Periods, opened.Holidays),
 	}
 }
 
@@ -201,13 +203,15 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 		}
 
 		for _, incident := range period.Incidents {
-			createdAt := domain.FormatLocalDateTime(h.clock.Now())
-			if _, err := h.store.Database.Run(
-				`INSERT INTO incident
-				   (on_call_period_id, name, start_date_time, end_date_time, created_at)
-				 VALUES (?, ?, ?, ?, ?)`,
-				periodID, incident.Name, incident.StartDateTime, incident.EndDateTime, createdAt,
-			); err != nil {
+			name := incident.Name
+			startDateTime := incident.StartDateTime
+			endDateTime := incident.EndDateTime
+			if _, err := h.incidents.Log(contract.IncidentLogRequest{
+				OnCallPeriodID: periodID,
+				Name:           &name,
+				StartDateTime:  &startDateTime,
+				EndDateTime:    &endDateTime,
+			}); err != nil {
 				t.Fatalf("seed period %d incident %s: %v", periodID, incident.Name, err)
 			}
 		}
@@ -220,6 +224,7 @@ var (
 	oneRatePattern        = regexp.MustCompile(`^/api/v1/compensation-rates/([0-9]+)$`)
 	onePeriodPattern      = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)$`)
 	periodHolidaysPattern = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)/holidays$`)
+	oneIncidentPattern    = regexp.MustCompile(`^/api/v1/incidents/([0-9]+)$`)
 )
 
 func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
@@ -293,6 +298,36 @@ func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
 				}
 			}
 			return h.holidays.ReplaceHolidays(contract.HolidaySetRequest{ID: id, Holidays: holidays})
+		}
+	}
+	if path == "/api/v1/incidents" && method == "GET" {
+		return h.incidents.List(incidentListQueryFromURL(parsed))
+	}
+	if path == "/api/v1/incidents" && method == "POST" {
+		var input contract.IncidentLogRequest
+		if len(fixture.Request.Body) > 0 {
+			if err := unmarshalUseNumber(fixture.Request.Body, &input); err != nil {
+				t.Fatalf("decode incident log request: %v", err)
+			}
+		}
+		return h.incidents.Log(input)
+	}
+	if match := oneIncidentPattern.FindStringSubmatch(path); match != nil {
+		id, _ := strconv.Atoi(match[1])
+		switch method {
+		case "GET":
+			return h.incidents.Get(contract.IncidentRequest{ID: id})
+		case "PUT":
+			var input contract.IncidentUpdate
+			if len(fixture.Request.Body) > 0 {
+				if err := unmarshalUseNumber(fixture.Request.Body, &input); err != nil {
+					t.Fatalf("decode incident update request: %v", err)
+				}
+			}
+			input.ID = id
+			return h.incidents.Update(input)
+		case "DELETE":
+			return nil, h.incidents.Delete(contract.IncidentRequest{ID: id})
 		}
 	}
 
@@ -386,6 +421,44 @@ func minutesPointer(value *string) *string {
 
 func pageQueryFromURL(parsed *url.URL) contract.PageQuery {
 	// Parse the raw query by hand: net/url rejects the semicolon that separates sort specs.
+	values := queryValuesFromURL(parsed)
+
+	var query contract.PageQuery
+	if text := values["page"]; text != "" {
+		if number, err := strconv.Atoi(text); err == nil {
+			query.Page = &number
+		}
+	}
+	if text := values["size"]; text != "" {
+		if number, err := strconv.Atoi(text); err == nil {
+			query.Size = &number
+		}
+	}
+	if text, ok := values["sort"]; ok {
+		query.Sort = &text
+	}
+
+	return query
+}
+
+func incidentListQueryFromURL(parsed *url.URL) contract.IncidentListQuery {
+	page := pageQueryFromURL(parsed)
+	query := contract.IncidentListQuery{
+		Page: page.Page,
+		Size: page.Size,
+		Sort: page.Sort,
+	}
+	values := queryValuesFromURL(parsed)
+	if text := values["onCallPeriodId"]; text != "" {
+		if number, err := strconv.Atoi(text); err == nil {
+			query.OnCallPeriodID = &number
+		}
+	}
+
+	return query
+}
+
+func queryValuesFromURL(parsed *url.URL) map[string]string {
 	values := map[string]string{}
 	for _, pair := range strings.Split(parsed.RawQuery, "&") {
 		if pair == "" {
@@ -406,22 +479,7 @@ func pageQueryFromURL(parsed *url.URL) contract.PageQuery {
 		values[decodedKey] = decodedValue
 	}
 
-	var query contract.PageQuery
-	if text := values["page"]; text != "" {
-		if number, err := strconv.Atoi(text); err == nil {
-			query.Page = &number
-		}
-	}
-	if text := values["size"]; text != "" {
-		if number, err := strconv.Atoi(text); err == nil {
-			query.Size = &number
-		}
-	}
-	if text, ok := values["sort"]; ok {
-		query.Sort = &text
-	}
-
-	return query
+	return values
 }
 
 func unmarshalUseNumber(raw []byte, target any) error {

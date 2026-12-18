@@ -47,19 +47,8 @@ type HolidayRecord = usecase.HolidayRow
 // HolidayValues is everything a create writes; the id is the database's.
 type HolidayValues = usecase.HolidayValues
 
-// IncidentRecord is one row of incident.
-type IncidentRecord struct {
-	ID             int
-	OnCallPeriodID int
-	Name           string
-	StartDateTime  string
-	EndDateTime    string
-	CreatedAt      string
-}
+// IncidentRecord is one row of incident, in the use-case layer's row shape.
+type IncidentRecord = usecase.IncidentRow
 
 // IncidentValues is everything an update may write; CreatedAt and the period stay put.
-type IncidentValues struct {
-	Name          string
-	StartDateTime string
-	EndDateTime   string
-}
+type IncidentValues = usecase.IncidentEdits

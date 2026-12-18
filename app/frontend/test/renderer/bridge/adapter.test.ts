@@ -20,6 +20,11 @@ const mocks = vi.hoisted(() => ({
   ratesDelete: vi.fn(),
   holidaysGet: vi.fn(),
   holidaysReplace: vi.fn(),
+  incidentsLog: vi.fn(),
+  incidentsList: vi.fn(),
+  incidentsGet: vi.fn(),
+  incidentsUpdate: vi.fn(),
+  incidentsDelete: vi.fn(),
   periodsList: vi.fn(),
   periodsGet: vi.fn(),
   periodsCreate: vi.fn(),
@@ -62,6 +67,13 @@ vi.mock(
     HolidayService: {
       GetHolidays: mocks.holidaysGet,
       ReplaceHolidays: mocks.holidaysReplace
+    },
+    IncidentService: {
+      Log: mocks.incidentsLog,
+      List: mocks.incidentsList,
+      Get: mocks.incidentsGet,
+      Update: mocks.incidentsUpdate,
+      Delete: mocks.incidentsDelete
     },
     OnCallPeriodService: {
       List: mocks.periodsList,
@@ -137,6 +149,7 @@ describe('the Wails bridge adapter', () => {
       'commands',
       'compensationRates',
       'external',
+      'incidents',
       'onCallPeriods',
       'profile',
       'setup',
@@ -154,6 +167,13 @@ describe('the Wails bridge adapter', () => {
       'create',
       'delete',
       'list',
+      'update'
+    ])
+    expect(Object.keys(bridge.incidents).sort()).toEqual([
+      'delete',
+      'get',
+      'list',
+      'log',
       'update'
     ])
     expect(Object.keys(bridge.onCallPeriods).sort()).toEqual([
@@ -176,6 +196,7 @@ describe('the Wails bridge adapter', () => {
     expect(Object.isFrozen(bridge.sidebar)).toBe(true)
     expect(Object.isFrozen(bridge.external)).toBe(true)
     expect(Object.isFrozen(bridge.compensationRates)).toBe(true)
+    expect(Object.isFrozen(bridge.incidents)).toBe(true)
     expect(Object.isFrozen(bridge.onCallPeriods)).toBe(true)
     expect(Object.isFrozen(bridge.commands)).toBe(true)
   })
@@ -314,6 +335,52 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.ratesDelete).toHaveBeenCalledWith({ id: 4 })
     expect(mocks.holidaysGet).toHaveBeenCalledWith({ id: 1 })
     expect(mocks.holidaysReplace).toHaveBeenCalledWith(holidaySet)
+  })
+
+  it('maps incident CRUD operations to their generated bindings', async () => {
+    const incident = {
+      id: 1,
+      onCallPeriodId: 1,
+      name: 'INC-1981 Database failover',
+      startDateTime: '2025-12-01T02:00:00',
+      endDateTime: '2025-12-01T04:00:00',
+      createdAt: '2026-01-05T14:00:00'
+    }
+    const page = { content: [incident], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+    mocks.incidentsLog.mockResolvedValue(incident)
+    mocks.incidentsList.mockResolvedValue(page)
+    mocks.incidentsGet.mockResolvedValue(incident)
+    mocks.incidentsUpdate.mockResolvedValue(incident)
+    mocks.incidentsDelete.mockResolvedValue(undefined)
+    const bridge = createWailsBridge()
+    const logRequest = {
+      onCallPeriodId: 1,
+      name: 'INC-1981 Database failover',
+      startDateTime: '2025-12-01T02:00',
+      endDateTime: '2025-12-01T04:00'
+    }
+    const query = { onCallPeriodId: 1, page: 0, size: 20 }
+    const update = {
+      id: 1,
+      name: 'INC-1981 Database failover (escalated)',
+      startDateTime: '2025-12-01T01:30',
+      endDateTime: '2025-12-01T04:30'
+    }
+
+    await expect(bridge.incidents.log(logRequest)).resolves.toEqual({ ok: true, data: incident })
+    await expect(bridge.incidents.list(query)).resolves.toEqual({ ok: true, data: page })
+    await expect(bridge.incidents.get({ id: 1 })).resolves.toEqual({ ok: true, data: incident })
+    await expect(bridge.incidents.update(update)).resolves.toEqual({ ok: true, data: incident })
+    await expect(bridge.incidents.delete({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: undefined
+    })
+
+    expect(mocks.incidentsLog).toHaveBeenCalledWith(logRequest)
+    expect(mocks.incidentsList).toHaveBeenCalledWith(query)
+    expect(mocks.incidentsGet).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.incidentsUpdate).toHaveBeenCalledWith(update)
+    expect(mocks.incidentsDelete).toHaveBeenCalledWith({ id: 1 })
   })
 
   it('maps on-call period operations to their generated bindings', async () => {
