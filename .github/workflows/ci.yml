@@ -117,6 +117,20 @@ jobs:
           cache-dependency-path: app/frontend/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - name: Install the pinned Wails CLI
+        working-directory: app
+        run: |
+          version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${version}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Generate Wails bindings
+        working-directory: app
+        run: node scripts/wails-bindings.mjs
       - name: Package the app
         run: pnpm package
       - name: Smoke test the packaged app

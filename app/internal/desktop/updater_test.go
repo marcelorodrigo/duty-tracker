@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -90,8 +91,8 @@ func signedTestManifest(t *testing.T, version, url string, data []byte, public e
 		URL:        url,
 		Filename:   filename,
 		Size:       int64(len(data)),
-		Platform:   "darwin",
-		Arch:       "arm64",
+		Platform:   runtime.GOOS,
+		Arch:       runtime.GOARCH,
 		DigestAlgo: "sha512",
 		Digest:     base64.StdEncoding.EncodeToString(digestBytes),
 	}
