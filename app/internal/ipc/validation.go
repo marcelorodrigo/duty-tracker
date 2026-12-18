@@ -100,6 +100,33 @@ func validateCompensationRateEdit(input contract.CompensationRateEdit) error {
 	return issues.Err()
 }
 
+func validateNewOnCallPeriod(input contract.NewOnCallPeriod) error {
+	var issues ValidationIssues
+	validateRequiredWallClock(&issues, "startDateTime", input.StartDateTime)
+	validateRequiredWallClock(&issues, "endDateTime", input.EndDateTime)
+
+	return issues.Err()
+}
+
+func validateOnCallPeriodUpdate(input contract.OnCallPeriodUpdate) error {
+	var issues ValidationIssues
+	validateRequiredWallClock(&issues, "startDateTime", input.StartDateTime)
+	validateRequiredWallClock(&issues, "endDateTime", input.EndDateTime)
+
+	return issues.Err()
+}
+
+func validateRequiredWallClock(issues *ValidationIssues, field string, value *string) {
+	if value == nil {
+		issues.Add(field, requiredStringMessage)
+
+		return
+	}
+	if err := contract.ValidateWallClockTimestamp(*value); err != nil {
+		issues.Add(field, err.Error())
+	}
+}
+
 func validateHolidaySetRequest(input contract.HolidaySetRequest) error {
 	var issues ValidationIssues
 

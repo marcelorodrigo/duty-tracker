@@ -5,14 +5,6 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
 )
 
-// PeriodRow is the period fields the holiday operations read: the store's wall-clock text.
-type PeriodRow struct {
-	ID            int
-	StartDateTime string
-	EndDateTime   string
-	CreatedAt     string
-}
-
 // HolidayRow is one holiday row in the strings the store keeps.
 type HolidayRow struct {
 	ID             int
@@ -32,11 +24,6 @@ type HolidayValues struct {
 type HolidaySet struct {
 	ID       int
 	Holidays []domain.HolidayInput
-}
-
-// PeriodFinder is the period lookup the holiday operations need.
-type PeriodFinder interface {
-	FindById(id int) (*PeriodRow, error)
 }
 
 // HolidayReader reads a period's stored holiday set.

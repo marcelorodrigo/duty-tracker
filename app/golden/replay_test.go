@@ -39,11 +39,17 @@ type givenHoliday struct {
 	Name string `json:"name"`
 }
 
+type givenIncident struct {
+	Name          string `json:"name"`
+	StartDateTime string `json:"startDateTime"`
+	EndDateTime   string `json:"endDateTime"`
+}
+
 type givenPeriod struct {
-	StartDateTime string            `json:"startDateTime"`
-	EndDateTime   string            `json:"endDateTime"`
-	Holidays      []givenHoliday    `json:"holidays"`
-	Incidents     []json.RawMessage `json:"incidents"`
+	StartDateTime string          `json:"startDateTime"`
+	EndDateTime   string          `json:"endDateTime"`
+	Holidays      []givenHoliday  `json:"holidays"`
+	Incidents     []givenIncident `json:"incidents"`
 }
 
 type goldenFixture struct {
@@ -110,6 +116,7 @@ type harness struct {
 	clock    domain.Clock
 	profile  *ipc.ProfileService
 	rates    *ipc.CompensationRateService
+	periods  *ipc.OnCallPeriodService
 	holidays *ipc.HolidayService
 }
 
@@ -142,6 +149,7 @@ func newHarness(t *testing.T) *harness {
 		clock:    clock,
 		profile:  ipc.NewProfileService(opened.Profile, clock),
 		rates:    ipc.NewCompensationRateService(opened.Rates),
+		periods:  ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database),
 		holidays: ipc.NewHolidayService(opened.Periods, opened.Holidays),
 	}
 }
@@ -168,19 +176,16 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 		}
 	}
 	for _, period := range fixture.Given.OnCallPeriods {
-		if len(period.Incidents) > 0 {
-			t.Fatalf("fixture has incidents, which this replay harness does not seed yet")
-		}
-		createdAt := domain.FormatLocalDateTime(h.clock.Now())
-		result, err := h.store.Database.Run(
-			`INSERT INTO on_call_period (start_date_time, end_date_time, created_at)
-			 VALUES (?, ?, ?)`,
-			period.StartDateTime, period.EndDateTime, createdAt,
-		)
+		start := period.StartDateTime
+		end := period.EndDateTime
+		created, err := h.periods.Create(contract.NewOnCallPeriod{
+			StartDateTime: &start,
+			EndDateTime:   &end,
+		})
 		if err != nil {
-			t.Fatalf("seed period: %v", err)
+			t.Fatalf("seed period %s..%s: %v", period.StartDateTime, period.EndDateTime, err)
 		}
-		periodID := result.LastInsertRowid
+		periodID := created.ID
 
 		if len(period.Holidays) > 0 {
 			holidays := make([]contract.Holiday, len(period.Holidays))
@@ -194,6 +199,18 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 				t.Fatalf("seed period %d holidays: %v", periodID, err)
 			}
 		}
+
+		for _, incident := range period.Incidents {
+			createdAt := domain.FormatLocalDateTime(h.clock.Now())
+			if _, err := h.store.Database.Run(
+				`INSERT INTO incident
+				   (on_call_period_id, name, start_date_time, end_date_time, created_at)
+				 VALUES (?, ?, ?, ?, ?)`,
+				periodID, incident.Name, incident.StartDateTime, incident.EndDateTime, createdAt,
+			); err != nil {
+				t.Fatalf("seed period %d incident %s: %v", periodID, incident.Name, err)
+			}
+		}
 	}
 
 	return h.request(t, fixture)
@@ -201,6 +218,7 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 
 var (
 	oneRatePattern        = regexp.MustCompile(`^/api/v1/compensation-rates/([0-9]+)$`)
+	onePeriodPattern      = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)$`)
 	periodHolidaysPattern = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)/holidays$`)
 )
 
@@ -230,6 +248,36 @@ func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
 		}
 		if method == "DELETE" {
 			return nil, h.rates.Delete(contract.CompensationRateDeleteRequest{ID: id})
+		}
+	}
+	if path == "/api/v1/oncall-periods" && method == "GET" {
+		return h.periods.List(pageQueryFromURL(parsed))
+	}
+	if path == "/api/v1/oncall-periods" && method == "POST" {
+		var input contract.NewOnCallPeriod
+		if len(fixture.Request.Body) > 0 {
+			if err := unmarshalUseNumber(fixture.Request.Body, &input); err != nil {
+				t.Fatalf("decode period request: %v", err)
+			}
+		}
+		return h.periods.Create(input)
+	}
+	if match := onePeriodPattern.FindStringSubmatch(path); match != nil {
+		id, _ := strconv.Atoi(match[1])
+		switch method {
+		case "GET":
+			return h.periods.Get(contract.OnCallPeriodRequest{ID: id})
+		case "PUT":
+			var input contract.OnCallPeriodUpdate
+			if len(fixture.Request.Body) > 0 {
+				if err := unmarshalUseNumber(fixture.Request.Body, &input); err != nil {
+					t.Fatalf("decode period update request: %v", err)
+				}
+			}
+			input.ID = id
+			return h.periods.Update(input)
+		case "DELETE":
+			return nil, h.periods.Delete(contract.OnCallPeriodRequest{ID: id})
 		}
 	}
 	if match := periodHolidaysPattern.FindStringSubmatch(path); match != nil {
