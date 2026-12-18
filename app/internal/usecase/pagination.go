@@ -39,8 +39,8 @@ type PageRequest struct {
 
 // Pager is a table that can answer one page of itself and count all of itself.
 type Pager[Row any] interface {
-	FindPage(limit, offset int, sorts []SortOrder) []Row
-	Count() int
+	FindPage(limit, offset int, sorts []SortOrder) ([]Row, error)
+	Count() (int, error)
 }
 
 // PagedRows is one page of rows plus the computed pagination metadata.
@@ -54,17 +54,24 @@ type PagedRows[Row any] struct {
 
 // ReadPage reads the requested page from the table and calculates its metadata. TotalPages is 0
 // for an empty table rather than 1.
-func ReadPage[Row any](pager Pager[Row], request PageRequest) PagedRows[Row] {
-	totalElements := pager.Count()
+func ReadPage[Row any](pager Pager[Row], request PageRequest) (PagedRows[Row], error) {
+	totalElements, err := pager.Count()
+	if err != nil {
+		return PagedRows[Row]{}, err
+	}
+
+	rows, err := pager.FindPage(request.Size, request.Page*request.Size, request.Sorts)
+	if err != nil {
+		return PagedRows[Row]{}, err
+	}
 
 	return PagedRows[Row]{
-		Rows: pager.FindPage(request.Size, request.Page*request.Size, request.Sorts),
-		Page: request.Page,
-		Size: request.Size,
-
+		Rows:          rows,
+		Page:          request.Page,
+		Size:          request.Size,
 		TotalElements: totalElements,
 		TotalPages:    (totalElements + request.Size - 1) / request.Size,
-	}
+	}, nil
 }
 
 // PaginationRules names the fields a list may sort on and the order when it names no sort.

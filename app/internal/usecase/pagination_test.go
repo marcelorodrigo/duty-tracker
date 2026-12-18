@@ -209,26 +209,29 @@ type slicePager struct {
 	lastSorts  []SortOrder
 }
 
-func (p *slicePager) Count() int { return len(p.rows) }
+func (p *slicePager) Count() (int, error) { return len(p.rows), nil }
 
-func (p *slicePager) FindPage(limit, offset int, sorts []SortOrder) []int {
+func (p *slicePager) FindPage(limit, offset int, sorts []SortOrder) ([]int, error) {
 	p.lastLimit = limit
 	p.lastOffset = offset
 	p.lastSorts = sorts
 	if offset >= len(p.rows) {
-		return []int{}
+		return []int{}, nil
 	}
 	end := offset + limit
 	if end > len(p.rows) {
 		end = len(p.rows)
 	}
-	return append([]int(nil), p.rows[offset:end]...)
+	return append([]int(nil), p.rows[offset:end]...), nil
 }
 
 func TestReadPage(t *testing.T) {
 	pager := &slicePager{rows: []int{1, 2, 3, 4, 5}}
 
-	page := ReadPage(pager, PageRequest{Page: 1, Size: 2, Sorts: []SortOrder{{Field: "id", Direction: SortAscending}}})
+	page, err := ReadPage(pager, PageRequest{Page: 1, Size: 2, Sorts: []SortOrder{{Field: "id", Direction: SortAscending}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !reflect.DeepEqual(page.Rows, []int{3, 4}) {
 		t.Errorf("rows = %v, want [3 4]", page.Rows)
 	}
@@ -239,7 +242,10 @@ func TestReadPage(t *testing.T) {
 		t.Errorf("limit/offset = %d/%d, want 2/2", pager.lastLimit, pager.lastOffset)
 	}
 
-	empty := ReadPage(&slicePager{}, PageRequest{Page: 0, Size: 20})
+	empty, err := ReadPage(&slicePager{}, PageRequest{Page: 0, Size: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if empty.TotalPages != 0 || empty.TotalElements != 0 {
 		t.Errorf("empty page metadata = %+v, want totalPages 0", empty)
 	}

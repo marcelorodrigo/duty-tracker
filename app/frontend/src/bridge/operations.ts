@@ -1,5 +1,7 @@
 import {
   ClockService,
+  CompensationRateService,
+  HolidayService,
   ProfileService,
   SetupService,
   SidebarService,
@@ -7,8 +9,17 @@ import {
 } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
 import type {
   ClockNowResponse,
+  CompensationRateDeleteRequest,
+  CompensationRateEdit,
+  CompensationRateInput,
+  CompensationRateList,
+  CompensationRateResponse,
   EngineerProfileInput,
   EngineerProfileResponse,
+  Holiday,
+  HolidayPeriodRequest,
+  HolidaySetRequest,
+  PageQuery,
   SetupStatus,
   SidebarSetRequest,
   ThemeSettings
@@ -34,6 +45,16 @@ type GeneratedOperationSignatures = {
   readonly 'theme:get': () => Promise<ThemeSettings>
   readonly 'theme:set': (input: ThemeSettings) => Promise<ThemeSettings>
   readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
+  readonly 'compensationRates:list': (input: PageQuery) => Promise<CompensationRateList>
+  readonly 'compensationRates:create': (
+    input: CompensationRateInput
+  ) => Promise<CompensationRateResponse>
+  readonly 'compensationRates:update': (
+    input: CompensationRateEdit
+  ) => Promise<CompensationRateResponse>
+  readonly 'compensationRates:delete': (input: CompensationRateDeleteRequest) => Promise<void>
+  readonly 'onCallPeriods:getHolidays': (input: HolidayPeriodRequest) => Promise<Holiday[] | null>
+  readonly 'onCallPeriods:replaceHolidays': (input: HolidaySetRequest) => Promise<Holiday[] | null>
 }
 
 export type WailsOperationName = keyof GeneratedOperationSignatures
@@ -49,7 +70,13 @@ export const wailsOperations = {
   'setup:reset': SetupService.Reset,
   'theme:get': ThemeService.Get,
   'theme:set': ThemeService.Set,
-  'sidebar:set': SidebarService.Set
+  'sidebar:set': SidebarService.Set,
+  'compensationRates:list': CompensationRateService.List,
+  'compensationRates:create': CompensationRateService.Create,
+  'compensationRates:update': CompensationRateService.Update,
+  'compensationRates:delete': CompensationRateService.Delete,
+  'onCallPeriods:getHolidays': HolidayService.GetHolidays,
+  'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays
 } satisfies GeneratedOperationSignatures
 
 export type WailsOperationInput<Name extends WailsOperationName> =

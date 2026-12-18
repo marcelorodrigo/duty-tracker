@@ -80,6 +80,8 @@ func main() {
 
 	clockService := ipc.NewClockService(clock)
 	profileService := ipc.NewProfileService(opened.Profile, clock)
+	rateService := ipc.NewCompensationRateService(opened.Rates)
+	holidayService := ipc.NewHolidayService(opened.Periods, opened.Holidays)
 	setupService := ipc.NewSetupService(opened.Setup, opened.State, clock, opened.Settings, applyTheme)
 	themeService := ipc.NewThemeService(opened.Settings, applyTheme)
 	sidebarService := ipc.NewSidebarService(mainWindowTrust{
@@ -97,6 +99,8 @@ func main() {
 		Services: []application.Service{
 			application.NewServiceWithOptions(clockService, serviceOptions),
 			application.NewServiceWithOptions(profileService, serviceOptions),
+			application.NewServiceWithOptions(rateService, serviceOptions),
+			application.NewServiceWithOptions(holidayService, serviceOptions),
 			application.NewServiceWithOptions(setupService, serviceOptions),
 			application.NewServiceWithOptions(themeService, serviceOptions),
 			application.NewServiceWithOptions(sidebarService, serviceOptions),
