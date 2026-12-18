@@ -142,6 +142,7 @@ func main() {
 	profileService := ipc.NewProfileService(opened.Profile, clock)
 	rateService := ipc.NewCompensationRateService(opened.Rates)
 	periodService := ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database)
+	incidentService := ipc.NewIncidentService(opened.Incidents, opened.Periods, clock)
 	holidayService := ipc.NewHolidayService(opened.Periods, opened.Holidays)
 	calendarFeedService := ipc.NewCalendarFeedService(
 		opened.Profile,
@@ -166,6 +167,7 @@ func main() {
 	app.RegisterService(application.NewServiceWithOptions(profileService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(rateService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(periodService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(incidentService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(holidayService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(calendarFeedService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))

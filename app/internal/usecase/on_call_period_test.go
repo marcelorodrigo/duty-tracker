@@ -18,8 +18,6 @@ func usecaseFixedClock(t *testing.T, instant string) domain.Clock {
 	return clock
 }
 
-func intPointer(value int) *int { return &value }
-
 type fakePeriodCreator struct {
 	overlapping bool
 	created     *PeriodRow

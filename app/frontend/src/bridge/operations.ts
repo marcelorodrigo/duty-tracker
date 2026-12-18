@@ -3,6 +3,7 @@ import {
   ClockService,
   CompensationRateService,
   HolidayService,
+  IncidentService,
   OnCallPeriodService,
   ProfileService,
   SetupService,
@@ -24,6 +25,12 @@ import type {
   Holiday,
   HolidayPeriodRequest,
   HolidaySetRequest,
+  IncidentList,
+  IncidentListQuery,
+  IncidentLogRequest,
+  IncidentRequest,
+  IncidentResponse,
+  IncidentUpdate,
   NewOnCallPeriod,
   OnCallPeriodList,
   OnCallPeriodRequest,
@@ -72,6 +79,11 @@ type GeneratedOperationSignatures = {
   readonly 'onCallPeriods:delete': (input: OnCallPeriodRequest) => Promise<void>
   readonly 'onCallPeriods:getHolidays': (input: HolidayPeriodRequest) => Promise<Holiday[] | null>
   readonly 'onCallPeriods:replaceHolidays': (input: HolidaySetRequest) => Promise<Holiday[] | null>
+  readonly 'incidents:log': (input: IncidentLogRequest) => Promise<IncidentResponse>
+  readonly 'incidents:list': (input: IncidentListQuery) => Promise<IncidentList>
+  readonly 'incidents:get': (input: IncidentRequest) => Promise<IncidentResponse>
+  readonly 'incidents:update': (input: IncidentUpdate) => Promise<IncidentResponse>
+  readonly 'incidents:delete': (input: IncidentRequest) => Promise<void>
 }
 
 export type WailsOperationName = keyof GeneratedOperationSignatures
@@ -100,7 +112,12 @@ export const wailsOperations = {
   'onCallPeriods:update': OnCallPeriodService.Update,
   'onCallPeriods:delete': OnCallPeriodService.Delete,
   'onCallPeriods:getHolidays': HolidayService.GetHolidays,
-  'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays
+  'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays,
+  'incidents:log': IncidentService.Log,
+  'incidents:list': IncidentService.List,
+  'incidents:get': IncidentService.Get,
+  'incidents:update': IncidentService.Update,
+  'incidents:delete': IncidentService.Delete
 } satisfies GeneratedOperationSignatures
 
 export type WailsOperationInput<Name extends WailsOperationName> =

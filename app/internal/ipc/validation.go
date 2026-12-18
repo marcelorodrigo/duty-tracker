@@ -116,6 +116,36 @@ func validateOnCallPeriodUpdate(input contract.OnCallPeriodUpdate) error {
 	return issues.Err()
 }
 
+func validateIncidentLog(input contract.IncidentLogRequest) error {
+	var issues ValidationIssues
+	if input.Name == nil {
+		issues.Add("name", requiredStringMessage)
+	}
+	validateRequiredWallClock(&issues, "startDateTime", input.StartDateTime)
+	validateRequiredWallClock(&issues, "endDateTime", input.EndDateTime)
+
+	return issues.Err()
+}
+
+func validateIncidentUpdate(input contract.IncidentUpdate) error {
+	var issues ValidationIssues
+	if input.Name == nil {
+		issues.Add("name", requiredStringMessage)
+	}
+	validateRequiredWallClock(&issues, "startDateTime", input.StartDateTime)
+	validateRequiredWallClock(&issues, "endDateTime", input.EndDateTime)
+
+	return issues.Err()
+}
+
+func validateIncidentListQuery(input contract.IncidentListQuery) error {
+	return ValidatePageQuery(contract.PageQuery{
+		Page: input.Page,
+		Size: input.Size,
+		Sort: input.Sort,
+	})
+}
+
 func validateRequiredWallClock(issues *ValidationIssues, field string, value *string) {
 	if value == nil {
 		issues.Add(field, requiredStringMessage)
