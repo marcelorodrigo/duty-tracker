@@ -34,11 +34,8 @@ type UpdateRunner interface {
 	Restart(ctx context.Context) error
 }
 
-// UpdateTicker is the timer seam so tests can tick without waiting an hour.
-type UpdateTicker interface {
-	Chan() <-chan time.Time
-	Stop()
-}
+// UpdateTicker aliases the tray timer seam so the updater controller and tray share one fake.
+type UpdateTicker = TrayTicker
 
 // UpdatesOptions wires the controller to the updater runner, the persisted switch, the setup gate
 // and the shell callbacks that reflect the ready state.
@@ -194,9 +191,18 @@ func (c *UpdatesController) SetupReset() {
 	c.automatic = true
 	c.status.Automatic = true
 	c.stopTickerLocked()
+	var cancel context.CancelFunc
+	if c.flow && !c.manualFlow {
+		c.policyCanceled = true
+		cancel = c.flowCancel
+		c.resetStatusLocked(contract.UpdateStateIdle)
+	}
 	status := c.snapshotLocked()
 	c.mu.Unlock()
 
+	if cancel != nil {
+		cancel()
+	}
 	c.notify(status, contract.UpdateNoticeNone)
 }
 
@@ -320,7 +326,7 @@ func (c *UpdatesController) triggerFlow(manual bool) {
 	}
 	if c.flow {
 		// A manual trigger during an automatic flow joins it so the outcome still gets its toast.
-		if manual && !c.manualFlow {
+		if manual && !c.manualFlow && updateBusy(c.status.State) {
 			c.manualFlow = true
 		}
 		c.mu.Unlock()

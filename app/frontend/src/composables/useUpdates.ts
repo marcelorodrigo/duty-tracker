@@ -20,13 +20,20 @@ export const useUpdatesStore = defineStore('updates', () => {
   const written = computed(() => status.value?.written ?? 0)
   const total = computed(() => status.value?.total ?? 0)
 
+  let revision = 0
+
   function setStatus(next: UpdateStatus): void {
+    revision += 1
     status.value = next
   }
 
   async function refresh(): Promise<void> {
+    const startedAt = revision
     try {
-      setStatus(await call(() => api().updates.status()))
+      const next = await call(() => api().updates.status())
+      if (revision === startedAt) {
+        setStatus(next)
+      }
     } catch {
       // The next event or a manual check answers.
     }
@@ -146,6 +153,7 @@ export function useUpdateFeed(shellReady: Ref<boolean> | ComputedRef<boolean>): 
         return
       }
       if (started) {
+        announceReady()
         announceAfterRefresh()
       } else {
         start()

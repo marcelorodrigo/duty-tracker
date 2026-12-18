@@ -6,12 +6,13 @@ import App from '~/App.vue'
 import ToastRegion from '~/components/ToastRegion.vue'
 import { useSidebar } from '~/composables/useSidebar'
 import { useUpdateFeed } from '~/composables/useUpdates'
+import type { Result } from '~/contract/result'
 import { appRoutes } from '~/router'
 import { toast } from '~/toast'
 import { appPlugins } from './support/app'
 import { emitUpdate } from './support/bridge'
 import { HISTORY_PAGE, NOW, PROFILE, RATE_PAGE } from './support/data'
-import { SET_UP, installMockBridge, recording, success } from './support/mock-bridge'
+import { SET_UP, failure, installMockBridge, recording, success } from './support/mock-bridge'
 
 const IDLE = {
   currentVersion: '1.0.0',
@@ -182,6 +183,25 @@ describe('the update toast', () => {
     expect(dots()).toHaveLength(1)
   })
 
+  it('keeps a pushed ready status when an earlier status read resolves late', async () => {
+    let resolveStatus!: (result: Result<unknown>) => void
+    const pending = new Promise<Result<unknown>>((resolve) => {
+      resolveStatus = resolve
+    })
+    await mountApp('/', { 'updates:status': () => pending })
+
+    emitUpdate(READY)
+    await flushPromises()
+    expect(document.body.textContent).toContain('Update ready')
+    expect(dots()).toHaveLength(1)
+
+    resolveStatus(success(IDLE))
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Update ready')
+    expect(dots()).toHaveLength(1)
+  })
+
   it('turns manual-check notices into success and failure toasts', async () => {
     await mountApp('/')
 
@@ -217,9 +237,12 @@ describe('the update toast', () => {
 })
 
 describe('the update feed subscription', () => {
-  it('shows the ready toast when the shell re-enters after a hidden status event', async () => {
+  it('shows the ready toast when the shell re-enters after a hidden status event even if the refresh fails', async () => {
     let current = IDLE
-    installMockBridge({ 'updates:status': () => success(current) })
+    let failRefresh = false
+    installMockBridge({
+      'updates:status': () => (failRefresh ? failure('INTERNAL', 'offline') : success(current))
+    })
     const shellReady = ref(true)
     const Host = defineComponent({
       setup() {
@@ -241,6 +264,7 @@ describe('the update feed subscription', () => {
     await flushPromises()
     expect(document.body.textContent).not.toContain('Update ready')
 
+    failRefresh = true
     shellReady.value = true
     await flushPromises()
     expect(document.body.textContent).toContain('Update ready')

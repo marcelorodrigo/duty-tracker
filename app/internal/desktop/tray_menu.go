@@ -119,7 +119,7 @@ func TrayMenuTemplate(current CurrentOnCall, actions TrayMenuActions, updateRead
 		{Label: "Open Duty Tracker", Enabled: true, Run: call(actions.OpenApp)},
 		{Label: "Log incident", Enabled: hasPeriod, Run: logIncident},
 		{Label: "Open report", Enabled: hasPeriod, Run: report},
-		{Label: updatesLabel, Enabled: true, Run: updatesRun},
+		{Label: updatesLabel, Enabled: updatesRun != nil, Run: updatesRun},
 		{Separator: true},
 		{Label: "Quit Duty Tracker", Enabled: true, Run: call(actions.Quit)},
 	}

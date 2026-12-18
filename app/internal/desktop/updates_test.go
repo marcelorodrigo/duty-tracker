@@ -626,6 +626,114 @@ func TestUpdatesControllerManualCheckDuringAutomaticFlowGetsOutcome(t *testing.T
 	}
 }
 
+func TestUpdatesControllerManualCheckAfterTerminalEventDoesNotPromote(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	firstTerminal := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	secondDone := make(chan struct{})
+	var mu sync.Mutex
+	calls := 0
+	runner.setCheck(func(context.Context) error {
+		mu.Lock()
+		calls++
+		call := calls
+		mu.Unlock()
+		controller.OnCheckStarted()
+		controller.OnNoUpdate()
+		if call == 1 {
+			close(firstTerminal)
+			<-releaseFirst
+
+			return nil
+		}
+		close(secondDone)
+
+		return nil
+	})
+
+	controller.Start()
+	select {
+	case <-firstTerminal:
+	case <-time.After(2 * time.Second):
+		t.Fatal("launch check did not reach its terminal event")
+	}
+	controller.Check()
+	close(releaseFirst)
+	waitFor(t, func() bool {
+		controller.mu.Lock()
+		defer controller.mu.Unlock()
+
+		return !controller.flow
+	}, "launch flow did not finish")
+	events.drain()
+
+	controller.SetAutomatic(true)
+	select {
+	case <-secondDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("automatic check did not run")
+	}
+	waitFor(t, func() bool {
+		controller.mu.Lock()
+		defer controller.mu.Unlock()
+
+		return !controller.flow
+	}, "second automatic flow did not finish")
+	var event contract.UpdateStatus
+	for i := 0; i < 2; i++ {
+		event = events.next(t)
+	}
+	if event.State != contract.UpdateStateUpToDate || event.Notice != contract.UpdateNoticeNone {
+		t.Fatalf("automatic up-to-date event = %+v, want no notice", event)
+	}
+}
+
+func TestUpdatesControllerSetupResetCancelsAutomaticFlow(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	started := make(chan struct{})
+	canceled := make(chan struct{})
+	runner.setCheck(func(ctx context.Context) error {
+		controller.OnCheckStarted()
+		close(started)
+		<-ctx.Done()
+		close(canceled)
+
+		return ctx.Err()
+	})
+
+	controller.Start()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("launch check did not start")
+	}
+	if event := events.next(t); event.State != contract.UpdateStateChecking {
+		t.Fatalf("launch event state = %q, want checking", event.State)
+	}
+
+	controller.SetupReset()
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("setup reset did not cancel the automatic flow")
+	}
+
+	event := events.next(t)
+	if event.State != contract.UpdateStateIdle || !event.Automatic || event.Error != "" {
+		t.Fatalf("setup reset event = %+v, want idle with automatic on", event)
+	}
+	time.Sleep(25 * time.Millisecond)
+	status := controller.Status()
+	if status.State != contract.UpdateStateIdle || !status.Automatic || status.Error != "" {
+		t.Fatalf("status after setup reset = %+v, want idle automatic", status)
+	}
+	select {
+	case unexpected := <-events.emitted:
+		t.Fatalf("cancelled automatic flow emitted %+v, want none", unexpected)
+	default:
+	}
+}
+
 func TestUpdatesControllerManualFlowSurvivesTurningAutomaticOff(t *testing.T) {
 	controller, runner, events, _, _ := newUpdatesHarness(t, func(options *UpdatesOptions) {
 		options.Automatic = false

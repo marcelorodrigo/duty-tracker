@@ -21,7 +21,7 @@ export const SUCCESS_DURATION = 4000
 /** One failure per surface: this id makes a second failure replace the first instead of stacking. */
 const FAILURE_ID = 'failure'
 
-export const UPDATE_TOAST_ID = 'update-ready'
+const UPDATE_TOAST_ID = 'update-ready'
 
 export function createToaster(): Toaster {
   const queue = createQueue<string>()
