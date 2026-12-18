@@ -5,6 +5,9 @@ package store
 type Store struct {
 	Database Database
 	Profile  EngineerProfileRepository
+	Rates    CompensationRateRepository
+	Periods  OnCallPeriodRepository
+	Holidays HolidayRepository
 	State    StateRepository
 	Settings SettingsRepository
 	Setup    SetupRepository
@@ -37,6 +40,9 @@ func OpenStore(options OpenStoreOptions) (*Store, error) {
 	return &Store{
 		Database: database,
 		Profile:  newEngineerProfileRepository(database),
+		Rates:    newCompensationRateRepository(database),
+		Periods:  newOnCallPeriodRepository(database),
+		Holidays: newHolidayRepository(database),
 		State:    newStateRepository(database),
 		Settings: newSettingsRepository(database),
 		Setup:    newSetupRepository(database),

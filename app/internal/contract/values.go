@@ -12,6 +12,7 @@ import (
 var (
 	decimalStringPattern  = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
 	timeOfDayPattern      = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$`)
+	slotTimePattern       = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	wallClockPattern      = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$`)
 	localDatePattern      = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 	apiTimestampPattern   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?$`)
@@ -23,6 +24,15 @@ var (
 func ValidateDecimalString(text string) error {
 	if !decimalStringPattern.MatchString(text) {
 		return validationError("Expected an exact decimal, such as 1.00")
+	}
+
+	return nil
+}
+
+// ValidateSlotTime accepts a rate slot boundary: "22:30".
+func ValidateSlotTime(text string) error {
+	if !slotTimePattern.MatchString(text) {
+		return validationError("Expected HH:mm")
 	}
 
 	return nil

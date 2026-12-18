@@ -101,6 +101,15 @@ func TestAPITimestamp(t *testing.T) {
 	})
 }
 
+func TestSlotTime(t *testing.T) {
+	if err := ValidateSlotTime("22:30"); err != nil {
+		t.Errorf("22:30 refused: %v", err)
+	}
+	if err := ValidateSlotTime("8:00"); err == nil || err.Error() != "Expected HH:mm" {
+		t.Errorf("8:00 error = %v", err)
+	}
+}
+
 func TestDecimalStringAndTimeOfDay(t *testing.T) {
 	if err := ValidateDecimalString("1.00"); err != nil {
 		t.Errorf("1.00 refused: %v", err)

@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
   themeGet: vi.fn(),
   themeSet: vi.fn(),
   sidebarSet: vi.fn(),
+  ratesList: vi.fn(),
+  ratesCreate: vi.fn(),
+  ratesUpdate: vi.fn(),
+  ratesDelete: vi.fn(),
+  holidaysGet: vi.fn(),
+  holidaysReplace: vi.fn(),
   on: vi.fn()
 }))
 
@@ -38,7 +44,17 @@ vi.mock(
       Reset: mocks.setupReset
     },
     ThemeService: { Get: mocks.themeGet, Set: mocks.themeSet },
-    SidebarService: { Set: mocks.sidebarSet }
+    SidebarService: { Set: mocks.sidebarSet },
+    CompensationRateService: {
+      List: mocks.ratesList,
+      Create: mocks.ratesCreate,
+      Update: mocks.ratesUpdate,
+      Delete: mocks.ratesDelete
+    },
+    HolidayService: {
+      GetHolidays: mocks.holidaysGet,
+      ReplaceHolidays: mocks.holidaysReplace
+    }
   })
 )
 
@@ -96,6 +112,8 @@ describe('the Wails bridge adapter', () => {
     expect(Object.keys(bridge).sort()).toEqual([
       'clock',
       'commands',
+      'compensationRates',
+      'onCallPeriods',
       'profile',
       'setup',
       'sidebar',
@@ -106,6 +124,13 @@ describe('the Wails bridge adapter', () => {
     expect(Object.keys(bridge.setup).sort()).toEqual(['complete', 'reset', 'status'])
     expect(Object.keys(bridge.theme).sort()).toEqual(['get', 'set'])
     expect(Object.keys(bridge.sidebar)).toEqual(['set'])
+    expect(Object.keys(bridge.compensationRates).sort()).toEqual([
+      'create',
+      'delete',
+      'list',
+      'update'
+    ])
+    expect(Object.keys(bridge.onCallPeriods).sort()).toEqual(['getHolidays', 'replaceHolidays'])
     expect(Object.keys(bridge.commands)).toEqual(['on'])
     expect(Object.keys(bridge)).not.toContain('invoke')
     expect(Object.isFrozen(bridge)).toBe(true)
@@ -114,6 +139,8 @@ describe('the Wails bridge adapter', () => {
     expect(Object.isFrozen(bridge.setup)).toBe(true)
     expect(Object.isFrozen(bridge.theme)).toBe(true)
     expect(Object.isFrozen(bridge.sidebar)).toBe(true)
+    expect(Object.isFrozen(bridge.compensationRates)).toBe(true)
+    expect(Object.isFrozen(bridge.onCallPeriods)).toBe(true)
     expect(Object.isFrozen(bridge.commands)).toBe(true)
   })
 
@@ -181,6 +208,66 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.themeGet).toHaveBeenCalledTimes(1)
     expect(mocks.themeSet).toHaveBeenCalledWith({ preference: 'dark' })
     expect(mocks.sidebarSet).toHaveBeenCalledWith({ open: true })
+  })
+
+  it('maps compensation-rate and holiday operations to their generated bindings', async () => {
+    const rate = {
+      id: 4,
+      rateCategory: 'OVERTIME_ALLOWANCE',
+      overtimeDayType: 'WEEKDAY',
+      label: 'Weekday 00:00-01:00',
+      timeFrom: '00:00',
+      timeTo: '01:00',
+      percentage: '50.0000'
+    }
+    const page = { content: [rate], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+    const holidays = [{ date: '2025-12-02', name: 'Company day' }]
+    mocks.ratesList.mockResolvedValue(page)
+    mocks.ratesCreate.mockResolvedValue(rate)
+    mocks.ratesUpdate.mockResolvedValue(rate)
+    mocks.ratesDelete.mockResolvedValue(undefined)
+    mocks.holidaysGet.mockResolvedValue(holidays)
+    mocks.holidaysReplace.mockResolvedValue(holidays)
+    const bridge = createWailsBridge()
+    const query = { page: 0, size: 20 }
+    const rateInput = {
+      overtimeDayType: 'WEEKDAY',
+      label: 'Weekday 22:30-22:45',
+      timeFrom: '22:30',
+      timeTo: '22:45',
+      percentage: '62.5000'
+    }
+    const rateEdit = { id: 4, label: 'Edited', percentage: '62.5000' }
+    const holidaySet = { id: 1, holidays }
+
+    await expect(bridge.compensationRates.list(query)).resolves.toEqual({ ok: true, data: page })
+    await expect(bridge.compensationRates.create(rateInput)).resolves.toEqual({
+      ok: true,
+      data: rate
+    })
+    await expect(bridge.compensationRates.update(rateEdit)).resolves.toEqual({
+      ok: true,
+      data: rate
+    })
+    await expect(bridge.compensationRates.delete({ id: 4 })).resolves.toEqual({
+      ok: true,
+      data: undefined
+    })
+    await expect(bridge.onCallPeriods.getHolidays({ id: 1 })).resolves.toEqual({
+      ok: true,
+      data: holidays
+    })
+    await expect(bridge.onCallPeriods.replaceHolidays(holidaySet)).resolves.toEqual({
+      ok: true,
+      data: holidays
+    })
+
+    expect(mocks.ratesList).toHaveBeenCalledWith(query)
+    expect(mocks.ratesCreate).toHaveBeenCalledWith(rateInput)
+    expect(mocks.ratesUpdate).toHaveBeenCalledWith(rateEdit)
+    expect(mocks.ratesDelete).toHaveBeenCalledWith({ id: 4 })
+    expect(mocks.holidaysGet).toHaveBeenCalledWith({ id: 1 })
+    expect(mocks.holidaysReplace).toHaveBeenCalledWith(holidaySet)
   })
 
   it('maps a profile refusal cause into {ok:false,error} with details', async () => {

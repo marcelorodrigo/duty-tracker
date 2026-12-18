@@ -12,6 +12,10 @@ var dayOfWeekOptions = `Invalid option: expected one of "MONDAY"|"TUESDAY"|"WEDN
 
 const themePreferenceOptions = `Invalid option: expected one of "system"|"light"|"dark"`
 
+const overtimeDayTypeOptions = `Invalid option: expected one of "WEEKDAY"|"SATURDAY"|"SUNDAY_HOLIDAY"`
+
+const requiredStringMessage = "Invalid input: expected string, received undefined"
+
 // validateProfileInput checks the wire shapes the contract promises; the domain rules run after in
 // the use case. It mirrors the Zod schema the Electron contract validated at this boundary.
 func validateProfileInput(input contract.EngineerProfileInput) error {
@@ -51,6 +55,67 @@ func validateProfileInput(input contract.EngineerProfileInput) error {
 	return issues.Err()
 }
 
+// validateCompensationRateInput checks the wire shapes the contract promises; the domain rules
+// run after in the use case. It mirrors the Zod schema the Electron contract validated here.
+func validateCompensationRateInput(input contract.CompensationRateInput) error {
+	var issues ValidationIssues
+
+	if input.OvertimeDayType != nil && !isOvertimeDayType(*input.OvertimeDayType) {
+		issues.Add("overtimeDayType", overtimeDayTypeOptions)
+	}
+	if input.Label == nil {
+		issues.Add("label", requiredStringMessage)
+	}
+	if input.TimeFrom != nil {
+		if err := contract.ValidateSlotTime(*input.TimeFrom); err != nil {
+			issues.Add("timeFrom", err.Error())
+		}
+	}
+	if input.TimeTo != nil {
+		if err := contract.ValidateSlotTime(*input.TimeTo); err != nil {
+			issues.Add("timeTo", err.Error())
+		}
+	}
+	if input.Percentage == nil {
+		issues.Add("percentage", requiredStringMessage)
+	} else if err := contract.ValidateDecimalString(*input.Percentage); err != nil {
+		issues.Add("percentage", err.Error())
+	}
+
+	return issues.Err()
+}
+
+func validateCompensationRateEdit(input contract.CompensationRateEdit) error {
+	var issues ValidationIssues
+
+	if input.Label == nil {
+		issues.Add("label", requiredStringMessage)
+	}
+	if input.Percentage == nil {
+		issues.Add("percentage", requiredStringMessage)
+	} else if err := contract.ValidateDecimalString(*input.Percentage); err != nil {
+		issues.Add("percentage", err.Error())
+	}
+
+	return issues.Err()
+}
+
+func validateHolidaySetRequest(input contract.HolidaySetRequest) error {
+	var issues ValidationIssues
+
+	if input.Holidays == nil {
+		issues.Add("holidays", "Invalid input: expected array, received undefined")
+	} else {
+		for index, holiday := range input.Holidays {
+			if err := contract.ValidateLocalDateString(holiday.Date); err != nil {
+				issues.Add(fmt.Sprintf("holidays.%d.date", index), err.Error())
+			}
+		}
+	}
+
+	return issues.Err()
+}
+
 func validateThemeSettings(input contract.ThemeSettings) error {
 	if !domain.IsThemePreference(input.Preference) {
 		var issues ValidationIssues
@@ -65,6 +130,16 @@ func validateThemeSettings(input contract.ThemeSettings) error {
 func isContractDay(day contract.DayOfWeek) bool {
 	for _, candidate := range contract.DaysOfWeek {
 		if day == candidate {
+			return true
+		}
+	}
+
+	return false
+}
+
+func isOvertimeDayType(dayType contract.OvertimeDayType) bool {
+	for _, candidate := range contract.OvertimeDayTypes {
+		if dayType == candidate {
 			return true
 		}
 	}
