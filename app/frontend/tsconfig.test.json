@@ -8,6 +8,7 @@
   },
   "include": [
     "test/renderer/**/*.ts",
+    "test/browser/**/*.ts",
     "src/**/*.ts",
     "src/**/*.vue"
   ],
