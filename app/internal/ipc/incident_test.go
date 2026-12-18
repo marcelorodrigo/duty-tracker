@@ -178,7 +178,14 @@ func newIncidentIPC(
 	t.Helper()
 	periods := newFakeOnCallPeriods(nil)
 	incidents := newFakeIncidents()
-	service := NewIncidentService(incidents, periods, fixedClockAt(t, "2026-01-05T13:00:00Z"))
+	service := NewIncidentService(
+		incidents,
+		periods,
+		newFakeProfileRepository(),
+		newFakeHolidays(),
+		newFakeRates(),
+		fixedClockAt(t, "2026-01-05T13:00:00Z"),
+	)
 	return service, incidents, periods
 }
 
@@ -585,6 +592,79 @@ func TestIncidentIPCUpdate(t *testing.T) {
 		if refusal.Code != "VALIDATION_FAILED" || len(refusal.Details) != 2 ||
 			refusal.Details[0].Field != "name" || refusal.Details[1].Field != "startDateTime" {
 			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+}
+
+func TestIncidentIPCCalculate(t *testing.T) {
+	t.Run("answers the contract’s overtime entries through the envelope", func(t *testing.T) {
+		service, _, periods := newIncidentIPC(t)
+		createIncidentPeriod(t, periods, ipcIncidentPeriodStart, ipcIncidentPeriodEnd)
+		logIncidentIPC(t, service, 1, incidentIPCInput{
+			name:  "INC-1981 Users cannot order picanha",
+			start: "2025-12-02T03:00",
+			end:   "2025-12-02T04:00",
+		})
+
+		got, err := service.Calculate(contract.IncidentRequest{ID: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		overtimeHours := "1.0000"
+		allowanceHours := "1.0000"
+		allowancePercentage := "50.0000"
+		want := contract.OvertimeEntries{
+			IncidentID:   1,
+			HoursSummary: "1h overtime + 1h 50% allowance",
+			Entries: []contract.OvertimeEntry{
+				{
+					IncidentID: 1, OvertimeHours: &overtimeHours,
+					Date: "2025-12-02", TimeFrom: "03:00:00", TimeTo: "04:00:00",
+				},
+				{
+					IncidentID: 1, AllowanceHours: &allowanceHours,
+					AllowancePercentage: &allowancePercentage,
+					Date:                "2025-12-02", TimeFrom: "03:00:00", TimeTo: "04:00:00",
+					IsAllowanceEntry: true,
+				},
+			},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("refuses an incident entirely inside working hours", func(t *testing.T) {
+		service, _, periods := newIncidentIPC(t)
+		createIncidentPeriod(t, periods, ipcIncidentPeriodStart, ipcIncidentPeriodEnd)
+		logIncidentIPC(t, service, 1, incidentIPCInput{
+			name:  "INC-1981 Users cannot order picanha",
+			start: "2025-12-02T10:00",
+			end:   "2025-12-02T11:30",
+		})
+
+		_, err := service.Calculate(contract.IncidentRequest{ID: 1})
+		refusal := appError(t, err)
+		if refusal.Code != "INCIDENT_DURING_WORKING_HOURS" ||
+			refusal.Message != "All hours fall within working hours" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+
+	t.Run("reports a missing incident, and refuses a non-positive id at the validator", func(t *testing.T) {
+		service, _, _ := newIncidentIPC(t)
+
+		_, err := service.Calculate(contract.IncidentRequest{ID: 99})
+		refusal := appError(t, err)
+		if refusal.Code != "INCIDENT_MISSING" || refusal.Message != "Incident not found: 99" {
+			t.Errorf("missing refusal = %+v", refusal)
+		}
+
+		_, err = service.Calculate(contract.IncidentRequest{ID: 0})
+		refusal = appError(t, err)
+		if refusal.Code != "INVALID_INCIDENT" ||
+			refusal.Message != "Incident id must be a positive number" {
+			t.Errorf("invalid refusal = %+v", refusal)
 		}
 	})
 }

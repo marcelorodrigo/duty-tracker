@@ -151,7 +151,7 @@ func newHarness(t *testing.T) *harness {
 		profile:   ipc.NewProfileService(opened.Profile, clock),
 		rates:     ipc.NewCompensationRateService(opened.Rates),
 		periods:   ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database),
-		incidents: ipc.NewIncidentService(opened.Incidents, opened.Periods, clock),
+		incidents: ipc.NewIncidentService(opened.Incidents, opened.Periods, opened.Profile, opened.Holidays, opened.Rates, clock),
 		holidays:  ipc.NewHolidayService(opened.Periods, opened.Holidays),
 	}
 }
@@ -221,10 +221,11 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 }
 
 var (
-	oneRatePattern        = regexp.MustCompile(`^/api/v1/compensation-rates/([0-9]+)$`)
-	onePeriodPattern      = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)$`)
-	periodHolidaysPattern = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)/holidays$`)
-	oneIncidentPattern    = regexp.MustCompile(`^/api/v1/incidents/([0-9]+)$`)
+	oneRatePattern             = regexp.MustCompile(`^/api/v1/compensation-rates/([0-9]+)$`)
+	onePeriodPattern           = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)$`)
+	periodHolidaysPattern      = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)/holidays$`)
+	oneIncidentPattern         = regexp.MustCompile(`^/api/v1/incidents/([0-9]+)$`)
+	incidentCalculationPattern = regexp.MustCompile(`^/api/v1/incidents/([0-9]+)/calculate$`)
 )
 
 func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
@@ -311,6 +312,10 @@ func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
 			}
 		}
 		return h.incidents.Log(input)
+	}
+	if match := incidentCalculationPattern.FindStringSubmatch(path); match != nil && method == "POST" {
+		id, _ := strconv.Atoi(match[1])
+		return h.incidents.Calculate(contract.IncidentRequest{ID: id})
 	}
 	if match := oneIncidentPattern.FindStringSubmatch(path); match != nil {
 		id, _ := strconv.Atoi(match[1])

@@ -36,6 +36,7 @@ import type {
   OnCallPeriodRequest,
   OnCallPeriodResponse,
   OnCallPeriodUpdate,
+  OvertimeEntries,
   PageQuery,
   SetupStatus,
   SidebarSetRequest,
@@ -82,6 +83,7 @@ type GeneratedOperationSignatures = {
   readonly 'incidents:log': (input: IncidentLogRequest) => Promise<IncidentResponse>
   readonly 'incidents:list': (input: IncidentListQuery) => Promise<IncidentList>
   readonly 'incidents:get': (input: IncidentRequest) => Promise<IncidentResponse>
+  readonly 'incidents:calculate': (input: IncidentRequest) => Promise<OvertimeEntries>
   readonly 'incidents:update': (input: IncidentUpdate) => Promise<IncidentResponse>
   readonly 'incidents:delete': (input: IncidentRequest) => Promise<void>
 }
@@ -116,6 +118,7 @@ export const wailsOperations = {
   'incidents:log': IncidentService.Log,
   'incidents:list': IncidentService.List,
   'incidents:get': IncidentService.Get,
+  'incidents:calculate': IncidentService.Calculate,
   'incidents:update': IncidentService.Update,
   'incidents:delete': IncidentService.Delete
 } satisfies GeneratedOperationSignatures
