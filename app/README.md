@@ -23,6 +23,8 @@ node scripts/smoke-packaged.mjs --no-package      # verify + smoke on the existi
 node scripts/wails-bindings.mjs                   # regenerate frontend/bindings
 node scripts/wails-bindings.mjs --check           # fail when frontend/bindings is stale/missing
 node scripts/wails-sync-version.mjs               # sync package.json version to build assets
+node scripts/wails-manifest-platform.mjs <manifest> [darwin] [arm64]  # set manifest platform/arch
+node --test scripts/install-sh.test.mjs           # installer tests against a Wails manifest
 node scripts/generate-money-vectors.mjs           # regenerate Go money vectors from decimal.js
 sh scripts/install.sh --help                      # installer usage and options
 ```
@@ -57,9 +59,10 @@ go build ./...                                  # builds all packages
 
 `pnpm --dir frontend verify` runs the gate in this order: `gofmt` check, `go vet ./...`,
 `golangci-lint run`, ESLint, bindings regeneration and freshness diff, `pnpm typecheck`, `pnpm
-arch`, `go test ./internal/arch`, `go test -race -covermode=atomic -coverprofile=coverage.out -json
-./...`, all Vitest projects with coverage, Sonar report generation (`coverage/go-test-report.json`
-and `coverage.out` for Go; `frontend/coverage/test-results.json` converted to
+arch`, `go test ./internal/arch`, `node --test scripts/install-sh.test.mjs`, `go test -race
+-covermode=atomic -coverprofile=coverage.out -json ./...`, all Vitest projects with coverage, Sonar
+report generation (`coverage/go-test-report.json` and `coverage.out` for Go;
+`frontend/coverage/test-results.json` converted to
 `frontend/coverage/sonar-test-execution.xml` and `lcov.info` rewritten), renderer `vite build` and
 `go build ./...`. A green local run means the same thing as a green CI `check` job.
 
@@ -69,8 +72,10 @@ Wails asset server rejects WebSocket upgrades. The page origin is `wails://local
 development and `wails://localhost` in production.
 
 `wails3 package GOOS=darwin GOARCH=arm64` produces `bin/Duty Tracker.app`, ad-hoc signed with no
-hardened runtime. It reads the version from `frontend/package.json` (syncing
-`build/config.yml` and `build/darwin/Info*.plist` via `scripts/wails-sync-version.mjs`), builds the
+hardened runtime. It reads the version from `frontend/package.json`, syncs it into
+`build/config.yml` and `build/darwin/Info*.plist` (via `scripts/wails-sync-version.mjs`) and
+injects it into the Go binary as `desktop.AppVersion` with `-ldflags -X` (via the Taskfile's
+`wails-sync-version.mjs --print`; a direct `go build` keeps the `0.0.0-dev` fallback), builds the
 embedded renderer and Go binary, generates the icon from `build/appicon.png`, and assembles the
 bundle with `CFBundleName`/`CFBundleExecutable` `Duty Tracker`, bundle identifier
 `com.marcelorodrigo.dutytracker`, minimum macOS 12.0 and the package version in both version keys.
@@ -162,13 +167,15 @@ curl -fsSL https://github.com/marcelorodrigo/duty-tracker/releases/latest/downlo
 
 It needs no `sudo` and shows no Gatekeeper prompt: the app is installed into
 `~/Applications` (account-owned), and a `curl` download has no `com.apple.quarantine` attribute.
-It reads the pure Wails Update Manifest at `latest.json`, selects the `platform: "darwin"`,
-`arch: "arm64"` entry in `artifacts[]`, and checks the listed `url` (must be HTTPS), `size` and
-SHA-512 `digest` against the downloaded archive **before** unpacking. It refuses non-macOS and
-non-arm64 hosts, refuses an archive containing anything other than exactly one `.app`, refuses to
-replace a running copy, unpacks with `ditto` (symlinks and extended attributes are part of the
-ad-hoc signature), and replaces an existing `~/Applications/Duty Tracker.app` atomically in place
-rather than nesting a copy. A failed move restores the previous bundle.
+It reads the pure Wails Update Manifest at `latest.json`, selects the **first**
+`platform: "darwin"`, `arch: "arm64"` entry in `artifacts[]`, and checks the listed `url` (must be
+HTTPS), `size`, `digestAlgo` (must be `sha512`) and base64 SHA-512 `digest` against the downloaded
+archive **before** unpacking. It refuses non-macOS and non-arm64 hosts, refuses an archive
+containing anything other than exactly one `.app`, refuses to replace a running copy, unpacks with
+`ditto` (symlinks and extended attributes are part of the ad-hoc signature), and replaces an
+existing `~/Applications/Duty Tracker.app` atomically in place rather than nesting a copy. A failed
+move restores the previous bundle. Its required tools are the macOS-shipped `curl`, `shasum`,
+`ditto`, `pgrep`, `sysctl`, `base64` and `od` (plus `open` unless `--no-launch`).
 
 Options go after `sh -s --` (a bare `| sh` discards them):
 
@@ -309,6 +316,10 @@ shutdown.
 | `internal/ipc` | `usecase`, `domain`, `contract` | one Wails service method per operation, validation, error mapping |
 | `internal/updater` | stdlib | manifest endpoint, embedded public key, obsolete-cache cleanup |
 | `main.go`, `internal/desktop` | `wails/v3/pkg/application` (only importers) | shell, window, theme, tray, menu, dialogs, assets, external opener, updater adapter |
+
+`desktop.AppVersion` is stamped at package time from `frontend/package.json` by the Taskfile's
+`-ldflags -X` and defaults to `0.0.0-dev` in a direct `go build`; the packaged smoke asserts the
+binary reports the package version.
 
 The gate is both `.golangci.yml` depguard rules and `internal/arch` (`architecture_test.go`), which
 reads `go list -json ./...` from the module root and fails on any forbidden edge. `arch/rules.go`
@@ -735,8 +746,9 @@ is no custom update UI, manifest signer or swap script in the repository.
   they have that key; plan rotation deliberately).
 - **Client verification.** `desktop.ConfigureUpdater` configures `app.Updater.Init` with the
   endpoint provider (`endpoint.New(endpoint.Config{URL: ManifestURL})`), the embedded public key,
-  the current version from `internal/desktop/updater.go` (`AppVersion`, kept in sync with
-  `frontend/package.json` at release/package time) and `updater.BuiltinWindow{}`. No
+  the current version from `internal/desktop/updater.go` (`AppVersion`, injected from
+  `frontend/package.json` at package time; fallback `0.0.0-dev` in direct builds) and
+  `updater.BuiltinWindow{}`. No
   `CheckInterval` is set. Wails' own verification fails closed: a missing signature, wrong key,
   digest mismatch or non-newer version is refused. Staging uses a `wails-update-*` sibling
   directory beside the running `.app` and `$TMPDIR` helpers; helper files/backups are managed by
@@ -745,17 +757,21 @@ is no custom update UI, manifest signer or swap script in the repository.
   `app/frontend` (config unchanged); the `publish` job runs on macOS on a `v*` tag or draft rerun.
   It checks out the tagged commit, asserts the tag (without leading `v`) equals
   `app/frontend/package.json`'s version, installs frozen Node deps and the Wails CLI pinned from
-  `go.mod`, packages with `wails3 package GOOS=darwin GOARCH=arm64`, and verifies the ad-hoc
-  signature/no hardened runtime. It zips the single `.app` with
-  `ditto -c -k --keepParent --norsrc --noextattr` into `DutyTracker-<version>-arm64.zip`, runs
-  `node scripts/smoke-packaged.mjs --no-package`, generates and signs `dist/latest.json` with
-  `WAILS_UPDATER_PRIVATE_KEY`, verifies it with
+  `go.mod`, packages with `wails3 package GOOS=darwin GOARCH=arm64` (which syncs the version assets
+  and stamps `AppVersion`), and verifies the ad-hoc signature/no hardened runtime. It zips the single
+  `.app` with `ditto -c -k --keepParent --norsrc --noextattr` into
+  `DutyTracker-<version>-arm64.zip`, runs `node scripts/smoke-packaged.mjs --no-package` (which also
+  asserts the binary reports the package version), generates and signs `dist/latest.json` with
+  `WAILS_UPDATER_PRIVATE_KEY`, then runs
+  `node scripts/wails-manifest-platform.mjs dist/latest.json darwin arm64` to add the explicit
+  platform/arch fields the CLI leaves unset for this artifact name. It verifies the manifest with
   `wails3 updater verify -manifest dist/latest.json -publickey internal/updater/updater.pub.pem -dir dist`,
-  and before publishing checks that the endpoint URL's appended
-  `?platform=darwin&arch=arm64&version=…` query parameters survive the redirect (falling back to a
-  static manifest URL if not). It publishes `DutyTracker-<version>-arm64.zip`, `latest.json` and
-  `scripts/install.sh` through the existing draft/published/rerun asset logic and publishes the
-  draft as `latest`; no DMG is produced. A published tag is immutable.
+  and before publishing checks that the previous manifest endpoint preserves the endpoint provider's
+  appended `?platform=darwin&arch=arm64&version=…` query parameters (falling back to the
+  `WAILS_STATIC_MANIFEST_URL` repository variable if GitHub drops them). It publishes
+  `DutyTracker-<version>-arm64.zip`, `latest.json` and `scripts/install.sh` through the existing
+  draft/published/rerun asset logic and publishes the draft as `latest`; no DMG is produced. A
+  published tag is immutable.
 - **CI packaging.** `.github/workflows/ci.yml`'s macOS `e2e` job runs the same package, codesign
   verification (identifier `com.marcelorodrigo.dutytracker`, `flags=adhoc`, no runtime) and
   `node scripts/smoke-packaged.mjs --no-package`. Ubuntu `check` runs the full `pnpm verify` gate
@@ -884,6 +900,7 @@ clock and icon rules). `.dependency-cruiser.cjs` (`pnpm arch`) enforces two rend
 | Renderer suites | `frontend/test/renderer/**/*.test.ts` | happy-dom, `support/mock-bridge` |
 | Browser suites | `frontend/test/browser/**/*.test.ts` | real Chromium via Playwright |
 | Packaged smoke | `scripts/smoke-packaged.mjs` | macOS arm64 bundle + `--smoke` |
+| Installer tests | `scripts/install-sh.test.mjs` | Node test runner, stubbed macOS tools |
 
 Renderer tests mount the real `App.vue` with router/Pinia/Pinia Colada and the bridge stub; they
 cover routing, settings, earnings, reports, first-run wizard/skip/setup, reset, errors-to-form/toast,
@@ -901,5 +918,8 @@ without launching Wails; desktop tests cover window/controller, theme/canvas, tr
 hardening, startup ordering, updater config/verification and smoke args/outcome. The packaged smoke
 asserts bundle metadata/codesign and walks the real UI flow through Wails bindings, Go store and
 migrations, including the pre-existing v3 migration and `.v3.bak` backup, exiting non-zero on any
-failure. `pnpm --dir frontend verify` runs the gate; macOS `e2e` CI and the release job run the
-packaged smoke because packaging and codesign require macOS.
+failure. `node --test scripts/install-sh.test.mjs` exercises `scripts/install.sh` against a Wails
+manifest fixture with stubbed macOS tools: refusal cases, darwin/arm64 artifact selection,
+wrong-size/digest rejection, `--version`/`--no-launch`, and in-place replacement without nesting.
+`pnpm --dir frontend verify` runs the gate; macOS `e2e` CI and the release job run the packaged
+smoke because packaging and codesign require macOS.

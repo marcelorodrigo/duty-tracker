@@ -60,7 +60,7 @@ wails3 package GOOS=darwin GOARCH=arm64         # macOS: ad-hoc signed bin/Duty 
 node scripts/smoke-packaged.mjs                 # package (unless --no-package), verify, smoke
 node scripts/wails-bindings.mjs                 # regenerate git-ignored frontend/bindings
 node scripts/wails-bindings.mjs --check         # fail when bindings are stale or missing
-node scripts/wails-sync-version.mjs             # sync package.json version to build assets
+node --test scripts/install-sh.test.mjs         # installer tests against a Wails manifest fixture
 sh scripts/install.sh --help                    # installer options
 ```
 
@@ -70,9 +70,14 @@ to 5173 with `strictPort` and HMR connects directly to `ws://localhost:5173`; th
 
 `pnpm --dir frontend verify` is the same gate CI's `check` job runs: `gofmt` check, `go vet ./...`,
 `golangci-lint run`, ESLint, bindings regeneration + freshness diff, `pnpm typecheck`, `depcruise`,
-Go architecture test, `go test -race -covermode=atomic -coverprofile=coverage.out -json ./...`,
-Vitest happy-dom + browser-mode with coverage, Sonar test/coverage reports, renderer `vite build`
-and `go build ./...`.
+Go architecture test, `node --test scripts/install-sh.test.mjs`, `go test -race
+-covermode=atomic -coverprofile=coverage.out -json ./...`, Vitest happy-dom + browser-mode with
+coverage, Sonar test/coverage reports, renderer `vite build` and `go build ./...`.
+
+`node scripts/wails-sync-version.mjs` syncs `frontend/package.json`'s version into
+`build/config.yml` and both `Info*.plist` files; `node scripts/wails-sync-version.mjs --print` feeds
+the same version into the packaged binary's `-ldflags -X` `desktop.AppVersion` (direct `go build`
+keeps the `0.0.0-dev` fallback).
 
 Targeted checks while working:
 
@@ -209,17 +214,24 @@ mirror and no renderer preflight validation.
   signature over the digest) and Wails' built-in update window. No periodic check, no install on
   quit, no persisted skip and no automatic-updates switch. First Wails launch removes only the
   obsolete cache subtree `~/Library/Caches/com.marcelorodrigo.dutytracker/updater/`; WKWebView
-  caches and the database are untouched. The release job signs with the
-  `WAILS_UPDATER_PRIVATE_KEY` CI secret (private half of a keypair made once with
-  `wails3 updater genkey`). `install.sh` reads the Wails manifest's `darwin`/`arm64` artifact
-  (`url`, `size`, SHA-512 digest), verifies before unpacking, and replaces the app in place.
+  caches and the database are untouched. `AppVersion` is injected from `frontend/package.json` at
+  package time (fallback `0.0.0-dev` in direct builds). The release job generates the manifest,
+  patches explicit `platform`/`arch` fields with `node scripts/wails-manifest-platform.mjs`, signs
+  with `WAILS_UPDATER_PRIVATE_KEY` (private half of a keypair made once with
+  `wails3 updater genkey`), verifies with `wails3 updater verify`, and checks that the endpoint's
+  `?platform=darwin&arch=arm64&version=…` query survives (fallback repository variable
+  `WAILS_STATIC_MANIFEST_URL`). `install.sh` selects the first `darwin`/`arm64` entry in
+  `artifacts[]` (`url`, `size`, `digestAlgo: sha512`, base64 SHA-512 `digest`), verifies size and
+digest before unpacking, and replaces the app in place; `scripts/install-sh.test.mjs` covers it.
 
 ## Tests and fixtures
 
 - Colocated Go tests under `internal/` port the domain, use case, store, gateway, IPC and shell
   behaviour. Storage tests open real `.db` files in `t.TempDir()`. `internal/arch` proves the
   layering rules. `internal/desktop` covers window/chrome, theme/canvas, menu, tray, dialogs,
-  hardening, updater config and startup ordering.
+  hardening, updater config and startup ordering. `scripts/install-sh.test.mjs` runs the installer
+  against a Wails manifest fixture with stubbed macOS tools (refusals, digest/size checks,
+  darwin/arm64 selection, in-place replacement).
 - `app/golden/` replays every file in the repo-root `fixtures/golden/` through the real store,
   use cases and IPC handlers under the fixture clock, with the completeness rule (every fixture
   appears in a case table). CI is path-filtered on `fixtures/**` because of it.

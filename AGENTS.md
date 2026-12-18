@@ -70,10 +70,13 @@ dev, typecheck, build, verify and CI.
   `app/frontend/package.json`, writes `app/frontend/CHANGELOG.md` and creates a `v*` tag plus a
   **draft** release. The tag-triggered `publish` job runs on macOS: checks the tag equals
   `app/frontend/package.json`'s version and that `WAILS_UPDATER_PRIVATE_KEY` is set, packages the
-  app, verifies ad-hoc signing/no hardened runtime, smoke-tests, zips the single `.app` with
-  `ditto -c -k --keepParent --norsrc --noextattr`, generates/signs/verifies the pure Wails Update
-  Manifest (`latest.json`), checks the manifest endpoint's query-string parameters before
-  publishing (static manifest URL fallback if needed), uploads the zip, manifest and
+  app with the version synced into `Info.plist` and stamped into the Go binary (`AppVersion`),
+  verifies ad-hoc signing/no hardened runtime, zips the single `.app` with
+  `ditto -c -k --keepParent --norsrc --noextattr`, smoke-tests, generates/signs the pure Wails
+  Update Manifest (`latest.json`), patches explicit `platform`/`arch` fields with
+  `scripts/wails-manifest-platform.mjs` and verifies it with `wails3 updater verify`, checks the
+  manifest endpoint's `?platform=darwin&arch=arm64&version=…` query parameters before publishing
+  (fallback repository variable `WAILS_STATIC_MANIFEST_URL`), uploads the zip, manifest and
   `scripts/install.sh`, then publishes the draft as `latest`. No DMG is published. A published tag
   is immutable: correct it with a new tag or an edited release body, never a re-pointed tag.
 - `.github/workflows/conventional-commits.yml`: validates the **pull request title** and nothing
