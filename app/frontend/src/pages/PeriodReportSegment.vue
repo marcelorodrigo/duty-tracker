@@ -56,6 +56,13 @@ type OvertimeRow = {
   hours: string
 }
 
+/** The wire carries the rate type as a string; the domain promises these two. */
+function standbyOptionOf(rateType: string): string {
+  return standbyOptionLabel(
+    rateType === 'SUNDAY_HOLIDAY' ? 'SUNDAY_HOLIDAY' : 'WEEKDAY_SATURDAY'
+  )
+}
+
 const overtimeRows = computed<OvertimeRow[]>(() =>
   (report.value?.overtimeLines ?? []).map((line) => ({
     date: line.date,
@@ -85,17 +92,14 @@ const days = computed(() => {
     }
   }
 
-  const dates = [...new Set([...standbyByDate.keys(), ...overtimeByDate.keys()])].sort()
+  const dates = [...new Set([...standbyByDate.keys(), ...overtimeByDate.keys()])].sort((a, b) =>
+    a.localeCompare(b)
+  )
 
   return dates.map((date) => {
     const standby = standbyByDate.get(date)
     const [dayNumber, month, year] = formatDate(date).split(' ')
-    const option =
-      standby === undefined
-        ? ''
-        : standbyOptionLabel(
-            standby.rateType === 'SUNDAY_HOLIDAY' ? 'SUNDAY_HOLIDAY' : 'WEEKDAY_SATURDAY'
-          )
+    const option = standby === undefined ? '' : standbyOptionOf(standby.rateType)
 
     return {
       date,
