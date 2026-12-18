@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   profileGet: vi.fn(),
   profileUpdate: vi.fn(),
   profileDelete: vi.fn(),
+  calendarFeedPreview: vi.fn(),
   setupStatus: vi.fn(),
   setupComplete: vi.fn(),
   setupReset: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock(
       Update: mocks.profileUpdate,
       Delete: mocks.profileDelete
     },
+    CalendarFeedService: { Preview: mocks.calendarFeedPreview },
     SetupService: {
       Status: mocks.setupStatus,
       Complete: mocks.setupComplete,
@@ -110,6 +112,7 @@ describe('the Wails bridge adapter', () => {
     const bridge = createWailsBridge()
 
     expect(Object.keys(bridge).sort()).toEqual([
+      'calendarFeed',
       'clock',
       'commands',
       'compensationRates',
@@ -121,6 +124,7 @@ describe('the Wails bridge adapter', () => {
     ])
     expect(Object.keys(bridge.clock)).toEqual(['now'])
     expect(Object.keys(bridge.profile).sort()).toEqual(['create', 'delete', 'get', 'update'])
+    expect(Object.keys(bridge.calendarFeed)).toEqual(['preview'])
     expect(Object.keys(bridge.setup).sort()).toEqual(['complete', 'reset', 'status'])
     expect(Object.keys(bridge.theme).sort()).toEqual(['get', 'set'])
     expect(Object.keys(bridge.sidebar)).toEqual(['set'])
@@ -136,6 +140,7 @@ describe('the Wails bridge adapter', () => {
     expect(Object.isFrozen(bridge)).toBe(true)
     expect(Object.isFrozen(bridge.clock)).toBe(true)
     expect(Object.isFrozen(bridge.profile)).toBe(true)
+    expect(Object.isFrozen(bridge.calendarFeed)).toBe(true)
     expect(Object.isFrozen(bridge.setup)).toBe(true)
     expect(Object.isFrozen(bridge.theme)).toBe(true)
     expect(Object.isFrozen(bridge.sidebar)).toBe(true)
@@ -160,6 +165,8 @@ describe('the Wails bridge adapter', () => {
     mocks.profileCreate.mockResolvedValue(PROFILE)
     mocks.profileUpdate.mockResolvedValue(PROFILE)
     mocks.profileDelete.mockResolvedValue(undefined)
+    const preview = { upcoming: [], past: [] }
+    mocks.calendarFeedPreview.mockResolvedValue(preview)
     mocks.setupStatus.mockResolvedValue({ completed: true, completedAt: null })
     mocks.setupComplete.mockResolvedValue({ completed: true, completedAt: '2026-01-05T14:00' })
     mocks.setupReset.mockResolvedValue({ completed: false, completedAt: null })
@@ -173,6 +180,7 @@ describe('the Wails bridge adapter', () => {
     await expect(bridge.profile.create(profileInput)).resolves.toEqual({ ok: true, data: PROFILE })
     await expect(bridge.profile.update(profileInput)).resolves.toEqual({ ok: true, data: PROFILE })
     await expect(bridge.profile.delete()).resolves.toEqual({ ok: true, data: undefined })
+    await expect(bridge.calendarFeed.preview()).resolves.toEqual({ ok: true, data: preview })
     await expect(bridge.setup.status()).resolves.toEqual({
       ok: true,
       data: { completed: true, completedAt: null }
@@ -202,6 +210,7 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.profileCreate).toHaveBeenCalledWith(profileInput)
     expect(mocks.profileUpdate).toHaveBeenCalledWith(profileInput)
     expect(mocks.profileDelete).toHaveBeenCalledTimes(1)
+    expect(mocks.calendarFeedPreview).toHaveBeenCalledTimes(1)
     expect(mocks.setupStatus).toHaveBeenCalledTimes(1)
     expect(mocks.setupComplete).toHaveBeenCalledTimes(1)
     expect(mocks.setupReset).toHaveBeenCalledTimes(1)

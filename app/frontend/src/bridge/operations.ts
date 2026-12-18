@@ -1,4 +1,5 @@
 import {
+  CalendarFeedService,
   ClockService,
   CompensationRateService,
   HolidayService,
@@ -8,6 +9,7 @@ import {
   ThemeService
 } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
 import type {
+  CalendarFeedPreview,
   ClockNowResponse,
   CompensationRateDeleteRequest,
   CompensationRateEdit,
@@ -38,6 +40,7 @@ type GeneratedOperationSignatures = {
   readonly 'profile:get': () => Promise<EngineerProfileResponse>
   readonly 'profile:update': (input: EngineerProfileInput) => Promise<EngineerProfileResponse>
   readonly 'profile:delete': () => Promise<void>
+  readonly 'calendarFeed:preview': () => Promise<CalendarFeedPreview>
   readonly 'clock:now': () => Promise<ClockNowResponse>
   readonly 'setup:status': () => Promise<SetupStatus>
   readonly 'setup:complete': () => Promise<SetupStatus>
@@ -64,6 +67,7 @@ export const wailsOperations = {
   'profile:get': ProfileService.Get,
   'profile:update': ProfileService.Update,
   'profile:delete': ProfileService.Delete,
+  'calendarFeed:preview': CalendarFeedService.Preview,
   'clock:now': ClockService.Now,
   'setup:status': SetupService.Status,
   'setup:complete': SetupService.Complete,
