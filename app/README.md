@@ -242,12 +242,13 @@ parent must be writable) and uses `$TMPDIR` for helper files. On a failed swap o
 validation the framework restores the installed bundle from its `.bak` copy. No update touches the
 SQLite database.
 
-### One-time migration for Electron 0.1.11 clients
+### One-time migration for Electron 0.1.x clients
 
-The last legacy release was Electron 0.1.11. The first Wails release publishes a pure Wails Update
-Manifest only; it carries no legacy manifest fields and is not signed with the old key. An installed
-Electron 0.1.11 client fetches `latest.json`, fails its old schema check and stays working on its
-current build — it is not broken.
+The legacy Electron line ended at 0.1.12, the last release cut by the Electron pipeline; 0.2.0 was
+the first Wails release. It publishes a pure Wails Update Manifest only: it carries no legacy
+manifest fields and is not signed with the old key. An installed Electron 0.1.11 or 0.1.12 client
+fetches `latest.json`, fails its old schema check and stays working on its current build — it is not
+broken.
 
 Migration is a documented one-time manual step:
 
@@ -273,8 +274,8 @@ options:
 
 - Re-run the install command to repair/replace the bundle; user data is kept.
 - Reinstall a prior Wails release with `install.sh --version <x.y.z>` (or its published zip);
-  the published 0.1.11 zip remains the legacy manual path if a return to that build is ever
-  required.
+  the published Electron zips (0.1.12 is the last) remain the legacy manual path if a return to
+  that build is ever required.
 - If the store cannot be opened or upgraded, the app creates no window and shows one "Quit" error
   dialog after the run loop starts, logging the underlying error to stderr; restore the database
   from the `.v<n>.bak` copy or a manual backup after quitting.
