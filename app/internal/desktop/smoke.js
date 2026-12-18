@@ -3,7 +3,7 @@
  * loads; it drives window.api (the renderer bridge adapter over generated bindings) and reports
  * the outcome back to the Go shell through one smoke:result event.
  *
- * The flow matches the packaged migration e2e: first-run wizard -> a period -> an incident ->
+ * The flow matches the packaged launch smoke: first-run wizard -> a period -> an incident ->
  * the earnings total EUR 263.64 -> the MyHR report walk's first step. The figures are
  * deterministic: 1 January 2024 is a Monday, the profile keeps the seed's Mon-Fri 09:00-17:00
  * window and 0.06700/0.08400 standby percentages, and the incident is one weekday hour at 35%.
