@@ -55,6 +55,8 @@ export const ICONS = {
   delete: Trash2,
   /** Ask the source again: a failed read or the feed. */
   refresh: RefreshCw,
+  /** The update flow: the Settings pane and the tray's apply row. */
+  update: RefreshCw,
   periodActive: Radio,
   periodScheduled: CalendarClock,
   periodEnded: History,
