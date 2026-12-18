@@ -1105,11 +1105,6 @@ a.app-button {
   transition: none;
 }
 
-.app-shell--resizing .app-shell__band-drag {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-}
-
 .app-shell--resizing .app-shell__sidebar,
 .app-shell--resizing .app-shell__sidebar-inner {
   transition: none !important;
@@ -1130,14 +1125,15 @@ a.app-button {
   app-region: drag;
 }
 
+/* The sidebar toggle sits below the band (#766): WKWebView has no drag opt-out, so a control in
+   the band would move the window on a drag. It stays reachable at the leading edge when the
+   sidebar is hidden. Wails' MacTitleBarHiddenInset puts the traffic lights 1 pt right and 4 pt
+   lower than Electron did; that accepted deviation is recorded in internal/desktop. */
 .app-sidebar-toggle {
   position: absolute;
   left: 82px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: calc(var(--titlebar-height) + 8px);
   z-index: 2;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
 }
 
 .app-shell__sidebar {
