@@ -63,76 +63,109 @@ func TestParseICALTimeList(t *testing.T) {
 	}
 }
 
+// parsedICalTime is the observable shape of a parsed value, compared as a whole.
+type parsedICalTime struct {
+	date   string
+	clock  string
+	zone   string
+	isDate bool
+}
+
+func parseTestValue(t *testing.T, value string, params map[string]string) parsedICalTime {
+	t.Helper()
+
+	parsed, err := parseICALTimeValue(value, params)
+	if err != nil {
+		t.Fatalf("parseICALTimeValue(%q): %v", value, err)
+	}
+
+	zone := ""
+	if parsed.zone != nil {
+		zone = parsed.zone.String()
+	}
+
+	return parsedICalTime{
+		date:   FormatLocalDate(parsed.date),
+		clock:  FormatLocalTime(parsed.time),
+		zone:   zone,
+		isDate: parsed.isDate,
+	}
+}
+
 func TestParseICALTimeValue(t *testing.T) {
 	cases := []struct {
-		name    string
-		value   string
-		params  map[string]string
-		date    string
-		clock   string
-		zone    string
-		isDate  bool
-		wantErr bool
+		name   string
+		value  string
+		params map[string]string
+		want   parsedICalTime
 	}{
 		{
-			name: "value date", value: "20260304", date: "2026-03-04", clock: "00:00",
-			isDate: true,
+			name:  "value date",
+			value: "20260304",
+			want:  parsedICalTime{date: "2026-03-04", clock: "00:00", isDate: true},
 		},
 		{
-			name: "utc date-time", value: "20260304T090000Z", date: "2026-03-04", clock: "09:00",
-			zone: "UTC",
+			name:  "utc date-time",
+			value: "20260304T090000Z",
+			want:  parsedICalTime{date: "2026-03-04", clock: "09:00", zone: "UTC"},
 		},
 		{
-			name: "floating date-time", value: "20260304T090000", date: "2026-03-04", clock: "09:00",
+			name:  "floating date-time",
+			value: "20260304T090000",
+			want:  parsedICalTime{date: "2026-03-04", clock: "09:00"},
 		},
 		{
-			name: "tzid", value: "20260304T090000", params: map[string]string{"tzid": "Europe/Amsterdam"},
-			date: "2026-03-04", clock: "09:00", zone: "Europe/Amsterdam",
-		},
-		{
-			name: "value date-time refuses a date value", value: "20260304",
-			params: map[string]string{"value": "DATE-TIME"}, wantErr: true,
-		},
-		{
-			name: "unknown tzid", value: "20260304T090000",
-			params: map[string]string{"tzid": "Nowhere/Zone"}, wantErr: true,
-		},
-		{
-			name: "invalid value date", value: "20260230",
-			params: map[string]string{"value": "DATE"}, wantErr: true,
-		},
-		{
-			name: "impossible time", value: "20260304T096000", wantErr: true,
-		},
-		{
-			name: "junk", value: "notatime", wantErr: true,
+			name:   "tzid",
+			value:  "20260304T090000",
+			params: map[string]string{"tzid": "Europe/Amsterdam"},
+			want:   parsedICalTime{date: "2026-03-04", clock: "09:00", zone: "Europe/Amsterdam"},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			value, err := parseICALTimeValue(tc.value, tc.params)
-			if (err != nil) != tc.wantErr {
-				t.Fatalf("error = %v, wantErr %t", err, tc.wantErr)
+			if got := parseTestValue(t, tc.value, tc.params); got != tc.want {
+				t.Fatalf("value = %+v, want %+v", got, tc.want)
 			}
-			if tc.wantErr {
-				return
-			}
-			if got := FormatLocalDate(value.date); got != tc.date {
-				t.Errorf("date = %s, want %s", got, tc.date)
-			}
-			if got := FormatLocalTime(value.time); got != tc.clock {
-				t.Errorf("time = %s, want %s", got, tc.clock)
-			}
-			zone := ""
-			if value.zone != nil {
-				zone = value.zone.String()
-			}
-			if zone != tc.zone {
-				t.Errorf("zone = %q, want %q", zone, tc.zone)
-			}
-			if value.isDate != tc.isDate {
-				t.Errorf("isDate = %t, want %t", value.isDate, tc.isDate)
+		})
+	}
+}
+
+func TestParseICALTimeValueRefusesBadValues(t *testing.T) {
+	cases := []struct {
+		name   string
+		value  string
+		params map[string]string
+	}{
+		{
+			name:   "value date-time refuses a date value",
+			value:  "20260304",
+			params: map[string]string{"value": "DATE-TIME"},
+		},
+		{
+			name:   "unknown tzid",
+			value:  "20260304T090000",
+			params: map[string]string{"tzid": "Nowhere/Zone"},
+		},
+		{
+			name:   "invalid value date",
+			value:  "20260230",
+			params: map[string]string{"value": "DATE"},
+		},
+		{
+			name:  "impossible time",
+			value: "20260304T096000",
+		},
+		{
+			name:  "junk",
+			value: "notatime",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := parseICALTimeValue(tc.value, tc.params); err == nil {
+				t.Fatalf("parseICALTimeValue(%q) accepted the value", tc.value)
 			}
 		})
 	}
