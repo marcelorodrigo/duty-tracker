@@ -1,5 +1,8 @@
 import {
+  CalendarFeedService,
   ClockService,
+  CompensationRateService,
+  HolidayService,
   ProfileService,
   SetupService,
   SidebarService,
@@ -7,10 +10,20 @@ import {
 } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
 import { ExternalService } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/desktop/index.js'
 import type {
+  CalendarFeedPreview,
   ClockNowResponse,
+  CompensationRateDeleteRequest,
+  CompensationRateEdit,
+  CompensationRateInput,
+  CompensationRateList,
+  CompensationRateResponse,
   EngineerProfileInput,
   EngineerProfileResponse,
   ExternalOpenRequest,
+  Holiday,
+  HolidayPeriodRequest,
+  HolidaySetRequest,
+  PageQuery,
   SetupStatus,
   SidebarSetRequest,
   ThemeSettings
@@ -29,6 +42,7 @@ type GeneratedOperationSignatures = {
   readonly 'profile:get': () => Promise<EngineerProfileResponse>
   readonly 'profile:update': (input: EngineerProfileInput) => Promise<EngineerProfileResponse>
   readonly 'profile:delete': () => Promise<void>
+  readonly 'calendarFeed:preview': () => Promise<CalendarFeedPreview>
   readonly 'clock:now': () => Promise<ClockNowResponse>
   readonly 'setup:status': () => Promise<SetupStatus>
   readonly 'setup:complete': () => Promise<SetupStatus>
@@ -37,6 +51,16 @@ type GeneratedOperationSignatures = {
   readonly 'theme:set': (input: ThemeSettings) => Promise<ThemeSettings>
   readonly 'external:open': (input: ExternalOpenRequest) => Promise<void>
   readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
+  readonly 'compensationRates:list': (input: PageQuery) => Promise<CompensationRateList>
+  readonly 'compensationRates:create': (
+    input: CompensationRateInput
+  ) => Promise<CompensationRateResponse>
+  readonly 'compensationRates:update': (
+    input: CompensationRateEdit
+  ) => Promise<CompensationRateResponse>
+  readonly 'compensationRates:delete': (input: CompensationRateDeleteRequest) => Promise<void>
+  readonly 'onCallPeriods:getHolidays': (input: HolidayPeriodRequest) => Promise<Holiday[] | null>
+  readonly 'onCallPeriods:replaceHolidays': (input: HolidaySetRequest) => Promise<Holiday[] | null>
 }
 
 export type WailsOperationName = keyof GeneratedOperationSignatures
@@ -46,6 +70,7 @@ export const wailsOperations = {
   'profile:get': ProfileService.Get,
   'profile:update': ProfileService.Update,
   'profile:delete': ProfileService.Delete,
+  'calendarFeed:preview': CalendarFeedService.Preview,
   'clock:now': ClockService.Now,
   'setup:status': SetupService.Status,
   'setup:complete': SetupService.Complete,
@@ -53,7 +78,13 @@ export const wailsOperations = {
   'theme:get': ThemeService.Get,
   'theme:set': ThemeService.Set,
   'sidebar:set': SidebarService.Set,
-  'external:open': ExternalService.Open
+  'external:open': ExternalService.Open,
+  'compensationRates:list': CompensationRateService.List,
+  'compensationRates:create': CompensationRateService.Create,
+  'compensationRates:update': CompensationRateService.Update,
+  'compensationRates:delete': CompensationRateService.Delete,
+  'onCallPeriods:getHolidays': HolidayService.GetHolidays,
+  'onCallPeriods:replaceHolidays': HolidayService.ReplaceHolidays
 } satisfies GeneratedOperationSignatures
 
 export type WailsOperationInput<Name extends WailsOperationName> =

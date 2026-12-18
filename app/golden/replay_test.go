@@ -3,8 +3,10 @@ package golden
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,11 +34,23 @@ type givenProfile struct {
 	CalendarFeedURL                       *string      `json:"calendarFeedUrl"`
 }
 
+type givenHoliday struct {
+	Date string `json:"date"`
+	Name string `json:"name"`
+}
+
+type givenPeriod struct {
+	StartDateTime string            `json:"startDateTime"`
+	EndDateTime   string            `json:"endDateTime"`
+	Holidays      []givenHoliday    `json:"holidays"`
+	Incidents     []json.RawMessage `json:"incidents"`
+}
+
 type goldenFixture struct {
 	Description string `json:"description"`
 	Given       struct {
-		Profile       *givenProfile     `json:"profile"`
-		OnCallPeriods []json.RawMessage `json:"onCallPeriods"`
+		Profile       *givenProfile `json:"profile"`
+		OnCallPeriods []givenPeriod `json:"onCallPeriods"`
 	} `json:"given"`
 	Request struct {
 		Method string          `json:"method"`
@@ -92,8 +106,11 @@ func readFixture(t *testing.T, name string) goldenFixture {
 
 // harness holds the real store and the services the golden fixtures currently replay through.
 type harness struct {
-	store   *store.Store
-	profile *ipc.ProfileService
+	store    *store.Store
+	clock    domain.Clock
+	profile  *ipc.ProfileService
+	rates    *ipc.CompensationRateService
+	holidays *ipc.HolidayService
 }
 
 func newHarness(t *testing.T) *harness {
@@ -121,8 +138,11 @@ func newHarness(t *testing.T) *harness {
 	}
 
 	return &harness{
-		store:   opened,
-		profile: ipc.NewProfileService(opened.Profile, clock),
+		store:    opened,
+		clock:    clock,
+		profile:  ipc.NewProfileService(opened.Profile, clock),
+		rates:    ipc.NewCompensationRateService(opened.Rates),
+		holidays: ipc.NewHolidayService(opened.Periods, opened.Holidays),
 	}
 }
 
@@ -147,20 +167,95 @@ func replayFixture(t *testing.T, fixture goldenFixture) (any, error) {
 			t.Fatalf("seed profile: %v", err)
 		}
 	}
-	if len(fixture.Given.OnCallPeriods) > 0 {
-		t.Fatalf("fixture has on-call periods, which this replay harness does not seed yet")
+	for _, period := range fixture.Given.OnCallPeriods {
+		if len(period.Incidents) > 0 {
+			t.Fatalf("fixture has incidents, which this replay harness does not seed yet")
+		}
+		createdAt := domain.FormatLocalDateTime(h.clock.Now())
+		result, err := h.store.Database.Run(
+			`INSERT INTO on_call_period (start_date_time, end_date_time, created_at)
+			 VALUES (?, ?, ?)`,
+			period.StartDateTime, period.EndDateTime, createdAt,
+		)
+		if err != nil {
+			t.Fatalf("seed period: %v", err)
+		}
+		periodID := result.LastInsertRowid
+
+		if len(period.Holidays) > 0 {
+			holidays := make([]contract.Holiday, len(period.Holidays))
+			for index, holiday := range period.Holidays {
+				holidays[index] = contract.Holiday{Date: holiday.Date, Name: holiday.Name}
+			}
+			if _, err := h.holidays.ReplaceHolidays(contract.HolidaySetRequest{
+				ID:       periodID,
+				Holidays: holidays,
+			}); err != nil {
+				t.Fatalf("seed period %d holidays: %v", periodID, err)
+			}
+		}
 	}
 
 	return h.request(t, fixture)
 }
 
+var (
+	oneRatePattern        = regexp.MustCompile(`^/api/v1/compensation-rates/([0-9]+)$`)
+	periodHolidaysPattern = regexp.MustCompile(`^/api/v1/oncall-periods/([0-9]+)/holidays$`)
+)
+
 func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
 	t.Helper()
 
-	if fixture.Request.Path != "/api/v1/profile" {
-		t.Fatalf("fixture asks for %s %s, which this replay does not route",
-			fixture.Request.Method, fixture.Request.Path)
+	parsed, err := url.Parse("http://localhost" + fixture.Request.Path)
+	if err != nil {
+		t.Fatalf("decode fixture path %q: %v", fixture.Request.Path, err)
 	}
+	path := parsed.Path
+	method := fixture.Request.Method
+
+	if path == "/api/v1/profile" {
+		return h.profileRequest(t, fixture)
+	}
+	if path == "/api/v1/compensation-rates" && method == "GET" {
+		return h.rates.List(pageQueryFromURL(parsed))
+	}
+	if path == "/api/v1/compensation-rates" && method == "POST" {
+		return h.rates.Create(rateInputFromFixture(t, fixture.Request.Body))
+	}
+	if match := oneRatePattern.FindStringSubmatch(path); match != nil {
+		id, _ := strconv.Atoi(match[1])
+		if method == "PUT" {
+			return h.rates.Update(rateEditFromFixture(t, id, fixture.Request.Body))
+		}
+		if method == "DELETE" {
+			return nil, h.rates.Delete(contract.CompensationRateDeleteRequest{ID: id})
+		}
+	}
+	if match := periodHolidaysPattern.FindStringSubmatch(path); match != nil {
+		id, _ := strconv.Atoi(match[1])
+		if method == "GET" {
+			return h.holidays.GetHolidays(contract.HolidayPeriodRequest{ID: id})
+		}
+		if method == "PUT" {
+			var holidays []contract.Holiday
+			if len(fixture.Request.Body) > 0 {
+				if err := unmarshalUseNumber(fixture.Request.Body, &holidays); err != nil {
+					t.Fatalf("decode holidays request: %v", err)
+				}
+			}
+			return h.holidays.ReplaceHolidays(contract.HolidaySetRequest{ID: id, Holidays: holidays})
+		}
+	}
+
+	t.Fatalf("fixture asks for %s %s, which this replay does not route",
+		method, fixture.Request.Path)
+
+	return nil, nil
+}
+
+func (h *harness) profileRequest(t *testing.T, fixture goldenFixture) (any, error) {
+	t.Helper()
 
 	switch fixture.Request.Method {
 	case "GET":
@@ -188,6 +283,97 @@ func (h *harness) request(t *testing.T, fixture goldenFixture) (any, error) {
 
 		return nil, nil
 	}
+}
+
+type fixtureRateRequest struct {
+	OvertimeDayType *string      `json:"overtimeDayType"`
+	Label           *string      `json:"label"`
+	TimeFrom        *string      `json:"timeFrom"`
+	TimeTo          *string      `json:"timeTo"`
+	Percentage      *json.Number `json:"percentage"`
+}
+
+func rateInputFromFixture(t *testing.T, raw json.RawMessage) contract.CompensationRateInput {
+	t.Helper()
+	var request fixtureRateRequest
+	if len(raw) > 0 {
+		if err := unmarshalUseNumber(raw, &request); err != nil {
+			t.Fatalf("decode rate request: %v", err)
+		}
+	}
+	return contract.CompensationRateInput{
+		OvertimeDayType: request.OvertimeDayType,
+		Label:           request.Label,
+		TimeFrom:        minutesPointer(request.TimeFrom),
+		TimeTo:          minutesPointer(request.TimeTo),
+		Percentage:      exactDecimal(request.Percentage),
+	}
+}
+
+func rateEditFromFixture(t *testing.T, id int, raw json.RawMessage) contract.CompensationRateEdit {
+	t.Helper()
+	var request fixtureRateRequest
+	if len(raw) > 0 {
+		if err := unmarshalUseNumber(raw, &request); err != nil {
+			t.Fatalf("decode rate edit request: %v", err)
+		}
+	}
+	return contract.CompensationRateEdit{
+		ID:         id,
+		Label:      request.Label,
+		Percentage: exactDecimal(request.Percentage),
+	}
+}
+
+func minutesPointer(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	minutes := *value
+	if len(minutes) > 5 {
+		minutes = minutes[:5]
+	}
+	return &minutes
+}
+
+func pageQueryFromURL(parsed *url.URL) contract.PageQuery {
+	// Parse the raw query by hand: net/url rejects the semicolon that separates sort specs.
+	values := map[string]string{}
+	for _, pair := range strings.Split(parsed.RawQuery, "&") {
+		if pair == "" {
+			continue
+		}
+		key, rawValue, found := strings.Cut(pair, "=")
+		if !found {
+			rawValue = ""
+		}
+		decodedKey, err := url.QueryUnescape(key)
+		if err != nil {
+			continue
+		}
+		decodedValue, err := url.QueryUnescape(rawValue)
+		if err != nil {
+			continue
+		}
+		values[decodedKey] = decodedValue
+	}
+
+	var query contract.PageQuery
+	if text := values["page"]; text != "" {
+		if number, err := strconv.Atoi(text); err == nil {
+			query.Page = &number
+		}
+	}
+	if text := values["size"]; text != "" {
+		if number, err := strconv.Atoi(text); err == nil {
+			query.Size = &number
+		}
+	}
+	if text, ok := values["sort"]; ok {
+		query.Sort = &text
+	}
+
+	return query
 }
 
 func unmarshalUseNumber(raw []byte, target any) error {
@@ -325,4 +511,125 @@ func stringSlice(value any) ([]contract.DayOfWeek, error) {
 	}
 
 	return result, nil
+}
+
+func expectedRateResponse(t *testing.T, raw json.RawMessage) contract.CompensationRateResponse {
+	t.Helper()
+
+	var body map[string]any
+	if err := unmarshalUseNumber(raw, &body); err != nil {
+		t.Fatalf("decode expected rate: %v", err)
+	}
+
+	return rateResponseFromBody(t, body)
+}
+
+func expectedRateList(t *testing.T, raw json.RawMessage) contract.CompensationRateList {
+	t.Helper()
+
+	var body map[string]any
+	if err := unmarshalUseNumber(raw, &body); err != nil {
+		t.Fatalf("decode expected rate page: %v", err)
+	}
+
+	rawContent, ok := body["content"].([]any)
+	if !ok {
+		t.Fatalf("expected rate content = %v, want array", body["content"])
+	}
+	content := make([]contract.CompensationRateResponse, 0, len(rawContent))
+	for _, item := range rawContent {
+		rateBody, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("expected rate item = %v, want object", item)
+		}
+		content = append(content, rateResponseFromBody(t, rateBody))
+	}
+
+	return contract.CompensationRateList{
+		Content:       content,
+		Page:          bodyInt(t, body, "page"),
+		Size:          bodyInt(t, body, "size"),
+		TotalElements: bodyInt(t, body, "totalElements"),
+		TotalPages:    bodyInt(t, body, "totalPages"),
+	}
+}
+
+func rateResponseFromBody(t *testing.T, body map[string]any) contract.CompensationRateResponse {
+	t.Helper()
+
+	dayType := nullableBodyString(t, body, "overtimeDayType")
+	var overtimeDayType *contract.OvertimeDayType
+	if dayType != nil {
+		value := contract.OvertimeDayType(*dayType)
+		overtimeDayType = &value
+	}
+
+	return contract.CompensationRateResponse{
+		ID:              bodyInt(t, body, "id"),
+		RateCategory:    contract.RateCategory(bodyString(t, body, "rateCategory")),
+		OvertimeDayType: overtimeDayType,
+		Label:           bodyString(t, body, "label"),
+		TimeFrom:        nullableMinutes(t, body, "timeFrom"),
+		TimeTo:          nullableMinutes(t, body, "timeTo"),
+		Percentage:      bodyScaled(t, body, "percentage", 4),
+	}
+}
+
+func expectedHolidays(t *testing.T, raw json.RawMessage) []contract.Holiday {
+	t.Helper()
+
+	var holidays []contract.Holiday
+	if err := unmarshalUseNumber(raw, &holidays); err != nil {
+		t.Fatalf("decode expected holidays: %v", err)
+	}
+	if holidays == nil {
+		holidays = []contract.Holiday{}
+	}
+
+	return holidays
+}
+
+func bodyInt(t *testing.T, body map[string]any, key string) int {
+	t.Helper()
+
+	number, ok := body[key].(json.Number)
+	if !ok {
+		t.Fatalf("%s = %v, want number", key, body[key])
+	}
+	value, err := strconv.Atoi(number.String())
+	if err != nil {
+		t.Fatalf("%s = %q: %v", key, number, err)
+	}
+
+	return value
+}
+
+func nullableBodyString(t *testing.T, body map[string]any, key string) *string {
+	t.Helper()
+
+	raw, ok := body[key]
+	if !ok || raw == nil {
+		return nil
+	}
+	text, ok := raw.(string)
+	if !ok {
+		t.Fatalf("%s = %v, want string or null", key, raw)
+	}
+
+	return &text
+}
+
+func nullableMinutes(t *testing.T, body map[string]any, key string) *string {
+	t.Helper()
+
+	value := nullableBodyString(t, body, key)
+	if value == nil {
+		return nil
+	}
+	minutes := *value
+	if len(minutes) > 5 {
+		minutes = minutes[:5]
+	}
+
+	return &minutes
 }

@@ -26,26 +26,11 @@ type EngineerProfileInsert struct {
 	CreatedAt                 string
 }
 
-// CompensationRateRecord is one row of compensation_rate.
-type CompensationRateRecord struct {
-	ID              int
-	RateCategory    string
-	OvertimeDayType *string
-	Label           string
-	TimeFrom        *string
-	TimeTo          *string
-	Percentage      string
-}
+// CompensationRateRecord is one row of compensation_rate, in the use-case layer's row shape.
+type CompensationRateRecord = usecase.RateRow
 
 // CompensationRateInsert is everything a create writes; the id is the database's.
-type CompensationRateInsert struct {
-	RateCategory    string
-	OvertimeDayType *string
-	Label           string
-	TimeFrom        *string
-	TimeTo          *string
-	Percentage      string
-}
+type CompensationRateInsert = usecase.RateColumns
 
 // CompensationRateEdits is the only values an update writes: what the row is stays put.
 type CompensationRateEdits struct {
@@ -74,20 +59,11 @@ type OnCallPeriodEdits struct {
 	EndDateTime   string
 }
 
-// HolidayRecord is one row of holiday.
-type HolidayRecord struct {
-	ID             int
-	OnCallPeriodID int
-	Date           string
-	Name           string
-}
+// HolidayRecord is one row of holiday, in the use-case layer's row shape.
+type HolidayRecord = usecase.HolidayRow
 
 // HolidayValues is everything a create writes; the id is the database's.
-type HolidayValues struct {
-	OnCallPeriodID int
-	Date           string
-	Name           string
-}
+type HolidayValues = usecase.HolidayValues
 
 // IncidentRecord is one row of incident.
 type IncidentRecord struct {

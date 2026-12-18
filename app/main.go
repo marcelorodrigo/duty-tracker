@@ -10,6 +10,7 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/desktop"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
+	"github.com/marcelorodrigo/duty-tracker/app/internal/gateway"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/ipc"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/store"
 	internalupdater "github.com/marcelorodrigo/duty-tracker/app/internal/updater"
@@ -138,6 +139,14 @@ func main() {
 
 	clockService := ipc.NewClockService(clock)
 	profileService := ipc.NewProfileService(opened.Profile, clock)
+	rateService := ipc.NewCompensationRateService(opened.Rates)
+	holidayService := ipc.NewHolidayService(opened.Periods, opened.Holidays)
+	calendarFeedService := ipc.NewCalendarFeedService(
+		opened.Profile,
+		clock,
+		gateway.NewHTTPCalendarFeedGateway(),
+		domain.ParseCalendarFeed,
+	)
 	setupService := ipc.NewSetupService(opened.Setup, opened.State, clock, opened.Settings, applyTheme)
 	themeService := ipc.NewThemeService(opened.Settings, applyTheme)
 	sidebarService := ipc.NewSidebarService(mainWindowTrust{
@@ -153,6 +162,9 @@ func main() {
 	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
 	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(profileService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(rateService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(holidayService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(calendarFeedService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(themeService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(sidebarService, serviceOptions))
