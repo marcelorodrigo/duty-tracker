@@ -1,6 +1,8 @@
 package usecase
 
 import (
+	"errors"
+
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
 )
@@ -113,6 +115,37 @@ func OvertimeEntriesFor(
 		domain.OvertimeIncidentWindow{Start: start, End: end},
 		context,
 	)
+}
+
+// IncidentOvertime is one incident and the overtime segments it contributes, in the order the
+// calculation emitted them.
+type IncidentOvertime struct {
+	Incident IncidentRow
+	Entries  []domain.OvertimeEntry
+}
+
+// IncidentsWithOvertime is the per-incident loop earnings and the report share: calculate each
+// incident against the context and drop the one that falls wholly inside working hours. Every
+// other failure propagates.
+func IncidentsWithOvertime(
+	incidentRows []IncidentRow,
+	context domain.OvertimeContext,
+) ([]IncidentOvertime, error) {
+	calculated := make([]IncidentOvertime, 0, len(incidentRows))
+	for _, incident := range incidentRows {
+		entries, err := OvertimeEntriesFor(incident, context)
+		if err != nil {
+			var appErr *domain.AppError
+			if errors.As(err, &appErr) && appErr.Code == string(contract.CodeIncidentDuringWorkingHours) {
+				continue
+			}
+
+			return nil, err
+		}
+		calculated = append(calculated, IncidentOvertime{Incident: incident, Entries: entries})
+	}
+
+	return calculated, nil
 }
 
 // ToOvertimeEntriesResponse maps the domain entries to the wire shape: hours at scale 4, the
