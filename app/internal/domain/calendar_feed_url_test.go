@@ -19,6 +19,7 @@ var calendarFeedRefusals = []feedRefusal{
 	{"ftp://app.incident.io/feed.ics", "Calendar feed URL must use HTTPS"},
 	{"http://app.incident.io/feed.ics", "Calendar feed URL must use HTTPS"},
 	{"https://app.incident.io/feed .ics", "Calendar feed URL is not a valid URL"},
+	{"https://app.incident.io/%zz", "Calendar feed URL is not a valid URL"},
 	{"https:app.incident.io/feed.ics", "Calendar feed URL is not a valid URL"},
 	{"https:/app.incident.io/feed.ics", "Calendar feed URL is not a valid URL"},
 	{"https://", "Calendar feed URL is not a valid URL"},

@@ -291,38 +291,7 @@ func parseICALTimeValue(raw string, params map[string]string) (icalTime, error) 
 	}
 
 	if match := icalDateTimePattern.FindStringSubmatch(value); match != nil {
-		year, _ := strconv.Atoi(match[1])
-		month, _ := strconv.Atoi(match[2])
-		day, _ := strconv.Atoi(match[3])
-		hour, _ := strconv.Atoi(match[4])
-		minute, _ := strconv.Atoi(match[5])
-		second := 0
-		if match[6] != "" {
-			second, _ = strconv.Atoi(match[6])
-		}
-
-		date, err := NewLocalDate(year, month, day)
-		if err != nil {
-			return icalTime{}, err
-		}
-		timeOfDay, err := NewLocalTime(hour, minute, second, "")
-		if err != nil {
-			return icalTime{}, err
-		}
-
-		var zone *time.Location
-		switch {
-		case match[7] == "Z":
-			zone = time.UTC
-		case params["tzid"] != "":
-			location, err := time.LoadLocation(params["tzid"])
-			if err != nil {
-				return icalTime{}, fmt.Errorf("unknown timezone %q: %w", params["tzid"], err)
-			}
-			zone = location
-		}
-
-		return icalTime{date: date, time: timeOfDay, zone: zone}, nil
+		return parseICALDateTimeMatch(match, params)
 	}
 
 	if valueType == "DATE-TIME" || valueType != "" {
@@ -334,6 +303,48 @@ func parseICALTimeValue(raw string, params map[string]string) (icalTime, error) 
 	}
 
 	return icalTime{}, fmt.Errorf("invalid date or date-time %q", raw)
+}
+
+func parseICALDateTimeMatch(match []string, params map[string]string) (icalTime, error) {
+	year, _ := strconv.Atoi(match[1])
+	month, _ := strconv.Atoi(match[2])
+	day, _ := strconv.Atoi(match[3])
+	hour, _ := strconv.Atoi(match[4])
+	minute, _ := strconv.Atoi(match[5])
+	second := 0
+	if match[6] != "" {
+		second, _ = strconv.Atoi(match[6])
+	}
+
+	date, err := NewLocalDate(year, month, day)
+	if err != nil {
+		return icalTime{}, err
+	}
+	timeOfDay, err := NewLocalTime(hour, minute, second, "")
+	if err != nil {
+		return icalTime{}, err
+	}
+	zone, err := icalTimeZone(match[7] == "Z", params["tzid"])
+	if err != nil {
+		return icalTime{}, err
+	}
+
+	return icalTime{date: date, time: timeOfDay, zone: zone}, nil
+}
+
+func icalTimeZone(utc bool, tzid string) (*time.Location, error) {
+	switch {
+	case utc:
+		return time.UTC, nil
+	case tzid != "":
+		location, err := time.LoadLocation(tzid)
+		if err != nil {
+			return nil, fmt.Errorf("unknown timezone %q: %w", tzid, err)
+		}
+		return location, nil
+	default:
+		return nil, nil
+	}
 }
 
 func parseICALDate(value string) (icalTime, error) {

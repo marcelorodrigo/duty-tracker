@@ -208,7 +208,8 @@ async function runSmoke() {
     assert(profile && profile.id > 0, 'profile:get returned no engineer profile')
     stages.push(statusBefore.completed ? 'existing-data-readable' : 'wizard-profile-read')
 
-    stages.push(await prepareProfile(statusBefore, profile, details))
+    const profileStage = await prepareProfile(statusBefore, profile, details)
+    stages.push(profileStage)
 
     const statusAfter = await operation('setup:complete', () => window.api.setup.complete())
     assert(statusAfter.completed === true, 'setup:complete did not record completion')
