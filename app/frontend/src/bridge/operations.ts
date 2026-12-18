@@ -5,10 +5,12 @@ import {
   SidebarService,
   ThemeService
 } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
+import { ExternalService } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/desktop/index.js'
 import type {
   ClockNowResponse,
   EngineerProfileInput,
   EngineerProfileResponse,
+  ExternalOpenRequest,
   SetupStatus,
   SidebarSetRequest,
   ThemeSettings
@@ -33,6 +35,7 @@ type GeneratedOperationSignatures = {
   readonly 'setup:reset': () => Promise<SetupStatus>
   readonly 'theme:get': () => Promise<ThemeSettings>
   readonly 'theme:set': (input: ThemeSettings) => Promise<ThemeSettings>
+  readonly 'external:open': (input: ExternalOpenRequest) => Promise<void>
   readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
 }
 
@@ -49,7 +52,8 @@ export const wailsOperations = {
   'setup:reset': SetupService.Reset,
   'theme:get': ThemeService.Get,
   'theme:set': ThemeService.Set,
-  'sidebar:set': SidebarService.Set
+  'sidebar:set': SidebarService.Set,
+  'external:open': ExternalService.Open
 } satisfies GeneratedOperationSignatures
 
 export type WailsOperationInput<Name extends WailsOperationName> =

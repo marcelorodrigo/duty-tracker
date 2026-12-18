@@ -2171,11 +2171,17 @@ a.app-button {
 }
 
 /* An external reference: the one link the app draws, in the body's own ink rather than a colour
-   of its own, because the contract has no accent that is not a state. */
+   of its own, because the contract has no accent that is not a state. It is a button so the URL
+   is opened by external:open rather than navigating the window. */
 .app-pane__link {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+  font: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .app-pane__section > p:not([class]) {
