@@ -138,9 +138,6 @@ export function useUpdateFeed(shellReady: Ref<boolean> | ComputedRef<boolean>): 
   }
 
   function start(): void {
-    if (started) {
-      return
-    }
     started = true
     stop = window.api.updates.on(handle)
     announceAfterRefresh()

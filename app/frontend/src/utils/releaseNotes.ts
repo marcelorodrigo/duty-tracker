@@ -7,10 +7,10 @@ export function renderReleaseNotes(source: string): string {
 
   function escapeHtml(value: string): string {
     return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
   }
 
   function inline(value: string): string {
@@ -22,10 +22,10 @@ export function renderReleaseNotes(source: string): string {
     }
 
     let result = value.replace(/`([^`]+)`/g, (_, code: string) => hold(`<code>${code}</code>`))
-    result = result.replace(
-      /\[([^\]]+)\]\((https?:[^)]+)\)/g,
-      (_, label: string, href: string) =>
-        hold(`<a href="${href}" rel="noopener noreferrer">${label}</a>`)
+    // The target is captured whole and only http(s) becomes a link, so a scheme like
+    // javascript: stays literal text.
+    result = result.replace(/\[([^\][]+)\]\(([^)\s]+)\)/g, (match, label: string, href: string) =>
+      /^https?:/.test(href) ? hold(`<a href="${href}" rel="noopener noreferrer">${label}</a>`) : match
     )
     result = result
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -53,7 +53,7 @@ export function renderReleaseNotes(source: string): string {
       continue
     }
 
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+    const heading = /^(#{1,3})\s+(\S.*)$/.exec(line)
     if (heading !== null) {
       const level = (heading[1] ?? '').length
       out.push(`<h${level}>${inline(heading[2] ?? '')}</h${level}>`)
@@ -80,8 +80,8 @@ export function renderReleaseNotes(source: string): string {
       continue
     }
 
-    const bullet = /^[-*]\s+(.+)$/
-    const numbered = /^\d+\.\s+(.+)$/
+    const bullet = /^[-*]\s+(\S.*)$/
+    const numbered = /^\d+\.\s+(\S.*)$/
     if (bullet.test(line) || numbered.test(line)) {
       const ordered = numbered.test(line)
       const pattern = ordered ? numbered : bullet

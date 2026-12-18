@@ -328,6 +328,65 @@ describe('the Updates pane', () => {
     expect(wrapper.get('[data-test="check-now"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('describes the remaining phases and ignores clicks outside a note link', async () => {
+    const external = recording(success(undefined))
+    const wrapper = await mountApp('/settings/updates', {
+      'updates:status': () => success(READY),
+      'external:open': external
+    })
+
+    await wrapper.get('[data-test="release-notes"]').trigger('click')
+    await flushPromises()
+    expect(external).not.toHaveBeenCalled()
+
+    emitUpdate({ ...READY, state: 'verifying' })
+    await flushPromises()
+    expect(wrapper.get('[data-test="update-status"]').text()).toBe('Verifying update…')
+
+    emitUpdate({ ...READY, state: 'installing' })
+    await flushPromises()
+    expect(wrapper.get('[data-test="update-status"]').text()).toBe('Installing update…')
+
+    emitUpdate({ ...IDLE, state: 'downloading', written: 5, total: 0 })
+    await flushPromises()
+    expect(wrapper.get('[data-test="update-status"]').text()).toBe('Downloading update…')
+
+    emitUpdate({ ...IDLE, state: 'up-to-date' })
+    await flushPromises()
+    expect(wrapper.get('[data-test="update-status"]').text()).toBe('Duty Tracker is up to date.')
+  })
+
+  it('toasts when the check, the apply or the switch write fails', async () => {
+    const wrapper = await mountApp('/settings/updates', {
+      'updates:status': () => success(IDLE),
+      'updates:check': () => failure('INTERNAL', 'offline'),
+      'updates:apply': () => failure('INTERNAL', 'offline'),
+      'updates:setAutomatic': () => failure('INTERNAL', 'offline')
+    })
+
+    await wrapper.get('[data-test="check-now"]').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('The update check failed')
+    toast.queue.dismiss()
+
+    emitUpdate(READY)
+    await flushPromises()
+    toast.queue.dismiss()
+
+    await wrapper.get('[data-test="restart-apply"]').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('The update could not be restarted')
+    toast.queue.dismiss()
+
+    const off = wrapper
+      .get('[data-test="automatic-updates"]')
+      .findAll('[data-slot="segmented-control-item"]')
+      .find((item) => item.text() === 'Off')
+    await off?.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('The update setting could not be saved')
+  })
+
   it('writes the automatic switch through updates:setAutomatic', async () => {
     const setAutomatic = recording(success({ automatic: false }))
     const wrapper = await mountApp('/settings/updates', { 'updates:setAutomatic': setAutomatic })

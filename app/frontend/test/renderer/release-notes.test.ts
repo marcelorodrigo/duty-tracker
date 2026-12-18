@@ -52,6 +52,13 @@ describe('release notes markdown subset', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
 
+  it('joins a wrapped paragraph and stops it at the next block', () => {
+    const html = renderReleaseNotes('First line\nsecond line\n\n- item')
+
+    expect(html).toContain('<p>First line second line</p>')
+    expect(html).toContain('<ul><li>item</li></ul>')
+  })
+
   it('leaves non-http markdown links and unknown syntax as literal text', () => {
     const html = renderReleaseNotes('[click](javascript:alert(1))\n\n> quote')
 
