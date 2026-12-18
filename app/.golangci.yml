@@ -58,6 +58,9 @@ linters:
           files:
             - $all
             - "!**/main.go"
+            # The shell package's test fakes desktop.RuntimeWindow, whose methods carry pkg/application
+            # types, so it is part of the shell for this rule (#736).
+            - "!**/main_test.go"
             - "!**/internal/desktop/{**/,}*.go"
           deny:
             - pkg: github.com/wailsapp/wails/v3/pkg/application

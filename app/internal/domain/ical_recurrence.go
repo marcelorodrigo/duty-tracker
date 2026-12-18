@@ -218,7 +218,9 @@ func parseIntList(text string, minimum, maximum int, allowNegative bool) ([]int,
 		if allowNegative && parsed < 0 {
 			absolute = -parsed
 		}
-		if absolute < minimum || absolute > maximum || parsed == 0 {
+		// Zero is a valid BYHOUR/BYMINUTE/BYSECOND but never a valid month, week, year day or
+		// set position, where the minimum is 1.
+		if absolute < minimum || absolute > maximum || (parsed == 0 && minimum > 0) {
 			return nil, fmt.Errorf("out of range")
 		}
 		values = append(values, parsed)
