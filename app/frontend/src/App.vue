@@ -176,6 +176,7 @@ onBeforeUnmount(() => {
       class="app-shell"
       :class="{
         'app-shell--sidebar-hidden': !sidebar.visible.value,
+        'app-shell--fullscreen': sidebar.fullscreen.value,
         'app-shell--resizing': sidebar.resizing.value
       }"
       :data-sidebar-motion="sidebar.motion.value || undefined"
