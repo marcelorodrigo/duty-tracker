@@ -4,12 +4,13 @@
 //   node scripts/generate-money-vectors.mjs
 //
 // The fixture is written to internal/domain/testdata/money-vectors.json.
-import Decimal from 'decimal.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
+const Decimal = createRequire(join(root, 'frontend', 'package.json'))('decimal.js')
 const output = join(root, 'internal', 'domain', 'testdata', 'money-vectors.json')
 
 const rounding = []

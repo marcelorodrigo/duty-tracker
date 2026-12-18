@@ -4,14 +4,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * Keeps the Wails build assets in step with app/package.json, the single version source (#739).
+ * Keeps the Wails build assets in step with app/frontend/package.json, the single version source
+ * (#739).
  *
  *   node scripts/wails-sync-version.mjs          # rewrite config.yml and both Info.plist files
  *   node scripts/wails-sync-version.mjs --check  # fail if any of them is out of date
  */
 const appRoot = fileURLToPath(new URL('..', import.meta.url))
 const check = process.argv.includes('--check')
-const version = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')).version
+const version = JSON.parse(readFileSync(join(appRoot, 'frontend', 'package.json'), 'utf8')).version
 let stale = false
 
 function sync(path, update) {
