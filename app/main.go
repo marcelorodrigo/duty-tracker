@@ -6,15 +6,15 @@ import (
 	"log"
 
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
+	"github.com/marcelorodrigo/duty-tracker/app/internal/desktop"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/ipc"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
-
-const mainWindowName = "main"
 
 // Register the one typed main-to-window event where `wails3 generate bindings` scans the shell
 // package, with a direct call and a constant name so the generator discovers it.
@@ -37,8 +37,8 @@ func main() {
 	clock := ipc.NewClockService(domain.SystemClock())
 
 	app := application.New(application.Options{
-		Name:        "Duty Tracker",
-		Description: "Duty Tracker",
+		Name:        desktop.AppName,
+		Description: desktop.AppName,
 		Services: []application.Service{
 			application.NewServiceWithOptions(clock, application.ServiceOptions{
 				MarshalError: ipc.MarshalError,
@@ -48,18 +48,26 @@ func main() {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
 
-	// The main window carries a non-empty Name so Wails' transport always overwrites the
-	// window-name header on requests from it (the sender-trust check compares this window).
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:   mainWindowName,
-		Title:  "Duty Tracker",
-		Width:  960,
-		Height: 640,
-		URL:    "/",
+	controller := desktop.NewMainWindowController(desktop.ControllerOptions{
+		NewWindow: func(options application.WebviewWindowOptions) desktop.RuntimeWindow {
+			return app.Window.NewWithOptions(options)
+		},
+		Events:   app.Event,
+		DarkMode: app.Env,
+		// The composition root reads the stored preference before Run; this ticket's shell
+		// defaults to the system appearance until the theme use case is wired.
+		InitialTheme: desktop.ThemeSystem,
+	})
+	app.OnShutdown(controller.Close)
+
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		controller.ApplyThemePreference(controller.ThemePreference())
+		controller.Show()
 	})
 
 	if err := app.Run(); err != nil {
