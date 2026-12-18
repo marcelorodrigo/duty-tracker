@@ -36,18 +36,34 @@ func WindowSender(ctx context.Context) (ipc.WindowIdentity, bool) {
 	return ipc.WindowIdentity{ID: window.ID(), Name: window.Name()}, true
 }
 
+// mainWindowTrust checks the live main window's identity. The window is created after the services
+// are registered, so the controller is read through a supplier rather than captured once.
+type mainWindowTrust struct {
+	controller func() *desktop.MainWindowController
+	resolve    ipc.SenderResolver
+}
+
+func (t mainWindowTrust) Allows(ctx context.Context) bool {
+	if t.controller == nil || t.resolve == nil {
+		return false
+	}
+	controller := t.controller()
+	if controller == nil {
+		return false
+	}
+	sender, ok := t.resolve(ctx)
+
+	return ok && sender.Name == desktop.MainWindowName && controller.OwnsWindow(sender.ID)
+}
+
 func main() {
 	clock := domain.SystemClock()
-	clockService := ipc.NewClockService(clock)
+	var controller *desktop.MainWindowController
+	var applicationMenu *desktop.ApplicationMenu
 
 	app := application.New(application.Options{
 		Name:        desktop.AppName,
 		Description: desktop.AppName,
-		Services: []application.Service{
-			application.NewServiceWithOptions(clockService, application.ServiceOptions{
-				MarshalError: ipc.MarshalError,
-			}),
-		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -58,28 +74,19 @@ func main() {
 		},
 	})
 
-	controller := desktop.NewMainWindowController(desktop.ControllerOptions{
-		NewWindow: func(options application.WebviewWindowOptions) desktop.RuntimeWindow {
-			return app.Window.NewWithOptions(options)
-		},
-		Events:   app.Event,
-		DarkMode: app.Env,
-		// The stored preference is read from the store before the launch event creates the window.
-		InitialTheme: desktop.ThemeSystem,
-	})
 	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
 
 	var opened *store.Store
 	storeCloser := desktop.RunStartup(desktop.StartupOptions{
 		DatabasePath: desktop.DatabasePath(application.Path(application.PathDataHome)),
 		OpenStore: func(path string) (io.Closer, error) {
-			store, err := store.OpenStore(store.OpenStoreOptions{File: path})
+			openedStore, err := store.OpenStore(store.OpenStoreOptions{File: path})
 			if err != nil {
 				return nil, err
 			}
-			opened = store
+			opened = openedStore
 
-			return store, nil
+			return openedStore, nil
 		},
 		Events:            app.Event,
 		Quit:              app.Quit,
@@ -91,6 +98,8 @@ func main() {
 		Stderr: os.Stderr,
 	})
 
+	// A failed store leaves no window and no tray: the run loop only presents the one-button Quit
+	// dialog registered on the application-finished-launching event (#767).
 	if storeCloser == nil {
 		if err := app.Run(); err != nil {
 			log.Fatal(err)
@@ -99,11 +108,46 @@ func main() {
 		return
 	}
 
-	if preference, err := opened.Settings.ReadTheme(); err == nil {
-		controller.ApplyThemePreference(desktop.ThemePreference(preference))
-	} else {
+	storedTheme, err := opened.Settings.ReadTheme()
+	if err != nil {
 		log.Printf("[startup] reading theme preference: %v", err)
+		storedTheme = domain.ThemeSystem
 	}
+
+	applyTheme := func(preference domain.ThemePreference) {
+		if controller != nil {
+			controller.ApplyThemePreference(desktop.ThemePreference(preference))
+		}
+	}
+
+	controller = desktop.NewMainWindowController(desktop.ControllerOptions{
+		NewWindow: func(options application.WebviewWindowOptions) desktop.RuntimeWindow {
+			return app.Window.NewWithOptions(options)
+		},
+		Events:       app.Event,
+		DarkMode:     app.Env,
+		InitialTheme: desktop.ThemePreference(storedTheme),
+	})
+
+	clockService := ipc.NewClockService(clock)
+	profileService := ipc.NewProfileService(opened.Profile, clock)
+	setupService := ipc.NewSetupService(opened.Setup, opened.State, clock, opened.Settings, applyTheme)
+	themeService := ipc.NewThemeService(opened.Settings, applyTheme)
+	sidebarService := ipc.NewSidebarService(mainWindowTrust{
+		controller: func() *desktop.MainWindowController { return controller },
+		resolve:    WindowSender,
+	}, func(open *bool) {
+		if applicationMenu != nil {
+			applicationMenu.ReportSidebarState(open)
+		}
+	})
+
+	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
+	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(profileService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(setupService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(themeService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(sidebarService, serviceOptions))
 
 	// The old Electron updater staged a bundle in the bundle-id Caches directory. Remove only that
 	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738).
@@ -137,7 +181,7 @@ func main() {
 		}
 	}
 
-	desktop.NewApplicationMenu(&desktop.WailsMenuApplier{App: app}, desktop.ApplicationMenuOptions{
+	applicationMenu = desktop.NewApplicationMenu(&desktop.WailsMenuApplier{App: app}, desktop.ApplicationMenuOptions{
 		AppName:    desktop.AppName,
 		IsPackaged: !app.Env.Info().Debug,
 		Show:       show,
@@ -178,12 +222,13 @@ func main() {
 			tray.Destroy()
 		}
 		controller.Close()
-		if opened != nil {
-			_ = opened.Close()
+		if err := opened.Close(); err != nil {
+			log.Printf("[shutdown] close store: %v", err)
 		}
 	})
 
 	if err := app.Run(); err != nil {
+		_ = opened.Close()
 		log.Fatal(err)
 	}
 }

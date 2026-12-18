@@ -1,5 +1,18 @@
-import { ClockService } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
-import type { ClockNowResponse } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/contract/index.js'
+import {
+  ClockService,
+  ProfileService,
+  SetupService,
+  SidebarService,
+  ThemeService
+} from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
+import type {
+  ClockNowResponse,
+  EngineerProfileInput,
+  EngineerProfileResponse,
+  SetupStatus,
+  SidebarSetRequest,
+  ThemeSettings
+} from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/contract/index.js'
 
 /**
  * The operations the Go services currently answer, mapped to their generated Wails binding
@@ -10,13 +23,33 @@ import type { ClockNowResponse } from '../../bindings/github.com/marcelorodrigo/
  * Electron preload remains the packaged bridge.
  */
 type GeneratedOperationSignatures = {
+  readonly 'profile:create': (input: EngineerProfileInput) => Promise<EngineerProfileResponse>
+  readonly 'profile:get': () => Promise<EngineerProfileResponse>
+  readonly 'profile:update': (input: EngineerProfileInput) => Promise<EngineerProfileResponse>
+  readonly 'profile:delete': () => Promise<void>
   readonly 'clock:now': () => Promise<ClockNowResponse>
+  readonly 'setup:status': () => Promise<SetupStatus>
+  readonly 'setup:complete': () => Promise<SetupStatus>
+  readonly 'setup:reset': () => Promise<SetupStatus>
+  readonly 'theme:get': () => Promise<ThemeSettings>
+  readonly 'theme:set': (input: ThemeSettings) => Promise<ThemeSettings>
+  readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
 }
 
 export type WailsOperationName = keyof GeneratedOperationSignatures
 
 export const wailsOperations = {
-  'clock:now': ClockService.Now
+  'profile:create': ProfileService.Create,
+  'profile:get': ProfileService.Get,
+  'profile:update': ProfileService.Update,
+  'profile:delete': ProfileService.Delete,
+  'clock:now': ClockService.Now,
+  'setup:status': SetupService.Status,
+  'setup:complete': SetupService.Complete,
+  'setup:reset': SetupService.Reset,
+  'theme:get': ThemeService.Get,
+  'theme:set': ThemeService.Set,
+  'sidebar:set': SidebarService.Set
 } satisfies GeneratedOperationSignatures
 
 export type WailsOperationInput<Name extends WailsOperationName> =

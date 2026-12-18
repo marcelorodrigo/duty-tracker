@@ -1,0 +1,90 @@
+package ipc
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
+	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
+)
+
+var dayOfWeekOptions = `Invalid option: expected one of "MONDAY"|"TUESDAY"|"WEDNESDAY"|"THURSDAY"|"FRIDAY"|"SATURDAY"|"SUNDAY"`
+
+const themePreferenceOptions = `Invalid option: expected one of "system"|"light"|"dark"`
+
+// validateProfileInput checks the wire shapes the contract promises; the domain rules run after in
+// the use case. It mirrors the Zod schema the Electron contract validated at this boundary.
+func validateProfileInput(input contract.EngineerProfileInput) error {
+	var issues ValidationIssues
+
+	for i, day := range input.WorkingDays {
+		if !isContractDay(day) {
+			issues.Add(fmt.Sprintf("workingDays.%d", i), dayOfWeekOptions)
+		}
+	}
+	if input.WorkStartTime != nil {
+		if err := contract.ValidateTimeOfDay(*input.WorkStartTime); err != nil {
+			issues.Add("workStartTime", err.Error())
+		}
+	}
+	if input.WorkEndTime != nil {
+		if err := contract.ValidateTimeOfDay(*input.WorkEndTime); err != nil {
+			issues.Add("workEndTime", err.Error())
+		}
+	}
+	if input.HourlyRate != nil {
+		if err := contract.ValidateDecimalString(*input.HourlyRate); err != nil {
+			issues.Add("hourlyRate", err.Error())
+		}
+	}
+	if input.StandbyWeekdaySaturdayPercentage != nil {
+		if err := contract.ValidateDecimalString(*input.StandbyWeekdaySaturdayPercentage); err != nil {
+			issues.Add("standbyWeekdaySaturdayPercentage", err.Error())
+		}
+	}
+	if input.StandbyWeekdaySundayHolidayPercentage != nil {
+		if err := contract.ValidateDecimalString(*input.StandbyWeekdaySundayHolidayPercentage); err != nil {
+			issues.Add("standbyWeekdaySundayHolidayPercentage", err.Error())
+		}
+	}
+
+	return issues.Err()
+}
+
+func validateThemeSettings(input contract.ThemeSettings) error {
+	if !domain.IsThemePreference(input.Preference) {
+		var issues ValidationIssues
+		issues.Add("preference", themePreferenceOptions)
+
+		return issues.Err()
+	}
+
+	return nil
+}
+
+func isContractDay(day contract.DayOfWeek) bool {
+	for _, candidate := range contract.DaysOfWeek {
+		if day == candidate {
+			return true
+		}
+	}
+
+	return false
+}
+
+func profileInputFromContract(input contract.EngineerProfileInput) domain.ProfileInput {
+	days := make([]domain.DayOfWeek, len(input.WorkingDays))
+	for i, day := range input.WorkingDays {
+		days[i] = domain.DayOfWeek(strings.ToUpper(day))
+	}
+
+	return domain.ProfileInput{
+		WorkingDays:                           days,
+		WorkStartTime:                         input.WorkStartTime,
+		WorkEndTime:                           input.WorkEndTime,
+		HourlyRate:                            input.HourlyRate,
+		StandbyWeekdaySaturdayPercentage:      input.StandbyWeekdaySaturdayPercentage,
+		StandbyWeekdaySundayHolidayPercentage: input.StandbyWeekdaySundayHolidayPercentage,
+		CalendarFeedURL:                       input.CalendarFeedURL,
+	}
+}
