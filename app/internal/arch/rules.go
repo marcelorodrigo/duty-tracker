@@ -102,6 +102,10 @@ func checkImport(from, to string) []Violation {
 		if !isStdlib(to) && !inLayer(to, "domain") && !inLayer(to, "contract") {
 			add("gateway-layering")
 		}
+	case inLayer(from, "ipc"):
+		if !isStdlib(to) && !inLayer(to, "domain") && !inLayer(to, "contract") && !inLayer(to, "usecase") {
+			add("ipc-layering")
+		}
 	}
 
 	if !inLayer(from, "store") && isSQLiteDriver(to) {
