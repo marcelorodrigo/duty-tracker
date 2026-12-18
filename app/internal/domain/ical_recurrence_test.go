@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,43 +16,36 @@ func TestParseICalRecurFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseICalRecur: %v", err)
 	}
-	if rule.freq != "DAILY" || rule.count == nil || *rule.count != 5 || rule.interval != 2 {
-		t.Errorf("rule = %+v", rule)
+	if rule.until == nil {
+		t.Fatal("until = nil, want 2026-01-10 09:00:00 UTC")
 	}
-	if rule.until == nil || FormatLocalDate(rule.until.date) != "2026-01-10" ||
-		FormatLocalTimeWithSeconds(rule.until.time) != "09:00:00" {
-		t.Errorf("until = %+v", rule.until)
+	until := FormatLocalDate(rule.until.date) + " " + FormatLocalTimeWithSeconds(rule.until.time)
+	checks := []struct {
+		name string
+		got  any
+		want any
+	}{
+		{"freq", rule.freq, "DAILY"},
+		{"interval", rule.interval, 2},
+		{"until", until, "2026-01-10 09:00:00"},
+		{"byDay", rule.byDay, []icalByDay{{weekday: time.Monday}, {ordinal: -1, weekday: time.Friday}}},
+		{"byMonth", rule.byMonth, []int{1, 12}},
+		{"byMonthDay", rule.byMonthDay, []int{1, -1}},
+		{"byYearDay", rule.byYearDay, []int{1, -1}},
+		{"byWeekNo", rule.byWeekNo, []int{1}},
+		{"byHour", rule.byHour, []int{9, 10}},
+		{"byMinute", rule.byMinute, []int{30}},
+		{"bySecond", rule.bySecond, []int{5, 15}},
+		{"bySetPos", rule.bySetPos, []int{1, -1}},
+		{"weekStart", rule.weekStart, time.Sunday},
 	}
-	if len(rule.byDay) != 2 || rule.byDay[0].weekday != time.Monday ||
-		rule.byDay[1].ordinal != -1 || rule.byDay[1].weekday != time.Friday {
-		t.Errorf("byDay = %+v", rule.byDay)
+	for _, check := range checks {
+		if !reflect.DeepEqual(check.got, check.want) {
+			t.Errorf("%s = %+v, want %+v", check.name, check.got, check.want)
+		}
 	}
-	if len(rule.byMonth) != 2 || rule.byMonth[0] != 1 || rule.byMonth[1] != 12 {
-		t.Errorf("byMonth = %v", rule.byMonth)
-	}
-	if len(rule.byMonthDay) != 2 || rule.byMonthDay[0] != 1 || rule.byMonthDay[1] != -1 {
-		t.Errorf("byMonthDay = %v", rule.byMonthDay)
-	}
-	if len(rule.byYearDay) != 2 || rule.byYearDay[0] != 1 || rule.byYearDay[1] != -1 {
-		t.Errorf("byYearDay = %v", rule.byYearDay)
-	}
-	if len(rule.byWeekNo) != 1 || rule.byWeekNo[0] != 1 {
-		t.Errorf("byWeekNo = %v", rule.byWeekNo)
-	}
-	if len(rule.byHour) != 2 || rule.byHour[0] != 9 || rule.byHour[1] != 10 {
-		t.Errorf("byHour = %v", rule.byHour)
-	}
-	if len(rule.byMinute) != 1 || rule.byMinute[0] != 30 {
-		t.Errorf("byMinute = %v", rule.byMinute)
-	}
-	if len(rule.bySecond) != 2 || rule.bySecond[0] != 5 || rule.bySecond[1] != 15 {
-		t.Errorf("bySecond = %v", rule.bySecond)
-	}
-	if len(rule.bySetPos) != 2 || rule.bySetPos[0] != 1 || rule.bySetPos[1] != -1 {
-		t.Errorf("bySetPos = %v", rule.bySetPos)
-	}
-	if rule.weekStart != time.Sunday {
-		t.Errorf("weekStart = %v, want Sunday", rule.weekStart)
+	if rule.count == nil || *rule.count != 5 {
+		t.Errorf("count = %v, want 5", rule.count)
 	}
 
 	defaults, err := parseICalRecur("FREQ=WEEKLY")
