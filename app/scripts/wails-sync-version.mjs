@@ -23,20 +23,38 @@ function sync(path, update) {
   console.log(`updated ${path}`)
 }
 
-function updatePlist(contents) {
-  return contents
-    .replace(
-      /(<key>CFBundleVersion<\/key>\s*<string>)[^<]*(<\/string>)/,
-      `$1${version}$2`
-    )
-    .replace(
-      /(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*(<\/string>)/,
-      `$1${version}$2`
-    )
+function replaceOnce(contents, pattern, replacement, label) {
+  if (!pattern.test(contents)) {
+    throw new Error(`${label}: expected version field was not found`)
+  }
+  return contents.replace(pattern, replacement)
 }
 
-sync('build/config.yml', (contents) =>
-  contents.replace(/^ {2}version: "[^"]*"$/m, `  version: "${version}"`)
-)
+function updatePlist(contents) {
+  return replaceOnce(
+    replaceOnce(
+      contents,
+      /(<key>CFBundleVersion<\/key>\s*<string>)[^<]*(<\/string>)/,
+      `$1${version}$2`,
+      'CFBundleVersion'
+    ),
+    /(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*(<\/string>)/,
+    `$1${version}$2`,
+    'CFBundleShortVersionString'
+  )
+}
+
+function updateConfig(contents) {
+  const pattern = /^( {2}version: )(["']?)([^"'\s#]+)(["']?)(\s*(?:#.*)?)$/m
+  if (!pattern.test(contents)) {
+    throw new Error('build/config.yml: info.version was not found')
+  }
+  return contents.replace(pattern, (_match, prefix, open, _value, close, suffix) => {
+    const quote = open || close || '"'
+    return `${prefix}${quote}${version}${quote}${suffix}`
+  })
+}
+
+sync('build/config.yml', updateConfig)
 sync('build/darwin/Info.plist', updatePlist)
 sync('build/darwin/Info.dev.plist', updatePlist)
