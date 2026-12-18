@@ -12,7 +12,6 @@ import type { Result } from '../../../src/contract/result'
  */
 const commandListeners = new Set<(command: AppCommand) => void>()
 
-/** The update-status listeners the mounted shell subscribed (the typed app:update event). */
 const updateListeners = new Set<(status: UpdateStatus) => void>()
 
 /** What the app does when a tray row or menu item is clicked. */
@@ -22,7 +21,6 @@ export function emitAppCommand(command: AppCommand): void {
   }
 }
 
-/** Delivers one updater status snapshot through the bridge, as a Go app:update event would. */
 export function emitUpdate(status: UpdateStatus): void {
   for (const listener of [...updateListeners]) {
     listener(status)

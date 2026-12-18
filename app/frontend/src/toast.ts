@@ -1,7 +1,6 @@
 import { createToaster as createQueue, type Toaster as ToastQueue } from '@ui-sdk/vue/toast'
 
-/** The app has three toasts: a write that failed, a write whose result left the screen, and a ready
- * update. */
+/** A write's result, or a ready update. */
 export type ToastOptions =
   | { variant?: 'success' }
   | { variant: 'failure', description?: string }
@@ -22,7 +21,6 @@ export const SUCCESS_DURATION = 4000
 /** One failure per surface: this id makes a second failure replace the first instead of stacking. */
 const FAILURE_ID = 'failure'
 
-/** One update notice per session: repeated ready events replace the toast instead of stacking. */
 export const UPDATE_TOAST_ID = 'update-ready'
 
 export function createToaster(): Toaster {

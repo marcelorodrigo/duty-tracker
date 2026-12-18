@@ -129,12 +129,7 @@ func ApplicationMenuTemplate(options ApplicationMenuOptions) []MenuItemSpec {
 
 	settings := destinationItem("Settings…", "CmdOrCtrl+,", "settings", show)
 
-	updatesLabel := "Check for Updates…"
-	updatesRun := options.CheckForUpdates
-	if options.UpdateReady {
-		updatesLabel = "Restart & Apply Update…"
-		updatesRun = options.ApplyUpdate
-	}
+	updatesLabel, updatesRun := updateRow(options.UpdateReady, options.CheckForUpdates, options.ApplyUpdate)
 	checkForUpdates := enabledItem(updatesLabel, func() {
 		if updatesRun != nil {
 			updatesRun()

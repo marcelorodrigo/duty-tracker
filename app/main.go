@@ -21,6 +21,7 @@ import (
 	internalupdater "github.com/marcelorodrigo/duty-tracker/app/internal/updater"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 	wailsupdater "github.com/wailsapp/wails/v3/pkg/updater"
 )
 
@@ -420,6 +421,9 @@ func main() {
 			return
 		}
 		desktop.AttachMainWindowEvents(window, desktop.TrayWindowHooks(tray, app.Quit))
+		window.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
+			updatesController.Start()
+		})
 		if smokeArgs.Enabled {
 			desktop.AttachSmokeScript(window)
 		}
@@ -448,8 +452,6 @@ func main() {
 	if smokeArgs.Enabled {
 		go runSmoke(smokeResults, desktop.SmokeTimeout, smokeExitCode.Store, app.Quit)
 	}
-
-	updatesController.Start()
 
 	if err := app.Run(); err != nil {
 		cleanup()

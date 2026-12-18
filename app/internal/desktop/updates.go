@@ -14,6 +14,20 @@ import (
 // launch check must wait for setup, so this controller owns the timer.
 const UpdateCheckInterval = time.Hour
 
+const (
+	updateCheckLabel = "Check for Updates…"
+	updateApplyLabel = "Restart & Apply Update…"
+)
+
+// updateRow is the one updater row the App menu and tray both build from the ready state.
+func updateRow(updateReady bool, check, apply func()) (string, func()) {
+	if updateReady {
+		return updateApplyLabel, apply
+	}
+
+	return updateCheckLabel, check
+}
+
 // UpdateRunner is the subset of Wails' updater the controller drives.
 type UpdateRunner interface {
 	CheckAndInstall(ctx context.Context) error
@@ -47,26 +61,27 @@ type UpdatesOptions struct {
 // the automatic switch and setup completion, status snapshots for updates:status and the app:update
 // event, manual-check notices, and the ready callback the tray/menu reflect.
 type UpdatesController struct {
-	mu            sync.Mutex
-	runner        UpdateRunner
-	status        contract.UpdateStatus
-	automatic     bool
-	setupComplete bool
-	enabled       bool
-	started       bool
-	stopped       bool
-	flow          bool
-	manualFlow    bool
-	launchChecked bool
-	flowCancel    context.CancelFunc
-	ticker        UpdateTicker
-	tickerStop    chan struct{}
-	ready         bool
-	emit          func(contract.UpdateStatus)
-	onReady       func(bool)
-	logf          func(string, ...any)
-	newTicker     func(time.Duration) UpdateTicker
-	interval      time.Duration
+	mu             sync.Mutex
+	runner         UpdateRunner
+	status         contract.UpdateStatus
+	automatic      bool
+	setupComplete  bool
+	enabled        bool
+	started        bool
+	stopped        bool
+	flow           bool
+	manualFlow     bool
+	policyCanceled bool
+	launchChecked  bool
+	flowCancel     context.CancelFunc
+	ticker         UpdateTicker
+	tickerStop     chan struct{}
+	ready          bool
+	emit           func(contract.UpdateStatus)
+	onReady        func(bool)
+	logf           func(string, ...any)
+	newTicker      func(time.Duration) UpdateTicker
+	interval       time.Duration
 }
 
 // NewUpdatesController builds the updater controller. Start begins the packaged schedule.
@@ -185,14 +200,17 @@ func (c *UpdatesController) SetupReset() {
 	c.notify(status, contract.UpdateNoticeNone)
 }
 
-// SetAutomatic applies the persisted automatic-updates switch: off stops the hourly timer; on
-// starts it and triggers an immediate check when the packaged schedule is eligible.
+// SetAutomatic applies the persisted automatic-updates switch: off stops the hourly timer and
+// cancels an in-flight automatic flow (a manual check keeps running); on starts the timer and
+// triggers an immediate check when the packaged schedule is eligible.
 func (c *UpdatesController) SetAutomatic(enabled bool) {
 	c.mu.Lock()
 	changed := c.automatic != enabled
 	c.automatic = enabled
 	c.status.Automatic = enabled
 	shouldCheck := false
+	canceledFlow := false
+	var cancel context.CancelFunc
 	if enabled {
 		if c.started && c.enabled && c.setupComplete {
 			c.launchChecked = true
@@ -201,11 +219,22 @@ func (c *UpdatesController) SetAutomatic(enabled bool) {
 		}
 	} else {
 		c.stopTickerLocked()
+		// shortcut: an automatic flow is cancelled but a flow that already reached Ready stays staged;
+		// the user can still apply it or dismiss it.
+		if c.flow && !c.manualFlow {
+			c.policyCanceled = true
+			cancel = c.flowCancel
+			c.resetStatusLocked(contract.UpdateStateIdle)
+			canceledFlow = true
+		}
 	}
 	status := c.snapshotLocked()
 	c.mu.Unlock()
 
-	if changed {
+	if cancel != nil {
+		cancel()
+	}
+	if changed || canceledFlow {
 		c.notify(status, contract.UpdateNoticeNone)
 	}
 	if shouldCheck {
@@ -213,8 +242,8 @@ func (c *UpdatesController) SetAutomatic(enabled bool) {
 	}
 }
 
-// Check starts a manual check. A manual trigger while a flow is running or an update is ready is
-// ignored. The outcome is delivered as a status event whose Notice asks the renderer for a toast.
+// Check starts a manual check. During an automatic flow it joins that flow so the outcome still
+// carries its notice; while an update is ready it is ignored (the row is already apply).
 func (c *UpdatesController) Check() {
 	c.triggerFlow(true)
 }
@@ -284,7 +313,21 @@ func (c *UpdatesController) loop(ticker UpdateTicker, stop <-chan struct{}) {
 
 func (c *UpdatesController) triggerFlow(manual bool) {
 	c.mu.Lock()
-	if c.stopped || c.flow || updateBusy(c.status.State) {
+	if c.stopped {
+		c.mu.Unlock()
+
+		return
+	}
+	if c.flow {
+		// A manual trigger during an automatic flow joins it so the outcome still gets its toast.
+		if manual && !c.manualFlow {
+			c.manualFlow = true
+		}
+		c.mu.Unlock()
+
+		return
+	}
+	if updateBusy(c.status.State) {
 		c.mu.Unlock()
 
 		return
@@ -292,6 +335,7 @@ func (c *UpdatesController) triggerFlow(manual bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	c.flow = true
 	c.flowCancel = cancel
+	c.policyCanceled = false
 	if manual {
 		c.manualFlow = true
 	}
@@ -305,9 +349,11 @@ func (c *UpdatesController) triggerFlow(manual bool) {
 		c.flow = false
 		c.flowCancel = nil
 		stopped := c.stopped
+		canceled := c.policyCanceled
+		c.policyCanceled = false
 		c.mu.Unlock()
 
-		if stopped {
+		if stopped || canceled {
 			return
 		}
 		if err != nil {
@@ -354,7 +400,16 @@ func (c *UpdatesController) rejectEvents() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.stopped
+	return c.stopped || c.policyCanceled
+}
+
+func (c *UpdatesController) resetStatusLocked(state string) {
+	c.status.State = state
+	c.status.Version = ""
+	c.status.Notes = ""
+	c.status.Error = ""
+	c.status.Written = 0
+	c.status.Total = 0
 }
 
 // OnCheckStarted records the framework check beginning; called from the updater event bus.
@@ -363,12 +418,7 @@ func (c *UpdatesController) OnCheckStarted() {
 		return
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
-		status.State = contract.UpdateStateChecking
-		status.Error = ""
-		status.Version = ""
-		status.Notes = ""
-		status.Written = 0
-		status.Total = 0
+		c.resetStatusLocked(contract.UpdateStateChecking)
 
 		return contract.UpdateNoticeNone
 	})
@@ -451,17 +501,12 @@ func (c *UpdatesController) OnNoUpdate() {
 		return
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
-		status.State = contract.UpdateStateUpToDate
-		status.Version = ""
-		status.Notes = ""
-		status.Error = ""
-		status.Written = 0
-		status.Total = 0
 		notice := contract.UpdateNoticeNone
 		if c.manualFlow {
 			notice = contract.UpdateNoticeUpToDate
 		}
 		c.manualFlow = false
+		c.resetStatusLocked(contract.UpdateStateUpToDate)
 
 		return notice
 	})
@@ -484,24 +529,24 @@ func (c *UpdatesController) flowFailed(err error) {
 		c.logf("[updater] check failed: %v", err)
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
+		var message string
 		switch status.State {
 		case contract.UpdateStateDownloading:
-			status.Error = "The update could not be downloaded."
+			message = "The update could not be downloaded."
 		case contract.UpdateStateVerifying:
-			status.Error = "The update could not be verified."
+			message = "The update could not be verified."
 		case contract.UpdateStateInstalling:
-			status.Error = "The update could not be installed."
+			message = "The update could not be installed."
 		default:
-			status.Error = "The update check failed."
+			message = "The update check failed."
 		}
-		status.State = contract.UpdateStateError
-		status.Written = 0
-		status.Total = 0
 		notice := contract.UpdateNoticeNone
 		if c.manualFlow {
 			notice = contract.UpdateNoticeError
 		}
 		c.manualFlow = false
+		c.resetStatusLocked(contract.UpdateStateError)
+		status.Error = message
 
 		return notice
 	})

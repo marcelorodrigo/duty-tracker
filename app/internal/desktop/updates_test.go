@@ -460,7 +460,7 @@ func TestUpdatesControllerAutomaticErrorIsSilent(t *testing.T) {
 	}
 }
 
-func TestUpdatesControllerDownloadErrorNamesTheStageAndKeepsVersion(t *testing.T) {
+func TestUpdatesControllerDownloadErrorNamesTheStageAndClearsTheRelease(t *testing.T) {
 	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
 	release := &updater.Release{Version: "1.2.0", Notes: "Fixes"}
 	runner.setCheck(func(context.Context) error {
@@ -482,8 +482,8 @@ func TestUpdatesControllerDownloadErrorNamesTheStageAndKeepsVersion(t *testing.T
 	if event.Notice != contract.UpdateNoticeError {
 		t.Fatalf("download error notice = %q, want error", event.Notice)
 	}
-	if event.Version != "1.2.0" {
-		t.Fatalf("download error version = %q, want the target version kept", event.Version)
+	if event.Version != "" {
+		t.Fatalf("download error version = %q, want the failed release cleared", event.Version)
 	}
 }
 
@@ -554,6 +554,103 @@ func TestUpdatesControllerReadyFlowAndApply(t *testing.T) {
 	}
 	if _, restarts := runner.count(); restarts != 1 {
 		t.Fatalf("restarts = %d, want 1", restarts)
+	}
+}
+
+func TestUpdatesControllerTurningOffCancelsAutomaticFlow(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	started := make(chan struct{})
+	canceled := make(chan struct{})
+	runner.setCheck(func(ctx context.Context) error {
+		controller.OnCheckStarted()
+		close(started)
+		<-ctx.Done()
+		close(canceled)
+
+		return ctx.Err()
+	})
+
+	controller.Start()
+	<-started
+	if event := events.next(t); event.State != contract.UpdateStateChecking {
+		t.Fatalf("launch event state = %q, want checking", event.State)
+	}
+
+	controller.SetAutomatic(false)
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("turning automatic updates off did not cancel the running check")
+	}
+
+	event := events.next(t)
+	if event.State != contract.UpdateStateIdle || event.Automatic {
+		t.Fatalf("toggle-off event = %+v, want idle with automatic off", event)
+	}
+	time.Sleep(25 * time.Millisecond)
+	status := controller.Status()
+	if status.State != contract.UpdateStateIdle || status.Error != "" {
+		t.Fatalf("status after cancel = %+v, want idle with no error", status)
+	}
+	select {
+	case unexpected := <-events.emitted:
+		t.Fatalf("cancelled automatic flow emitted %+v, want none", unexpected)
+	default:
+	}
+}
+
+func TestUpdatesControllerManualCheckDuringAutomaticFlowGetsOutcome(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	runner.setCheck(func(context.Context) error {
+		controller.OnCheckStarted()
+		started <- struct{}{}
+		<-release
+		controller.OnNoUpdate()
+
+		return nil
+	})
+
+	controller.Start()
+	<-started
+	if event := events.next(t); event.State != contract.UpdateStateChecking {
+		t.Fatalf("launch event state = %q, want checking", event.State)
+	}
+
+	controller.Check()
+	release <- struct{}{}
+	event := events.next(t)
+	if event.State != contract.UpdateStateUpToDate || event.Notice != contract.UpdateNoticeUpToDate {
+		t.Fatalf("promoted manual event = %+v, want up-to-date with notice", event)
+	}
+}
+
+func TestUpdatesControllerManualFlowSurvivesTurningAutomaticOff(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, func(options *UpdatesOptions) {
+		options.Automatic = false
+	})
+	started := make(chan struct{})
+	release := make(chan struct{})
+	runner.setCheck(func(context.Context) error {
+		controller.OnCheckStarted()
+		close(started)
+		<-release
+		controller.OnNoUpdate()
+
+		return nil
+	})
+
+	controller.Check()
+	<-started
+	if event := events.next(t); event.State != contract.UpdateStateChecking {
+		t.Fatalf("manual event state = %q, want checking", event.State)
+	}
+	controller.SetAutomatic(false)
+	release <- struct{}{}
+	event := events.next(t)
+	if event.State != contract.UpdateStateUpToDate || event.Notice != contract.UpdateNoticeUpToDate {
+		t.Fatalf("manual outcome event = %+v, want up-to-date with notice", event)
 	}
 }
 

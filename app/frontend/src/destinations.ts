@@ -12,7 +12,6 @@ export interface SettingsPane {
   readonly name: string
   readonly label: string
   readonly icon: IconName
-  /** The pane carries the yellow update dot while a staged update is ready to apply. */
   readonly updateReadyDot?: boolean
 }
 

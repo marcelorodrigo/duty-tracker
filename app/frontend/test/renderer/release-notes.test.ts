@@ -17,16 +17,30 @@ describe('release notes markdown subset', () => {
     )
   })
 
-  it('renders headings capped at h3, lists, fenced code and GFM tables', () => {
+  it('renders headings h1–h3, lists, fenced code and GFM tables, leaving h4 literal', () => {
     const html = renderReleaseNotes(
-      '#### Deep heading\n\n- one\n- two\n\n1. first\n2. second\n\n```\nconst x = 1\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |'
+      '# Title\n\n### Small\n\n#### Deep heading\n\n- one\n- two\n\n1. first\n2. second\n\n```\nconst x = 1\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |'
     )
 
-    expect(html).toContain('<h3>Deep heading</h3>')
+    expect(html).toContain('<h1>Title</h1>')
+    expect(html).toContain('<h3>Small</h3>')
+    expect(html).toContain('#### Deep heading')
+    expect(html).not.toContain('<h4>')
     expect(html).toContain('<ul><li>one</li><li>two</li></ul>')
     expect(html).toContain('<ol><li>first</li><li>second</li></ol>')
     expect(html).toContain('<pre><code>const x = 1</code></pre>')
     expect(html).toContain('<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>')
+  })
+
+  it('keeps asterisks inside code spans and link targets literal', () => {
+    const html = renderReleaseNotes(
+      'Use `*literal*` and see [the *stars*](https://example.com/*a*).'
+    )
+
+    expect(html).toContain('<code>*literal*</code>')
+    expect(html).not.toContain('<code><em>')
+    expect(html).toContain('<a href="https://example.com/*a*" rel="noopener noreferrer">the *stars*</a>')
+    expect(html).not.toContain('<em>')
   })
 
   it('escapes raw html before any conversion so notes cannot inject markup', () => {

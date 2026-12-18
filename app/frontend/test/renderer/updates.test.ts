@@ -1,8 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '~/App.vue'
+import ToastRegion from '~/components/ToastRegion.vue'
 import { useSidebar } from '~/composables/useSidebar'
+import { useUpdateFeed } from '~/composables/useUpdates'
 import { appRoutes } from '~/router'
 import { toast } from '~/toast'
 import { appPlugins } from './support/app'
@@ -213,6 +216,37 @@ describe('the update toast', () => {
   })
 })
 
+describe('the update feed subscription', () => {
+  it('shows the ready toast when the shell re-enters after a hidden status event', async () => {
+    let current = IDLE
+    installMockBridge({ 'updates:status': () => success(current) })
+    const shellReady = ref(true)
+    const Host = defineComponent({
+      setup() {
+        useUpdateFeed(shellReady)
+        return () => h(ToastRegion)
+      }
+    })
+    const wrapper = mount(Host, {
+      global: { plugins: appPlugins() },
+      attachTo: document.body
+    })
+    mounted.push(wrapper)
+    await flushPromises()
+
+    shellReady.value = false
+    await flushPromises()
+    current = READY
+    emitUpdate(READY)
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Update ready')
+
+    shellReady.value = true
+    await flushPromises()
+    expect(document.body.textContent).toContain('Update ready')
+  })
+})
+
 describe('the Updates pane', () => {
   it('shows the current version, switch, ready status, notes and apply action', async () => {
     const apply = recording(success(undefined))
@@ -274,6 +308,8 @@ describe('the Updates pane', () => {
     const setAutomatic = recording(success({ automatic: false }))
     const wrapper = await mountApp('/settings/updates', { 'updates:setAutomatic': setAutomatic })
     const control = wrapper.get('[data-test="automatic-updates"]')
+    expect(control.attributes('aria-label')).toBe('Automatically check for updates')
+    expect(wrapper.text()).toContain('Automatically check for updates')
     expect(control.text()).toContain('On')
 
     const off = control

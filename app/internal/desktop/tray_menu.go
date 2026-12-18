@@ -110,12 +110,8 @@ func TrayMenuTemplate(current CurrentOnCall, actions TrayMenuActions, updateRead
 		})
 	}
 
-	updatesLabel := "Check for Updates…"
-	updatesRun := call(actions.CheckForUpdates)
-	if updateReady {
-		updatesLabel = "Restart & Apply Update…"
-		updatesRun = call(actions.ApplyUpdate)
-	}
+	updatesLabel, updatesRun := updateRow(updateReady, actions.CheckForUpdates, actions.ApplyUpdate)
+	updatesRun = call(updatesRun)
 
 	return []TrayMenuRow{
 		{Label: TrayStatusLabel(current), Enabled: false},

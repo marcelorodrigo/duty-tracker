@@ -1,9 +1,5 @@
-/**
- * The release notes subset renderer. Mirror of what the framework's own update window renders:
- * escape the source first, then convert paragraphs, headings (h1–h3), bold, italic, inline code,
- * fenced code blocks, bullet/numbered lists, GFM tables and `https?://` links. Anything outside
- * that subset falls through as literal text, so a compromised manifest cannot inject markup.
- */
+// Escape first so a compromised manifest cannot inject markup; anything outside this subset
+// falls through as literal text.
 export function renderReleaseNotes(source: string): string {
   if (source.trim() === '') {
     return ''
@@ -18,14 +14,24 @@ export function renderReleaseNotes(source: string): string {
   }
 
   function inline(value: string): string {
-    return value
-      .replace(/`([^`]+)`/g, (_, code: string) => `<code>${code}</code>`)
+    const held: string[] = []
+    const hold = (html: string): string => {
+      held.push(html)
+
+      return `\uE000${held.length - 1}\uE000`
+    }
+
+    let result = value.replace(/`([^`]+)`/g, (_, code: string) => hold(`<code>${code}</code>`))
+    result = result.replace(
+      /\[([^\]]+)\]\((https?:[^)]+)\)/g,
+      (_, label: string, href: string) =>
+        hold(`<a href="${href}" rel="noopener noreferrer">${label}</a>`)
+    )
+    result = result
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-      .replace(
-        /\[([^\]]+)\]\((https?:[^)]+)\)/g,
-        '<a href="$2" rel="noopener noreferrer">$1</a>'
-      )
+
+    return result.replace(/\uE000(\d+)\uE000/g, (_, index: string) => held[Number(index)] ?? '')
   }
 
   const lines = escapeHtml(source).split(/\r?\n/)
@@ -47,9 +53,9 @@ export function renderReleaseNotes(source: string): string {
       continue
     }
 
-    const heading = /^(#{1,6})\s+(.+)$/.exec(line)
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
     if (heading !== null) {
-      const level = Math.min((heading[1] ?? '').length, 3)
+      const level = (heading[1] ?? '').length
       out.push(`<h${level}>${inline(heading[2] ?? '')}</h${level}>`)
       i++
       continue
@@ -102,7 +108,7 @@ export function renderReleaseNotes(source: string): string {
       !/^[-*]\s/.test(lines[i] ?? '') &&
       !/^\d+\.\s/.test(lines[i] ?? '') &&
       !/^\|.*\|$/.test(lines[i] ?? '') &&
-      !/^#{1,6}\s/.test(lines[i] ?? '') &&
+      !/^#{1,3}\s/.test(lines[i] ?? '') &&
       !/^```/.test(lines[i] ?? '')
     ) {
       paragraph.push(lines[i] ?? '')

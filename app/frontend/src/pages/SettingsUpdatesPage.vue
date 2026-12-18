@@ -7,11 +7,8 @@ import { useExternalLink } from '~/composables/useExternalLink'
 import { useUpdatesStore } from '~/composables/useUpdates'
 import { renderReleaseNotes } from '~/utils/releaseNotes'
 
-/**
- * `/settings/updates`: the running version, the automatic-updates switch, a manual check and the
- * update status block. A ready update shows its release notes here and the Restart & Apply action;
- * links in the notes leave through external:open rather than navigating the webview.
- */
+// Links open externally: same-frame navigation away from wails:// is not prevented, and
+// external:open applies the allowlist.
 const store = useUpdatesStore()
 const { open: openExternal } = useExternalLink()
 
@@ -109,7 +106,7 @@ function onNotesClick(event: MouseEvent): void {
         <div class="app-settings-row">
           <div class="app-settings-row__copy">
             <p class="app-settings-row__label">
-              Automatic updates
+              Automatically check for updates
             </p>
             <p class="app-settings-row__description">
               Check for and download updates in the background when the app is running.
@@ -120,7 +117,7 @@ function onNotesClick(event: MouseEvent): void {
             <AppSegmentedControl
               :items="AUTOMATIC_ITEMS"
               :value="automaticValue"
-              label="Automatic updates"
+              label="Automatically check for updates"
               :aria-busy="store.savingAutomatic"
               data-test="automatic-updates"
               @change="chooseAutomatic"
