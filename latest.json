@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "channel": "stable",
-  "notes": "## [0.6.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.5.0...v0.6.0) (2026-12-18)\n\n\n### Features\n\n* **app:** render the report as a day timeline ([#808](https://github.com/marcelorodrigo/duty-tracker/issues/808)) ([399208d](https://github.com/marcelorodrigo/duty-tracker/commit/399208d6028db54990e260ccd6670f10cac59b6a))\n",
-  "publishedAt": "2026-12-18T22:30:03Z",
+  "notes": "## [0.6.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.6.0...v0.6.1) (2026-12-18)\n\n\n### Bug Fixes\n\n* **app:** remove report summary and time-for-time note ([#824](https://github.com/marcelorodrigo/duty-tracker/issues/824)) ([53a44b2](https://github.com/marcelorodrigo/duty-tracker/commit/53a44b25dd60b22673299857d65e6d20e87f90fa))\n",
+  "publishedAt": "2026-12-18T22:43:58Z",
   "artifacts": [
     {
-      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.6.0/DutyTracker-0.6.0-darwin-arm64.zip",
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.6.1/DutyTracker-0.6.1-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
-      "size": 6423921,
+      "size": 6423471,
       "digestAlgo": "sha512",
-      "digest": "CnX+630IHrxJ7pMNwzcaqT7jlOR8PjoEP/2j8LKaFKu5qFXU4P/jxnEOVjQFcJKKSNGQNGvt4LzHp/R8Ak8HVg==",
+      "digest": "5hXbeaKv9cJxxfaUnJZnP+uQAu418SD5YvH50GxfNpsFDJwnU/JyhDLOInzhyICxRV9MyUXdtjvvX5fOXfZe8A==",
       "signatureAlgo": "ed25519ph",
-      "signature": "YW6ZB7rzpx4mWtlMzE8QwXoOE6BjOVtEJhPA+1zkY+goIkNWmktkK+VcVOthnIp7qRjkj7ggFZfqhja6skfeCw=="
+      "signature": "KX3I0T39H4/apNuISXRi3dWNj9I5YtbwOJ47heS89WTQ/rs1PDV8Bry6e+2v9Ftsmabj8izWeKMD3Mh5o/0oBQ=="
     }
   ]
 }
