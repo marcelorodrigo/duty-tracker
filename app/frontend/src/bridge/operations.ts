@@ -9,6 +9,7 @@ import {
   SidebarService,
   ThemeService
 } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/ipc/index.js'
+import { ExternalService } from '../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/desktop/index.js'
 import type {
   CalendarFeedPreview,
   ClockNowResponse,
@@ -19,6 +20,7 @@ import type {
   CompensationRateResponse,
   EngineerProfileInput,
   EngineerProfileResponse,
+  ExternalOpenRequest,
   Holiday,
   HolidayPeriodRequest,
   HolidaySetRequest,
@@ -53,6 +55,7 @@ type GeneratedOperationSignatures = {
   readonly 'setup:reset': () => Promise<SetupStatus>
   readonly 'theme:get': () => Promise<ThemeSettings>
   readonly 'theme:set': (input: ThemeSettings) => Promise<ThemeSettings>
+  readonly 'external:open': (input: ExternalOpenRequest) => Promise<void>
   readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
   readonly 'compensationRates:list': (input: PageQuery) => Promise<CompensationRateList>
   readonly 'compensationRates:create': (
@@ -86,6 +89,7 @@ export const wailsOperations = {
   'theme:get': ThemeService.Get,
   'theme:set': ThemeService.Set,
   'sidebar:set': SidebarService.Set,
+  'external:open': ExternalService.Open,
   'compensationRates:list': CompensationRateService.List,
   'compensationRates:create': CompensationRateService.Create,
   'compensationRates:update': CompensationRateService.Update,

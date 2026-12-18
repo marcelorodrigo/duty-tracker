@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   themeGet: vi.fn(),
   themeSet: vi.fn(),
   sidebarSet: vi.fn(),
+  externalOpen: vi.fn(),
   ratesList: vi.fn(),
   ratesCreate: vi.fn(),
   ratesUpdate: vi.fn(),
@@ -72,6 +73,13 @@ vi.mock(
   })
 )
 
+vi.mock(
+  '../../../bindings/github.com/marcelorodrigo/duty-tracker/app/internal/desktop/index.js',
+  () => ({
+    ExternalService: { Open: mocks.externalOpen }
+  })
+)
+
 const { createWailsBridge, installBridge } = await import('~/bridge')
 
 const INTERNAL_ENVELOPE = {
@@ -128,6 +136,7 @@ describe('the Wails bridge adapter', () => {
       'clock',
       'commands',
       'compensationRates',
+      'external',
       'onCallPeriods',
       'profile',
       'setup',
@@ -140,6 +149,7 @@ describe('the Wails bridge adapter', () => {
     expect(Object.keys(bridge.setup).sort()).toEqual(['complete', 'reset', 'status'])
     expect(Object.keys(bridge.theme).sort()).toEqual(['get', 'set'])
     expect(Object.keys(bridge.sidebar)).toEqual(['set'])
+    expect(Object.keys(bridge.external)).toEqual(['open'])
     expect(Object.keys(bridge.compensationRates).sort()).toEqual([
       'create',
       'delete',
@@ -164,6 +174,7 @@ describe('the Wails bridge adapter', () => {
     expect(Object.isFrozen(bridge.setup)).toBe(true)
     expect(Object.isFrozen(bridge.theme)).toBe(true)
     expect(Object.isFrozen(bridge.sidebar)).toBe(true)
+    expect(Object.isFrozen(bridge.external)).toBe(true)
     expect(Object.isFrozen(bridge.compensationRates)).toBe(true)
     expect(Object.isFrozen(bridge.onCallPeriods)).toBe(true)
     expect(Object.isFrozen(bridge.commands)).toBe(true)
@@ -180,7 +191,7 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.clockNow).toHaveBeenCalledTimes(1)
   })
 
-  it('maps profile, setup, theme and sidebar operations to their generated bindings', async () => {
+  it('maps profile, setup, theme, sidebar and external operations to their generated bindings', async () => {
     mocks.profileGet.mockResolvedValue(PROFILE)
     mocks.profileCreate.mockResolvedValue(PROFILE)
     mocks.profileUpdate.mockResolvedValue(PROFILE)
@@ -193,6 +204,7 @@ describe('the Wails bridge adapter', () => {
     mocks.themeGet.mockResolvedValue({ preference: 'system' })
     mocks.themeSet.mockResolvedValue({ preference: 'dark' })
     mocks.sidebarSet.mockResolvedValue(undefined)
+    mocks.externalOpen.mockResolvedValue(undefined)
     const bridge = createWailsBridge()
     const profileInput = { workingDays: ['MONDAY'], workStartTime: '09:00:00', workEndTime: '17:00:00' }
 
@@ -225,6 +237,10 @@ describe('the Wails bridge adapter', () => {
       ok: true,
       data: undefined
     })
+    await expect(bridge.external.open({ url: 'https://example.com/' })).resolves.toEqual({
+      ok: true,
+      data: undefined
+    })
 
     expect(mocks.profileGet).toHaveBeenCalledTimes(1)
     expect(mocks.profileCreate).toHaveBeenCalledWith(profileInput)
@@ -237,6 +253,7 @@ describe('the Wails bridge adapter', () => {
     expect(mocks.themeGet).toHaveBeenCalledTimes(1)
     expect(mocks.themeSet).toHaveBeenCalledWith({ preference: 'dark' })
     expect(mocks.sidebarSet).toHaveBeenCalledWith({ open: true })
+    expect(mocks.externalOpen).toHaveBeenCalledWith({ url: 'https://example.com/' })
   })
 
   it('maps compensation-rate and holiday operations to their generated bindings', async () => {
