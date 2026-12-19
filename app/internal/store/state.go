@@ -53,7 +53,10 @@ const (
 	periodColumns = `id,
     start_date_time AS startDateTime,
     end_date_time   AS endDateTime,
-    created_at      AS createdAt`
+    created_at      AS createdAt,
+    feed_key        AS feedKey,
+    last_fed_start_date_time AS lastFedStartDateTime,
+    last_fed_end_date_time   AS lastFedEndDateTime`
 	holidayColumns = `id,
     on_call_period_id AS onCallPeriodId,
     date,
@@ -418,12 +421,27 @@ func periodFromRow(row Row) (OnCallPeriodRecord, error) {
 	if err != nil {
 		return OnCallPeriodRecord{}, err
 	}
+	feedKey, err := row.stringValue("feedKey")
+	if err != nil {
+		return OnCallPeriodRecord{}, err
+	}
+	lastFedStartDateTime, err := row.stringValue("lastFedStartDateTime")
+	if err != nil {
+		return OnCallPeriodRecord{}, err
+	}
+	lastFedEndDateTime, err := row.stringValue("lastFedEndDateTime")
+	if err != nil {
+		return OnCallPeriodRecord{}, err
+	}
 
 	return OnCallPeriodRecord{
-		ID:            id,
-		StartDateTime: startDateTime,
-		EndDateTime:   endDateTime,
-		CreatedAt:     createdAt,
+		ID:                   id,
+		StartDateTime:        startDateTime,
+		EndDateTime:          endDateTime,
+		CreatedAt:            createdAt,
+		FeedKey:              feedKey,
+		LastFedStartDateTime: lastFedStartDateTime,
+		LastFedEndDateTime:   lastFedEndDateTime,
 	}, nil
 }
 

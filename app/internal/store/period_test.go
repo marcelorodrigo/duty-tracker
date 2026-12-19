@@ -15,6 +15,48 @@ var repositoryPeriod = usecase.PeriodColumns{
 }
 
 func TestOnCallPeriodRepository(t *testing.T) {
+	t.Run("round-trips feed provenance and last-fed range", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		values := repositoryPeriod
+		values.FeedKey = "series-1|2026-04-27T00:00"
+		values.LastFedStartDateTime = "2026-04-27T00:00"
+		values.LastFedEndDateTime = "2026-05-04T00:00"
+
+		created, err := store.Periods.Create(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := store.Periods.FindById(created.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := usecase.PeriodRow{
+			ID:                   created.ID,
+			StartDateTime:        values.StartDateTime,
+			EndDateTime:          values.EndDateTime,
+			CreatedAt:            values.CreatedAt,
+			FeedKey:              values.FeedKey,
+			LastFedStartDateTime: values.LastFedStartDateTime,
+			LastFedEndDateTime:   values.LastFedEndDateTime,
+		}
+		if found == nil || !reflect.DeepEqual(*found, want) {
+			t.Errorf("found = %+v, want %+v", found, want)
+		}
+	})
+
+	t.Run("reads empty provenance from a hand-made period", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		created, err := store.Periods.Create(repositoryPeriod)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if created.FeedKey != "" || created.LastFedStartDateTime != "" || created.LastFedEndDateTime != "" {
+			t.Errorf("provenance = (%q, %q, %q), want empty strings", created.FeedKey, created.LastFedStartDateTime, created.LastFedEndDateTime)
+		}
+	})
+
 	t.Run("creates a period, returns it as stored and lists it", func(t *testing.T) {
 		temp := newTempStore(t)
 		store := temp.open()
