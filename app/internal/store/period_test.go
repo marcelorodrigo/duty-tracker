@@ -173,6 +173,43 @@ func TestOnCallPeriodRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("updates the range without changing imported provenance", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		values := repositoryPeriod
+		values.FeedKey = "series-1|2026-04-27T00:00"
+		values.LastFedStartDateTime = "2026-04-27T00:00"
+		values.LastFedEndDateTime = "2026-05-04T00:00"
+		period, err := store.Periods.Create(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		updated, err := store.Periods.Update(period.ID, usecase.PeriodEdits{
+			StartDateTime: "2026-04-28T00:00",
+			EndDateTime:   "2026-05-05T00:00",
+		})
+		if err != nil || !updated {
+			t.Fatalf("update = (%v, %v), want true", updated, err)
+		}
+		found, err := store.Periods.FindById(period.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := usecase.PeriodRow{
+			ID:                   period.ID,
+			StartDateTime:        "2026-04-28T00:00",
+			EndDateTime:          "2026-05-05T00:00",
+			CreatedAt:            values.CreatedAt,
+			FeedKey:              values.FeedKey,
+			LastFedStartDateTime: values.LastFedStartDateTime,
+			LastFedEndDateTime:   values.LastFedEndDateTime,
+		}
+		if found == nil || !reflect.DeepEqual(*found, want) {
+			t.Errorf("found = %+v, want %+v", found, want)
+		}
+	})
+
 	t.Run("rewrites the range and leaves the creation time alone", func(t *testing.T) {
 		temp := newTempStore(t)
 		store := temp.open()
