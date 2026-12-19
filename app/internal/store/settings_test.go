@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestCalendarSyncRunRoundTripsAfterReopen(t *testing.T) {
 	temp := newTempStore(t)
@@ -36,6 +39,65 @@ func TestCalendarSyncRunRejectsNonNumericCount(t *testing.T) {
 	if _, err := store.Settings.ReadCalendarSyncRun(); err == nil {
 		t.Fatal("read sync run error = nil, want invalid integer error")
 	}
+}
+
+func TestCalendarSyncRunReadReturnsDatabaseError(t *testing.T) {
+	store := newTempStore(t).open()
+	failure := errors.New("settings read failed")
+	repository := newSettingsRepository(failingCalendarSyncSettingsDatabase{
+		Database: store.Database,
+		getErr:   failure,
+	})
+	if _, err := repository.ReadCalendarSyncRun(); err != failure {
+		t.Fatalf("read sync run error = %v, want %v", err, failure)
+	}
+}
+
+func TestCalendarSyncRunReadSkipsRowsWithoutValue(t *testing.T) {
+	store := newTempStore(t).open()
+	repository := newSettingsRepository(failingCalendarSyncSettingsDatabase{
+		Database:     store.Database,
+		missingValue: true,
+	})
+	if got, err := repository.ReadCalendarSyncRun(); err != nil || got != (CalendarSyncRun{}) {
+		t.Fatalf("read sync run = %+v, %v; want empty summary", got, err)
+	}
+}
+
+func TestCalendarSyncRunWriteReturnsDatabaseError(t *testing.T) {
+	store := newTempStore(t).open()
+	failure := errors.New("settings write failed")
+	repository := newSettingsRepository(failingCalendarSyncSettingsDatabase{
+		Database: store.Database,
+		runErr:   failure,
+	})
+	if err := repository.WriteCalendarSyncRun(CalendarSyncRun{RanAt: "2026-01-15T11:00"}); err != failure {
+		t.Fatalf("write sync run error = %v, want %v", err, failure)
+	}
+}
+
+type failingCalendarSyncSettingsDatabase struct {
+	Database
+	getErr       error
+	runErr       error
+	missingValue bool
+}
+
+func (d failingCalendarSyncSettingsDatabase) Get(sql string, parameters ...SqlParameter) (Row, bool, error) {
+	if d.getErr != nil {
+		return Row{}, false, d.getErr
+	}
+	if d.missingValue {
+		return Row{}, true, nil
+	}
+	return d.Database.Get(sql, parameters...)
+}
+
+func (d failingCalendarSyncSettingsDatabase) Run(sql string, parameters ...SqlParameter) (WriteResult, error) {
+	if d.runErr != nil {
+		return WriteResult{}, d.runErr
+	}
+	return d.Database.Run(sql, parameters...)
 }
 
 func TestSettingsRepository(t *testing.T) {

@@ -9,7 +9,10 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 )
 
-const calendarSyncTestURL = "https://app.incident.io/feed.ics"
+const (
+	calendarSyncTestURL    = "https://app.incident.io/feed.ics"
+	calendarSyncChangedURL = "https://app.incident.io/changed.ics"
+)
 
 type calendarSyncHarness struct {
 	controller *CalendarSyncController
@@ -151,7 +154,7 @@ func TestCalendarSyncDropsTriggerWhileRunIsBlocked(t *testing.T) {
 }
 
 func TestCalendarSyncChangedURLRunsOnce(t *testing.T) {
-	changed := "https://app.incident.io/changed.ics"
+	changed := calendarSyncChangedURL
 	h := newCalendarSyncHarness(calendarSyncOK)
 	h.controller.Start()
 	h.controller.SetupCompleted()
@@ -187,7 +190,7 @@ func TestCalendarSyncClearingURLDoesNotRun(t *testing.T) {
 }
 
 func TestCalendarSyncSavedURLBeforeSetupDoesNotRun(t *testing.T) {
-	changed := "https://app.incident.io/changed.ics"
+	changed := calendarSyncChangedURL
 	h := newCalendarSyncHarness(calendarSyncOK)
 	h.controller.Start()
 	h.controller.ProfileSaved(&changed)
@@ -233,7 +236,8 @@ func TestCalendarSyncStopEndsScheduleAndIgnoresTriggers(t *testing.T) {
 	waitCalendarSyncDone(t, h.finished)
 	h.controller.Stop()
 	h.controller.Stop()
-	changed := "https://app.incident.io/changed.ics"
+	h.controller.SetupCompleted()
+	changed := calendarSyncChangedURL
 	h.controller.ProfileSaved(&changed)
 	h.controller.trigger()
 
@@ -272,6 +276,7 @@ func TestCalendarSyncStartSeedsURLWithoutRunning(t *testing.T) {
 	h := newCalendarSyncHarness(calendarSyncOK)
 	url := calendarSyncTestURL
 	h.controller.Start()
+	h.controller.Start()
 	h.controller.ProfileSaved(&url)
 	if h.controller.lastURL != calendarSyncTestURL {
 		t.Fatalf("remembered URL = %q, want %q", h.controller.lastURL, calendarSyncTestURL)
@@ -282,4 +287,71 @@ func TestCalendarSyncStartSeedsURLWithoutRunning(t *testing.T) {
 	default:
 	}
 	h.controller.Stop()
+}
+
+func TestCalendarSyncStartLogsURLReadFailureWithoutStartingTicker(t *testing.T) {
+	failure := errors.New("saved URL unavailable")
+	ticker := &fakeTicker{ch: make(chan time.Time, 1)}
+	tickerStarts := 0
+	logged := false
+	controller := NewCalendarSyncController(CalendarSyncOptions{
+		ReadURL: func() (*string, error) { return nil, failure },
+		Logf: func(format string, args ...any) {
+			logged = format == "[calendar-sync] reading saved URL failed: %v" &&
+				len(args) == 1 && args[0] == failure
+		},
+		NewTicker: func(time.Duration) TrayTicker {
+			tickerStarts++
+			return ticker
+		},
+	})
+
+	controller.Start()
+	if !logged || tickerStarts != 0 {
+		t.Fatalf("logged=%v ticker starts=%d; want logged error and no ticker", logged, tickerStarts)
+	}
+	controller.Stop()
+}
+
+func TestCalendarSyncStartAcceptsNilURLWithoutTickerChange(t *testing.T) {
+	h := newCalendarSyncHarness(calendarSyncOK)
+	h.url = nil
+	h.controller.Start()
+	if h.controller.lastURL != "" || h.starts != 0 {
+		t.Fatalf("remembered URL=%q ticker starts=%d; want empty and not ticking", h.controller.lastURL, h.starts)
+	}
+	select {
+	case <-h.calls:
+		t.Fatal("nil URL started a sync")
+	default:
+	}
+	h.controller.Stop()
+}
+
+func TestCalendarSyncUsesAndStopsDefaultTicker(t *testing.T) {
+	started := make(chan struct{}, 1)
+	controller := NewCalendarSyncController(CalendarSyncOptions{
+		Sync: func() (contract.CalendarFeedSyncResult, error) {
+			started <- struct{}{}
+			return contract.CalendarFeedSyncResult{}, nil
+		},
+	})
+	controller.Start()
+	controller.SetupCompleted()
+	waitCalendarSync(t, started)
+
+	controller.mu.Lock()
+	created := controller.ticker != nil
+	controller.mu.Unlock()
+	if !created {
+		t.Fatal("default ticker was not created")
+	}
+	controller.Stop()
+}
+
+func TestCalendarSyncLoopReturnsWhenTickerChannelCloses(t *testing.T) {
+	ticker := &fakeTicker{ch: make(chan time.Time)}
+	close(ticker.ch)
+	controller := NewCalendarSyncController(CalendarSyncOptions{})
+	controller.loop(ticker, make(chan struct{}))
 }

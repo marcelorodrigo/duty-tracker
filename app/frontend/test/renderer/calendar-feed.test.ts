@@ -134,6 +134,7 @@ describe('the calendar feed screen', () => {
       'calendarFeed:lastRun': lastRun,
       'calendarFeed:sync': () => success({ imported: 0, updated: 1, skipped: 0 })
     })
+    expect(lastRun).toHaveBeenCalledTimes(1)
 
     await wrapper.get('[data-test="refresh-feed"]').trigger('click')
     await vi.waitFor(() => {

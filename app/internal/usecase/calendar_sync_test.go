@@ -58,6 +58,23 @@ func (s *syncRunStore) WriteCalendarSyncRun(run CalendarSyncRun) error {
 	return nil
 }
 
+func TestCalendarSyncLastRunAnswersStoredSummary(t *testing.T) {
+	want := CalendarSyncRun{RanAt: "2026-01-15T11:00", Imported: 2, Updated: 3, Skipped: 4}
+	got, err := CalendarSyncLastRun(&syncRunStore{run: want})()
+	if err != nil || got != (contract.CalendarFeedLastRun{
+		RanAt: want.RanAt, Imported: want.Imported, Updated: want.Updated, Skipped: want.Skipped,
+	}) {
+		t.Fatalf("last run = %+v, %v; want persisted summary", got, err)
+	}
+}
+
+func TestCalendarSyncLastRunReturnsReadError(t *testing.T) {
+	failure := errors.New("last-run read failed")
+	if _, err := CalendarSyncLastRun(&syncRunStore{err: failure})(); err != failure {
+		t.Fatalf("last-run read error = %v, want %v", err, failure)
+	}
+}
+
 func (d *syncDismissed) Dismiss(feedKey, _ string) error {
 	d.keys[feedKey] = true
 	return nil
