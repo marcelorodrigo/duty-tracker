@@ -104,35 +104,11 @@ func occurrencesOf(
 	windowEnd LocalDateTime,
 	remaining int,
 ) ([]CalendarFeedEvent, error) {
-	if isCancelled(component) {
-		return nil, nil
-	}
-
-	dtstartProperty := component.firstProperty("dtstart")
-	if dtstartProperty == nil {
-		return nil, nil
-	}
-
-	dtstart, err := parseICALTimeProperty(*dtstartProperty)
+	dtstart, ok, err := occurrenceStart(component)
 	if err != nil {
 		return nil, err
 	}
-	if dtstart.isDate {
-		return nil, nil
-	}
-	highFrequency, err := hasHighFrequencyRule(component)
-	if err != nil {
-		return nil, err
-	}
-	if highFrequency {
-		return nil, nil
-	}
-
-	// A standalone RECURRENCE-ID component is an exception, not a series; ICAL.Event never expands
-	// it because it has no recurrence rule or dates of its own.
-	if component.hasProperty(recurrenceIDProperty) &&
-		!component.hasProperty("rrule") &&
-		!component.hasProperty("rdate") {
+	if !ok {
 		return nil, nil
 	}
 
@@ -170,6 +146,42 @@ func occurrencesOf(
 	}
 
 	return occurrences, nil
+}
+
+func occurrenceStart(component *icalComponent) (icalTime, bool, error) {
+	if isCancelled(component) {
+		return icalTime{}, false, nil
+	}
+
+	dtstartProperty := component.firstProperty("dtstart")
+	if dtstartProperty == nil {
+		return icalTime{}, false, nil
+	}
+
+	dtstart, err := parseICALTimeProperty(*dtstartProperty)
+	if err != nil {
+		return icalTime{}, false, err
+	}
+	if dtstart.isDate {
+		return icalTime{}, false, nil
+	}
+	highFrequency, err := hasHighFrequencyRule(component)
+	if err != nil {
+		return icalTime{}, false, err
+	}
+	if highFrequency {
+		return icalTime{}, false, nil
+	}
+
+	// A standalone RECURRENCE-ID component is an exception, not a series; ICAL.Event never expands
+	// it because it has no recurrence rule or dates of its own.
+	if component.hasProperty(recurrenceIDProperty) &&
+		!component.hasProperty("rrule") &&
+		!component.hasProperty("rdate") {
+		return icalTime{}, false, nil
+	}
+
+	return dtstart, true, nil
 }
 
 func hasHighFrequencyRule(component *icalComponent) (bool, error) {
