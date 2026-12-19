@@ -291,6 +291,7 @@ func main() {
 		domain.ParseCalendarFeed,
 		opened.Periods,
 		opened.Dismissed,
+		opened.Settings,
 	)
 	setupService := ipc.NewSetupService(
 		opened.Setup,

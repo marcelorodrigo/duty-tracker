@@ -2,6 +2,42 @@ package store
 
 import "testing"
 
+func TestCalendarSyncRunRoundTripsAfterReopen(t *testing.T) {
+	temp := newTempStore(t)
+	store := temp.open()
+	want := CalendarSyncRun{RanAt: "2026-01-15T11:00", Imported: 2, Updated: 3, Skipped: 4}
+	if err := store.Settings.WriteCalendarSyncRun(want); err != nil {
+		t.Fatalf("write sync run: %v", err)
+	}
+	temp.close()
+	store = temp.open()
+
+	got, err := store.Settings.ReadCalendarSyncRun()
+	if err != nil || got != want {
+		t.Fatalf("read sync run = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestCalendarSyncRunDefaultsToZeroOnFreshStore(t *testing.T) {
+	store := newTempStore(t).open()
+	got, err := store.Settings.ReadCalendarSyncRun()
+	if err != nil || got != (CalendarSyncRun{}) {
+		t.Fatalf("read sync run = %+v, %v; want zero summary", got, err)
+	}
+}
+
+func TestCalendarSyncRunRejectsNonNumericCount(t *testing.T) {
+	store := newTempStore(t).open()
+	if _, err := store.Database.Run(
+		"INSERT INTO app_setting (key, value) VALUES ('calendar_sync_imported', 'many')",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Settings.ReadCalendarSyncRun(); err == nil {
+		t.Fatal("read sync run error = nil, want invalid integer error")
+	}
+}
+
 func TestSettingsRepository(t *testing.T) {
 	t.Run("answers system for a store that has never recorded a preference", func(t *testing.T) {
 		temp := newTempStore(t)
