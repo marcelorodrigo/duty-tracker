@@ -115,6 +115,11 @@ func (f *fakeOnCallPeriods) Create(values usecase.PeriodColumns) (*usecase.Perio
 	return &row, nil
 }
 
+func (f *fakeOnCallPeriods) CreateImported(values usecase.PeriodColumns) (*usecase.PeriodRow, bool, error) {
+	created, err := f.Create(values)
+	return created, err == nil, err
+}
+
 func (f *fakeOnCallPeriods) FollowFeedRange(id int, start, end string) (bool, error) {
 	row, ok := f.rows[id]
 	if !ok {

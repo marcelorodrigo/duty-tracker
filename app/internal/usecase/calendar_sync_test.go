@@ -18,18 +18,20 @@ type syncProfileReader struct {
 func (r syncProfileReader) Find() (*ProfileRow, error) { return r.row, r.err }
 
 type syncPeriods struct {
-	rows         map[int]PeriodRow
-	nextID       int
-	createErr    error
-	createNil    bool
-	findErr      error
-	overlapErr   error
-	followErr    error
-	followFalse  bool
-	createCalls  int
-	findCalls    int
-	overlapCalls int
-	followCalls  int
+	rows                map[int]PeriodRow
+	nextID              int
+	createErr           error
+	createNil           bool
+	findErr             error
+	overlapErr          error
+	followErr           error
+	followFalse         bool
+	createCalls         int
+	createImportedCalls int
+	importDismissed     bool
+	findCalls           int
+	overlapCalls        int
+	followCalls         int
 }
 
 type syncDismissed struct {
@@ -108,6 +110,15 @@ func (p *syncPeriods) Create(values PeriodColumns) (*PeriodRow, error) {
 	p.nextID++
 	p.rows[row.ID] = row
 	return &row, nil
+}
+
+func (p *syncPeriods) CreateImported(values PeriodColumns) (*PeriodRow, bool, error) {
+	p.createImportedCalls++
+	if p.importDismissed {
+		return nil, false, nil
+	}
+	created, err := p.Create(values)
+	return created, err == nil, err
 }
 
 func (p *syncPeriods) FollowFeedRange(id int, start, end string) (bool, error) {
@@ -326,6 +337,38 @@ func TestSyncCalendarFeedCapsToHundredUpcomingEvents(t *testing.T) {
 	got, err := operation()
 	if err != nil || got != (contract.CalendarFeedSyncResult{Imported: MaxPreviewEvents}) || len(periods.rows) != MaxPreviewEvents {
 		t.Errorf("sync = %+v, %v; rows = %d", got, err, len(periods.rows))
+	}
+}
+
+func TestSyncCalendarFeedDismissedEventsDoNotTakeTheCap(t *testing.T) {
+	events := make([]domain.CalendarFeedEvent, MaxPreviewEvents+1)
+	for i := range events {
+		start := time.Date(2026, time.February, 1, 12, 0, 0, 0, time.UTC).AddDate(0, 0, i*7)
+		end := start.Add(time.Hour)
+		events[i] = syncEvent(t,
+			start.Format("2006-01-02T15:04:05"), end.Format("2006-01-02T15:04:05"), fmt.Sprintf("event-%d", i), "",
+		)
+	}
+	dismissed := newSyncDismissed()
+	dismissed.keys[events[0].FeedKey()] = true
+	periods := newSyncPeriods()
+	operation, _ := syncFixture(t, configuredSyncProfile(), events, periods, dismissed)
+
+	got, err := operation()
+	if err != nil || got != (contract.CalendarFeedSyncResult{Imported: MaxPreviewEvents, Skipped: 1}) || len(periods.rows) != MaxPreviewEvents {
+		t.Errorf("sync = %+v, %v; rows = %d, want all live occurrences up to the cap", got, err, len(periods.rows))
+	}
+}
+
+func TestSyncCalendarFeedSkipsWhenAtomicImportSeesDismissal(t *testing.T) {
+	event := syncEvent(t, "2026-01-21T12:00:00", "2026-01-21T14:00:00", "rotation", "2026-01-21T12:00")
+	periods := newSyncPeriods()
+	periods.importDismissed = true
+	operation, _ := syncFixture(t, configuredSyncProfile(), []domain.CalendarFeedEvent{event}, periods)
+
+	got, err := operation()
+	if err != nil || got != (contract.CalendarFeedSyncResult{Skipped: 1}) || len(periods.rows) != 0 || periods.createImportedCalls != 1 {
+		t.Errorf("sync = %+v, %v; rows = %+v, imported calls = %d; want one skip and no inserted period", got, err, periods.rows, periods.createImportedCalls)
 	}
 }
 

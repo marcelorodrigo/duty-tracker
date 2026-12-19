@@ -15,6 +15,47 @@ var repositoryPeriod = usecase.PeriodColumns{
 	CreatedAt:     "2026-04-20T10:00",
 }
 
+func TestOnCallPeriodRepositoryCreateImported(t *testing.T) {
+	temp := newTempStore(t)
+	store := temp.open()
+	values := repositoryPeriod
+	values.FeedKey = "series-1|2026-04-27T00:00"
+	values.LastFedStartDateTime = values.StartDateTime
+	values.LastFedEndDateTime = values.EndDateTime
+
+	created, inserted, err := store.Periods.CreateImported(values)
+	if err != nil || !inserted || created == nil {
+		t.Fatalf("create imported = (%+v, %v, %v), want an inserted row", created, inserted, err)
+	}
+	want := usecase.PeriodRow{
+		ID: created.ID, StartDateTime: values.StartDateTime, EndDateTime: values.EndDateTime,
+		CreatedAt: values.CreatedAt, FeedKey: values.FeedKey,
+		LastFedStartDateTime: values.LastFedStartDateTime, LastFedEndDateTime: values.LastFedEndDateTime,
+	}
+	if !reflect.DeepEqual(*created, want) {
+		t.Errorf("created = %+v, want %+v", *created, want)
+	}
+}
+
+func TestOnCallPeriodRepositoryCreateImportedDismissedKey(t *testing.T) {
+	temp := newTempStore(t)
+	store := temp.open()
+	values := repositoryPeriod
+	values.FeedKey = "series-1|2026-04-27T00:00"
+	if err := store.Dismissed.Dismiss(values.FeedKey, "2026-04-20T10:00"); err != nil {
+		t.Fatal(err)
+	}
+
+	created, inserted, err := store.Periods.CreateImported(values)
+	if err != nil || inserted || created != nil {
+		t.Fatalf("create imported = (%+v, %v, %v), want no inserted row", created, inserted, err)
+	}
+	count, err := store.Periods.Count()
+	if err != nil || count != 0 {
+		t.Errorf("period count = (%d, %v), want 0", count, err)
+	}
+}
+
 func TestOnCallPeriodRepositoryDeleteWithDismissal(t *testing.T) {
 	temp := newTempStore(t)
 	store := temp.open()

@@ -19,6 +19,7 @@ type OnCallPeriodRepository interface {
 	ExistsOverlapping(start, end string, excludeID *int) (bool, error)
 	DeleteById(id int) (bool, error)
 	DeleteWithDismissal(id int, feedKey, dismissedAt string) (bool, error)
+	CreateImported(values usecase.PeriodColumns) (created *usecase.PeriodRow, inserted bool, err error)
 }
 
 // periodSortColumns maps the API's field names to the table's columns.
@@ -39,6 +40,10 @@ type onCallPeriodRepository struct {
 
 // periodSelect is the one column list every period read starts from.
 const periodSelect = "SELECT " + periodColumns + " FROM on_call_period"
+
+const periodInsertColumns = "(start_date_time, end_date_time, created_at, feed_key, last_fed_start_date_time, last_fed_end_date_time)"
+
+const periodMissingAfterInsert = "on-call period %d is missing right after it was inserted"
 
 func (r *onCallPeriodRepository) FindAll() ([]usecase.PeriodRow, error) {
 	rows, err := r.database.All(
@@ -123,8 +128,7 @@ func (r *onCallPeriodRepository) Count() (int, error) {
 
 func (r *onCallPeriodRepository) Create(values usecase.PeriodColumns) (*usecase.PeriodRow, error) {
 	result, err := r.database.Run(
-		`INSERT INTO on_call_period
-		   (start_date_time, end_date_time, created_at, feed_key, last_fed_start_date_time, last_fed_end_date_time)
+		`INSERT INTO on_call_period `+periodInsertColumns+`
 		 VALUES (?, ?, ?, ?, ?, ?)`,
 		values.StartDateTime,
 		values.EndDateTime,
@@ -142,13 +146,50 @@ func (r *onCallPeriodRepository) Create(values usecase.PeriodColumns) (*usecase.
 		return nil, err
 	}
 	if created == nil {
-		return nil, fmt.Errorf(
-			"on-call period %d is missing right after it was inserted",
-			result.LastInsertRowid,
-		)
+		return nil, fmt.Errorf(periodMissingAfterInsert, result.LastInsertRowid)
 	}
 
 	return created, nil
+}
+
+func (r *onCallPeriodRepository) CreateImported(
+	values usecase.PeriodColumns,
+) (created *usecase.PeriodRow, inserted bool, err error) {
+	err = r.database.Transaction(func() error {
+		result, err := r.database.Run(
+			`INSERT INTO on_call_period `+periodInsertColumns+`
+			 SELECT ?, ?, ?, ?, ?, ?
+			 WHERE NOT EXISTS (SELECT 1 FROM dismissed_occurrence WHERE feed_key = ?)`,
+			values.StartDateTime,
+			values.EndDateTime,
+			values.CreatedAt,
+			values.FeedKey,
+			values.LastFedStartDateTime,
+			values.LastFedEndDateTime,
+			values.FeedKey,
+		)
+		if err != nil {
+			return err
+		}
+		if result.Changes == 0 {
+			return nil
+		}
+
+		created, err = r.FindById(result.LastInsertRowid)
+		if err != nil {
+			return err
+		}
+		if created == nil {
+			return fmt.Errorf(periodMissingAfterInsert, result.LastInsertRowid)
+		}
+		inserted = true
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+
+	return created, inserted, nil
 }
 
 func (r *onCallPeriodRepository) Update(id int, edits usecase.PeriodEdits) (bool, error) {
