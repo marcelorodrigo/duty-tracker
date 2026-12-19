@@ -80,6 +80,11 @@ func feedStarts(events []CalendarFeedEvent) []string {
 func assertFeedEvents(t *testing.T, got, want []CalendarFeedEvent) {
 	t.Helper()
 
+	for i := range got {
+		got[i].SeriesUID = ""
+		got[i].RecurrenceID = ""
+	}
+
 	if len(got) != len(want) {
 		t.Fatalf("got %d events (%v), want %d (%v)", len(got), got, len(want), want)
 	}
@@ -224,6 +229,68 @@ func TestParseCalendarFeed(t *testing.T) {
 
 	t.Run("skips a whole series that ends before the window", func(t *testing.T) {
 		assertFeedFixtureEmpty(t, "recurrence-before-window")
+	})
+}
+
+func TestParseCalendarFeedSeriesIdentityAndCancellation(t *testing.T) {
+	parse := func(t *testing.T, components string) []CalendarFeedEvent {
+		t.Helper()
+
+		feed := "BEGIN:VCALENDAR\nVERSION:2.0\n" + components + "END:VCALENDAR\n"
+		events, err := ParseCalendarFeed(feed, calendarFeedClock)
+		if err != nil {
+			t.Fatalf("ParseCalendarFeed: %v", err)
+		}
+		return events
+	}
+
+	t.Run("plain event has series UID and no recurrence ID", func(t *testing.T) {
+		events := parse(t, "BEGIN:VEVENT\nUID:plain\nDTSTART:20260110T080000Z\nDTEND:20260110T090000Z\nEND:VEVENT\n")
+		if len(events) != 1 || events[0].SeriesUID != "plain" || events[0].RecurrenceID != "" {
+			t.Fatalf("events = %+v, want one plain event with UID and no recurrence ID", events)
+		}
+	})
+
+	t.Run("expanded occurrences carry their original minute-precision recurrence IDs", func(t *testing.T) {
+		events := parse(t, "BEGIN:VEVENT\nUID:series\nDTSTART:20260110T080045Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nEND:VEVENT\n")
+		if len(events) != 2 {
+			t.Fatalf("got %d events, want 2: %+v", len(events), events)
+		}
+		for i, wantID := range []string{"2026-01-10T09:00", "2026-01-11T09:00"} {
+			if events[i].SeriesUID != "series" || events[i].RecurrenceID != wantID {
+				t.Errorf("event[%d] identity = (%q, %q), want (%q, %q)", i, events[i].SeriesUID, events[i].RecurrenceID, "series", wantID)
+			}
+		}
+	})
+
+	t.Run("override keeps the master UID and original recurrence ID", func(t *testing.T) {
+		events := parse(t, "BEGIN:VEVENT\nUID:series\nDTSTART:20260110T080000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nEND:VEVENT\n"+
+			"BEGIN:VEVENT\nUID:series\nRECURRENCE-ID:20260111T080000Z\nDTSTART:20260112T120000Z\nDTEND:20260112T130000Z\nEND:VEVENT\n")
+		if len(events) != 2 {
+			t.Fatalf("got %d events, want 2: %+v", len(events), events)
+		}
+		if events[1].StartDateTime != dateTime(t, "2026-01-12T13:00:00") || events[1].SeriesUID != "series" || events[1].RecurrenceID != "2026-01-11T09:00" {
+			t.Errorf("override = %+v, want moved start with master UID and original recurrence ID", events[1])
+		}
+	})
+
+	t.Run("cancelled master and its override produce no occurrences", func(t *testing.T) {
+		events := parse(t, "BEGIN:VEVENT\nUID:series\nDTSTART:20260110T080000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nSTATUS: cancelled \nEND:VEVENT\n"+
+			"BEGIN:VEVENT\nUID:series\nRECURRENCE-ID:20260111T080000Z\nDTSTART:20260112T120000Z\nDTEND:20260112T130000Z\nEND:VEVENT\n")
+		if len(events) != 0 {
+			t.Errorf("events = %+v, want none", events)
+		}
+	})
+
+	t.Run("cancelled override leaves the master's occurrence unchanged", func(t *testing.T) {
+		events := parse(t, "BEGIN:VEVENT\nUID:series\nDTSTART:20260110T080000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2\nEND:VEVENT\n"+
+			"BEGIN:VEVENT\nUID:series\nRECURRENCE-ID:20260111T080000Z\nDTSTART:20260112T120000Z\nDTEND:20260112T130000Z\nSTATUS: cAnCeLLeD \nEND:VEVENT\n")
+		if len(events) != 2 {
+			t.Fatalf("got %d events, want 2: %+v", len(events), events)
+		}
+		if events[1].StartDateTime != dateTime(t, "2026-01-11T09:00:00") || events[1].RecurrenceID != "2026-01-11T09:00" {
+			t.Errorf("event = %+v, want master's original occurrence", events[1])
+		}
 	})
 }
 
