@@ -36,9 +36,12 @@ type onCallPeriodRepository struct {
 	database Database
 }
 
+// periodSelect is the one column list every period read starts from.
+const periodSelect = "SELECT " + periodColumns + " FROM on_call_period"
+
 func (r *onCallPeriodRepository) FindAll() ([]usecase.PeriodRow, error) {
 	rows, err := r.database.All(
-		"SELECT " + periodColumns + " FROM on_call_period ORDER BY start_date_time, id",
+		periodSelect + " ORDER BY start_date_time, id",
 	)
 	if err != nil {
 		return nil, err
@@ -49,7 +52,7 @@ func (r *onCallPeriodRepository) FindAll() ([]usecase.PeriodRow, error) {
 
 func (r *onCallPeriodRepository) FindById(id int) (*usecase.PeriodRow, error) {
 	row, ok, err := r.database.Get(
-		"SELECT "+periodColumns+" FROM on_call_period WHERE id = ?", id,
+		periodSelect+" WHERE id = ?", id,
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -69,7 +72,7 @@ func (r *onCallPeriodRepository) FindByFeedKey(feedKey string) (*usecase.PeriodR
 	}
 
 	row, ok, err := r.database.Get(
-		"SELECT "+periodColumns+" FROM on_call_period WHERE feed_key = ? ORDER BY id LIMIT 1", feedKey,
+		periodSelect+" WHERE feed_key = ? ORDER BY id LIMIT 1", feedKey,
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -97,7 +100,7 @@ func (r *onCallPeriodRepository) FindPage(
 	}
 
 	rows, err := r.database.All(
-		`SELECT `+periodColumns+` FROM on_call_period
+		periodSelect+`
 		  ORDER BY `+order+` LIMIT ? OFFSET ?`,
 		limit, offset,
 	)

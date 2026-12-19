@@ -54,8 +54,8 @@ func (f *fakeOnCallPeriods) FindByFeedKey(feedKey string) (*usecase.PeriodRow, e
 	}
 	for _, row := range f.rows {
 		if row.FeedKey == feedKey {
-			copy := row
-			return &copy, nil
+			copied := row
+			return &copied, nil
 		}
 	}
 	return nil, nil

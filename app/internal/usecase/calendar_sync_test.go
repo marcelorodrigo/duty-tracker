@@ -46,8 +46,8 @@ func (p *syncPeriods) FindByFeedKey(feedKey string) (*PeriodRow, error) {
 	}
 	for _, row := range p.rows {
 		if row.FeedKey == feedKey {
-			copy := row
-			return &copy, nil
+			copied := row
+			return &copied, nil
 		}
 	}
 	return nil, nil
