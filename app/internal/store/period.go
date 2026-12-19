@@ -18,6 +18,7 @@ type OnCallPeriodRepository interface {
 	FollowFeedRange(id int, start, end string) (bool, error)
 	ExistsOverlapping(start, end string, excludeID *int) (bool, error)
 	DeleteById(id int) (bool, error)
+	DeleteWithDismissal(id int, feedKey, dismissedAt string) (bool, error)
 }
 
 // periodSortColumns maps the API's field names to the table's columns.
@@ -213,6 +214,33 @@ func (r *onCallPeriodRepository) DeleteById(id int) (bool, error) {
 	}
 
 	return result.Changes > 0, nil
+}
+
+func (r *onCallPeriodRepository) DeleteWithDismissal(id int, feedKey, dismissedAt string) (bool, error) {
+	var deleted bool
+	err := r.database.Transaction(func() error {
+		result, err := r.database.Run("DELETE FROM on_call_period WHERE id = ?", id)
+		if err != nil {
+			return err
+		}
+		deleted = result.Changes > 0
+		if !deleted || feedKey == "" {
+			return nil
+		}
+
+		_, err = r.database.Run(
+			`INSERT INTO dismissed_occurrence (feed_key, dismissed_at) VALUES (?, ?)
+			 ON CONFLICT (feed_key) DO UPDATE SET dismissed_at = excluded.dismissed_at`,
+			feedKey,
+			dismissedAt,
+		)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return deleted, nil
 }
 
 func periodsFromRows(rows []Row) ([]usecase.PeriodRow, error) {

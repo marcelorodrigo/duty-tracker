@@ -32,6 +32,29 @@ type syncPeriods struct {
 	followCalls  int
 }
 
+type syncDismissed struct {
+	keys  map[string]bool
+	err   error
+	reads []string
+}
+
+func (d *syncDismissed) Dismiss(feedKey, _ string) error {
+	d.keys[feedKey] = true
+	return nil
+}
+
+func (d *syncDismissed) IsDismissed(feedKey string) (bool, error) {
+	d.reads = append(d.reads, feedKey)
+	if d.err != nil {
+		return false, d.err
+	}
+	return d.keys[feedKey], nil
+}
+
+func newSyncDismissed() *syncDismissed {
+	return &syncDismissed{keys: make(map[string]bool)}
+}
+
 func newSyncPeriods() *syncPeriods {
 	return &syncPeriods{rows: make(map[int]PeriodRow), nextID: 1}
 }
@@ -127,12 +150,17 @@ func syncFixture(
 	profile syncProfileReader,
 	events []domain.CalendarFeedEvent,
 	periods *syncPeriods,
+	dismissed ...DismissedOccurrences,
 ) (func() (contract.CalendarFeedSyncResult, error), *fakeCalendarFeedGateway) {
 	t.Helper()
+	var dismissalPort DismissedOccurrences = newSyncDismissed()
+	if len(dismissed) > 0 {
+		dismissalPort = dismissed[0]
+	}
 	clock := fixedClock(t, "2026-01-15T10:00:00Z")
 	feed := &fakeCalendarFeedGateway{}
 	parse := func(string, domain.Clock) ([]domain.CalendarFeedEvent, error) { return events, nil }
-	return SyncCalendarFeed(profile, clock, feed, parse, periods), feed
+	return SyncCalendarFeed(profile, clock, feed, parse, periods, dismissalPort), feed
 }
 
 func configuredSyncProfile() syncProfileReader {
@@ -185,7 +213,7 @@ func TestSyncCalendarFeedFetchAndParseFailures(t *testing.T) {
 			}
 			operation := SyncCalendarFeed(
 				syncProfileReader{row: &ProfileRow{CalendarFeedURL: feedURL(calendarFeedURL)}},
-				fixedClock(t, "2026-01-15T10:00:00Z"), feed, parse, periods,
+				fixedClock(t, "2026-01-15T10:00:00Z"), feed, parse, periods, newSyncDismissed(),
 			)
 			_, err := operation()
 			want := tc.fetchErr
@@ -196,6 +224,75 @@ func TestSyncCalendarFeedFetchAndParseFailures(t *testing.T) {
 				t.Errorf("err = %v, want %v; rows = %v", err, want, periods.rows)
 			}
 		})
+	}
+}
+
+func TestSyncCalendarFeedSkipsDismissedOccurrence(t *testing.T) {
+	event := syncEvent(t, "2026-01-20T12:00:00", "2026-01-20T14:00:00", "rotation", "2026-01-20T12:00")
+	dismissed := newSyncDismissed()
+	dismissed.keys[event.FeedKey()] = true
+	periods := newSyncPeriods()
+	operation, _ := syncFixture(t, configuredSyncProfile(), []domain.CalendarFeedEvent{event}, periods, dismissed)
+
+	got, err := operation()
+	if err != nil || got != (contract.CalendarFeedSyncResult{Skipped: 1}) {
+		t.Fatalf("sync = %+v, %v; want one skipped occurrence", got, err)
+	}
+	if len(periods.rows) != 0 || periods.findCalls != 0 || len(dismissed.reads) != 1 || dismissed.reads[0] != event.FeedKey() {
+		t.Errorf("period reads=%d rows=%+v dismissal reads=%v; want dismissal before period lookup and no creation", periods.findCalls, periods.rows, dismissed.reads)
+	}
+}
+
+func TestSyncCalendarFeedAbortsOnDismissalLookupError(t *testing.T) {
+	event := syncEvent(t, "2026-01-20T12:00:00", "2026-01-20T14:00:00", "rotation", "2026-01-20T12:00")
+	failure := errors.New("dismissal lookup failed")
+	dismissed := newSyncDismissed()
+	dismissed.err = failure
+	periods := newSyncPeriods()
+	operation, _ := syncFixture(t, configuredSyncProfile(), []domain.CalendarFeedEvent{event}, periods, dismissed)
+
+	if _, err := operation(); err != failure || periods.findCalls != 0 {
+		t.Errorf("sync err = %v, period lookups = %d; want exact error and no period lookup", err, periods.findCalls)
+	}
+}
+
+func TestSyncCalendarFeedOtherOccurrencesInDismissedSeriesStillSync(t *testing.T) {
+	dismissedEvent := syncEvent(t, "2026-01-20T12:00:00", "2026-01-20T14:00:00", "rotation", "2026-01-20T12:00")
+	newEvent := syncEvent(t, "2026-01-27T12:00:00", "2026-01-27T14:00:00", "rotation", "2026-01-27T12:00")
+	movedEvent := syncEvent(t, "2026-02-03T13:00:00", "2026-02-03T15:00:00", "rotation", "2026-02-03T12:00")
+	dismissed := newSyncDismissed()
+	dismissed.keys[dismissedEvent.FeedKey()] = true
+	periods := newSyncPeriods()
+	existing := importedSyncPeriod(8, "2026-02-03T12:00", "2026-02-03T14:00", movedEvent.FeedKey())
+	periods.rows[existing.ID] = existing
+	operation, _ := syncFixture(
+		t, configuredSyncProfile(), []domain.CalendarFeedEvent{dismissedEvent, newEvent, movedEvent}, periods, dismissed,
+	)
+
+	got, err := operation()
+	if err != nil || got != (contract.CalendarFeedSyncResult{Skipped: 1, Imported: 1, Updated: 1}) {
+		t.Fatalf("sync = %+v, %v; want skipped, imported and updated", got, err)
+	}
+	if len(periods.rows) != 2 || periods.rows[1].FeedKey != newEvent.FeedKey() ||
+		periods.rows[existing.ID].StartDateTime != "2026-02-03T13:00" {
+		t.Errorf("rows = %+v; want remaining same-series occurrence imported and moved occurrence updated", periods.rows)
+	}
+}
+
+func TestSyncCalendarFeedDismissalSurvivesFeedURLChange(t *testing.T) {
+	event := syncEvent(t, "2026-01-20T12:00:00", "2026-01-20T14:00:00", "rotation", "2026-01-20T12:00")
+	dismissed := newSyncDismissed()
+	dismissed.keys[event.FeedKey()] = true
+	periods := newSyncPeriods()
+	profile := syncProfileReader{row: &ProfileRow{CalendarFeedURL: feedURL("https://app.incident.io/changed.ics")}}
+	operation, gateway := syncFixture(t, profile, []domain.CalendarFeedEvent{event}, periods, dismissed)
+
+	got, err := operation()
+	if err != nil || got != (contract.CalendarFeedSyncResult{Skipped: 1}) {
+		t.Fatalf("sync = %+v, %v; want one skipped occurrence", got, err)
+	}
+	if len(gateway.fetches) != 1 || gateway.fetches[0] != "https://app.incident.io/changed.ics" || len(periods.rows) != 0 {
+		t.Errorf("fetches = %v, rows = %+v; URL change must not restore dismissed occurrence", gateway.fetches, periods.rows)
 	}
 }
 

@@ -162,6 +162,10 @@ func (f *fakeOnCallPeriods) DeleteById(id int) (bool, error) {
 	return true, nil
 }
 
+func (f *fakeOnCallPeriods) DeleteWithDismissal(id int, _, _ string) (bool, error) {
+	return f.DeleteById(id)
+}
+
 func mustPeriodWindow(start, end string) contract.NewOnCallPeriod {
 	return contract.NewOnCallPeriod{StartDateTime: stringRef(start), EndDateTime: stringRef(end)}
 }

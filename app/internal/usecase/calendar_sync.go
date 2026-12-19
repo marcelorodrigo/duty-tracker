@@ -22,6 +22,7 @@ func SyncCalendarFeed(
 	feed CalendarFeedGateway,
 	parse CalendarFeedParser,
 	periods SyncPeriods,
+	dismissed DismissedOccurrences,
 ) func() (contract.CalendarFeedSyncResult, error) {
 	return func() (contract.CalendarFeedSyncResult, error) {
 		profile, err := profiles.Find()
@@ -50,7 +51,7 @@ func SyncCalendarFeed(
 		upcoming := UpcomingCalendarFeedEvents(events, domain.BusinessWallClockWithSeconds(clock.NowInstant()))
 		var result contract.CalendarFeedSyncResult
 		for _, event := range upcoming {
-			outcome, err := syncFeedEvent(periods, event, clock)
+			outcome, err := syncFeedEvent(periods, dismissed, event, clock)
 			if err != nil {
 				return contract.CalendarFeedSyncResult{}, err
 			}
@@ -77,12 +78,24 @@ const (
 	syncUpdated
 )
 
-func syncFeedEvent(periods SyncPeriods, event domain.CalendarFeedEvent, clock domain.Clock) (syncOutcome, error) {
+func syncFeedEvent(
+	periods SyncPeriods,
+	dismissed DismissedOccurrences,
+	event domain.CalendarFeedEvent,
+	clock domain.Clock,
+) (syncOutcome, error) {
 	start := minuteCut(event.StartDateTime)
 	end := minuteCut(event.EndDateTime)
 	startText := domain.FormatLocalDateTime(start)
 	endText := domain.FormatLocalDateTime(end)
 	if err := domain.ValidateOnCallPeriod(start, end); err != nil {
+		return syncSkipped, nil
+	}
+	ignored, err := dismissed.IsDismissed(event.FeedKey())
+	if err != nil {
+		return syncUnchanged, err
+	}
+	if ignored {
 		return syncSkipped, nil
 	}
 
