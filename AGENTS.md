@@ -14,7 +14,7 @@ and how to verify the app.
 ## Layout
 
 - `app/` — the Wails v3 application (Wails 3.1.x, Go 1.26, Vue 3, Tailwind v4, Node 26 from the
-  root `.nvmrc`, pnpm 12.29). The Go module is
+  root `.nvmrc`, pnpm 12.30). The Go module is
   `github.com/marcelorodrigo/duty-tracker/app`, with the composition root `app/main.go`, Go
   packages under `app/internal/{contract,domain,usecase,store,gateway,ipc,updater}` and the Wails
   shell in `app/internal/desktop`. The renderer and its Node manifest live in `app/frontend/`;
