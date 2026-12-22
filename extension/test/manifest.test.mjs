@@ -32,14 +32,6 @@ test('manifest.json requests storage and clipboardRead permissions', () => {
   assert.ok(permissions.includes('clipboardRead'), 'clipboardRead powers Paste Clipboard');
 });
 
-test('manifest.json carries the Firefox gecko settings', () => {
-  const manifest = readManifest();
-  const gecko = manifest.browser_specific_settings && manifest.browser_specific_settings.gecko;
-  assert.ok(gecko, 'browser_specific_settings.gecko is required to install in Firefox');
-  assert.equal(gecko.id, 'duty-tracker-myhr@marcelorodrigo.dev');
-  assert.equal(gecko.strict_min_version, '128.0');
-});
-
 test('manifest.json declares no background service worker', () => {
   const manifest = readManifest();
   assert.equal(manifest.background, undefined, 'the backend service worker is gone in v0.4.0');

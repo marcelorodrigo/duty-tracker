@@ -1311,19 +1311,18 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Cross-browser WebExtension API (Chromium and Firefox 128+)
+  // WebExtension API
   //
-  // Firefox exposes the promise-based `browser` namespace. Chromium exposes
-  // `chrome`, which answers through a callback and, in MV3, also through a
-  // promise when no callback is passed; older builds report the failure in
-  // `runtime.lastError` instead of rejecting. These helpers hide that
-  // difference. None of them throw: a persisted UI preference is a
+  // Chromium answers `chrome.storage` through a callback and, in MV3, also
+  // through a promise when no callback is passed; older builds report the
+  // failure in `runtime.lastError` instead of rejecting. These helpers hide
+  // that difference. None of them throw: a persisted UI preference is a
   // convenience, so a blocked or missing storage API must never break the panel.
   // ---------------------------------------------------------------------------
 
   function getExtensionApi() {
     if (typeof globalThis === 'undefined') return null;
-    return globalThis.browser ?? globalThis.chrome ?? null;
+    return globalThis.chrome ?? null;
   }
 
   function runtimeLastError() {
@@ -1363,9 +1362,9 @@
         return;
       }
 
-      // The outcome arrives in the callback on Chromium (the failure lands in
-      // runtime.lastError) and in the returned promise on Firefox. Chromium
-      // MV3 also returns a promise, so whichever channel answers first wins.
+      // The outcome arrives in the callback (the failure lands in
+      // runtime.lastError) or in the returned promise on MV3 builds that
+      // ignore the callback, so whichever channel answers first wins.
       const onResult = (value) => {
         const lastError = runtimeLastError();
         if (lastError) {
@@ -1374,21 +1373,11 @@
         }
         settle(true, value);
       };
-      // Firefox's `browser` namespace is promise-only, so it must not receive a
-      // callback argument.
-      const promiseOnly = api === globalThis.browser;
 
       try {
-        const maybePromise = promiseOnly
-          ? local[method](...args)
-          : local[method](...args, onResult);
+        const maybePromise = local[method](...args, onResult);
         if (maybePromise && typeof maybePromise.then === 'function') {
           maybePromise.then((value) => settle(true, value), onFailure);
-          return;
-        }
-        if (promiseOnly) {
-          // A callback-only implementation behind a `browser` alias.
-          local[method](...args, onResult);
         }
       } catch (err) {
         onFailure(err);
@@ -2811,7 +2800,7 @@
       throwIfAborted,
       installBridgeListener,
       isBrowserRuntime,
-      // cross-browser WebExtension API
+      // WebExtension API
       getExtensionApi,
       readStorageKey,
       writeStorageValues,
