@@ -1,1 +1,19 @@
-{"schemaVersion":1,"version":"0.0.0","channel":"stable","publishedAt":"1970-01-01T00:00:00Z","artifacts":[]}
+{
+  "schemaVersion": 1,
+  "version": "0.7.1",
+  "channel": "stable",
+  "notes": "## [0.7.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.0...v0.7.1) (2026-12-22)\n\n\n### Bug Fixes\n\n* **deps:** refresh outdated Go and pnpm dependencies ([#850](https://github.com/marcelorodrigo/duty-tracker/issues/850)) ([feb563a](https://github.com/marcelorodrigo/duty-tracker/commit/feb563a607c43b9041eaaf3ab072a5fcd741680f))\n",
+  "publishedAt": "2026-12-22T13:55:30Z",
+  "artifacts": [
+    {
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.7.1/DutyTracker-0.7.1-darwin-arm64.zip",
+      "platform": "darwin",
+      "arch": "arm64",
+      "size": 6457647,
+      "digestAlgo": "sha512",
+      "digest": "vH6U7wpdom0xxYRkHYSlSNO9Tqj84HEKI4czGkbdUUk48wVelRe/ucAsyCVlx2+jZREqKjOh4fJfUNu+xWKdng==",
+      "signatureAlgo": "ed25519ph",
+      "signature": "PUTULX5REUzVhZwUV/B7lvHCWJwNeB6BcufsuovN/RnOQpyU4pOErMMcNES2TQTFQnKk7HDG8N6hss57U4OzDQ=="
+    }
+  ]
+}
