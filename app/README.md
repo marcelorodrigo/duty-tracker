@@ -9,7 +9,7 @@ first-run setup wizard, a calendar-feed preview, a menu-bar extra and a Wails-na
 ## Commands
 
 Run from `app/`. Prerequisites: macOS 12+ arm64 for packaging and the smoke, Go 1.26, Node 26 (root
-`.nvmrc`), pnpm 12.29, the pinned Wails CLI
+`.nvmrc`), pnpm 12.30, the pinned Wails CLI
 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`), `golangci-lint` for the full gate
 and Playwright Chromium for the browser-mode suite.
 

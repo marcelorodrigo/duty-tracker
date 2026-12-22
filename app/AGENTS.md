@@ -2,7 +2,7 @@
 
 The macOS desktop app: Wails v3 (3.1.x), Go 1.26 (module
 `github.com/marcelorodrigo/duty-tracker/app`), Vue 3 + Tailwind v4 in `frontend/`, Node 26 (root
-`.nvmrc`) and pnpm 12.29, and one local SQLite file. This file is the binding summary.
+`.nvmrc`) and pnpm 12.30, and one local SQLite file. This file is the binding summary.
 `app/README.md` is the long form; reach it by branch:
 
 - a calculation, money, hours, time, golden fixture → README § *The domain core*, § *The
