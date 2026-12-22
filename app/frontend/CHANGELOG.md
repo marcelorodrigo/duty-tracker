@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.0...v0.7.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** refresh outdated Go and pnpm dependencies ([#850](https://github.com/marcelorodrigo/duty-tracker/issues/850)) ([feb563a](https://github.com/marcelorodrigo/duty-tracker/commit/feb563a607c43b9041eaaf3ab072a5fcd741680f))
+
 ## [0.7.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.6.1...v0.7.0) (2026-12-19)
 
 
