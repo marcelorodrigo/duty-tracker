@@ -22,7 +22,7 @@ Other behaviour:
 
 ## Install (local, load unpacked)
 
-The bundle is plain MV3 with no build step and no store listing, so Chrome loads this `extension/` directory as is. Publishing locally means this install; there is no package to build or sign.
+The bundle is plain MV3 with no build step and no store listing, so Chrome loads this `extension/` directory as is. Clone this repository or download its source from GitHub, and keep the `extension/` directory on disk: Chrome loads that folder directly, so moving or deleting it disables the extension. Publishing locally means this install; there is no package to build or sign.
 
 1. Open `chrome://extensions`.
 2. Enable **Developer mode** (top right).
