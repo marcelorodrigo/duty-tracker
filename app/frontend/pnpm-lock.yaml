@@ -195,8 +195,8 @@ importers:
         specifier: ^0.1.0-beta.26
         version: 0.1.0-beta.26
       '@ui-sdk/vue':
-        specifier: ^0.1.0-beta.25
-        version: 0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.26)(vue@3.5.48(typescript@6.0.3))
+        specifier: ^0.1.0-beta.26
+        version: 0.1.0-beta.26(@ui-sdk/core@0.1.0-beta.26)(vue@3.5.48(typescript@6.0.3))
       '@wailsio/runtime':
         specifier: 3.1.0
         version: 3.1.0
@@ -761,12 +761,12 @@ packages:
   '@ui-sdk/core@0.1.0-beta.26':
     resolution: {integrity: sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw==}
 
-  '@ui-sdk/vue@0.1.0-beta.25':
-    resolution: {integrity: sha512-+ch8HcKgLM9t9xrxzKCe0+D49ekKrjDhWpXx1HFKWUXN7w10tHzpLaA0XhKeJXBI0Ga5rywzcpvgBda63uVRsQ==}
+  '@ui-sdk/vue@0.1.0-beta.26':
+    resolution: {integrity: sha512-Fp1/C2/Djt/lDI9DtuH2p5mHCFhi2EB7lXVPS/5Yz3447I2KlkYyVIOTL9SZ8Ctr1cBrbwntYDfznqsGa1TRGw==}
     peerDependencies:
       '@nuxt/kit': ^4.0.0 || ^5.0.0-0
       '@nuxt/schema': ^4.0.0 || ^5.0.0-0
-      '@ui-sdk/core': ^0.1.0-beta.25
+      '@ui-sdk/core': ^0.1.0-beta.26
       nuxt: ^4.0.0 || ^5.0.0-0
       vue: '>=3.5'
     peerDependenciesMeta:
@@ -2414,7 +2414,7 @@ snapshots:
 
   '@ui-sdk/core@0.1.0-beta.26': {}
 
-  '@ui-sdk/vue@0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.26)(vue@3.5.48(typescript@6.0.3))':
+  '@ui-sdk/vue@0.1.0-beta.26(@ui-sdk/core@0.1.0-beta.26)(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@ui-sdk/core': 0.1.0-beta.26
       vue: 3.5.48(typescript@6.0.3)
