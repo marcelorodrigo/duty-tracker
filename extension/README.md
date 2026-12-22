@@ -31,7 +31,7 @@ The bundle is plain MV3 with no build step and no store listing, so Chrome loads
 
 After changing files, click the reload icon on the extension card, then reload the MyHR tab. Bump `version` in `manifest.json` when the version badge should change.
 
-Chrome asks for the `storage` and `clipboardRead` permissions at install. Review or revoke them in `chrome://extensions` -> **Duty Tracker - MyHR Helper** -> **Details**. A clipboard read also needs the site permission: when the panel reports that the browser blocked the clipboard read, allow clipboard access for the MyHR tab from the address-bar permission icon, or fall back to **Paste JSON**.
+An unpacked load grants the `storage` and `clipboardRead` permissions without a prompt; review them in `chrome://extensions` -> **Duty Tracker - MyHR Helper** -> **Details**. If the panel reports that the browser blocked the clipboard read, use **Paste JSON**.
 
 ## Usage & Safe Testing
 
@@ -61,7 +61,7 @@ node extension/test/browser/extension-smoke.mjs
 - `test/manifest.test.mjs` - MV3 manifest shape, a semver version, the `storage` and `clipboardRead` permissions, no background worker and no localhost host permissions, and every declared content script js/css file exists, with `node --check` over all `.js` files.
 - `test/mapper.test.mjs` - `reportToRows` (full `OnCallPeriodReportResponse`, bare array, `SUNDAY_HOLIDAY` vs `WEEKDAY_SATURDAY`, allowances), plus `isoToMyhrDate`, `formatHours`, `allowanceOptionLabel`, `matchContributionOption` (no base-overtime substitution, exact allowance percentages) and the row filter/status-count helpers.
 - `test/dom-actions.test.mjs` - mocked-DOM tests for `deleteNativeRow` (plain `.click()`, no synthetic mouse events, delete radio handling, success only once the row leaves `table3::db`, throws instead of logging a ghost row), `inspectNativeRowDetails`, `closeDeleteConfirmation`, and abort-aware `Stop` behaviour including cancelling a pending ADF bridge wait.
-- `test/webext-api.test.mjs` - the Chrome storage helpers (`getExtensionApi`, `readStorageKey`, `writeStorageValues`, `getExtensionVersion`) against both a promise-based and a callback-based `chrome.storage.local`, including `runtime.lastError`, a missing API and a throwing API: every failure degrades quietly instead of breaking the panel.
+- `test/webext-api.test.mjs` - the Chrome storage helpers (`getExtensionApi`, `readStorageKey`, `writeStorageValues`, `getExtensionVersion`) against a promise-based `chrome.storage.local`, including a rejected read, a rejected write, a missing API and a throwing API: every failure degrades quietly instead of breaking the panel.
 
 Tests import `content.js` with `globalThis.__DT_MYHR_TEST_MODE__ = true`, which skips the panel mount, `MutationObserver` and `window` listeners. Browser runtime behaviour is unchanged: `content.js` resolves `globalThis.chrome` at call time.
 

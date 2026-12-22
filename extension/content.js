@@ -1313,25 +1313,14 @@
   // ---------------------------------------------------------------------------
   // WebExtension API
   //
-  // Chromium answers `chrome.storage` through a callback and, in MV3, also
-  // through a promise when no callback is passed; older builds report the
-  // failure in `runtime.lastError` instead of rejecting. These helpers hide
-  // that difference. None of them throw: a persisted UI preference is a
-  // convenience, so a blocked or missing storage API must never break the panel.
+  // Chromium returns a promise from `chrome.storage` and rejects it on failure.
+  // These helpers never throw: a persisted UI preference is a convenience, so a
+  // blocked or missing storage API must never break the panel.
   // ---------------------------------------------------------------------------
 
   function getExtensionApi() {
     if (typeof globalThis === 'undefined') return null;
     return globalThis.chrome ?? null;
-  }
-
-  function runtimeLastError() {
-    const api = getExtensionApi();
-    try {
-      return (api && api.runtime && api.runtime.lastError) || null;
-    } catch {
-      return null;
-    }
   }
 
   function warnStorageFailure(action, err) {
@@ -1340,47 +1329,29 @@
     }
   }
 
-  // Resolves with `{ ok, value }` from whichever channel answers first. A
-  // missing storage API resolves `{ ok: false }` instead of rejecting.
+  // Resolves with `{ ok, value }`. A missing storage API resolves `{ ok: false }`
+  // instead of rejecting.
   function callStorageMethod(method, args, action) {
     return new Promise((resolve) => {
-      let settled = false;
-      const settle = (ok, value) => {
-        if (settled) return;
-        settled = true;
-        resolve({ ok, value });
-      };
-      const onFailure = (err) => {
-        warnStorageFailure(action, err);
-        settle(false, undefined);
-      };
-
       const api = getExtensionApi();
       const local = api && api.storage ? api.storage.local : null;
       if (!local || typeof local[method] !== 'function') {
-        onFailure(new Error('extension storage is unavailable'));
+        warnStorageFailure(action, new Error('extension storage is unavailable'));
+        resolve({ ok: false });
         return;
       }
 
-      // The outcome arrives in the callback (the failure lands in
-      // runtime.lastError) or in the returned promise on MV3 builds that
-      // ignore the callback, so whichever channel answers first wins.
-      const onResult = (value) => {
-        const lastError = runtimeLastError();
-        if (lastError) {
-          onFailure(lastError);
-          return;
-        }
-        settle(true, value);
-      };
-
       try {
-        const maybePromise = local[method](...args, onResult);
-        if (maybePromise && typeof maybePromise.then === 'function') {
-          maybePromise.then((value) => settle(true, value), onFailure);
-        }
+        local[method](...args).then(
+          (value) => resolve({ ok: true, value }),
+          (err) => {
+            warnStorageFailure(action, err);
+            resolve({ ok: false });
+          }
+        );
       } catch (err) {
-        onFailure(err);
+        warnStorageFailure(action, err);
+        resolve({ ok: false });
       }
     });
   }

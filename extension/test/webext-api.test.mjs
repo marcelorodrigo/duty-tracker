@@ -14,7 +14,7 @@ const { getExtensionApi, readStorageKey, writeStorageValues, getExtensionVersion
 
 // ---------------------------------------------------------------------------
 // The helpers read the WebExtension global at call time, so each test installs
-// its own fake runtime and removes it afterwards.
+// its own fake chrome and removes it afterwards.
 // ---------------------------------------------------------------------------
 
 const SETUP_KEYS = ['chrome'];
@@ -108,60 +108,6 @@ test('readStorageKey swallows a rejected promise and warns', async () => {
   clearRuntime();
 });
 
-// ---------------------------------------------------------------------------
-// readStorageKey: callback-based chrome.storage.local
-// ---------------------------------------------------------------------------
-
-test('readStorageKey supports callback-style chrome.storage.local.get', async () => {
-  const calls = [];
-  const runtime = { id: 'chromium', lastError: undefined };
-  installRuntime({
-    chrome: {
-      runtime,
-      ...storageApi({
-        // Callback-only build: no callback means no result and no promise.
-        get(keys, callback) {
-          calls.push({ keys, hasCallback: typeof callback === 'function' });
-          if (typeof callback !== 'function') return undefined;
-          callback({ dutyTrackerHideNative: false });
-          return undefined;
-        },
-      }),
-    },
-  });
-
-  assert.equal(await readStorageKey('dutyTrackerHideNative'), false);
-  assert.deepEqual(calls, [{ keys: ['dutyTrackerHideNative'], hasCallback: true }]);
-  clearRuntime();
-});
-
-test('readStorageKey resolves undefined when chrome reports runtime.lastError', async () => {
-  const { warnings, restore } = captureWarnings();
-  const runtime = { id: 'chromium', lastError: undefined };
-  installRuntime({
-    chrome: {
-      runtime,
-      storage: {
-        local: {
-          get(keys, callback) {
-            if (typeof callback !== 'function') return undefined;
-            runtime.lastError = { message: 'blocked by policy' };
-            callback(undefined);
-            return undefined;
-          },
-        },
-      },
-    },
-  });
-
-  assert.equal(await readStorageKey('dutyTrackerHideNative'), undefined);
-  restore();
-  assert.equal(warnings.length, 1);
-  assert.match(String(warnings[0][1].message), /blocked by policy/);
-  runtime.lastError = undefined;
-  clearRuntime();
-});
-
 test('readStorageKey resolves undefined when the extension API is missing', async () => {
   const { warnings, restore } = captureWarnings();
   clearRuntime();
@@ -203,55 +149,6 @@ test('writeStorageValues resolves false when the write rejects', async () => {
   restore();
   assert.equal(warnings.length, 1);
   assert.match(String(warnings[0][0]), /writing extension storage/);
-  clearRuntime();
-});
-
-test('writeStorageValues supports callback-style chrome.storage.local.set', async () => {
-  let written = null;
-  installRuntime({
-    chrome: {
-      runtime: { id: 'chromium', lastError: undefined },
-      storage: {
-        local: {
-          set(values, callback) {
-            written = values;
-            if (typeof callback !== 'function') return undefined;
-            callback();
-            return undefined;
-          },
-        },
-      },
-    },
-  });
-
-  assert.equal(await writeStorageValues({ dutyTrackerHideNative: true }), true);
-  assert.deepEqual(written, { dutyTrackerHideNative: true });
-  clearRuntime();
-});
-
-test('writeStorageValues resolves false on chrome runtime.lastError', async () => {
-  const { warnings, restore } = captureWarnings();
-  const runtime = { id: 'chromium', lastError: undefined };
-  installRuntime({
-    chrome: {
-      runtime,
-      storage: {
-        local: {
-          set(values, callback) {
-            if (typeof callback !== 'function') return undefined;
-            runtime.lastError = { message: 'write blocked' };
-            callback();
-            return undefined;
-          },
-        },
-      },
-    },
-  });
-
-  assert.equal(await writeStorageValues({ dutyTrackerHideNative: true }), false);
-  restore();
-  assert.equal(warnings.length, 1);
-  runtime.lastError = undefined;
   clearRuntime();
 });
 
