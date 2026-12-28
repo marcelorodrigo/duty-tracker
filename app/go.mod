@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/shopspring/decimal v1.6.0
-	github.com/wailsapp/wails/v3 v3.1.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	modernc.org/sqlite v1.64.0
 )
 
