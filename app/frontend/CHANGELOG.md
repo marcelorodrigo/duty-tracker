@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.1...v0.7.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **app:** add structured logging to a rotating log file ([#860](https://github.com/marcelorodrigo/duty-tracker/issues/860)) ([9cf9731](https://github.com/marcelorodrigo/duty-tracker/commit/9cf97315ba9620e9748f98b22e4925fe7cbccabd))
+
 ## [0.7.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.0...v0.7.1) (2026-12-22)
 
 
