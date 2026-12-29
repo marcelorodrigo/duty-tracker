@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -49,7 +50,7 @@ type UpdatesOptions struct {
 	Enabled   bool
 	Emit      func(contract.UpdateStatus)
 	OnReady   func(bool)
-	Logf      func(string, ...any)
+	Logger    *slog.Logger
 	NewTicker func(time.Duration) UpdateTicker
 	Interval  time.Duration
 }
@@ -76,7 +77,7 @@ type UpdatesController struct {
 	ready          bool
 	emit           func(contract.UpdateStatus)
 	onReady        func(bool)
-	logf           func(string, ...any)
+	logger         *slog.Logger
 	newTicker      func(time.Duration) UpdateTicker
 	interval       time.Duration
 }
@@ -93,6 +94,10 @@ func NewUpdatesController(options UpdatesOptions) *UpdatesController {
 			return &timeTicker{ticker: time.NewTicker(interval)}
 		}
 	}
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 
 	return &UpdatesController{
 		runner:        options.Runner,
@@ -101,7 +106,7 @@ func NewUpdatesController(options UpdatesOptions) *UpdatesController {
 		enabled:       options.Enabled,
 		emit:          options.Emit,
 		onReady:       options.OnReady,
-		logf:          options.Logf,
+		logger:        logger,
 		newTicker:     newTicker,
 		interval:      interval,
 		status: contract.UpdateStatus{
@@ -262,8 +267,8 @@ func (c *UpdatesController) Apply() {
 	}
 
 	go func() {
-		if err := c.runner.Restart(context.Background()); err != nil && c.logf != nil {
-			c.logf("[updater] restart failed: %v", err)
+		if err := c.runner.Restart(context.Background()); err != nil {
+			c.logger.Error("updater restart failed", "error", err)
 		}
 	}()
 }
@@ -346,6 +351,7 @@ func (c *UpdatesController) triggerFlow(manual bool) {
 		c.manualFlow = true
 	}
 	c.mu.Unlock()
+	c.logger.Info("update check started", "manual", manual)
 
 	go func() {
 		err := c.runner.CheckAndInstall(ctx)
@@ -478,6 +484,9 @@ func (c *UpdatesController) OnInstalling(release *updater.Release) {
 	if c.rejectEvents() {
 		return
 	}
+	if release != nil {
+		c.logger.Info("update installing", "version", release.Version)
+	}
 	c.mutate(func(status *contract.UpdateStatus) string {
 		status.State = contract.UpdateStateInstalling
 		applyRelease(status, release)
@@ -490,6 +499,9 @@ func (c *UpdatesController) OnInstalling(release *updater.Release) {
 func (c *UpdatesController) OnUpdateReady(release *updater.Release) {
 	if c.rejectEvents() {
 		return
+	}
+	if release != nil {
+		c.logger.Info("update ready", "version", release.Version)
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
 		status.State = contract.UpdateStateReady
@@ -506,6 +518,7 @@ func (c *UpdatesController) OnNoUpdate() {
 	if c.rejectEvents() {
 		return
 	}
+	c.logger.Info("no update available")
 	c.mutate(func(status *contract.UpdateStatus) string {
 		notice := contract.UpdateNoticeNone
 		if c.manualFlow {
@@ -531,9 +544,7 @@ func applyRelease(status *contract.UpdateStatus, release *updater.Release) {
 }
 
 func (c *UpdatesController) flowFailed(err error) {
-	if c.logf != nil {
-		c.logf("[updater] check failed: %v", err)
-	}
+	c.logger.Warn("updater check failed", "error", err)
 	c.mutate(func(status *contract.UpdateStatus) string {
 		var message string
 		switch status.State {

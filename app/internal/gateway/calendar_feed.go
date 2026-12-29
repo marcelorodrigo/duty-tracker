@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -90,10 +91,18 @@ func (g *HTTPCalendarFeedGateway) Fetch(rawURL string) (string, error) {
 		return "", refusal
 	}
 	if response.Body == nil {
+		slog.Debug("calendar feed fetch completed", "status", response.StatusCode, "bytes", 0)
+
 		return "", nil
 	}
 
-	return g.readResponseBody(response, cancel)
+	body, err := g.readResponseBody(response, cancel)
+	if err != nil {
+		return "", err
+	}
+	slog.Debug("calendar feed fetch completed", "status", response.StatusCode, "bytes", len(body))
+
+	return body, nil
 }
 
 func (g *HTTPCalendarFeedGateway) requestHeaders(

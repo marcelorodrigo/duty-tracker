@@ -112,6 +112,7 @@ app/
 │   ├── store/              # SQLite seam, repos, embedded migrations, backup, resetToSeed
 │   ├── gateway/            # calendar-feed HTTP gateway (domain + contract)
 │   ├── ipc/                # Wails service methods: validate, dispatch, map errors
+│   ├── logging/            # the one log file: 1 MiB startup rotation, slog handlers, levels
 │   ├── updater/            # pure manifest endpoint/state policy + embedded public key
 │   ├── desktop/            # Wails shell: window, theme, menu, tray, dialogs, hardening, smoke
 │   ├── arch/               # import-graph architecture test
@@ -250,7 +251,7 @@ options:
 - Re-run the install command to repair/replace the bundle; user data is kept.
 - Reinstall a prior Wails release with `install.sh --version <x.y.z>` (or its published zip).
 - If the store cannot be opened or upgraded, the app creates no window and shows one "Quit" error
-  dialog after the run loop starts, logging the underlying error to stderr; restore the database
+  dialog after the run loop starts, logging the underlying error to the log file; restore the database
   from the `.v<n>.bak` copy or a manual backup after quitting.
 - For a manual backup, quit the app and copy the whole `~/Library/Application Support/Duty Tracker/`
   folder; in WAL mode the last writes may live in `duty-tracker.db-wal` until close.
@@ -304,6 +305,7 @@ shutdown.
 | `internal/store` | `modernc.org/sqlite` (only importer) | database seam, repositories, migrations, backup, `resetToSeed` |
 | `internal/gateway` | `domain`, `contract` | calendar-feed HTTP fetch |
 | `internal/ipc` | `usecase`, `domain`, `contract` | one Wails service method per operation, validation, error mapping |
+| `internal/logging` | stdlib only | the one log file, startup rotation, level parsing, app + Wails system `slog` handlers |
 | `internal/updater` | stdlib | manifest endpoint, embedded public key, obsolete-cache cleanup |
 | `main.go`, `internal/desktop` | `wails/v3/pkg/application` (only importers) | shell, window, theme, tray, menu, dialogs, assets, external opener, updater adapter |
 
@@ -316,6 +318,40 @@ reads `go list -json ./...` from the module root and fails on any forbidden edge
 also has synthetic tests proving each forbidden edge (including test imports and Wails
 `pkg/application` outside the shell) is rejected and allowed edges pass. Keep the layer graph and
 those tests in step when adding a package.
+
+### Logging
+
+One `slog.TextHandler` (`AddSource` on) writes `<data home>/Duty Tracker/duty-tracker.log`
+(`0600`), mirrored to stderr: in packaged builds the data home is
+`~/Library/Application Support`; `--smoke` uses its throwaway data home so its log is cleaned up
+with it. `internal/logging.Open` rotates at **1 MiB on startup** — `duty-tracker.log` becomes
+`duty-tracker.log.1` (old `.1` dropped) before the handler exists, no timer and no goroutine; the
+`shortcut:` comment notes a single long session can pass 1 MiB until the next launch. If the file
+cannot be opened, `main.go` falls back to the stderr-only loggers (`logging.Fallback`, still capped
+at `Info` for Wails) and keeps starting. `internal/logging` is stdlib-only, enforced by
+`.golangci.yml` and `internal/arch` like the other layers.
+
+`DUTY_TRACKER_LOG_LEVEL` selects `debug|info|warn|error` (default `info`). Levels: `Error` for
+unexpected failures mapped to `INTERNAL` (raw cause logged Go-side only, never sent to the
+renderer), panics with stack, fatal startup failures and updater restart failure; `Warn` for
+recoverable fallbacks (theme/auto-update setting read failure, updater configuration failure, tray
+icon creation failure, obsolete cache cleanup failure, repository URL open failure, calendar sync
+failure, automatic update check failure, store close failure); `Info` for one completion record per
+IPC operation (`operation`, `outcome=ok|validation_failed|refused`, `code`, `duration_ms`), app
+start (version, packaged/data dir), store opened, setup status and completion/reset, theme applied,
+log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` for operation start,
+calendar-sync skip reasons and HTTP calendar-feed fetch outcomes (`status`, `bytes`, never the URL).
+Request payloads never reach the file: profile name/email, rates, incident notes and the
+calendar-feed URL (it carries a token) are never logged.
+
+Wails gets a second handler over the same file, capped at `Info`: `application.Options.Logger`
+receives it so packaged builds no longer discard Wails errors/warnings, and
+`Assets.DisableLogging = true` suppresses the asset server's per-file `Info` lines (its errors go
+too). Uncapped Debug is never handed to Wails because `messageprocessor_call.go` logs raw
+`args`/`result` JSON at that level. The renderer's unexpected failures (`bridge` undecodable
+rejections, the theme read failure) are forwarded through the `log:record` operation (`LogService`
+in `internal/ipc`, run through `Execute` like every other operation); decoded `{ok:false}` results
+are not forwarded because Go already logged them.
 
 ## The domain core
 
@@ -524,8 +560,9 @@ at all.
 - **Operations.** `profile:create|get|update|delete`; `compensationRates:list|create|update|delete`;
   `onCallPeriods:list|get|create|update|delete|getHolidays|replaceHolidays|calculate|getEarnings|getReport`;
   `incidents:log|list|get|calculate|update|delete`; `calendarFeed:preview|sync|lastRun`; `clock:now`;
-  `setup:status|complete|reset`; `theme:get|set`; `sidebar:set`; `external:open`; and the one
-  clipboard write the report's copy uses, `clipboard:writeText`. Profile days
+  `setup:status|complete|reset`; `theme:get|set`; `sidebar:set`; `external:open`; the one
+  clipboard write the report's copy uses, `clipboard:writeText`; and `log:record`, which forwards
+  an unexpected renderer failure into the Go log file. Profile days
   answer in calendar order whichever order the request used. Pagination takes `page` and `size`
   with documented defaults/bounds; `sort` accepts `field`, `-field`, `field,asc|desc` or several
   sort keys joined with `;`, with a whitelist that answers `INVALID_PAGINATION` for an unsupported
@@ -737,7 +774,7 @@ The shell lives in `main.go` (composition) and `internal/desktop`. It is the onl
   open/migrate failure the shell creates no window and shows one error dialog titled `Duty Tracker
   could not start` with a single default `Quit` button after
   `events.Mac.ApplicationDidFinishLaunching`; clicking Quit calls `app.Quit()`, and the underlying
-  error is logged to stderr. It never calls `MessageDialog.Show()` synchronously during service
+  error is logged to the log file. It never calls `MessageDialog.Show()` synchronously during service
   startup.
 
 ## The self-updater, release pipeline and installer

@@ -109,6 +109,7 @@ var layerRules = []layerRule{
 	{layer: "domain", rule: "domain-leaf", allowed: func(to string) bool {
 		return isStdlib(to) || to == decimalPackage
 	}},
+	{layer: "logging", rule: "logging-layering", allowed: isStdlib},
 	{layer: "usecase", rule: "usecase-layering", allowed: func(to string) bool {
 		return isStdlib(to) || inLayer(to, "domain") || inLayer(to, "contract")
 	}},
