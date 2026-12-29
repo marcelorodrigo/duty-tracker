@@ -11,14 +11,13 @@ import (
 
 func TestParseLevelDefaultsToInfo(t *testing.T) {
 	cases := map[string]slog.Level{
-		"":        slog.LevelInfo,
-		"debug":   slog.LevelDebug,
-		"DEBUG":   slog.LevelDebug,
-		"info":    slog.LevelInfo,
-		"warn":    slog.LevelWarn,
-		"warning": slog.LevelWarn,
-		"error":   slog.LevelError,
-		"other":   slog.LevelInfo,
+		"":      slog.LevelInfo,
+		"debug": slog.LevelDebug,
+		"DEBUG": slog.LevelDebug,
+		"info":  slog.LevelInfo,
+		"warn":  slog.LevelWarn,
+		"error": slog.LevelError,
+		"other": slog.LevelInfo,
 	}
 
 	for input, want := range cases {
@@ -83,6 +82,25 @@ func TestSystemLoggerStaysAtInfoWhenAppIsDebug(t *testing.T) {
 	}
 	if !strings.Contains(content, "system info line") {
 		t.Fatalf("log = %q, want the Wails system Info line", content)
+	}
+}
+
+func TestFallbackCapsTheSystemLoggerAtInfo(t *testing.T) {
+	var mirror bytes.Buffer
+	loggers := Fallback(slog.LevelDebug, &mirror)
+	loggers.App.Debug("app debug line")
+	loggers.System.Debug("system debug line")
+	loggers.System.Info("system info line")
+
+	content := mirror.String()
+	if !strings.Contains(content, "app debug line") {
+		t.Fatalf("fallback = %q, want the app Debug line", content)
+	}
+	if strings.Contains(content, "system debug line") {
+		t.Fatalf("fallback = %q, the fallback system logger wrote a Debug line", content)
+	}
+	if !strings.Contains(content, "system info line") {
+		t.Fatalf("fallback = %q, want the system Info line", content)
 	}
 }
 

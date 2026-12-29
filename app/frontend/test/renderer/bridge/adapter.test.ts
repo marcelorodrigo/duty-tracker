@@ -667,6 +667,7 @@ describe('the Wails bridge adapter', () => {
         details: [{ field: 'page', message: 'Page index must be zero or positive.' }]
       }
     })
+    expect(mocks.logRecord).not.toHaveBeenCalled()
   })
 
   it('decodes an array rejection cause as Wails can deliver', async () => {

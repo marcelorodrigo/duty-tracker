@@ -50,11 +50,15 @@ func NewCalendarSyncController(options CalendarSyncOptions) *CalendarSyncControl
 			return &timeTicker{ticker: time.NewTicker(interval)}
 		}
 	}
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 
 	return &CalendarSyncController{
 		syncFeed:  options.Sync,
 		readURL:   options.ReadURL,
-		logger:    options.Logger,
+		logger:    logger,
 		newTicker: newTicker,
 		interval:  interval,
 	}
@@ -83,7 +87,7 @@ func (c *CalendarSyncController) Start() {
 	c.startTickerLocked()
 	c.mu.Unlock()
 	if err != nil {
-		c.logWarn("reading saved calendar feed URL failed", "error", err)
+		c.logger.Warn("reading saved calendar feed URL failed", "error", err)
 	}
 }
 
@@ -173,24 +177,6 @@ func (c *CalendarSyncController) loop(ticker TrayTicker, stop <-chan struct{}) {
 	}
 }
 
-func (c *CalendarSyncController) logInfo(message string, args ...any) {
-	if c.logger != nil {
-		c.logger.Info(message, args...)
-	}
-}
-
-func (c *CalendarSyncController) logWarn(message string, args ...any) {
-	if c.logger != nil {
-		c.logger.Warn(message, args...)
-	}
-}
-
-func (c *CalendarSyncController) logDebug(message string, args ...any) {
-	if c.logger != nil {
-		c.logger.Debug(message, args...)
-	}
-}
-
 func (c *CalendarSyncController) trigger() {
 	c.mu.Lock()
 	reason := ""
@@ -206,13 +192,13 @@ func (c *CalendarSyncController) trigger() {
 	}
 	if reason != "" {
 		c.mu.Unlock()
-		c.logDebug("calendar feed sync skipped", "reason", reason)
+		c.logger.Debug("calendar feed sync skipped", "reason", reason)
 
 		return
 	}
 	c.inFlight = true
 	c.mu.Unlock()
-	c.logInfo("calendar feed sync started")
+	c.logger.Info("calendar feed sync started")
 
 	go func() {
 		result, err := c.syncFeed()
@@ -220,11 +206,11 @@ func (c *CalendarSyncController) trigger() {
 		c.inFlight = false
 		c.mu.Unlock()
 		if err != nil {
-			c.logWarn("calendar feed sync failed", "error", err)
+			c.logger.Warn("calendar feed sync failed", "error", err)
 
 			return
 		}
-		c.logInfo(
+		c.logger.Info(
 			"calendar feed sync completed",
 			"imported", result.Imported,
 			"updated", result.Updated,

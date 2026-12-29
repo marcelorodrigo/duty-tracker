@@ -104,7 +104,7 @@ async function invoke<Name extends WailsOperationName>(
     }
 
     console.error(`[bridge] ${name} failed unexpectedly`, error)
-    reportFailure(`[bridge] ${name} failed unexpectedly: ${describe(error)}`)
+    reportFailure(`[bridge] ${name} failed unexpectedly: ${describeError(error)}`)
 
     return failure('INTERNAL' as ErrorCode, UNEXPECTED)
   }
@@ -112,15 +112,10 @@ async function invoke<Name extends WailsOperationName>(
 
 /** Forwards an unexpected renderer failure to the Go log file; its own failure stays silent. */
 function reportFailure(message: string): void {
-  const record = wailsOperations['log:record'] as (input: {
-    level: string
-    message: string
-  }) => Promise<void>
-
-  void record({ level: 'error', message }).catch(() => undefined)
+  void wailsOperations['log:record']({ level: 'error', message }).catch(() => undefined)
 }
 
-function describe(error: unknown): string {
+export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 

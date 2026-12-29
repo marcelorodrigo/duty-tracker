@@ -78,6 +78,7 @@ func TestArchitectureRulesProveForbiddenAndAllowedEdges(t *testing.T) {
 	allowed := []Package{
 		{ImportPath: ModulePath + "/internal/contract", Imports: []string{"fmt", "regexp"}},
 		{ImportPath: ModulePath + "/internal/domain", Imports: []string{"time", decimalPackage}},
+		{ImportPath: ModulePath + "/internal/logging", Imports: []string{"io", "log/slog", "os"}},
 		{
 			ImportPath: ModulePath + "/internal/usecase",
 			Imports:    []string{"fmt", ModulePath + "/internal/domain", ModulePath + "/internal/contract"},
@@ -126,6 +127,11 @@ func TestArchitectureRulesProveForbiddenAndAllowedEdges(t *testing.T) {
 			"domain imports contract",
 			Package{ImportPath: ModulePath + "/internal/domain", Imports: []string{ModulePath + "/internal/contract"}},
 			Violation{"domain-leaf", ModulePath + "/internal/domain", ModulePath + "/internal/contract"},
+		},
+		{
+			"logging imports a third-party package",
+			Package{ImportPath: ModulePath + "/internal/logging", Imports: []string{decimalPackage}},
+			Violation{"logging-layering", ModulePath + "/internal/logging", decimalPackage},
 		},
 		{
 			"usecase imports store",

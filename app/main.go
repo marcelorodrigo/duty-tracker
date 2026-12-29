@@ -103,21 +103,20 @@ func main() {
 	}
 
 	logLevel := logging.ParseLevel(os.Getenv("DUTY_TRACKER_LOG_LEVEL"))
-	logPath := filepath.Join(dataHome, desktop.DataDirectoryName, "duty-tracker.log")
-	handlers, logCloser, logErr := logging.Open(logging.OpenOptions{
+	dataDirectory := filepath.Join(dataHome, desktop.DataDirectoryName)
+	logPath := filepath.Join(dataDirectory, "duty-tracker.log")
+	loggers, logCloser, logErr := logging.Open(logging.OpenOptions{
 		Path:   logPath,
 		Level:  logLevel,
 		Mirror: os.Stderr,
 	})
-	appLogger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: logLevel}))
-	systemLogger := appLogger
 	if logErr != nil {
-		appLogger.Error("log file could not be opened; logging to stderr", "path", logPath, "error", logErr)
+		loggers = logging.Fallback(logLevel, os.Stderr)
+		loggers.App.Error("log file could not be opened; logging to stderr", "path", logPath, "error", logErr)
 	} else {
 		defer func() { _ = logCloser.Close() }()
-		appLogger = handlers.App
-		systemLogger = handlers.System
 	}
+	appLogger := loggers.App
 	slog.SetDefault(appLogger)
 
 	assetOptions := webAssets.AssetOptions()
@@ -128,7 +127,7 @@ func main() {
 		Assets:      assetOptions,
 		// Wails system messages share the file at Info and above; the bridge Debug logs raw
 		// request payloads, so the system logger is capped at Info.
-		Logger:   systemLogger,
+		Logger:   loggers.System,
 		LogLevel: logLevel,
 		// In smoke mode a failed flow must still exit non-zero after the normal shutdown cleanup.
 		PostShutdown: func() {
@@ -148,7 +147,7 @@ func main() {
 		"app started",
 		"version", desktop.AppVersion,
 		"packaged", packaged,
-		"dataDir", dataHome,
+		"dataDir", dataDirectory,
 		"logLevel", logLevel.String(),
 	)
 
@@ -181,7 +180,6 @@ func main() {
 	// fast instead of waiting for a human to dismiss that dialog.
 	if storeCloser == nil {
 		if smokeArgs.Enabled {
-			slog.Error("store could not be opened")
 			if err := smokeHome.Cleanup(); err != nil {
 				slog.Warn("smoke data directory cleanup failed", "error", err)
 			}
@@ -195,6 +193,7 @@ func main() {
 
 		return
 	}
+	slog.Info("store opened", "path", desktop.DatabasePath(dataHome))
 
 	var smokeResults chan desktop.SmokeOutcome
 	if smokeArgs.Enabled {
@@ -232,8 +231,10 @@ func main() {
 		slog.Warn("setup status could not be read", "error", err)
 	}
 	setupComplete := err == nil && setupStatus.Completed
+	slog.Info("setup status read", "completed", setupComplete)
 
 	applyTheme := func(preference domain.ThemePreference) {
+		slog.Info("theme changed", "preference", string(preference))
 		if controller != nil {
 			controller.ApplyThemePreference(desktop.ThemePreference(preference))
 		}
@@ -252,7 +253,7 @@ func main() {
 		CurrentVersion: desktop.AppVersion,
 		Offline:        !packaged || smokeArgs.Enabled,
 	}); err != nil {
-		slog.Error("updater configuration failed", "error", err)
+		slog.Warn("updater configuration failed", "error", err)
 	}
 
 	updatesController := desktop.NewUpdatesController(desktop.UpdatesOptions{
@@ -348,10 +349,12 @@ func main() {
 		applyTheme,
 		ipc.SetupLifecycle{
 			OnComplete: func() {
+				slog.Info("setup completed")
 				updatesController.SetupCompleted()
 				syncController.SetupCompleted()
 			},
 			OnReset: func() {
+				slog.Info("setup reset")
 				updatesController.SetupReset()
 				syncController.SetupReset()
 			},

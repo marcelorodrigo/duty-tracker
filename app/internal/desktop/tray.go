@@ -208,9 +208,10 @@ func (t *AppTray) Destroy() {
 func CreateTrayOrReport(options TrayOptions, logger *slog.Logger) *AppTray {
 	tray, err := CreateAppTray(options)
 	if err != nil {
-		if logger != nil {
-			logger.Warn("tray icon could not be created", "error", err)
+		if logger == nil {
+			logger = slog.Default()
 		}
+		logger.Warn("tray icon could not be created", "error", err)
 
 		return nil
 	}

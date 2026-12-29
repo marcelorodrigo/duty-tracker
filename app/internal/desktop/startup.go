@@ -69,11 +69,11 @@ func RunStartup(options StartupOptions) io.Closer {
 }
 
 func reportStartupFailure(options StartupOptions, err error) io.Closer {
-	if options.Logger != nil {
-		options.Logger.Error("database could not be opened", "path", options.DatabasePath, "error", err)
-	} else {
-		slog.Error("database could not be opened", "path", options.DatabasePath, "error", err)
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.Default()
 	}
+	logger.Error("database could not be opened", "path", options.DatabasePath, "error", err)
 	registerLaunchHook(options.Events, func() {
 		if options.ShowFailureDialog != nil {
 			options.ShowFailureDialog(func() {

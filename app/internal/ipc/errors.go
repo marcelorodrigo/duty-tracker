@@ -96,50 +96,34 @@ func normalizeError(err error) error {
 
 func logOutcome(operation string, started time.Time, err, cause error) {
 	duration := time.Since(started).Milliseconds()
+	level := slog.LevelError
+	outcome := "error"
+	code := string(contract.CodeInternal)
 	if err == nil {
-		slog.Info("operation completed", "operation", operation, "outcome", "ok", "duration_ms", duration)
-
-		return
-	}
-
-	var appErr *domain.AppError
-	if errors.As(err, &appErr) && isUsableCode(appErr.Code) {
-		switch contract.ErrorCode(appErr.Code) {
-		case contract.CodeInternal:
-		case contract.CodeValidationFailed:
-			slog.Info(
-				"operation completed",
-				"operation", operation,
-				"outcome", "validation_failed",
-				"code", appErr.Code,
-				"duration_ms", duration,
-			)
-
-			return
-		default:
-			slog.Info(
-				"operation completed",
-				"operation", operation,
-				"outcome", "refused",
-				"code", appErr.Code,
-				"duration_ms", duration,
-			)
-
-			return
+		level, outcome, code = slog.LevelInfo, "ok", ""
+	} else {
+		var appErr *domain.AppError
+		if errors.As(err, &appErr) && isUsableCode(appErr.Code) &&
+			contract.ErrorCode(appErr.Code) != contract.CodeInternal {
+			level, code = slog.LevelInfo, appErr.Code
+			outcome = "refused"
+			if contract.ErrorCode(appErr.Code) == contract.CodeValidationFailed {
+				outcome = "validation_failed"
+			}
 		}
 	}
 
-	if cause == nil {
-		cause = err
+	attrs := []any{"operation", operation, "outcome", outcome, "duration_ms", duration}
+	if code != "" {
+		attrs = append(attrs, "code", code)
 	}
-	slog.Error(
-		"operation completed",
-		"operation", operation,
-		"outcome", "error",
-		"code", string(contract.CodeInternal),
-		"duration_ms", duration,
-		"error", cause,
-	)
+	if level == slog.LevelError {
+		if cause == nil {
+			cause = err
+		}
+		attrs = append(attrs, "error", cause)
+	}
+	slog.Default().Log(context.Background(), level, "operation completed", attrs...)
 }
 
 func isUsableCode(code string) bool {

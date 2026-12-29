@@ -23,8 +23,8 @@ type OpenOptions struct {
 	Mirror io.Writer
 }
 
-// Handlers are the two loggers over the one file.
-type Handlers struct {
+// Loggers are the two loggers over the one file.
+type Loggers struct {
 	App    *slog.Logger
 	System *slog.Logger
 }
@@ -34,7 +34,7 @@ func ParseLevel(value string) slog.Level {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "debug":
 		return slog.LevelDebug
-	case "warn", "warning":
+	case "warn":
 		return slog.LevelWarn
 	case "error":
 		return slog.LevelError
@@ -45,7 +45,7 @@ func ParseLevel(value string) slog.Level {
 
 // Open rotates the log file if it reached MaxFileBytes, then opens it for appending. The file is
 // created with 0600 and mirrored to options.Mirror when set.
-func Open(options OpenOptions) (*Handlers, io.Closer, error) {
+func Open(options OpenOptions) (*Loggers, io.Closer, error) {
 	if err := os.MkdirAll(filepath.Dir(options.Path), 0o755); err != nil {
 		return nil, nil, fmt.Errorf("create log directory: %w", err)
 	}
@@ -62,19 +62,30 @@ func Open(options OpenOptions) (*Handlers, io.Closer, error) {
 	if options.Mirror != nil {
 		writer = io.MultiWriter(file, options.Mirror)
 	}
-	systemLevel := options.Level
+	loggers := newLoggers(writer, options.Level)
+	if rotatedBytes > 0 {
+		loggers.App.Info("log rotated", "backup", options.Path+".1", "bytes", rotatedBytes)
+	}
+
+	return loggers, file, nil
+}
+
+// Fallback builds the stderr-only loggers used when the log file cannot be opened. The system
+// logger stays capped at Info so a Debug app logger never exposes Wails bridge payloads.
+func Fallback(level slog.Level, mirror io.Writer) *Loggers {
+	return newLoggers(mirror, level)
+}
+
+func newLoggers(writer io.Writer, level slog.Level) *Loggers {
+	systemLevel := level
 	if systemLevel < slog.LevelInfo {
 		systemLevel = slog.LevelInfo
 	}
-	handlers := &Handlers{
-		App:    slog.New(slog.NewTextHandler(writer, &slog.HandlerOptions{Level: options.Level, AddSource: true})),
+
+	return &Loggers{
+		App:    slog.New(slog.NewTextHandler(writer, &slog.HandlerOptions{Level: level, AddSource: true})),
 		System: slog.New(slog.NewTextHandler(writer, &slog.HandlerOptions{Level: systemLevel, AddSource: true})),
 	}
-	if rotatedBytes > 0 {
-		handlers.App.Info("log rotated", "backup", options.Path+".1", "bytes", rotatedBytes)
-	}
-
-	return handlers, file, nil
 }
 
 // shortcut: rotation runs only at startup; a single long session can pass 1 MiB until the next

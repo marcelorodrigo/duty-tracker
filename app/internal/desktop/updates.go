@@ -94,6 +94,10 @@ func NewUpdatesController(options UpdatesOptions) *UpdatesController {
 			return &timeTicker{ticker: time.NewTicker(interval)}
 		}
 	}
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 
 	return &UpdatesController{
 		runner:        options.Runner,
@@ -102,7 +106,7 @@ func NewUpdatesController(options UpdatesOptions) *UpdatesController {
 		enabled:       options.Enabled,
 		emit:          options.Emit,
 		onReady:       options.OnReady,
-		logger:        options.Logger,
+		logger:        logger,
 		newTicker:     newTicker,
 		interval:      interval,
 		status: contract.UpdateStatus{
@@ -264,7 +268,7 @@ func (c *UpdatesController) Apply() {
 
 	go func() {
 		if err := c.runner.Restart(context.Background()); err != nil {
-			c.logWarn("updater restart failed", "error", err)
+			c.logger.Error("updater restart failed", "error", err)
 		}
 	}()
 }
@@ -347,7 +351,7 @@ func (c *UpdatesController) triggerFlow(manual bool) {
 		c.manualFlow = true
 	}
 	c.mu.Unlock()
-	c.logInfo("update check started", "manual", manual)
+	c.logger.Info("update check started", "manual", manual)
 
 	go func() {
 		err := c.runner.CheckAndInstall(ctx)
@@ -481,7 +485,7 @@ func (c *UpdatesController) OnInstalling(release *updater.Release) {
 		return
 	}
 	if release != nil {
-		c.logInfo("update installing", "version", release.Version)
+		c.logger.Info("update installing", "version", release.Version)
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
 		status.State = contract.UpdateStateInstalling
@@ -497,7 +501,7 @@ func (c *UpdatesController) OnUpdateReady(release *updater.Release) {
 		return
 	}
 	if release != nil {
-		c.logInfo("update ready", "version", release.Version)
+		c.logger.Info("update ready", "version", release.Version)
 	}
 	c.mutate(func(status *contract.UpdateStatus) string {
 		status.State = contract.UpdateStateReady
@@ -514,7 +518,7 @@ func (c *UpdatesController) OnNoUpdate() {
 	if c.rejectEvents() {
 		return
 	}
-	c.logInfo("no update available")
+	c.logger.Info("no update available")
 	c.mutate(func(status *contract.UpdateStatus) string {
 		notice := contract.UpdateNoticeNone
 		if c.manualFlow {
@@ -539,20 +543,8 @@ func applyRelease(status *contract.UpdateStatus, release *updater.Release) {
 	}
 }
 
-func (c *UpdatesController) logInfo(message string, args ...any) {
-	if c.logger != nil {
-		c.logger.Info(message, args...)
-	}
-}
-
-func (c *UpdatesController) logWarn(message string, args ...any) {
-	if c.logger != nil {
-		c.logger.Warn(message, args...)
-	}
-}
-
 func (c *UpdatesController) flowFailed(err error) {
-	c.logWarn("updater check failed", "error", err)
+	c.logger.Warn("updater check failed", "error", err)
 	c.mutate(func(status *contract.UpdateStatus) string {
 		var message string
 		switch status.State {

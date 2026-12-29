@@ -327,18 +327,21 @@ One `slog.TextHandler` (`AddSource` on) writes `<data home>/Duty Tracker/duty-tr
 with it. `internal/logging.Open` rotates at **1 MiB on startup** — `duty-tracker.log` becomes
 `duty-tracker.log.1` (old `.1` dropped) before the handler exists, no timer and no goroutine; the
 `shortcut:` comment notes a single long session can pass 1 MiB until the next launch. If the file
-cannot be opened, `main.go` logs to stderr and keeps starting.
+cannot be opened, `main.go` falls back to the stderr-only loggers (`logging.Fallback`, still capped
+at `Info` for Wails) and keeps starting. `internal/logging` is stdlib-only, enforced by
+`.golangci.yml` and `internal/arch` like the other layers.
 
 `DUTY_TRACKER_LOG_LEVEL` selects `debug|info|warn|error` (default `info`). Levels: `Error` for
 unexpected failures mapped to `INTERNAL` (raw cause logged Go-side only, never sent to the
-renderer), panics with stack, fatal startup failures and updater apply/restart failure; `Warn` for
-recoverable fallbacks (theme/auto-update setting read failure, tray/menu failure, obsolete cache
-cleanup failure, repository URL open failure, calendar sync failure, automatic update check
-failure, store close failure); `Info` for one completion record per IPC operation (`operation`,
-`outcome=ok|validation_failed|refused`, `code`, `duration_ms`), app start (version, packaged/data
-dir), store opened, log rotation, updater check/ready lifecycle, calendar sync, setup completion
-and reset, shutdown; `Debug` for operation start, calendar-sync skip reasons and HTTP fetch
-outcomes. Request payloads never reach the file: profile name/email, rates, incident notes and the
+renderer), panics with stack, fatal startup failures and updater restart failure; `Warn` for
+recoverable fallbacks (theme/auto-update setting read failure, updater configuration failure, tray
+icon creation failure, obsolete cache cleanup failure, repository URL open failure, calendar sync
+failure, automatic update check failure, store close failure); `Info` for one completion record per
+IPC operation (`operation`, `outcome=ok|validation_failed|refused`, `code`, `duration_ms`), app
+start (version, packaged/data dir), store opened, setup status and completion/reset, theme changed,
+log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` for operation start,
+calendar-sync skip reasons and HTTP calendar-feed fetch outcomes (`status`, `bytes`, never the URL).
+Request payloads never reach the file: profile name/email, rates, incident notes and the
 calendar-feed URL (it carries a token) are never logged.
 
 Wails gets a second handler over the same file, capped at `Info`: `application.Options.Logger`
@@ -347,7 +350,8 @@ receives it so packaged builds no longer discard Wails errors/warnings, and
 too). Uncapped Debug is never handed to Wails because `messageprocessor_call.go` logs raw
 `args`/`result` JSON at that level. The renderer's unexpected failures (`bridge` undecodable
 rejections, the theme read failure) are forwarded through the `log:record` operation (`LogService`
-in `internal/ipc`); decoded `{ok:false}` results are not forwarded because Go already logged them.
+in `internal/ipc`, run through `Execute` like every other operation); decoded `{ok:false}` results
+are not forwarded because Go already logged them.
 
 ## The domain core
 
