@@ -1,9 +1,9 @@
 package desktop
 
 import (
-	"bytes"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -85,7 +85,7 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	databasePath := filepath.Join(t.TempDir(), "Duty Tracker", "duty-tracker.db")
 	eventSource := newFakeEvents()
 	var order []string
-	var stderr bytes.Buffer
+	logger, logs := testLogger()
 	var quit func()
 	dialogs := 0
 
@@ -105,7 +105,7 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 			quit = callback
 		},
 		Quit:   func() { order = append(order, "quit") },
-		Stderr: &stderr,
+		Logger: logger,
 	})
 
 	if opened != nil {
@@ -114,8 +114,10 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	if !reflect.DeepEqual(order, []string{"open"}) {
 		t.Fatalf("order before launch event = %v, want only open", order)
 	}
-	if !strings.Contains(stderr.String(), databasePath) || !strings.Contains(stderr.String(), "disk exploded") {
-		t.Fatalf("stderr = %q, want the database path and underlying error", stderr.String())
+	if !strings.Contains(logs.String(), "level=ERROR") ||
+		!strings.Contains(logs.String(), databasePath) ||
+		!strings.Contains(logs.String(), "disk exploded") {
+		t.Fatalf("logs = %q, want an ERROR with the database path and underlying error", logs.String())
 	}
 	if dialogs != 0 {
 		t.Fatalf("failure dialog shown %d times before the run loop was live", dialogs)
@@ -145,13 +147,78 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	}
 }
 
+func TestStartupRequiresAnOpenStoreFunction(t *testing.T) {
+	logger, logs := testLogger()
+	dialogs := 0
+	opened := RunStartup(StartupOptions{
+		DatabasePath:      filepath.Join(t.TempDir(), "duty-tracker.db"),
+		Logger:            logger,
+		ShowFailureDialog: func(func()) { dialogs++ },
+	})
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a store with no opener")
+	}
+	if !strings.Contains(logs.String(), "store opener is required") {
+		t.Fatalf("logs = %q, want the missing opener error", logs.String())
+	}
+	if dialogs != 0 {
+		t.Fatalf("failure dialog shown %d times before the run loop was live", dialogs)
+	}
+}
+
+func TestStartupRefusesAnOpenerThatReturnsNoStore(t *testing.T) {
+	logger, logs := testLogger()
+	eventSource := newFakeEvents()
+	dialogs := 0
+	opened := RunStartup(StartupOptions{
+		DatabasePath:      filepath.Join(t.TempDir(), "duty-tracker.db"),
+		OpenStore:         func(string) (io.Closer, error) { return nil, nil },
+		Events:            eventSource,
+		Logger:            logger,
+		ShowFailureDialog: func(func()) { dialogs++ },
+	})
+	eventSource.fire(events.Mac.ApplicationDidFinishLaunching)
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a nil store as the opened store")
+	}
+	if !strings.Contains(logs.String(), "store opener returned nil") {
+		t.Fatalf("logs = %q, want the nil store error", logs.String())
+	}
+	if dialogs != 1 {
+		t.Fatalf("failure dialog shown %d times, want 1", dialogs)
+	}
+}
+
+func TestStartupFallsBackToTheDefaultLoggerOnFailure(t *testing.T) {
+	var captured strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&captured, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	opened := RunStartup(StartupOptions{
+		DatabasePath: filepath.Join(t.TempDir(), "duty-tracker.db"),
+		OpenStore: func(string) (io.Closer, error) {
+			return nil, errors.New("disk exploded")
+		},
+	})
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a store after a failure")
+	}
+	if !strings.Contains(captured.String(), "disk exploded") {
+		t.Fatalf("default logger = %q, want the failure", captured.String())
+	}
+}
+
 func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(path, []byte("not a directory"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	eventSource := newFakeEvents()
-	var stderr bytes.Buffer
+	logger, logs := testLogger()
 	openCalled := false
 	dialogs := 0
 
@@ -163,7 +230,7 @@ func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T)
 		},
 		Events:            eventSource,
 		ShowFailureDialog: func(func()) { dialogs++ },
-		Stderr:            &stderr,
+		Logger:            logger,
 	})
 	eventSource.fire(events.Mac.ApplicationDidFinishLaunching)
 
@@ -173,8 +240,8 @@ func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T)
 	if dialogs != 1 {
 		t.Fatalf("failure dialog shown %d times, want 1", dialogs)
 	}
-	if !strings.Contains(stderr.String(), "could not be opened") {
-		t.Fatalf("stderr = %q, want a startup failure log", stderr.String())
+	if !strings.Contains(logs.String(), "database could not be opened") {
+		t.Fatalf("logs = %q, want a startup failure log", logs.String())
 	}
 }
 

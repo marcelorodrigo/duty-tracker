@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +16,7 @@ const CalendarSyncInterval = time.Hour
 type CalendarSyncOptions struct {
 	Sync      func() (contract.CalendarFeedSyncResult, error)
 	ReadURL   func() (*string, error)
-	Logf      func(string, ...any)
+	Logger    *slog.Logger
 	NewTicker func(time.Duration) TrayTicker
 	Interval  time.Duration
 }
@@ -25,7 +26,7 @@ type CalendarSyncController struct {
 	mu            sync.Mutex
 	syncFeed      func() (contract.CalendarFeedSyncResult, error)
 	readURL       func() (*string, error)
-	logf          func(string, ...any)
+	logger        *slog.Logger
 	newTicker     func(time.Duration) TrayTicker
 	interval      time.Duration
 	started       bool
@@ -49,11 +50,15 @@ func NewCalendarSyncController(options CalendarSyncOptions) *CalendarSyncControl
 			return &timeTicker{ticker: time.NewTicker(interval)}
 		}
 	}
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 
 	return &CalendarSyncController{
 		syncFeed:  options.Sync,
 		readURL:   options.ReadURL,
-		logf:      options.Logf,
+		logger:    logger,
 		newTicker: newTicker,
 		interval:  interval,
 	}
@@ -81,8 +86,8 @@ func (c *CalendarSyncController) Start() {
 	}
 	c.startTickerLocked()
 	c.mu.Unlock()
-	if err != nil && c.logf != nil {
-		c.logf("[calendar-sync] reading saved URL failed: %v", err)
+	if err != nil {
+		c.logger.Warn("reading saved calendar feed URL failed", "error", err)
 	}
 }
 
@@ -174,20 +179,42 @@ func (c *CalendarSyncController) loop(ticker TrayTicker, stop <-chan struct{}) {
 
 func (c *CalendarSyncController) trigger() {
 	c.mu.Lock()
-	if c.stopped || !c.setupComplete || c.inFlight || c.syncFeed == nil {
+	reason := ""
+	switch {
+	case c.stopped:
+		reason = "stopped"
+	case !c.setupComplete:
+		reason = "setup not complete"
+	case c.inFlight:
+		reason = "sync in flight"
+	case c.syncFeed == nil:
+		reason = "sync unavailable"
+	}
+	if reason != "" {
 		c.mu.Unlock()
+		c.logger.Debug("calendar feed sync skipped", "reason", reason)
+
 		return
 	}
 	c.inFlight = true
 	c.mu.Unlock()
+	c.logger.Info("calendar feed sync started")
 
 	go func() {
-		_, err := c.syncFeed()
+		result, err := c.syncFeed()
 		c.mu.Lock()
 		c.inFlight = false
 		c.mu.Unlock()
-		if err != nil && c.logf != nil {
-			c.logf("[calendar-sync] sync failed: %v", err)
+		if err != nil {
+			c.logger.Warn("calendar feed sync failed", "error", err)
+
+			return
 		}
+		c.logger.Info(
+			"calendar feed sync completed",
+			"imported", result.Imported,
+			"updated", result.Updated,
+			"skipped", result.Skipped,
+		)
 	}()
 }

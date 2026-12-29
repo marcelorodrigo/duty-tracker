@@ -23,6 +23,7 @@ export const wailsOperationNames = [
   'updates:setAutomatic',
   'external:open',
   'clipboard:writeText',
+  'log:record',
   'sidebar:set',
   'compensationRates:list',
   'compensationRates:create',
