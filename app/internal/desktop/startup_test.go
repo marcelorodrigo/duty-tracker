@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -85,7 +84,7 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	databasePath := filepath.Join(t.TempDir(), "Duty Tracker", "duty-tracker.db")
 	eventSource := newFakeEvents()
 	var order []string
-	var stderr bytes.Buffer
+	logger, logs := testLogger()
 	var quit func()
 	dialogs := 0
 
@@ -105,7 +104,7 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 			quit = callback
 		},
 		Quit:   func() { order = append(order, "quit") },
-		Stderr: &stderr,
+		Logger: logger,
 	})
 
 	if opened != nil {
@@ -114,8 +113,10 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	if !reflect.DeepEqual(order, []string{"open"}) {
 		t.Fatalf("order before launch event = %v, want only open", order)
 	}
-	if !strings.Contains(stderr.String(), databasePath) || !strings.Contains(stderr.String(), "disk exploded") {
-		t.Fatalf("stderr = %q, want the database path and underlying error", stderr.String())
+	if !strings.Contains(logs.String(), "level=ERROR") ||
+		!strings.Contains(logs.String(), databasePath) ||
+		!strings.Contains(logs.String(), "disk exploded") {
+		t.Fatalf("logs = %q, want an ERROR with the database path and underlying error", logs.String())
 	}
 	if dialogs != 0 {
 		t.Fatalf("failure dialog shown %d times before the run loop was live", dialogs)
@@ -151,7 +152,7 @@ func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T)
 		t.Fatal(err)
 	}
 	eventSource := newFakeEvents()
-	var stderr bytes.Buffer
+	logger, logs := testLogger()
 	openCalled := false
 	dialogs := 0
 
@@ -163,7 +164,7 @@ func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T)
 		},
 		Events:            eventSource,
 		ShowFailureDialog: func(func()) { dialogs++ },
-		Stderr:            &stderr,
+		Logger:            logger,
 	})
 	eventSource.fire(events.Mac.ApplicationDidFinishLaunching)
 
@@ -173,8 +174,8 @@ func TestStartupReportsADataDirectoryFailureWithoutOpeningTheStore(t *testing.T)
 	if dialogs != 1 {
 		t.Fatalf("failure dialog shown %d times, want 1", dialogs)
 	}
-	if !strings.Contains(stderr.String(), "could not be opened") {
-		t.Fatalf("stderr = %q, want a startup failure log", stderr.String())
+	if !strings.Contains(logs.String(), "database could not be opened") {
+		t.Fatalf("logs = %q, want a startup failure log", logs.String())
 	}
 }
 

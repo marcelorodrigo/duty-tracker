@@ -4,6 +4,7 @@ import {
   CompensationRateService,
   HolidayService,
   IncidentService,
+  LogService,
   OnCallPeriodCalculationService,
   OnCallPeriodService,
   ProfileService,
@@ -41,6 +42,7 @@ import type {
   IncidentRequest,
   IncidentResponse,
   IncidentUpdate,
+  LogRecordRequest,
   NewOnCallPeriod,
   OnCallDayEntries,
   OnCallPeriodList,
@@ -82,6 +84,7 @@ type GeneratedOperationSignatures = {
   readonly 'updates:setAutomatic': (input: UpdateSettings) => Promise<UpdateSettings>
   readonly 'external:open': (input: ExternalOpenRequest) => Promise<void>
   readonly 'clipboard:writeText': (input: ClipboardWriteTextRequest) => Promise<void>
+  readonly 'log:record': (input: LogRecordRequest) => Promise<void>
   readonly 'sidebar:set': (input: SidebarSetRequest) => Promise<void>
   readonly 'compensationRates:list': (input: PageQuery) => Promise<CompensationRateList>
   readonly 'compensationRates:create': (
@@ -136,6 +139,7 @@ export const wailsOperations = {
   'sidebar:set': SidebarService.Set,
   'external:open': ExternalService.Open,
   'clipboard:writeText': ClipboardService.WriteText,
+  'log:record': LogService.Record,
   'compensationRates:list': CompensationRateService.List,
   'compensationRates:create': CompensationRateService.Create,
   'compensationRates:update': CompensationRateService.Update,

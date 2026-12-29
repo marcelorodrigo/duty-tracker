@@ -26,6 +26,7 @@ app/
 │   ├── store/              # only importer of modernc.org/sqlite; migrations, backup, reset
 │   ├── gateway/            # calendar-feed HTTP fetch; imports domain + contract
 │   ├── ipc/                # Wails services: validate input, run use case, map errors
+│   ├── logging/            # one log file: 1 MiB startup rotation, slog handlers, level parsing
 │   ├── updater/            # pure manifest endpoint/state policy and embedded public key
 │   ├── desktop/            # Wails shell: window, theme, menu, tray, dialogs, hardening, smoke
 │   └── arch/               # Go architecture gate over `go list -json ./...`
@@ -116,6 +117,18 @@ themselves are intentionally changed.
   rows as strings, owns migrations/backup/`resetToSeed`.
 - `internal/gateway` and `internal/ipc` follow the import graph in `.golangci.yml`: gateway imports
   domain + contract; ipc imports usecase + domain + contract.
+- `internal/logging` owns the one log file at `<data home>/Duty Tracker/duty-tracker.log`: it rotates
+  at 1 MiB on startup (`duty-tracker.log.1` is kept), parses `DUTY_TRACKER_LOG_LEVEL` (default
+  `info`), and builds the app logger plus a Wails system logger capped at `Info` (the Wails bridge
+  logs raw request payloads at `Debug`). `main.go` passes it to `application.Options.Logger` with
+  `Assets.DisableLogging = true`, and it never logs payloads: profile/email, rates, incident notes
+  and the calendar-feed URL stay out of the file. Log levels: `Error` unexpected failures mapped to
+  `INTERNAL` (raw cause, Go-side only), panics with stack, fatal startup/shutdown failures; `Warn`
+  recoverable fallbacks (setting read failure, tray/menu/updater/calendar-sync failure, cache
+  cleanup); `Info` one record per IPC completion (`operation`, `outcome`, `code`, `duration_ms`),
+  app start, store opened, rotation, updater/setup lifecycle; `Debug` operation start, sync skip
+  reasons, HTTP fetch outcome. The renderer's unexpected failures reach the same file through the
+  `log:record` operation.
 - `internal/updater` is pure policy/manifest/state logic and imports neither Wails nor SQLite.
 - The shell (`main.go` plus `internal/desktop`) is the only importer of
   `github.com/wailsapp/wails/v3/pkg/application`; it owns the window, theme, tray, menu, dialogs,

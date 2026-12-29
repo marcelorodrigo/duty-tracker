@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"runtime/debug"
+	"time"
 
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
@@ -24,48 +25,59 @@ func InternalError() *domain.AppError {
 	}
 }
 
-// Execute runs one service operation: it validates the request, guards against panics, and maps
-// every failure to a domain.AppError the renderer can decode. A validation failure is
-// VALIDATION_FAILED with its field issues; a domain refusal keeps its own code; anything else is
-// logged and becomes INTERNAL without leaking its message.
+// Execute runs one service operation: it validates the request, guards against panics, maps
+// every failure to a domain.AppError the renderer can decode, and writes one completion record
+// (an unexpected failure logs its raw cause at Error level; the renderer only sees INTERNAL).
 func Execute[Input, Output any](
 	operation string,
 	input Input,
 	validate func(Input) error,
 	handler func(Input) (Output, error),
 ) (out Output, err error) {
+	started := time.Now()
+	var cause error
+	slog.Debug("operation started", "operation", operation)
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			log.Printf("[ipc] %s panicked: %v\n%s", operation, recovered, debug.Stack())
 			var zero Output
 			out = zero
 			err = InternalError()
+			slog.Error(
+				"operation completed",
+				"operation", operation,
+				"outcome", "error",
+				"code", string(contract.CodeInternal),
+				"duration_ms", time.Since(started).Milliseconds(),
+				"error", fmt.Sprint(recovered),
+				"stack", string(debug.Stack()),
+			)
+
+			return
 		}
+		logOutcome(operation, started, err, cause)
 	}()
 
 	if validate != nil {
 		if validationErr := validate(input); validationErr != nil {
-			return out, normalizeError(operation, validationErr)
+			cause = validationErr
+
+			return out, normalizeError(validationErr)
 		}
 	}
 
 	out, err = handler(input)
 	if err != nil {
+		cause = err
 		var zero Output
 		out = zero
 
-		return out, normalizeError(operation, err)
+		return out, normalizeError(err)
 	}
 
 	return out, nil
 }
 
-// NormalizeError maps an operation failure to the contract's error vocabulary.
-func NormalizeError(operation string, err error) error {
-	return normalizeError(operation, err)
-}
-
-func normalizeError(operation string, err error) error {
+func normalizeError(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -79,9 +91,55 @@ func normalizeError(operation string, err error) error {
 		return appErr
 	}
 
-	log.Printf("[ipc] %s failed unexpectedly: %v", operation, err)
-
 	return InternalError()
+}
+
+func logOutcome(operation string, started time.Time, err, cause error) {
+	duration := time.Since(started).Milliseconds()
+	if err == nil {
+		slog.Info("operation completed", "operation", operation, "outcome", "ok", "duration_ms", duration)
+
+		return
+	}
+
+	var appErr *domain.AppError
+	if errors.As(err, &appErr) && isUsableCode(appErr.Code) {
+		switch contract.ErrorCode(appErr.Code) {
+		case contract.CodeInternal:
+		case contract.CodeValidationFailed:
+			slog.Info(
+				"operation completed",
+				"operation", operation,
+				"outcome", "validation_failed",
+				"code", appErr.Code,
+				"duration_ms", duration,
+			)
+
+			return
+		default:
+			slog.Info(
+				"operation completed",
+				"operation", operation,
+				"outcome", "refused",
+				"code", appErr.Code,
+				"duration_ms", duration,
+			)
+
+			return
+		}
+	}
+
+	if cause == nil {
+		cause = err
+	}
+	slog.Error(
+		"operation completed",
+		"operation", operation,
+		"outcome", "error",
+		"code", string(contract.CodeInternal),
+		"duration_ms", duration,
+		"error", cause,
+	)
 }
 
 func isUsableCode(code string) bool {
@@ -107,10 +165,13 @@ func MarshalError(err error) []byte {
 	}
 
 	var appErr *domain.AppError
-	if !errors.As(err, &appErr) || !isUsableCode(appErr.Code) ||
-		contract.ErrorCode(appErr.Code) == contract.CodeInternal {
-		log.Printf("[ipc] failed unexpectedly: %v", err)
+	if !errors.As(err, &appErr) || !isUsableCode(appErr.Code) {
+		slog.Error("failure could not be marshalled", "error", err)
 
+		return marshalFailure(InternalError())
+	}
+	if contract.ErrorCode(appErr.Code) == contract.CodeInternal {
+		// Execute already logged the raw cause of a boundary INTERNAL; do not log it twice.
 		return marshalFailure(InternalError())
 	}
 

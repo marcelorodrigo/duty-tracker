@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +19,7 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/domain"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/gateway"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/ipc"
+	"github.com/marcelorodrigo/duty-tracker/app/internal/logging"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/store"
 	internalupdater "github.com/marcelorodrigo/duty-tracker/app/internal/updater"
 	"github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
@@ -88,10 +91,45 @@ func main() {
 
 	var smokeExitCode atomic.Int32
 
+	realDataHome := application.Path(application.PathDataHome)
+	dataHome := realDataHome
+	var smokeHome desktop.SmokeDataHome
+	if smokeArgs.Enabled {
+		smokeHome, err = desktop.ResolveSmokeDataHome(smokeArgs, realDataHome, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		dataHome = smokeHome.Root
+	}
+
+	logLevel := logging.ParseLevel(os.Getenv("DUTY_TRACKER_LOG_LEVEL"))
+	logPath := filepath.Join(dataHome, desktop.DataDirectoryName, "duty-tracker.log")
+	handlers, logCloser, logErr := logging.Open(logging.OpenOptions{
+		Path:   logPath,
+		Level:  logLevel,
+		Mirror: os.Stderr,
+	})
+	appLogger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: logLevel}))
+	systemLogger := appLogger
+	if logErr != nil {
+		appLogger.Error("log file could not be opened; logging to stderr", "path", logPath, "error", logErr)
+	} else {
+		defer func() { _ = logCloser.Close() }()
+		appLogger = handlers.App
+		systemLogger = handlers.System
+	}
+	slog.SetDefault(appLogger)
+
+	assetOptions := webAssets.AssetOptions()
+	assetOptions.DisableLogging = true
 	app := application.New(application.Options{
 		Name:        desktop.AppName,
 		Description: desktop.AppName,
-		Assets:      webAssets.AssetOptions(),
+		Assets:      assetOptions,
+		// Wails system messages share the file at Info and above; the bridge Debug logs raw
+		// request payloads, so the system logger is capped at Info.
+		Logger:   systemLogger,
+		LogLevel: logLevel,
 		// In smoke mode a failed flow must still exit non-zero after the normal shutdown cleanup.
 		PostShutdown: func() {
 			if code := smokeExitCode.Load(); code != 0 {
@@ -105,18 +143,16 @@ func main() {
 		},
 	})
 
-	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
+	packaged := !app.Env.Info().Debug && desktop.AppVersion != "0.0.0-dev"
+	slog.Info(
+		"app started",
+		"version", desktop.AppVersion,
+		"packaged", packaged,
+		"dataDir", dataHome,
+		"logLevel", logLevel.String(),
+	)
 
-	realDataHome := application.Path(application.PathDataHome)
-	dataHome := realDataHome
-	var smokeHome desktop.SmokeDataHome
-	if smokeArgs.Enabled {
-		smokeHome, err = desktop.ResolveSmokeDataHome(smokeArgs, realDataHome, nil)
-		if err != nil {
-			log.Fatal(err)
-		}
-		dataHome = smokeHome.Root
-	}
+	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
 
 	var opened *store.Store
 	storeCloser := desktop.RunStartup(desktop.StartupOptions{
@@ -137,7 +173,7 @@ func main() {
 			controller.ApplyThemePreference(controller.ThemePreference())
 			controller.Show()
 		},
-		Stderr: os.Stderr,
+		Logger: appLogger,
 	})
 
 	// A failed store leaves no window and no tray: the run loop only presents the one-button Quit
@@ -145,15 +181,16 @@ func main() {
 	// fast instead of waiting for a human to dismiss that dialog.
 	if storeCloser == nil {
 		if smokeArgs.Enabled {
-			log.Printf("[smoke] store could not be opened")
+			slog.Error("store could not be opened")
 			if err := smokeHome.Cleanup(); err != nil {
-				log.Printf("[smoke] cleanup data directory: %v", err)
+				slog.Warn("smoke data directory cleanup failed", "error", err)
 			}
 			os.Exit(1)
 		}
 
 		if err := app.Run(); err != nil {
-			log.Fatal(err)
+			slog.Error("application run failed", "error", err)
+			os.Exit(1)
 		}
 
 		return
@@ -181,18 +218,18 @@ func main() {
 
 	storedTheme, err := opened.Settings.ReadTheme()
 	if err != nil {
-		log.Printf("[startup] reading theme preference: %v", err)
+		slog.Warn("theme preference could not be read; using the system theme", "error", err)
 		storedTheme = domain.ThemeSystem
 	}
 
 	automaticUpdates, err := opened.Settings.ReadAutoUpdate()
 	if err != nil {
-		log.Printf("[updater] reading automatic updates setting: %v", err)
+		slog.Warn("automatic updates setting could not be read; using the default", "error", err)
 		automaticUpdates = true
 	}
 	setupStatus, err := usecase.CurrentStatus(opened.Setup, opened.State)
 	if err != nil {
-		log.Printf("[updater] reading setup status: %v", err)
+		slog.Warn("setup status could not be read", "error", err)
 	}
 	setupComplete := err == nil && setupStatus.Completed
 
@@ -211,12 +248,11 @@ func main() {
 		InitialTheme: desktop.ThemePreference(storedTheme),
 	})
 
-	packaged := !app.Env.Info().Debug && desktop.AppVersion != "0.0.0-dev"
 	if err := desktop.ConfigureUpdater(app.Updater, desktop.UpdaterOptions{
 		CurrentVersion: desktop.AppVersion,
 		Offline:        !packaged || smokeArgs.Enabled,
 	}); err != nil {
-		log.Printf("[updater] configuration failed: %v", err)
+		slog.Error("updater configuration failed", "error", err)
 	}
 
 	updatesController := desktop.NewUpdatesController(desktop.UpdatesOptions{
@@ -236,7 +272,7 @@ func main() {
 				tray.Refresh()
 			}
 		},
-		Logf: log.Printf,
+		Logger: appLogger,
 	})
 
 	// The framework updater emits its lifecycle on the application event bus; the controller keeps
@@ -290,7 +326,7 @@ func main() {
 			}
 			return profile.CalendarFeedURL, nil
 		},
-		Logf: log.Printf,
+		Logger: appLogger,
 	})
 	profileService := ipc.NewProfileService(opened.Profile, clock, syncController.ProfileSaved)
 	rateService := ipc.NewCompensationRateService(opened.Rates)
@@ -339,6 +375,7 @@ func main() {
 	})
 	externalService := desktop.NewExternalService(app.Browser.OpenURL)
 	clipboardService := desktop.NewClipboardService(app.Clipboard.SetText)
+	logService := ipc.NewLogService()
 
 	serviceOptions := application.ServiceOptions{MarshalError: ipc.MarshalError}
 	app.RegisterService(application.NewServiceWithOptions(clockService, serviceOptions))
@@ -355,13 +392,14 @@ func main() {
 	app.RegisterService(application.NewServiceWithOptions(sidebarService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(externalService, serviceOptions))
 	app.RegisterService(application.NewServiceWithOptions(clipboardService, serviceOptions))
+	app.RegisterService(application.NewServiceWithOptions(logService, serviceOptions))
 
 	// An older build staged pending updates in the bundle-id Caches directory. Remove only that
 	// obsolete updater subtree on launch, leaving WKWebView caches untouched (#738). Smoke runs stay
 	// isolated from the account's caches as well as its database.
 	if !smokeArgs.Enabled {
 		if err := internalupdater.CleanupObsoleteUpdaterCache(application.Path(application.PathCacheHome)); err != nil {
-			log.Printf("[startup] obsolete updater cache cleanup: %v", err)
+			slog.Warn("obsolete updater cache cleanup failed", "error", err)
 		}
 	}
 
@@ -390,7 +428,7 @@ func main() {
 		ApplyUpdate:     updatesController.Apply,
 		OpenHelp: func() {
 			if err := desktop.OpenExternalURL(desktop.RepositoryURL, app.Browser.OpenURL); err != nil {
-				log.Printf("[menu] could not open repository: %v", err)
+				slog.Warn("repository URL could not be opened", "error", err)
 			}
 		},
 	})
@@ -401,7 +439,7 @@ func main() {
 		ReadCurrent: func() desktop.CurrentOnCall {
 			current, err := readCurrent()
 			if err != nil {
-				log.Printf("[tray] reading on-call periods: %v", err)
+				slog.Warn("tray could not read the current on-call period", "error", err)
 
 				return desktop.CurrentOnCall{Status: desktop.OnCallNone}
 			}
@@ -434,7 +472,7 @@ func main() {
 		},
 		ToggleWindow: controller.Toggle,
 		NewTray:      desktop.WailsTrayFactory(app),
-	}, log.Printf)
+	}, appLogger)
 
 	app.Window.OnCreate(func(window application.Window) {
 		if window == nil || window.Name() != desktop.MainWindowName {
@@ -463,13 +501,14 @@ func main() {
 			}
 			controller.Close()
 			if err := opened.Close(); err != nil {
-				log.Printf("[shutdown] close store: %v", err)
+				slog.Warn("store close failed at shutdown", "error", err)
 			}
 			if smokeArgs.Enabled {
 				if err := smokeHome.Cleanup(); err != nil {
-					log.Printf("[smoke] cleanup data directory: %v", err)
+					slog.Warn("smoke data directory cleanup failed", "error", err)
 				}
 			}
+			slog.Info("shutdown complete")
 		})
 	}
 	app.OnShutdown(cleanup)
@@ -480,7 +519,8 @@ func main() {
 
 	if err := app.Run(); err != nil {
 		cleanup()
-		log.Fatal(err)
+		slog.Error("application run failed", "error", err)
+		os.Exit(1)
 	}
 }
 

@@ -2,6 +2,8 @@ package desktop
 
 import (
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,15 +25,20 @@ type calendarSyncHarness struct {
 	interval   time.Duration
 	mu         sync.Mutex
 	starts     int
+	logger     *slog.Logger
+	logs       *lockedBuffer
 }
 
 func newCalendarSyncHarness(syncFeed func() (contract.CalendarFeedSyncResult, error)) *calendarSyncHarness {
 	url := calendarSyncTestURL
+	logger, logs := testLogger()
 	h := &calendarSyncHarness{
 		ticker:   &fakeTicker{ch: make(chan time.Time, 1)},
 		calls:    make(chan struct{}, 10),
 		finished: make(chan struct{}, 10),
 		url:      &url,
+		logger:   logger,
+		logs:     logs,
 	}
 	h.controller = NewCalendarSyncController(CalendarSyncOptions{
 		Sync: func() (contract.CalendarFeedSyncResult, error) {
@@ -43,6 +50,7 @@ func newCalendarSyncHarness(syncFeed func() (contract.CalendarFeedSyncResult, er
 		ReadURL: func() (*string, error) {
 			return h.url, nil
 		},
+		Logger: logger,
 		NewTicker: func(interval time.Duration) TrayTicker {
 			h.mu.Lock()
 			h.interval = interval
@@ -206,25 +214,20 @@ func TestCalendarSyncSavedURLBeforeSetupDoesNotRun(t *testing.T) {
 }
 
 func TestCalendarSyncFailureOnlyLogs(t *testing.T) {
-	logged := make(chan string, 1)
 	h := newCalendarSyncHarness(func() (contract.CalendarFeedSyncResult, error) {
 		return contract.CalendarFeedSyncResult{}, errors.New("feed unavailable")
 	})
-	h.controller.logf = func(format string, args ...any) {
-		logged <- format
-	}
 	h.controller.Start()
 	h.controller.SetupCompleted()
 	waitCalendarSync(t, h.calls)
-	select {
-	case message := <-logged:
-		if message != "[calendar-sync] sync failed: %v" {
-			t.Fatalf("log format = %q", message)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("failed sync was not logged")
-	}
 	waitCalendarSyncDone(t, h.finished)
+	waitFor(t, func() bool {
+		return strings.Contains(h.logs.String(), "calendar feed sync failed")
+	}, "failed sync was not logged")
+	if !strings.Contains(h.logs.String(), "level=WARN") ||
+		!strings.Contains(h.logs.String(), "error=\"feed unavailable\"") {
+		t.Errorf("logs = %q, want a WARN with the cause", h.logs.String())
+	}
 	h.controller.Stop()
 }
 
@@ -293,13 +296,10 @@ func TestCalendarSyncStartLogsURLReadFailureWithoutStartingTicker(t *testing.T) 
 	failure := errors.New("saved URL unavailable")
 	ticker := &fakeTicker{ch: make(chan time.Time, 1)}
 	tickerStarts := 0
-	logged := false
+	logger, logs := testLogger()
 	controller := NewCalendarSyncController(CalendarSyncOptions{
 		ReadURL: func() (*string, error) { return nil, failure },
-		Logf: func(format string, args ...any) {
-			logged = format == "[calendar-sync] reading saved URL failed: %v" &&
-				len(args) == 1 && args[0] == failure
-		},
+		Logger:  logger,
 		NewTicker: func(time.Duration) TrayTicker {
 			tickerStarts++
 			return ticker
@@ -307,8 +307,13 @@ func TestCalendarSyncStartLogsURLReadFailureWithoutStartingTicker(t *testing.T) 
 	})
 
 	controller.Start()
-	if !logged || tickerStarts != 0 {
-		t.Fatalf("logged=%v ticker starts=%d; want logged error and no ticker", logged, tickerStarts)
+	if tickerStarts != 0 {
+		t.Fatalf("ticker starts=%d; want none", tickerStarts)
+	}
+	if !strings.Contains(logs.String(), "level=WARN") ||
+		!strings.Contains(logs.String(), "reading saved calendar feed URL failed") ||
+		!strings.Contains(logs.String(), "error=\"saved URL unavailable\"") {
+		t.Fatalf("logs = %q, want a WARN with the read failure", logs.String())
 	}
 	controller.Stop()
 }

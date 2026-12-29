@@ -20,4 +20,8 @@ app.mount('#app')
 
 void readColorScheme().catch((error: unknown) => {
   console.error('[theme] the appearance preference could not be read', error)
+  void window.api.log.record({
+    level: 'error',
+    message: `[theme] the appearance preference could not be read: ${error instanceof Error ? error.message : String(error)}`
+  })
 })

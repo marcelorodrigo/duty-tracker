@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   sidebarSet: vi.fn(),
   externalOpen: vi.fn(),
   clipboardWriteText: vi.fn(),
+  logRecord: vi.fn(),
   ratesList: vi.fn(),
   ratesCreate: vi.fn(),
   ratesUpdate: vi.fn(),
@@ -79,6 +80,7 @@ vi.mock(
       SetAutomatic: mocks.updatesSetAutomatic
     },
     SidebarService: { Set: mocks.sidebarSet },
+    LogService: { Record: mocks.logRecord },
     CompensationRateService: {
       List: mocks.ratesList,
       Create: mocks.ratesCreate,
@@ -161,6 +163,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) {
     mock.mockReset()
   }
+  mocks.logRecord.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -179,6 +182,7 @@ describe('the Wails bridge adapter', () => {
       'compensationRates',
       'external',
       'incidents',
+      'log',
       'onCallPeriods',
       'profile',
       'setup',
@@ -201,6 +205,7 @@ describe('the Wails bridge adapter', () => {
     expect(Object.keys(bridge.sidebar)).toEqual(['set'])
     expect(Object.keys(bridge.external)).toEqual(['open'])
     expect(Object.keys(bridge.clipboard)).toEqual(['writeText'])
+    expect(Object.keys(bridge.log)).toEqual(['record'])
     expect(Object.keys(bridge.compensationRates).sort()).toEqual([
       'create',
       'delete',
@@ -687,6 +692,12 @@ describe('the Wails bridge adapter', () => {
     expect(JSON.stringify(result)).not.toContain('SQLITE_ERROR')
     expect(JSON.stringify(result)).not.toContain('/Users/me')
     expect(log).toHaveBeenCalled()
+    expect(mocks.logRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        level: 'error',
+        message: expect.stringContaining('SQLITE_ERROR /Users/me/app.db')
+      })
+    )
   })
 
   it('maps an unknown code or malformed cause to a logged INTERNAL', async () => {
@@ -705,6 +716,7 @@ describe('the Wails bridge adapter', () => {
     await expect(bridge.clock.now()).resolves.toEqual(INTERNAL_ENVELOPE)
 
     expect(log).toHaveBeenCalledTimes(3)
+    expect(mocks.logRecord).toHaveBeenCalledTimes(3)
   })
 
   it('subscribes commands.on on the generated event constant and forwards payloads', () => {

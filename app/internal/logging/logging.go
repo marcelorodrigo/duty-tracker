@@ -1,0 +1,102 @@
+// Package logging owns the one app log file: startup rotation at 1 MiB, level parsing, and the two
+// slog handlers that share it — the application logger at the configured level and the Wails
+// system logger capped at Info so the bridge never writes request payloads.
+package logging
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// MaxFileBytes is the size at which the log is rotated on the next launch.
+const MaxFileBytes = 1 << 20
+
+// OpenOptions configures the shared log file and its level.
+type OpenOptions struct {
+	Path   string
+	Level  slog.Level
+	Mirror io.Writer
+}
+
+// Handlers are the two loggers over the one file.
+type Handlers struct {
+	App    *slog.Logger
+	System *slog.Logger
+}
+
+// ParseLevel maps DUTY_TRACKER_LOG_LEVEL to a slog level; empty or unknown is Info.
+func ParseLevel(value string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+// Open rotates the log file if it reached MaxFileBytes, then opens it for appending. The file is
+// created with 0600 and mirrored to options.Mirror when set.
+func Open(options OpenOptions) (*Handlers, io.Closer, error) {
+	if err := os.MkdirAll(filepath.Dir(options.Path), 0o755); err != nil {
+		return nil, nil, fmt.Errorf("create log directory: %w", err)
+	}
+	rotatedBytes, err := rotateIfOver(options.Path, MaxFileBytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("rotate log file: %w", err)
+	}
+	file, err := os.OpenFile(options.Path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open log file: %w", err)
+	}
+
+	var writer io.Writer = file
+	if options.Mirror != nil {
+		writer = io.MultiWriter(file, options.Mirror)
+	}
+	systemLevel := options.Level
+	if systemLevel < slog.LevelInfo {
+		systemLevel = slog.LevelInfo
+	}
+	handlers := &Handlers{
+		App:    slog.New(slog.NewTextHandler(writer, &slog.HandlerOptions{Level: options.Level, AddSource: true})),
+		System: slog.New(slog.NewTextHandler(writer, &slog.HandlerOptions{Level: systemLevel, AddSource: true})),
+	}
+	if rotatedBytes > 0 {
+		handlers.App.Info("log rotated", "backup", options.Path+".1", "bytes", rotatedBytes)
+	}
+
+	return handlers, file, nil
+}
+
+// shortcut: rotation runs only at startup; a single long session can pass 1 MiB until the next
+// launch. Upgrade to a mutex-guarded writer that checks the size on Write if that matters.
+func rotateIfOver(path string, limit int64) (int64, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if info.Size() < limit {
+		return 0, nil
+	}
+	backup := path + ".1"
+	if err := os.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	if err := os.Rename(path, backup); err != nil {
+		return 0, err
+	}
+
+	return info.Size(), nil
+}

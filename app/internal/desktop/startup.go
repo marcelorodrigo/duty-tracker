@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -32,35 +33,30 @@ type StartupOptions struct {
 	CreateWindow      func()
 	ShowFailureDialog func(quit func())
 	Quit              func()
-	Stderr            io.Writer
+	Logger            *slog.Logger
 }
 
 // RunStartup opens the store (creating its directory first). On success it returns the store and
 // schedules CreateWindow for the application-finished-launching event. On failure it logs the
-// underlying error to stderr, creates no window, returns nil, and schedules one Quit error dialog
-// for that same event; calling Show before the run loop is live would stall macOS startup (#740).
+// underlying error, creates no window, returns nil, and schedules one Quit error dialog for that
+// same event; calling Show before the run loop is live would stall macOS startup (#740).
 func RunStartup(options StartupOptions) io.Closer {
-	stderr := options.Stderr
-	if stderr == nil {
-		stderr = os.Stderr
-	}
-
 	if options.DatabasePath != "" {
 		if err := os.MkdirAll(filepath.Dir(options.DatabasePath), 0o755); err != nil {
-			return reportStartupFailure(options, stderr, fmt.Errorf("create data directory: %w", err))
+			return reportStartupFailure(options, fmt.Errorf("create data directory: %w", err))
 		}
 	}
 
 	if options.OpenStore == nil {
-		return reportStartupFailure(options, stderr, errors.New("store opener is required"))
+		return reportStartupFailure(options, errors.New("store opener is required"))
 	}
 
 	store, err := options.OpenStore(options.DatabasePath)
 	if err != nil {
-		return reportStartupFailure(options, stderr, err)
+		return reportStartupFailure(options, err)
 	}
 	if store == nil {
-		return reportStartupFailure(options, stderr, errors.New("store opener returned nil"))
+		return reportStartupFailure(options, errors.New("store opener returned nil"))
 	}
 
 	registerLaunchHook(options.Events, func() {
@@ -72,8 +68,12 @@ func RunStartup(options StartupOptions) io.Closer {
 	return store
 }
 
-func reportStartupFailure(options StartupOptions, stderr io.Writer, err error) io.Closer {
-	_, _ = fmt.Fprintf(stderr, "[startup] %s could not be opened: %v\n", options.DatabasePath, err)
+func reportStartupFailure(options StartupOptions, err error) io.Closer {
+	if options.Logger != nil {
+		options.Logger.Error("database could not be opened", "path", options.DatabasePath, "error", err)
+	} else {
+		slog.Error("database could not be opened", "path", options.DatabasePath, "error", err)
+	}
 	registerLaunchHook(options.Events, func() {
 		if options.ShowFailureDialog != nil {
 			options.ShowFailureDialog(func() {
