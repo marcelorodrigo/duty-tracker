@@ -10,7 +10,7 @@ first-run setup wizard, a calendar-feed preview, a menu-bar extra and a Wails-na
 
 Run from `app/`. Prerequisites: macOS 12+ arm64 for packaging and the smoke, Go 1.26, Node 26 (root
 `.nvmrc`), pnpm 12.30, the pinned Wails CLI
-(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`), `golangci-lint` for the full gate
+(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`), `golangci-lint` for the full gate
 and Playwright Chromium for the browser-mode suite.
 
 ```bash
@@ -93,7 +93,7 @@ app/
 ├── main.go                 # composition root: embed frontend/dist, register app:command, wire
 │                           #   store, use cases, IPC services, shell, updater and smoke
 ├── main_test.go
-├── go.mod / go.sum         # module github.com/marcelorodrigo/duty-tracker/app, Wails v3.1.0
+├── go.mod / go.sum         # module github.com/marcelorodrigo/duty-tracker/app, Wails v3.2.0
 ├── .golangci.yml           # depguard layer/shell/driver rules
 ├── sonar-project.properties
 ├── Taskfile.yml            # wails3 task dev/build/package/run/generate:bindings(:check)
@@ -700,7 +700,7 @@ filesystem (or the pinned dev-server URL) and passes `AssetOptions{Handler, Midd
   fixes scheme/host to the one configured dev server and rejects userinfo/other origins, so a
   protocol-relative-looking path cannot steer the proxy. Table tests cover the same cases as the
   previous rules.
-- **Threat-model note (accepted reduction).** On Wails v3.1.x macOS installs no
+- **Threat-model note (accepted reduction).** On Wails v3.2.x macOS installs no
   `decidePolicyForNavigationAction` delegate and load events cannot veto a load, so a same-frame
   navigation away from `wails://` is neither prevented nor observed by the app. Containment relies
   on the CSP above and on the app rendering only app-owned templates with no untrusted or remote
@@ -910,7 +910,7 @@ Colada caching, and the `App*` wrapper layer over ui-sdk components.
 
 ## Accepted deviations and threat model
 
-- **Threat-model note:** on Wails v3.1.x, same-frame navigation away from the `wails://` origin is
+- **Threat-model note:** on Wails v3.2.x, same-frame navigation away from the `wails://` origin is
   not prevented or observed; the app does not install a navigation-policy delegate or add renderer
   interception as a security boundary. Containment relies on the CSP (`default-src 'self'`,
   `script-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`,
