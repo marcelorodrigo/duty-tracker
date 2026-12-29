@@ -338,7 +338,7 @@ recoverable fallbacks (theme/auto-update setting read failure, updater configura
 icon creation failure, obsolete cache cleanup failure, repository URL open failure, calendar sync
 failure, automatic update check failure, store close failure); `Info` for one completion record per
 IPC operation (`operation`, `outcome=ok|validation_failed|refused`, `code`, `duration_ms`), app
-start (version, packaged/data dir), store opened, setup status and completion/reset, theme changed,
+start (version, packaged/data dir), store opened, setup status and completion/reset, theme applied,
 log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` for operation start,
 calendar-sync skip reasons and HTTP calendar-feed fetch outcomes (`status`, `bytes`, never the URL).
 Request payloads never reach the file: profile name/email, rates, incident notes and the

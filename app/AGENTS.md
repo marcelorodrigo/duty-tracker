@@ -129,7 +129,7 @@ themselves are intentionally changed.
   setting read failure, updater configuration failure, tray icon creation failure, obsolete cache
   cleanup failure, repository URL open failure, calendar sync failure, automatic update check
   failure, store close failure); `Info` one record per IPC completion (`operation`, `outcome`,
-  `code`, `duration_ms`), app start, store opened, setup status/completed/reset, theme changed,
+  `code`, `duration_ms`), app start, store opened, setup status/completed/reset, theme applied,
   log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` operation start,
   calendar-sync skip reasons, HTTP fetch outcome (`status`, `bytes`, never the URL). The renderer's
   unexpected failures reach the same file through the `log:record` operation (it goes through

@@ -63,3 +63,17 @@ func TestLogRecordCapsLongRendererMessages(t *testing.T) {
 		t.Fatalf("long message was not capped at %d bytes", maxRendererLogMessage)
 	}
 }
+
+func TestLogRecordCapsLongRendererMessagesOnACharacterBoundary(t *testing.T) {
+	logs := captureLog(t)
+	message := "a" + strings.Repeat("é", 1100)
+	if err := NewLogService().Record(contract.LogRecordRequest{Level: "error", Message: message}); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	if strings.Contains(logs.String(), `\xc3`) {
+		t.Fatalf("log = %q, the cap split a multi-byte character", logs.String())
+	}
+	if !strings.Contains(logs.String(), "a"+strings.Repeat("é", 1023)) {
+		t.Fatalf("log = %q, want the message capped at the last whole character", logs.String())
+	}
+}

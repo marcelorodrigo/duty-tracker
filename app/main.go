@@ -234,7 +234,7 @@ func main() {
 	slog.Info("setup status read", "completed", setupComplete)
 
 	applyTheme := func(preference domain.ThemePreference) {
-		slog.Info("theme changed", "preference", string(preference))
+		slog.Info("theme applied", "preference", string(preference))
 		if controller != nil {
 			controller.ApplyThemePreference(desktop.ThemePreference(preference))
 		}

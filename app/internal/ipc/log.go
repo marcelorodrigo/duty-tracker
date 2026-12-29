@@ -26,7 +26,8 @@ func (s *LogService) Record(input contract.LogRecordRequest) error {
 		level, _ := rendererLogLevel(input.Level)
 		message := strings.TrimSpace(input.Message)
 		if len(message) > maxRendererLogMessage {
-			message = message[:maxRendererLogMessage]
+			// Drop a partial trailing character rather than logging broken UTF-8.
+			message = strings.ToValidUTF8(message[:maxRendererLogMessage], "")
 		}
 		slog.Default().Log(context.Background(), level, message, "component", "renderer")
 
