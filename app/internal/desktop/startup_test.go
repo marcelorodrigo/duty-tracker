@@ -3,6 +3,7 @@ package desktop
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -143,6 +144,71 @@ func TestStartupStoreFailureCreatesNoWindowAndShowsOneDialogAfterLaunch(t *testi
 	}
 	if strings.Contains(strings.Join(order, ","), "window") {
 		t.Fatalf("a store failure created a window: %v", order)
+	}
+}
+
+func TestStartupRequiresAnOpenStoreFunction(t *testing.T) {
+	logger, logs := testLogger()
+	dialogs := 0
+	opened := RunStartup(StartupOptions{
+		DatabasePath:      filepath.Join(t.TempDir(), "duty-tracker.db"),
+		Logger:            logger,
+		ShowFailureDialog: func(func()) { dialogs++ },
+	})
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a store with no opener")
+	}
+	if !strings.Contains(logs.String(), "store opener is required") {
+		t.Fatalf("logs = %q, want the missing opener error", logs.String())
+	}
+	if dialogs != 0 {
+		t.Fatalf("failure dialog shown %d times before the run loop was live", dialogs)
+	}
+}
+
+func TestStartupRefusesAnOpenerThatReturnsNoStore(t *testing.T) {
+	logger, logs := testLogger()
+	eventSource := newFakeEvents()
+	dialogs := 0
+	opened := RunStartup(StartupOptions{
+		DatabasePath:      filepath.Join(t.TempDir(), "duty-tracker.db"),
+		OpenStore:         func(string) (io.Closer, error) { return nil, nil },
+		Events:            eventSource,
+		Logger:            logger,
+		ShowFailureDialog: func(func()) { dialogs++ },
+	})
+	eventSource.fire(events.Mac.ApplicationDidFinishLaunching)
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a nil store as the opened store")
+	}
+	if !strings.Contains(logs.String(), "store opener returned nil") {
+		t.Fatalf("logs = %q, want the nil store error", logs.String())
+	}
+	if dialogs != 1 {
+		t.Fatalf("failure dialog shown %d times, want 1", dialogs)
+	}
+}
+
+func TestStartupFallsBackToTheDefaultLoggerOnFailure(t *testing.T) {
+	var captured strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&captured, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	opened := RunStartup(StartupOptions{
+		DatabasePath: filepath.Join(t.TempDir(), "duty-tracker.db"),
+		OpenStore: func(string) (io.Closer, error) {
+			return nil, errors.New("disk exploded")
+		},
+	})
+
+	if opened != nil {
+		t.Fatal("RunStartup returned a store after a failure")
+	}
+	if !strings.Contains(captured.String(), "disk exploded") {
+		t.Fatalf("default logger = %q, want the failure", captured.String())
 	}
 }
 

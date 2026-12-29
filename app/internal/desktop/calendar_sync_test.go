@@ -292,6 +292,24 @@ func TestCalendarSyncStartSeedsURLWithoutRunning(t *testing.T) {
 	h.controller.Stop()
 }
 
+func TestCalendarSyncSkipsWithAReasonWhenNotReady(t *testing.T) {
+	logger, logs := testLogger()
+	controller := NewCalendarSyncController(CalendarSyncOptions{Logger: logger})
+	controller.trigger()
+	if !strings.Contains(logs.String(), "calendar feed sync skipped") ||
+		!strings.Contains(logs.String(), "reason=\"setup not complete\"") {
+		t.Fatalf("logs = %q, want a skip with the setup reason", logs.String())
+	}
+
+	controller.mu.Lock()
+	controller.setupComplete = true
+	controller.mu.Unlock()
+	controller.trigger()
+	if !strings.Contains(logs.String(), "reason=\"sync unavailable\"") {
+		t.Fatalf("logs = %q, want a skip with the unavailable reason", logs.String())
+	}
+}
+
 func TestCalendarSyncStartLogsURLReadFailureWithoutStartingTicker(t *testing.T) {
 	failure := errors.New("saved URL unavailable")
 	ticker := &fakeTicker{ch: make(chan time.Time, 1)}

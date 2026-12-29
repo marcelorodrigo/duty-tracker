@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -387,6 +388,22 @@ func TestTrayReadyUpdateSwapsTheIconAndRowThenReverts(t *testing.T) {
 	}
 	if menu.FindByLabel("Check for Updates…") == nil {
 		t.Fatal("reverted tray menu is missing the check row")
+	}
+}
+
+func TestTrayFactoryFailureWithNilLoggerUsesTheDefaultLogger(t *testing.T) {
+	var captured strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&captured, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	options := newTrayHarness().options()
+	options.NewTray = func() (TrayRuntime, error) { return nil, errors.New("no status bar here") }
+	if tray := CreateTrayOrReport(options, nil); tray != nil {
+		t.Fatal("CreateTrayOrReport returned a tray after a factory error")
+	}
+	if !strings.Contains(captured.String(), "no status bar here") {
+		t.Fatalf("logs = %q, want the factory error", captured.String())
 	}
 }
 

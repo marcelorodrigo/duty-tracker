@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -159,6 +160,119 @@ func TestOpenFailsWhenTheFileCannotBeOpened(t *testing.T) {
 			_ = closer.Close()
 		}
 		t.Fatal("Open succeeded under a regular file")
+	}
+}
+
+func TestOpenFailsWhenTheLogPathIsADirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "duty-tracker.log")
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, closer, err := Open(OpenOptions{Path: path}); err == nil {
+		if closer != nil {
+			_ = closer.Close()
+		}
+		t.Fatal("Open succeeded on a directory log path")
+	}
+}
+
+func TestOpenFailsWhenTheBackupCannotBeRemoved(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "duty-tracker.log")
+	writeFile(t, path, bytes.Repeat([]byte("a"), 1<<20))
+	backup := path + ".1"
+	if err := os.MkdirAll(backup, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(backup, "keep"), []byte("x"))
+
+	if _, closer, err := Open(OpenOptions{Path: path}); err == nil {
+		if closer != nil {
+			_ = closer.Close()
+		}
+		t.Fatal("Open succeeded although the old backup could not be removed")
+	}
+}
+
+func TestRotateIfOverReportsAStatFailure(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	writeFile(t, file, []byte("x"))
+
+	if _, err := rotateIfOver(filepath.Join(file, "duty-tracker.log"), MaxFileBytes); err == nil {
+		t.Fatal("rotateIfOver succeeded below a regular file")
+	}
+}
+
+func TestOpenRestrictsAnExistingFileAndItsRotatedBackup(t *testing.T) {
+	t.Run("existing file under the limit", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "duty-tracker.log")
+		writeFile(t, path, []byte("previous session\n"))
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		_, closer, err := Open(OpenOptions{Path: path})
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		defer func() { _ = closer.Close() }()
+
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Errorf("existing log mode = %v, want 0600", info.Mode().Perm())
+		}
+	})
+
+	t.Run("existing file at the limit", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "duty-tracker.log")
+		writeFile(t, path, bytes.Repeat([]byte("a"), 1<<20))
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		_, closer, err := Open(OpenOptions{Path: path})
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		defer func() { _ = closer.Close() }()
+
+		for _, name := range []string{path, path + ".1"} {
+			info, err := os.Stat(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o600 {
+				t.Errorf("%s mode = %v, want 0600", filepath.Base(name), info.Mode().Perm())
+			}
+		}
+	})
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("disk full")
+}
+
+func TestFanoutWriterAttemptsBothDestinationsWhenOneFails(t *testing.T) {
+	var mirror bytes.Buffer
+	if _, err := (fanoutWriter{primary: failingWriter{}, mirror: &mirror}).Write([]byte("line\n")); err == nil {
+		t.Fatal("fanoutWriter hid the primary error")
+	}
+	if mirror.String() != "line\n" {
+		t.Fatalf("mirror = %q, want the line even though the file write failed", mirror.String())
+	}
+
+	var primary bytes.Buffer
+	if _, err := (fanoutWriter{primary: &primary, mirror: failingWriter{}}).Write([]byte("line\n")); err == nil {
+		t.Fatal("fanoutWriter hid the mirror error")
+	}
+	if primary.String() != "line\n" {
+		t.Fatalf("primary = %q, want the line", primary.String())
 	}
 }
 

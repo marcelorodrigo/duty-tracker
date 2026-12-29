@@ -92,64 +92,30 @@ func main() {
 	var smokeExitCode atomic.Int32
 
 	realDataHome := application.Path(application.PathDataHome)
-	dataHome := realDataHome
-	var smokeHome desktop.SmokeDataHome
-	if smokeArgs.Enabled {
-		smokeHome, err = desktop.ResolveSmokeDataHome(smokeArgs, realDataHome, nil)
-		if err != nil {
-			log.Fatal(err)
-		}
-		dataHome = smokeHome.Root
+	dataHome, smokeHome, err := resolveDataHome(smokeArgs, realDataHome)
+	if err != nil {
+		log.Fatal(err)
 	}
 
-	logLevel := logging.ParseLevel(os.Getenv("DUTY_TRACKER_LOG_LEVEL"))
-	dataDirectory := filepath.Join(dataHome, desktop.DataDirectoryName)
-	logPath := filepath.Join(dataDirectory, "duty-tracker.log")
-	loggers, logCloser, logErr := logging.Open(logging.OpenOptions{
-		Path:   logPath,
-		Level:  logLevel,
-		Mirror: os.Stderr,
-	})
-	if logErr != nil {
-		loggers = logging.Fallback(logLevel, os.Stderr)
-		loggers.App.Error("log file could not be opened; logging to stderr", "path", logPath, "error", logErr)
-	} else {
+	loggers, logLevel, logCloser := setupLogging(dataHome, os.Stderr)
+	if logCloser != nil {
 		defer func() { _ = logCloser.Close() }()
 	}
 	appLogger := loggers.App
-	slog.SetDefault(appLogger)
 
-	assetOptions := webAssets.AssetOptions()
-	assetOptions.DisableLogging = true
-	app := application.New(application.Options{
-		Name:        desktop.AppName,
-		Description: desktop.AppName,
-		Assets:      assetOptions,
-		// Wails system messages share the file at Info and above; the bridge Debug logs raw
-		// request payloads, so the system logger is capped at Info.
-		Logger:   loggers.System,
-		LogLevel: logLevel,
-		// In smoke mode a failed flow must still exit non-zero after the normal shutdown cleanup.
-		PostShutdown: func() {
+	app := application.New(desktop.ApplicationOptions(
+		webAssets.AssetOptions(),
+		loggers.System,
+		logLevel,
+		func() {
 			if code := smokeExitCode.Load(); code != 0 {
 				os.Exit(int(code))
 			}
 		},
-		Mac: application.MacOptions{
-			// Closing the last window leaves the app alive in the tray; Quit cleans up on shutdown.
-			// If the tray could not be created, TrayWindowHooks quits on the main window closing.
-			ApplicationShouldTerminateAfterLastWindowClosed: false,
-		},
-	})
+	))
 
 	packaged := !app.Env.Info().Debug && desktop.AppVersion != "0.0.0-dev"
-	slog.Info(
-		"app started",
-		"version", desktop.AppVersion,
-		"packaged", packaged,
-		"dataDir", dataDirectory,
-		"logLevel", logLevel.String(),
-	)
+	logAppStarted(desktop.AppVersion, packaged, dataHome, logLevel)
 
 	dialogs := desktop.NewDialogs(&desktop.WailsDialogPresenter{App: app})
 
@@ -525,6 +491,55 @@ func main() {
 		slog.Error("application run failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+// resolveDataHome picks the data home for this launch: the real one normally, or the isolated
+// smoke root when --smoke is active.
+func resolveDataHome(smokeArgs desktop.SmokeArgs, realDataHome string) (string, desktop.SmokeDataHome, error) {
+	if !smokeArgs.Enabled {
+		return realDataHome, desktop.SmokeDataHome{}, nil
+	}
+	smokeHome, err := desktop.ResolveSmokeDataHome(smokeArgs, realDataHome, nil)
+	if err != nil {
+		return "", desktop.SmokeDataHome{}, err
+	}
+
+	return smokeHome.Root, smokeHome, nil
+}
+
+// setupLogging parses the log level, opens the log file and installs the app logger as the
+// process default.
+func setupLogging(dataHome string, mirror io.Writer) (*logging.Loggers, slog.Level, io.Closer) {
+	level := logging.ParseLevel(os.Getenv("DUTY_TRACKER_LOG_LEVEL"))
+	loggers, closer := openLoggers(dataHome, level, mirror)
+	slog.SetDefault(loggers.App)
+
+	return loggers, level, closer
+}
+
+// openLoggers opens the app log file under the data home. A file that cannot be opened falls back
+// to the mirror (stderr in the app) so startup continues.
+func openLoggers(dataHome string, level slog.Level, mirror io.Writer) (*logging.Loggers, io.Closer) {
+	path := filepath.Join(dataHome, desktop.DataDirectoryName, "duty-tracker.log")
+	loggers, closer, err := logging.Open(logging.OpenOptions{Path: path, Level: level, Mirror: mirror})
+	if err != nil {
+		loggers = logging.Fallback(level, mirror)
+		loggers.App.Error("log file could not be opened; logging to stderr", "path", path, "error", err)
+
+		return loggers, nil
+	}
+
+	return loggers, closer
+}
+
+func logAppStarted(version string, packaged bool, dataHome string, level slog.Level) {
+	slog.Info(
+		"app started",
+		"version", version,
+		"packaged", packaged,
+		"dataDir", filepath.Join(dataHome, desktop.DataDirectoryName),
+		"logLevel", level.String(),
+	)
 }
 
 // runSmoke waits for the page-driven smoke result (or its timeout), prints the outcome and quits

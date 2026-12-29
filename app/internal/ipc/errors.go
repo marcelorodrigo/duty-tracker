@@ -118,9 +118,6 @@ func logOutcome(operation string, started time.Time, err, cause error) {
 		attrs = append(attrs, "code", code)
 	}
 	if level == slog.LevelError {
-		if cause == nil {
-			cause = err
-		}
 		attrs = append(attrs, "error", cause)
 	}
 	slog.Default().Log(context.Background(), level, "operation completed", attrs...)

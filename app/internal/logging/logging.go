@@ -49,6 +49,9 @@ func Open(options OpenOptions) (*Loggers, io.Closer, error) {
 	if err := os.MkdirAll(filepath.Dir(options.Path), 0o755); err != nil {
 		return nil, nil, fmt.Errorf("create log directory: %w", err)
 	}
+	if err := restrictPermissions(options.Path); err != nil {
+		return nil, nil, fmt.Errorf("restrict log file permissions: %w", err)
+	}
 	rotatedBytes, err := rotateIfOver(options.Path, MaxFileBytes)
 	if err != nil {
 		return nil, nil, fmt.Errorf("rotate log file: %w", err)
@@ -60,7 +63,7 @@ func Open(options OpenOptions) (*Loggers, io.Closer, error) {
 
 	var writer io.Writer = file
 	if options.Mirror != nil {
-		writer = io.MultiWriter(file, options.Mirror)
+		writer = fanoutWriter{primary: file, mirror: options.Mirror}
 	}
 	loggers := newLoggers(writer, options.Level)
 	if rotatedBytes > 0 {
@@ -74,6 +77,40 @@ func Open(options OpenOptions) (*Loggers, io.Closer, error) {
 // logger stays capped at Info so a Debug app logger never exposes Wails bridge payloads.
 func Fallback(level slog.Level, mirror io.Writer) *Loggers {
 	return newLoggers(mirror, level)
+}
+
+// fanoutWriter writes every record to both destinations, so a failing log file does not hide the
+// stderr copy.
+type fanoutWriter struct {
+	primary io.Writer
+	mirror  io.Writer
+}
+
+func (w fanoutWriter) Write(p []byte) (int, error) {
+	n, primaryErr := w.primary.Write(p)
+	_, mirrorErr := w.mirror.Write(p)
+	if primaryErr != nil {
+		return n, primaryErr
+	}
+
+	return n, mirrorErr
+}
+
+// restrictPermissions makes an existing log file owner-only before it can be rotated or appended
+// to; os.OpenFile's mode applies only when it creates the file.
+func restrictPermissions(path string) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() == 0o600 {
+		return nil
+	}
+
+	return os.Chmod(path, 0o600)
 }
 
 func newLoggers(writer io.Writer, level slog.Level) *Loggers {

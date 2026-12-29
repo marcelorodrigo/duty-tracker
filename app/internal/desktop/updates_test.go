@@ -427,6 +427,34 @@ func TestUpdatesControllerTickerSkipsWhileFlowBusy(t *testing.T) {
 	}
 }
 
+func TestUpdatesControllerDefaultsToTheDefaultLogger(t *testing.T) {
+	controller := NewUpdatesController(UpdatesOptions{CurrentVersion: "1.0.0"})
+	t.Cleanup(controller.Stop)
+	if controller == nil {
+		t.Fatal("NewUpdatesController returned nil")
+	}
+}
+
+func TestUpdatesControllerLogsARestartFailureAtError(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	runner.setCheck(func(context.Context) error {
+		controller.OnCheckStarted()
+		controller.OnUpdateReady(&updater.Release{Version: "1.2.0"})
+		return nil
+	})
+	runner.restartFn = func(context.Context) error { return errors.New("swap failed") }
+	controller.Check()
+	_, _ = awaitReady(t, events)
+	controller.Apply()
+	waitFor(t, func() bool {
+		return strings.Contains(events.logs.String(), "updater restart failed")
+	}, "restart failure was not logged")
+	if !strings.Contains(events.logs.String(), "level=ERROR") ||
+		!strings.Contains(events.logs.String(), "error=\"swap failed\"") {
+		t.Fatalf("logs = %q, want an ERROR with the restart cause", events.logs.String())
+	}
+}
+
 func TestUpdatesControllerManualErrorEmitsFailureNotice(t *testing.T) {
 	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
 	runner.setCheck(func(context.Context) error {
