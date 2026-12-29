@@ -3,7 +3,7 @@ import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from '~/App.vue'
-import { installBridge } from '~/bridge'
+import { describeError, installBridge } from '~/bridge'
 import { readColorScheme } from '~/color-scheme'
 import { createAppRouter } from '~/router'
 
@@ -20,4 +20,8 @@ app.mount('#app')
 
 void readColorScheme().catch((error: unknown) => {
   console.error('[theme] the appearance preference could not be read', error)
+  void window.api.log.record({
+    level: 'error',
+    message: `[theme] the appearance preference could not be read: ${describeError(error)}`
+  })
 })

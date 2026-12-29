@@ -3,6 +3,8 @@ package desktop
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -75,13 +77,18 @@ type updateEvents struct {
 	ready    []bool
 	emitted  chan contract.UpdateStatus
 	readyCh  chan bool
-	logs     []string
+	logger   *slog.Logger
+	logs     *lockedBuffer
 }
 
 func newUpdateEvents() *updateEvents {
+	logger, logs := testLogger()
+
 	return &updateEvents{
 		emitted: make(chan contract.UpdateStatus, 64),
 		readyCh: make(chan bool, 8),
+		logger:  logger,
+		logs:    logs,
 	}
 }
 
@@ -97,12 +104,6 @@ func (e *updateEvents) onReady(ready bool) {
 	e.ready = append(e.ready, ready)
 	e.mu.Unlock()
 	e.readyCh <- ready
-}
-
-func (e *updateEvents) logf(format string, args ...any) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.logs = append(e.logs, format)
 }
 
 func (e *updateEvents) next(t *testing.T) contract.UpdateStatus {
@@ -147,7 +148,7 @@ func newUpdatesHarness(t *testing.T, mutate func(*UpdatesOptions)) (*UpdatesCont
 		Enabled:        true,
 		Emit:           events.emit,
 		OnReady:        events.onReady,
-		Logf:           events.logf,
+		Logger:         events.logger,
 		NewTicker: func(interval time.Duration) UpdateTicker {
 			ticker := &fakeTicker{ch: make(chan time.Time, 1)}
 			ticker.mu.Lock()
@@ -426,6 +427,34 @@ func TestUpdatesControllerTickerSkipsWhileFlowBusy(t *testing.T) {
 	}
 }
 
+func TestUpdatesControllerDefaultsToTheDefaultLogger(t *testing.T) {
+	controller := NewUpdatesController(UpdatesOptions{CurrentVersion: "1.0.0"})
+	t.Cleanup(controller.Stop)
+	if controller == nil {
+		t.Fatal("NewUpdatesController returned nil")
+	}
+}
+
+func TestUpdatesControllerLogsARestartFailureAtError(t *testing.T) {
+	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
+	runner.setCheck(func(context.Context) error {
+		controller.OnCheckStarted()
+		controller.OnUpdateReady(&updater.Release{Version: "1.2.0"})
+		return nil
+	})
+	runner.restartFn = func(context.Context) error { return errors.New("swap failed") }
+	controller.Check()
+	_, _ = awaitReady(t, events)
+	controller.Apply()
+	waitFor(t, func() bool {
+		return strings.Contains(events.logs.String(), "updater restart failed")
+	}, "restart failure was not logged")
+	if !strings.Contains(events.logs.String(), "level=ERROR") ||
+		!strings.Contains(events.logs.String(), "error=\"swap failed\"") {
+		t.Fatalf("logs = %q, want an ERROR with the restart cause", events.logs.String())
+	}
+}
+
 func TestUpdatesControllerManualErrorEmitsFailureNotice(t *testing.T) {
 	controller, runner, events, _, _ := newUpdatesHarness(t, nil)
 	runner.setCheck(func(context.Context) error {
@@ -447,6 +476,13 @@ func TestUpdatesControllerManualErrorEmitsFailureNotice(t *testing.T) {
 	}
 	if got := controller.Status().Error; got != "The update check failed." {
 		t.Fatalf("status error = %q", got)
+	}
+	waitFor(t, func() bool {
+		return strings.Contains(events.logs.String(), "updater check failed")
+	}, "failed check was not logged")
+	if !strings.Contains(events.logs.String(), "level=WARN") ||
+		!strings.Contains(events.logs.String(), "error=\"dial tcp: offline\"") {
+		t.Errorf("logs = %q, want a WARN with the cause", events.logs.String())
 	}
 }
 

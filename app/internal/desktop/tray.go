@@ -3,6 +3,7 @@ package desktop
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -204,12 +205,13 @@ func (t *AppTray) Destroy() {
 // CreateTrayOrReport turns a tray failure into a missing tray with a log line: a status bar that
 // refuses the icon is not worth refusing to start over, and the window close fallback quits when
 // there is no tray.
-func CreateTrayOrReport(options TrayOptions, logf func(string, ...any)) *AppTray {
+func CreateTrayOrReport(options TrayOptions, logger *slog.Logger) *AppTray {
 	tray, err := CreateAppTray(options)
 	if err != nil {
-		if logf != nil {
-			logf("[tray] the menu-bar icon could not be created: %v", err)
+		if logger == nil {
+			logger = slog.Default()
 		}
+		logger.Warn("tray icon could not be created", "error", err)
 
 		return nil
 	}

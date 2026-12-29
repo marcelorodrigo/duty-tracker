@@ -20,6 +20,12 @@ linters:
           allow:
             - $gostd
             - github.com/shopspring/decimal
+        logging-layering:
+          list-mode: strict
+          files:
+            - "**/internal/logging/{**/,}*.go"
+          allow:
+            - $gostd
         usecase-layering:
           list-mode: strict
           files:

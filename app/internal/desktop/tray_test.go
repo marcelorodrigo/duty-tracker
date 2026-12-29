@@ -2,7 +2,8 @@ package desktop
 
 import (
 	"errors"
-	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -390,17 +391,33 @@ func TestTrayReadyUpdateSwapsTheIconAndRowThenReverts(t *testing.T) {
 	}
 }
 
+func TestTrayFactoryFailureWithNilLoggerUsesTheDefaultLogger(t *testing.T) {
+	var captured strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&captured, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	options := newTrayHarness().options()
+	options.NewTray = func() (TrayRuntime, error) { return nil, errors.New("no status bar here") }
+	if tray := CreateTrayOrReport(options, nil); tray != nil {
+		t.Fatal("CreateTrayOrReport returned a tray after a factory error")
+	}
+	if !strings.Contains(captured.String(), "no status bar here") {
+		t.Fatalf("logs = %q, want the factory error", captured.String())
+	}
+}
+
 func TestTrayFactoryFailureFallsBackWithoutATray(t *testing.T) {
 	options := newTrayHarness().options()
 	options.NewTray = func() (TrayRuntime, error) { return nil, errors.New("no status bar here") }
-	var logged string
-	tray := CreateTrayOrReport(options, func(format string, args ...any) {
-		logged = fmt.Sprintf(format, args...)
-	})
+	logger, logs := testLogger()
+	tray := CreateTrayOrReport(options, logger)
 	if tray != nil {
 		t.Fatal("CreateTrayOrReport returned a tray after a factory error")
 	}
-	if logged == "" {
-		t.Fatal("tray failure was not logged")
+	if !strings.Contains(logs.String(), "level=WARN") ||
+		!strings.Contains(logs.String(), "tray icon could not be created") ||
+		!strings.Contains(logs.String(), "no status bar here") {
+		t.Fatalf("logs = %q, want a WARN with the factory error", logs.String())
 	}
 }

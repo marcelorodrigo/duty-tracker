@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -15,9 +15,9 @@ import (
 func captureLog(t *testing.T) *strings.Builder {
 	t.Helper()
 	var builder strings.Builder
-	previous := log.Writer()
-	log.SetOutput(&builder)
-	t.Cleanup(func() { log.SetOutput(previous) })
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&builder, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	return &builder
 }
@@ -105,6 +105,46 @@ func TestExecuteUnexpectedErrorsBecomeINTERNALWithoutLeaking(t *testing.T) {
 	if !strings.Contains(logs.String(), "SQLITE_ERROR") {
 		t.Errorf("raw error was not logged; logs = %q", logs.String())
 	}
+	if !strings.Contains(logs.String(), "level=ERROR") ||
+		!strings.Contains(logs.String(), "operation=sample:op") ||
+		!strings.Contains(logs.String(), "outcome=error") ||
+		!strings.Contains(logs.String(), "code=INTERNAL") {
+		t.Errorf("unexpected failure not logged as an operation outcome; logs = %q", logs.String())
+	}
+}
+
+func TestExecuteLogsOneCompletionRecordPerOutcome(t *testing.T) {
+	successLogs := captureLog(t)
+	if _, err := Execute("sample:ok", sampleRequest{}, nil, func(sampleRequest) (string, error) {
+		return "ok", nil
+	}); err != nil {
+		t.Fatalf("success err = %v", err)
+	}
+	for _, want := range []string{"level=DEBUG", "msg=\"operation started\"", "level=INFO", "msg=\"operation completed\"", "operation=sample:ok", "outcome=ok", "duration_ms="} {
+		if !strings.Contains(successLogs.String(), want) {
+			t.Errorf("success logs missing %q: %q", want, successLogs.String())
+		}
+	}
+
+	validationLogs := captureLog(t)
+	_, _ = Execute("sample:invalid", sampleRequest{}, validateSample, func(sampleRequest) (string, error) {
+		return "ok", nil
+	})
+	if !strings.Contains(validationLogs.String(), "level=INFO") ||
+		!strings.Contains(validationLogs.String(), "outcome=validation_failed") ||
+		!strings.Contains(validationLogs.String(), "code=VALIDATION_FAILED") {
+		t.Errorf("validation logs = %q", validationLogs.String())
+	}
+
+	refusalLogs := captureLog(t)
+	_, _ = Execute("sample:refused", sampleRequest{}, nil, func(sampleRequest) (string, error) {
+		return "", domain.NewProfileNotFoundError("No profile to read.")
+	})
+	if !strings.Contains(refusalLogs.String(), "level=INFO") ||
+		!strings.Contains(refusalLogs.String(), "outcome=refused") ||
+		!strings.Contains(refusalLogs.String(), "code=PROFILE_MISSING") {
+		t.Errorf("refusal logs = %q", refusalLogs.String())
+	}
 }
 
 func TestExecuteRecoveredPanicBecomesINTERNAL(t *testing.T) {
@@ -171,6 +211,17 @@ func TestMarshalErrorEmitsContractJSON(t *testing.T) {
 	payload = MarshalError(&domain.AppError{Code: "INTERNAL", Message: "leak"})
 	if string(payload) != `{"code":"INTERNAL","message":"The operation failed unexpectedly."}` {
 		t.Errorf("internal AppError payload = %s", payload)
+	}
+}
+
+func TestMarshalErrorDoesNotRelogABoundaryINTERNAL(t *testing.T) {
+	logs := captureLog(t)
+	payload := MarshalError(InternalError())
+	if string(payload) != `{"code":"INTERNAL","message":"The operation failed unexpectedly."}` {
+		t.Errorf("payload = %s", payload)
+	}
+	if logs.String() != "" {
+		t.Errorf("an INTERNAL already logged by Execute was logged again: %q", logs.String())
 	}
 }
 

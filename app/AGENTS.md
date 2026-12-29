@@ -1,6 +1,6 @@
 # app (Wails)
 
-The macOS desktop app: Wails v3 (3.1.x), Go 1.26 (module
+The macOS desktop app: Wails v3 (3.2.x), Go 1.26 (module
 `github.com/marcelorodrigo/duty-tracker/app`), Vue 3 + Tailwind v4 in `frontend/`, Node 26 (root
 `.nvmrc`) and pnpm 12.30, and one local SQLite file. This file is the binding summary.
 `app/README.md` is the long form; reach it by branch:
@@ -26,6 +26,7 @@ app/
 │   ├── store/              # only importer of modernc.org/sqlite; migrations, backup, reset
 │   ├── gateway/            # calendar-feed HTTP fetch; imports domain + contract
 │   ├── ipc/                # Wails services: validate input, run use case, map errors
+│   ├── logging/            # one log file: 1 MiB startup rotation, slog handlers, level parsing
 │   ├── updater/            # pure manifest endpoint/state policy and embedded public key
 │   ├── desktop/            # Wails shell: window, theme, menu, tray, dialogs, hardening, smoke
 │   └── arch/               # Go architecture gate over `go list -json ./...`
@@ -49,7 +50,7 @@ CI, release and PR-title workflows.
 ## Commands
 
 Run from `app/`. Requires Go 1.26, Node 26, pnpm, and the pinned Wails CLI
-(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`); `golangci-lint` is needed for the
+(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`); `golangci-lint` is needed for the
 full gate, and Playwright Chromium for the browser-mode project.
 
 ```bash
@@ -116,6 +117,23 @@ themselves are intentionally changed.
   rows as strings, owns migrations/backup/`resetToSeed`.
 - `internal/gateway` and `internal/ipc` follow the import graph in `.golangci.yml`: gateway imports
   domain + contract; ipc imports usecase + domain + contract.
+- `internal/logging` (stdlib only, enforced by `.golangci.yml` and `internal/arch`) owns the one
+  log file at `<data home>/Duty Tracker/duty-tracker.log`: it rotates at 1 MiB on startup
+  (`duty-tracker.log.1` is kept), parses `DUTY_TRACKER_LOG_LEVEL` (default `info`), and builds the
+  app logger plus a Wails system logger capped at `Info` (the Wails bridge logs raw request
+  payloads at `Debug`; the stderr fallback keeps the same cap). `main.go` passes it to
+  `application.Options.Logger` with `Assets.DisableLogging = true`, and it never logs payloads:
+  profile/email, rates, incident notes and the calendar-feed URL stay out of the file. Log levels:
+  `Error` unexpected failures mapped to `INTERNAL` (raw cause, Go-side only), panics with stack,
+  fatal startup failures, updater restart failure; `Warn` recoverable fallbacks (theme/auto-update
+  setting read failure, updater configuration failure, tray icon creation failure, obsolete cache
+  cleanup failure, repository URL open failure, calendar sync failure, automatic update check
+  failure, store close failure); `Info` one record per IPC completion (`operation`, `outcome`,
+  `code`, `duration_ms`), app start, store opened, setup status/completed/reset, theme applied,
+  log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` operation start,
+  calendar-sync skip reasons, HTTP fetch outcome (`status`, `bytes`, never the URL). The renderer's
+  unexpected failures reach the same file through the `log:record` operation (it goes through
+  `Execute` like every other operation).
 - `internal/updater` is pure policy/manifest/state logic and imports neither Wails nor SQLite.
 - The shell (`main.go` plus `internal/desktop`) is the only importer of
   `github.com/wailsapp/wails/v3/pkg/application`; it owns the window, theme, tray, menu, dialogs,
@@ -208,7 +226,7 @@ mirror and no renderer preflight validation.
   denied in the main window; production `Info.plist` carries no camera/microphone/location usage
   strings. External opens go through `external:open` gated by the `https`/`http`/`mailto`
   allowlist; `target="_blank"` is gone. Keep the threat-model note in mind: same-frame navigation
-  away from `wails://` is not prevented or observed on Wails v3.1.x, so CSP + app-owned templates
+  away from `wails://` is not prevented or observed on Wails v3.2.x, so CSP + app-owned templates
   with no untrusted/remote content are the containment boundary.
 - Updater: Wails `app.Updater` with `updater.WindowNone` (no framework window), the endpoint
   provider against the pure Wails Update Manifest (`raw.githubusercontent.com/marcelorodrigo/duty-tracker/updates/latest.json`
