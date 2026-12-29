@@ -198,8 +198,8 @@ importers:
         specifier: ^0.1.0-beta.26
         version: 0.1.0-beta.26(@ui-sdk/core@0.1.0-beta.26)(vue@3.5.48(typescript@6.0.3))
       '@wailsio/runtime':
-        specifier: 3.1.0
-        version: 3.1.0
+        specifier: 3.2.0
+        version: 3.2.0
       decimal.js:
         specifier: ^10.6.0
         version: 10.6.0
@@ -866,8 +866,8 @@ packages:
       '@vue/server-renderer':
         optional: true
 
-  '@wailsio/runtime@3.1.0':
-    resolution: {integrity: sha512-noEAedvRyO8TLCrqhGwzrp+mbMxAIDa2rYmdJQOzvJV9MxgaZeXAJGNBiMiKMTSSy4ESOtQi4VH/5heSzi6ZmA==}
+  '@wailsio/runtime@3.2.0':
+    resolution: {integrity: sha512-13shM2DTd25Bpdd2eYyipB/LaZirAboOc6fx2fUl0c8F4n0pVHvUplwyH9k7xLjxBsEhlaMh9RHnUKMR0H6IrA==}
 
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
@@ -2446,7 +2446,7 @@ snapshots:
     optionalDependencies:
       '@vue/server-renderer': 3.5.48
 
-  '@wailsio/runtime@3.1.0': {}
+  '@wailsio/runtime@3.2.0': {}
 
   abbrev@5.0.0: {}
 

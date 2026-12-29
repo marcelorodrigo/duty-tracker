@@ -13,7 +13,7 @@ and how to verify the app.
 
 ## Layout
 
-- `app/` — the Wails v3 application (Wails 3.1.x, Go 1.26, Vue 3, Tailwind v4, Node 26 from the
+- `app/` — the Wails v3 application (Wails 3.2.x, Go 1.26, Vue 3, Tailwind v4, Node 26 from the
   root `.nvmrc`, pnpm 12.30). The Go module is
   `github.com/marcelorodrigo/duty-tracker/app`, with the composition root `app/main.go`, Go
   packages under `app/internal/{contract,domain,usecase,store,gateway,ipc,updater}` and the Wails
@@ -33,8 +33,8 @@ and how to verify the app.
 - `.github/` — CI (`check` on Ubuntu, macOS `e2e` package/smoke), release and PR-title workflows.
 
 Always `cd app` first for app commands; nothing in `app/` builds from the repo root. Prerequisites on macOS: Go 1.26, Node 26,
-pnpm, and the Wails CLI pinned to `v3.1.0` (`go install
-github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`). On Linux, `check` also installs GTK4/WebKitGTK 6
+pnpm, and the Wails CLI pinned to `v3.2.0` (`go install
+github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`). On Linux, `check` also installs GTK4/WebKitGTK 6
 and X11/Wayland development packages; `golangci-lint` is needed for the full gate.
 
 ## Commands

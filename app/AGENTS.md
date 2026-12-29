@@ -1,6 +1,6 @@
 # app (Wails)
 
-The macOS desktop app: Wails v3 (3.1.x), Go 1.26 (module
+The macOS desktop app: Wails v3 (3.2.x), Go 1.26 (module
 `github.com/marcelorodrigo/duty-tracker/app`), Vue 3 + Tailwind v4 in `frontend/`, Node 26 (root
 `.nvmrc`) and pnpm 12.30, and one local SQLite file. This file is the binding summary.
 `app/README.md` is the long form; reach it by branch:
@@ -49,7 +49,7 @@ CI, release and PR-title workflows.
 ## Commands
 
 Run from `app/`. Requires Go 1.26, Node 26, pnpm, and the pinned Wails CLI
-(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`); `golangci-lint` is needed for the
+(`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`); `golangci-lint` is needed for the
 full gate, and Playwright Chromium for the browser-mode project.
 
 ```bash
@@ -208,7 +208,7 @@ mirror and no renderer preflight validation.
   denied in the main window; production `Info.plist` carries no camera/microphone/location usage
   strings. External opens go through `external:open` gated by the `https`/`http`/`mailto`
   allowlist; `target="_blank"` is gone. Keep the threat-model note in mind: same-frame navigation
-  away from `wails://` is not prevented or observed on Wails v3.1.x, so CSP + app-owned templates
+  away from `wails://` is not prevented or observed on Wails v3.2.x, so CSP + app-owned templates
   with no untrusted/remote content are the containment boundary.
 - Updater: Wails `app.Updater` with `updater.WindowNone` (no framework window), the endpoint
   provider against the pure Wails Update Manifest (`raw.githubusercontent.com/marcelorodrigo/duty-tracker/updates/latest.json`
