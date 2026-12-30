@@ -46,6 +46,8 @@ const {
 const incidentPeriod = computed(() => currentPeriod.value)
 
 const hasFeedUrl = computed(() => (profile.value?.calendarFeedUrl ?? '').trim() !== '')
+const savingUrl = ref(false)
+const confirmedFeedUrl = ref<string | null>(null)
 
 const {
   preview,
@@ -56,7 +58,9 @@ const {
   refresh,
   logIncident
 } = useCalendarFeed({
-  enabled: hasFeedUrl,
+  enabled: computed(
+    () => confirmedFeedUrl.value !== null && confirmedFeedUrl.value !== '' && !savingUrl.value
+  ),
   onCallPeriodId: () => incidentPeriod.value?.id ?? null
 })
 
@@ -66,37 +70,69 @@ const failure = computed(() =>
 
 const feedUrl = ref('')
 const urlError = ref('')
-const savingUrl = ref(false)
+const saveFailed = ref(false)
+let pendingSave: Promise<void> | null = null
+let refreshing = false
 
 watch(
   profile,
   (value) => {
+    if (savingUrl.value) {
+      return
+    }
+
+    confirmedFeedUrl.value =
+      value === undefined ? null : (value.calendarFeedUrl ?? '').trim()
+
+    if (saveFailed.value || urlError.value !== '') {
+      return
+    }
     feedUrl.value = value?.calendarFeedUrl ?? ''
   },
   { immediate: true }
 )
 
-/** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
-const savedFeedUrl = computed(() => profile.value?.calendarFeedUrl?.trim() ?? null)
+watch(feedUrl, () => {
+  urlError.value = ''
 
-async function saveUrl(): Promise<void> {
-  if (savingUrl.value) {
-    return
+  if (confirmedFeedUrl.value !== null && feedUrl.value.trim() === confirmedFeedUrl.value) {
+    saveFailed.value = false
+  }
+})
+
+/** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
+const savedFeedUrl = computed(() => confirmedFeedUrl.value)
+
+function saveUrl(): Promise<void> {
+  if (pendingSave !== null) {
+    return pendingSave
   }
 
   // Leaving the field with the stored URL still in it is not an edit: no write, no toast.
   if (savedFeedUrl.value !== null && feedUrl.value.trim() === savedFeedUrl.value) {
-    return
+    return Promise.resolve()
   }
 
+  pendingSave = persistUrl().finally(() => {
+    pendingSave = null
+  })
+
+  return pendingSave
+}
+
+async function persistUrl(): Promise<void> {
+  const url = feedUrl.value.trim()
   savingUrl.value = true
   urlError.value = ''
+  saveFailed.value = false
 
   try {
     // Only this field: the operation keeps every value the request omits, and a blank URL is the one
     // value that clears the stored one.
-    await save({ calendarFeedUrl: feedUrl.value.trim() })
+    await save({ calendarFeedUrl: url })
+    confirmedFeedUrl.value = url
   } catch (error) {
+    saveFailed.value = true
     // A complaint that names the input belongs under it; everything else was toasted when the
     // mutation settled, and the input keeps what was typed.
     urlError.value = detailsOf(error).calendarFeedUrl ?? ''
@@ -112,15 +148,36 @@ async function saveUrl(): Promise<void> {
  * pretend to have refreshed.
  */
 async function refreshFeed(): Promise<void> {
-  if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
-    await saveUrl()
+  if (refreshing) {
+    return
+  }
+  refreshing = true
 
-    if (urlError.value !== '') {
+  try {
+    if (pendingSave !== null) {
+      await pendingSave
+
+      if (saveFailed.value || urlError.value !== '') {
+        return
+      }
+    }
+
+    if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
+      await saveUrl()
+    }
+
+    if (saveFailed.value || urlError.value !== '') {
       return
     }
-  }
 
-  await refresh()
+    if (feedUrl.value.trim() === '') {
+      return
+    }
+
+    await refresh()
+  } finally {
+    refreshing = false
+  }
 }
 
 const upcoming = computed(() => preview.value?.upcoming ?? [])
@@ -211,8 +268,8 @@ const noCurrentPeriod = computed(
               <AppButton
                 type="button"
                 icon="refresh"
-                :loading="savingUrl || syncing || previewPending"
-                :disabled="savingUrl || syncing || previewPending"
+                :loading="syncing || previewPending"
+                :disabled="syncing || previewPending"
                 data-test="refresh-feed"
                 @click="refreshFeed"
               >
