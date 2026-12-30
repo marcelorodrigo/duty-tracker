@@ -474,9 +474,8 @@ const busy = computed(
 
             <div class="app-wizard__field">
               <span class="app-wizard__label">Window appearance</span>
-              <div
+              <fieldset
                 class="app-theme-grid"
-                role="group"
                 aria-label="Appearance"
               >
                 <button
@@ -512,7 +511,7 @@ const busy = computed(
                   <span class="app-theme-card__name">{{ option.name }}</span>
                   <span class="app-theme-card__description">{{ option.description }}</span>
                 </button>
-              </div>
+              </fieldset>
             </div>
 
             <AppAlert
