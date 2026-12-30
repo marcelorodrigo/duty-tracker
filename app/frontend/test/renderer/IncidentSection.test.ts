@@ -259,6 +259,98 @@ describe('IncidentSection start and stop', () => {
     expect(payload.endDateTime).toBe('2026-01-07T09:00')
   })
 
+  it('blocks a second Start press while the clock refresh is in flight', async () => {
+    const start = vi.fn(() => success(RUNNING_INCIDENT))
+    let resolveClock: (() => void) | undefined
+    let clockReads = 0
+    const wrapper = await mountSection({
+      'clock:now': () => {
+        clockReads += 1
+        if (clockReads === 1) {
+          return success(NOW)
+        }
+
+        return new Promise((resolve) => {
+          resolveClock = () => resolve(success(NOW))
+        })
+      },
+      'incidents:start': start
+    })
+
+    const button = wrapper.get('[data-test="start-incident"]')
+    await button.trigger('click')
+    await button.trigger('click')
+    resolveClock?.()
+    await flushPromises()
+
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the pinned running card and retry alongside a list error', async () => {
+    const wrapper = await mountSection({
+      'incidents:running': () => success(RUNNING_INCIDENT),
+      'incidents:list': () => failure('INTERNAL', 'The incidents could not be read')
+    })
+
+    expect(wrapper.text()).toContain('The incidents could not be read')
+    expect(wrapper.find('[data-test="incidents-retry"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="stop-incident"]').exists()).toBe(true)
+  })
+
+  it('keeps the short-stop prompt open when discarding fails', async () => {
+    const justStarted = {
+      ...RUNNING_INCIDENT,
+      id: 12,
+      name: 'Incident on 2026-01-07T09:00',
+      startDateTime: '2026-01-07T09:00:00',
+      createdAt: '2026-01-07T09:00:00'
+    }
+    const remove = vi.fn(() => failure('INTERNAL', 'The incident could not be deleted'))
+    const wrapper = await mountSection(
+      {
+        'incidents:running': () => success(justStarted),
+        'incidents:list': () => success(page([justStarted], 0, 1)),
+        'incidents:delete': remove
+      },
+      true
+    )
+
+    await wrapper.get('[data-test="stop-incident"]').trigger('click')
+    await flushPromises()
+    ;(document.body.querySelector('[data-test="incident-discard"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    expect(remove).toHaveBeenCalledWith({ id: justStarted.id })
+    expect(document.body.textContent).toContain('Incident too short')
+  })
+
+  it('does not open a stop prompt or the edit sheet when the clock refresh fails', async () => {
+    const update = vi.fn(() => success(RUNNING_INCIDENT))
+    let clockReads = 0
+    const wrapper = await mountSection(
+      {
+        'clock:now': () => {
+          clockReads += 1
+
+          return clockReads === 1
+            ? success(NOW)
+            : failure('INTERNAL', 'The clock is unavailable')
+        },
+        'incidents:running': () => success(RUNNING_INCIDENT),
+        'incidents:list': () => success(page([RUNNING_INCIDENT], 0, 1)),
+        'incidents:update': update
+      },
+      true
+    )
+
+    await wrapper.get('[data-test="stop-incident"]').trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('Edit incident')
+    expect(document.body.textContent).not.toContain('Incident too short')
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('reads the clock again before stopping, so a later minute is not too short', async () => {
     const justStarted = {
       ...RUNNING_INCIDENT,

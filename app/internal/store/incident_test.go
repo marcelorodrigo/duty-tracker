@@ -318,6 +318,40 @@ func TestIncidentRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("orders a running incident last when sorting end ascending", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		periodID := createRepositoryPeriod(t, store, "2026-04-27T00:00", "2026-05-04T00:00")
+		for _, item := range []struct {
+			name, start, end string
+		}{
+			{"INC-closed", "2026-04-28T02:00", "2026-04-28T04:00"},
+			{"INC-running", "2026-04-28T03:00", ""},
+		} {
+			if _, err := store.Incidents.Create(usecase.IncidentColumns{
+				OnCallPeriodID: periodID,
+				Name:           item.name,
+				StartDateTime:  item.start,
+				EndDateTime:    item.end,
+				CreatedAt:      "2026-05-04T12:00",
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rows, err := store.Incidents.FindPage(usecase.IncidentPage{
+			Limit:  2,
+			Offset: 0,
+			Sorts:  []usecase.SortOrder{{Field: "endDateTime", Direction: usecase.SortAscending}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 2 || rows[0].Name != "INC-closed" || rows[1].Name != "INC-running" {
+			t.Errorf("ascending = %+v, want INC-closed, INC-running", rows)
+		}
+	})
+
 	t.Run("answers the overlap query against the interval, not dates", func(t *testing.T) {
 		temp := newTempStore(t)
 		store := temp.open()

@@ -70,6 +70,7 @@ const { now, retry: refreshNow } = useNow()
 
 const shortStopOpen = ref(false)
 const shortStopIncident = ref<Incident | null>(null)
+const starting = ref(false)
 
 const canStart = computed(
   () =>
@@ -134,12 +135,20 @@ function onRowAction(value: string, incident: Incident): void {
 
 /** Start refreshes the clock first, then creates the running incident at that minute. */
 async function startIncident(): Promise<void> {
-  await refreshNow()
-  if (!canStart.value) {
+  if (starting.value) {
     return
   }
 
-  await start()
+  starting.value = true
+  try {
+    if (!(await refreshNow()) || !canStart.value) {
+      return
+    }
+
+    await start()
+  } finally {
+    starting.value = false
+  }
 }
 
 /**
@@ -147,7 +156,9 @@ async function startIncident(): Promise<void> {
  * period); a stop in the incident's own minute asks instead.
  */
 async function stopIncident(incident: Incident): Promise<void> {
-  await refreshNow()
+  if (!(await refreshNow())) {
+    return
+  }
   if (now.value === null || stopEnd.value === null) {
     return
   }
@@ -174,8 +185,9 @@ async function discardShortStop(): Promise<void> {
     return
   }
 
-  await remove(incident.id)
-  closeShortStop()
+  if (await remove(incident.id)) {
+    closeShortStop()
+  }
 }
 
 /**
@@ -195,7 +207,9 @@ const rows = computed(() =>
 
 /** The grid has no header row to say what it lists; the count line above it does. */
 const countLabel = computed(() =>
-  incidents.value.length === 1 ? '1 incident' : `${incidents.value.length} incidents`
+  displayedIncidents.value.length === 1
+    ? '1 incident'
+    : `${displayedIncidents.value.length} incidents`
 )
 
 /**
@@ -231,10 +245,12 @@ watch(
 )
 
 /** The row the confirmation is about; the id is read from it rather than from the template. */
-function confirmDelete(): Promise<void> {
+async function confirmDelete(): Promise<void> {
   const incident = deletingIncident.value
 
-  return incident === null ? Promise.resolve() : remove(incident.id)
+  if (incident !== null) {
+    await remove(incident.id)
+  }
 }
 
 /**
@@ -253,14 +269,14 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
   >
     <div class="app-segment__body">
       <p
-        v-if="pending && incidents.length === 0"
+        v-if="pending && displayedIncidents.length === 0"
         class="app-loading"
       >
         Loading…
       </p>
 
       <AppAlert
-        v-else-if="error && incidents.length === 0"
+        v-else-if="error && displayedIncidents.length === 0"
         tone="err"
         title="The incidents could not be read"
         :description="error.message"
@@ -274,8 +290,8 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
           <AppButton
             variant="primary"
             icon="incident"
-            :loading="startPending"
-            :disabled="startPending"
+            :loading="starting || startPending"
+            :disabled="starting || startPending"
             data-test="start-incident"
             @click="startIncident"
           >
@@ -284,7 +300,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         </div>
 
         <AppAlert
-          v-if="error && incidents.length > 0"
+          v-if="error && displayedIncidents.length > 0"
           tone="err"
           title="More incidents could not be read"
           :description="error.message"
@@ -302,7 +318,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
         </AppAlert>
 
         <div
-          v-if="incidents.length === 0"
+          v-if="displayedIncidents.length === 0"
           class="app-incident-empty"
           data-test="no-incidents"
         >

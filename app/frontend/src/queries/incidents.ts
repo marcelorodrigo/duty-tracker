@@ -117,4 +117,6 @@ export const useDeleteIncident = defineMutation(() => {
  */
 function markIncidentsStale(queryCache: QueryCache): void {
   void queryCache.invalidateQueries({ key: QUERY_KEYS.incidents.root() })
+  void queryCache.invalidateQueries({ key: QUERY_KEYS.earnings.root() })
+  void queryCache.invalidateQueries({ key: QUERY_KEYS.onCallPeriodReport.root() })
 }

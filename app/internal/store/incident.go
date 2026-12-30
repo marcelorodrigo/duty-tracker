@@ -28,7 +28,7 @@ var incidentSortColumns = map[string]SortableColumn{
 	"onCallPeriodId": {Expression: "on_call_period_id"},
 	"name":           {Expression: "name"},
 	"startDateTime":  {Expression: "start_date_time"},
-	"endDateTime":    {Expression: "end_date_time"},
+	"endDateTime":    {Expression: "end_date_time", Nullable: true},
 	"createdAt":      {Expression: "created_at"},
 }
 

@@ -27,10 +27,12 @@ export function useNow() {
     pending: computed(() => isPending.value),
     /** A clock that could not be read: without it nothing can be labelled, so a screen shows it. */
     error: computed(() => error.value ?? null),
-    /** Re-reads the clock after a refusal. Takes no argument, so a click handler cannot hand it
-     * `refetch`'s `throwOnError` by accident. */
-    retry: async (): Promise<void> => {
+    /** Re-reads the clock after a refusal and answers whether it succeeded. Takes no argument, so a
+     * click handler cannot hand it `refetch`'s `throwOnError` by accident. */
+    retry: async (): Promise<boolean> => {
       await refetch()
+
+      return error.value === null
     }
   }
 }

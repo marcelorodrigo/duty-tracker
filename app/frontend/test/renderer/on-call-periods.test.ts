@@ -171,7 +171,7 @@ describe('useNow', () => {
     expect(result.now.value).toBeNull()
     expect(result.error.value?.message).toBe('The clock is unavailable')
 
-    await result.retry()
+    await expect(result.retry()).resolves.toBe(false)
 
     expect(clock).toBe(2)
   })

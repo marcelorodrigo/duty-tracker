@@ -213,6 +213,9 @@ func TestGeneratePeriodReport(t *testing.T) {
 		if got.IncidentCount != 1 || !reflect.DeepEqual(got.IncidentIDs, []int{1}) {
 			t.Errorf("incident count/ids = %d/%v, want 1/[1]", got.IncidentCount, got.IncidentIDs)
 		}
+		if len(got.OvertimeLines) != 3 {
+			t.Fatalf("overtime lines = %+v, want 3 lines from incident 1", got.OvertimeLines)
+		}
 		for _, line := range got.OvertimeLines {
 			if !reflect.DeepEqual(line.IncidentIDs, []int{1}) {
 				t.Errorf("overtime line = %+v, want only incident 1", line)

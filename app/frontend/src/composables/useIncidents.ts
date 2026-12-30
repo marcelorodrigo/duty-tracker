@@ -124,15 +124,20 @@ export function useIncidents(onCallPeriodId: number) {
       : create({ onCallPeriodId, ...values })
   }
 
-  async function remove(id: number): Promise<void> {
+  async function remove(id: number): Promise<boolean> {
+    let deleted = false
+
     try {
       await deleteMutation({ id })
+      deleted = true
       reset()
       await loadNext()
       closeDeleteModal()
     } catch (error) {
       rethrowFieldFailure(error)
     }
+
+    return deleted
   }
 
   return {
