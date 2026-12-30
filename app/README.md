@@ -410,9 +410,9 @@ The profile operations are `profile:create`, `profile:get`, `profile:update` and
 - **Create** takes a set of days in any order and a work window; the rate, both percentages and the
   feed URL are optional and defaults fill missing values. It refuses a second profile with
   `PROFILE_ALREADY_EXISTS`, after field rules.
-- **Update** writes the whole profile. A rate or percentage the request omits keeps the stored
-  one; an absent `calendarFeedUrl` keeps the stored URL, while a blank one clears it. No profile is
-  `PROFILE_MISSING`.
+- **Update** keeps every value the request omits, including working days and the work window,
+  then validates the merged profile. An absent `calendarFeedUrl` keeps the stored URL, while a
+  blank one clears it. No profile is `PROFILE_MISSING`.
 - **Delete** answers nothing and is not idempotent like period delete: a store with no profile
   answers `PROFILE_MISSING`.
 - **The response** has no `createdAt`; that column is store history. The operation response and

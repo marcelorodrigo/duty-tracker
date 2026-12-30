@@ -217,9 +217,12 @@ func isOvertimeDayType(dayType contract.OvertimeDayType) bool {
 }
 
 func profileInputFromContract(input contract.EngineerProfileInput) domain.ProfileInput {
-	days := make([]domain.DayOfWeek, len(input.WorkingDays))
-	for i, day := range input.WorkingDays {
-		days[i] = domain.DayOfWeek(strings.ToUpper(day))
+	var days []domain.DayOfWeek
+	if input.WorkingDays != nil {
+		days = make([]domain.DayOfWeek, len(input.WorkingDays))
+		for i, day := range input.WorkingDays {
+			days[i] = domain.DayOfWeek(strings.ToUpper(day))
+		}
 	}
 
 	return domain.ProfileInput{

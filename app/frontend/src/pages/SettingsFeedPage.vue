@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@pinia/colada'
-import { fieldErrors as detailsOf } from '~/api'
+import { fieldErrors as detailsOf, messageForError } from '~/api'
 import AppAlert from '~/components/AppAlert.vue'
 import AppButton from '~/components/AppButton.vue'
 import AppField from '~/components/AppField.vue'
@@ -133,9 +133,12 @@ async function persistUrl(): Promise<void> {
     confirmedFeedUrl.value = url
   } catch (error) {
     saveFailed.value = true
-    // A complaint that names the input belongs under it; everything else was toasted when the
-    // mutation settled, and the input keeps what was typed.
-    urlError.value = detailsOf(error).calendarFeedUrl ?? ''
+    // A complaint that names the input belongs under it; a field complaint for another field has
+    // no toast to fall back on, so show its message here; everything else was toasted.
+    const details = detailsOf(error)
+    urlError.value =
+      details.calendarFeedUrl ??
+      (Object.keys(details).length > 0 ? messageForError(error, '') : '')
   } finally {
     savingUrl.value = false
   }

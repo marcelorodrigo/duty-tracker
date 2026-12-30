@@ -26,13 +26,13 @@ const goldenDir = "../../fixtures/golden"
 const fixtureClock = "2026-01-05T13:00:00Z"
 
 type givenProfile struct {
-	WorkingDays                           []string     `json:"workingDays"`
-	WorkStartTime                         *string      `json:"workStartTime"`
-	WorkEndTime                           *string      `json:"workEndTime"`
-	HourlyRate                            *json.Number `json:"hourlyRate"`
-	StandbyWeekdaySaturdayPercentage      *json.Number `json:"standbyWeekdaySaturdayPercentage"`
-	StandbyWeekdaySundayHolidayPercentage *json.Number `json:"standbyWeekdaySundayHolidayPercentage"`
-	CalendarFeedURL                       *string      `json:"calendarFeedUrl"`
+	WorkingDays                           []contract.DayOfWeek `json:"workingDays"`
+	WorkStartTime                         *string              `json:"workStartTime"`
+	WorkEndTime                           *string              `json:"workEndTime"`
+	HourlyRate                            *json.Number         `json:"hourlyRate"`
+	StandbyWeekdaySaturdayPercentage      *json.Number         `json:"standbyWeekdaySaturdayPercentage"`
+	StandbyWeekdaySundayHolidayPercentage *json.Number         `json:"standbyWeekdaySundayHolidayPercentage"`
+	CalendarFeedURL                       *string              `json:"calendarFeedUrl"`
 }
 
 type givenHoliday struct {
@@ -647,7 +647,7 @@ func unmarshalUseNumber(raw []byte, target any) error {
 // never rounded here, so validation and the column's scale decide.
 func profilePayload(profile givenProfile) contract.EngineerProfileInput {
 	input := contract.EngineerProfileInput{
-		WorkingDays:     append([]contract.DayOfWeek(nil), profile.WorkingDays...),
+		WorkingDays:     profile.WorkingDays,
 		WorkStartTime:   withSeconds(profile.WorkStartTime),
 		WorkEndTime:     withSeconds(profile.WorkEndTime),
 		HourlyRate:      exactDecimal(profile.HourlyRate),

@@ -171,15 +171,10 @@ func GetProfile(profiles ProfileReader) func() (contract.EngineerProfileResponse
 	}
 }
 
-// UpdateProfile writes the whole profile; omitted values keep the row's existing values, while a
-// blank calendarFeedUrl clears it. Field rules run before the row is looked up.
+// UpdateProfile merges the values an update omits with the row before the field rules run, while a
+// blank calendarFeedUrl clears it.
 func UpdateProfile(profiles ProfileUpdater) func(domain.ProfileInput) (contract.EngineerProfileResponse, error) {
 	return func(input domain.ProfileInput) (contract.EngineerProfileResponse, error) {
-		validated, err := domain.ValidateProfileInput(input)
-		if err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-
 		existing, err := profiles.Find()
 		if err != nil {
 			return contract.EngineerProfileResponse{}, err
@@ -189,6 +184,10 @@ func UpdateProfile(profiles ProfileUpdater) func(domain.ProfileInput) (contract.
 		}
 
 		existingValues, err := ToProfileValues(*existing)
+		if err != nil {
+			return contract.EngineerProfileResponse{}, err
+		}
+		validated, err := domain.ValidateProfileInput(mergeProfileInput(input, existingValues))
 		if err != nil {
 			return contract.EngineerProfileResponse{}, err
 		}
@@ -214,6 +213,24 @@ func UpdateProfile(profiles ProfileUpdater) func(domain.ProfileInput) (contract.
 
 		return ToProfileResponse(*saved)
 	}
+}
+
+// mergeProfileInput fills the fields an update omits from the existing row; a non-nil working-day
+// slice is the request's own answer, even when empty.
+func mergeProfileInput(input domain.ProfileInput, existing domain.ProfileValues) domain.ProfileInput {
+	if input.WorkingDays == nil {
+		input.WorkingDays = existing.WorkingDays
+	}
+	if input.WorkStartTime == nil {
+		start := existing.WorkStartTime
+		input.WorkStartTime = &start
+	}
+	if input.WorkEndTime == nil {
+		end := existing.WorkEndTime
+		input.WorkEndTime = &end
+	}
+
+	return input
 }
 
 // DeleteProfile removes the profile, or refuses with PROFILE_MISSING when there is none.

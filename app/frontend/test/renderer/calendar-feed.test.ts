@@ -185,6 +185,21 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
   })
 
+  it('shows a field complaint that names another field instead of dropping it', async () => {
+    const wrapper = await mountSettingsFeedPage({
+      'profile:update': () =>
+        failure('INVALID_PROFILE', 'At least one working day must be specified', [
+          { field: 'workingDays', message: 'At least one working day must be specified' }
+        ])
+    })
+
+    await feedUrlInput(wrapper).setValue('https://app.incident.io/other.ics')
+    await feedUrlInput(wrapper).trigger('change')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('At least one working day must be specified')
+  })
+
   it('says it is fetching while the preview is on its way', async () => {
     let release: ((result: Result<unknown>) => void) | undefined
 

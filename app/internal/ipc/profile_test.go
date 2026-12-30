@@ -1,6 +1,7 @@
 package ipc
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/marcelorodrigo/duty-tracker/app/internal/contract"
@@ -304,18 +305,59 @@ func TestProfileCrudOperations(t *testing.T) {
 		}
 	})
 
-	t.Run("update refuses an invalid field before looking up the row", func(t *testing.T) {
+	t.Run("update saves a feed URL alone and keeps the stored schedule and rates", func(t *testing.T) {
 		repo := newFakeProfileRepository()
-		_, _ = repo.DeleteById(1)
 		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
 
+		got, err := service.Update(contract.EngineerProfileInput{
+			CalendarFeedURL: stringRef("https://app.incident.io/feed/rotation.ics"),
+		})
+		if err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if got.CalendarFeedURL == nil || *got.CalendarFeedURL != "https://app.incident.io/feed/rotation.ics" {
+			t.Errorf("calendarFeedUrl = %v", got.CalendarFeedURL)
+		}
+		want := seededProfileResponse
+		want.CalendarFeedURL = got.CalendarFeedURL
+		assertProfile(t, got, want)
+	})
+
+	t.Run("update refuses an empty working-day set even when the row exists", func(t *testing.T) {
+		service := newProfileFixture(t)
+
 		_, err := service.Update(contract.EngineerProfileInput{
-			WorkingDays:   []contract.DayOfWeek{},
-			WorkStartTime: stringRef("09:00:00"),
-			WorkEndTime:   stringRef("17:00:00"),
+			WorkingDays: []contract.DayOfWeek{},
 		})
 		refusal := appError(t, err)
 		if refusal.Code != "INVALID_PROFILE" || refusal.Details[0].Field != "workingDays" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+
+	t.Run("update keeps omitted working days and refuses an explicit empty list after JSON decoding", func(t *testing.T) {
+		service := newProfileFixture(t)
+
+		var omitted contract.EngineerProfileInput
+		if err := json.Unmarshal([]byte(`{"calendarFeedUrl":"https://app.incident.io/feed/rotation.ics"}`), &omitted); err != nil {
+			t.Fatal(err)
+		}
+		got, err := service.Update(omitted)
+		if err != nil {
+			t.Fatalf("Update omitted: %v", err)
+		}
+		want := seededProfileResponse
+		want.CalendarFeedURL = stringRef("https://app.incident.io/feed/rotation.ics")
+		assertProfile(t, got, want)
+
+		var explicitEmpty contract.EngineerProfileInput
+		if err := json.Unmarshal([]byte(`{"workingDays":[]}`), &explicitEmpty); err != nil {
+			t.Fatal(err)
+		}
+		_, err = service.Update(explicitEmpty)
+		refusal := appError(t, err)
+		if refusal.Code != "INVALID_PROFILE" || len(refusal.Details) != 1 ||
+			refusal.Details[0].Field != "workingDays" {
 			t.Errorf("refusal = %+v", refusal)
 		}
 	})
