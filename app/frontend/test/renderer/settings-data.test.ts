@@ -28,6 +28,7 @@ async function mountDataScreen(
   installMockBridge({
     'setup:status': () => SET_UP,
     'profile:get': () => success(PROFILE),
+    'theme:get': () => success({ preference: 'system' }),
     ...answers
   })
 
@@ -64,7 +65,7 @@ describe('the data screen', () => {
     expect(text).toContain('Start over')
     expect(wrapper.find('[data-test="ask-reset"]').exists()).toBe(true)
     // The wizard is gone: this is the permanent home of the reset, not a first-run step.
-    expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="setup-wizard"]').exists()).toBe(false)
   })
 
   it('keeps the confirmation open, and the app whole, when the reset is refused', async () => {
@@ -79,7 +80,7 @@ describe('the data screen', () => {
     await flushPromises()
 
     // Nothing was emptied, so the wizard is not due and the dialog waits for another try.
-    expect(wrapper.find('[data-test="path-fresh"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="setup-wizard"]').exists()).toBe(false)
     expect(document.body.textContent).toContain('Delete everything and start over')
     await vi.waitFor(() => expect(document.body.textContent).toContain('The app could not be reset'))
   })
@@ -112,7 +113,7 @@ describe('the data screen', () => {
 
     expect(reset).toHaveBeenCalledOnce()
     await vi.waitFor(() =>
-      expect(wrapper.get('[data-test="path-fresh"]').text()).toContain('Start from scratch')
+      expect(wrapper.get('[data-test="setup-wizard"]').text()).toContain('Welcome to Duty Tracker')
     )
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('The app was reset'))
