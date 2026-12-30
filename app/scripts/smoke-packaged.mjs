@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url'
  */
 const appRoot = fileURLToPath(new URL('..', import.meta.url))
 // Keep this in sync with the last entry of store.Migrations.
-const latestSchemaVersion = 5
+const latestSchemaVersion = 6
 const args = new Set(process.argv.slice(2))
 const unknownArgs = [...args].filter((arg) => arg !== '--no-package')
 if (unknownArgs.length > 0) {
