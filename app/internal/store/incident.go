@@ -11,6 +11,7 @@ type IncidentRepository interface {
 	FindByPeriodId(periodID int) ([]usecase.IncidentRow, error)
 	FindById(id int) (*usecase.IncidentRow, error)
 	FindRunning() (*usecase.IncidentRow, error)
+	ExistsCovering(onCallPeriodID int, instant string) (bool, error)
 	FindPage(page usecase.IncidentPage) ([]usecase.IncidentRow, error)
 	Count(onCallPeriodID *int) (int, error)
 	Create(values usecase.IncidentColumns) (*usecase.IncidentRow, error)
@@ -175,7 +176,7 @@ func (r *incidentRepository) ExistsOverlapping(
 		   SELECT 1 FROM incident
 		   WHERE on_call_period_id = ?
 		     AND start_date_time < ?
-		     AND COALESCE(end_date_time, '9999-12-31T23:59') > ?
+		     AND (end_date_time IS NULL OR end_date_time > ?)
 		     AND (? IS NULL OR id <> ?)
 		 ) AS overlapping`,
 		onCallPeriodID,
@@ -183,6 +184,35 @@ func (r *incidentRepository) ExistsOverlapping(
 		start,
 		nullableIntParameter(excludeID),
 		nullableIntParameter(excludeID),
+	)
+	if err != nil || !ok {
+		return false, err
+	}
+
+	overlapping, err := row.intValue("overlapping")
+	if err != nil {
+		return false, err
+	}
+
+	return overlapping == 1, nil
+}
+
+// ExistsCovering reports whether an incident already occupies the given minute: its start is at or
+// before it and its end (absent while running) is after it. Touching an end is not an overlap.
+func (r *incidentRepository) ExistsCovering(
+	onCallPeriodID int,
+	instant string,
+) (bool, error) {
+	row, ok, err := r.database.Get(
+		`SELECT EXISTS (
+		   SELECT 1 FROM incident
+		   WHERE on_call_period_id = ?
+		     AND start_date_time <= ?
+		     AND (end_date_time IS NULL OR end_date_time > ?)
+		 ) AS overlapping`,
+		onCallPeriodID,
+		instant,
+		instant,
 	)
 	if err != nil || !ok {
 		return false, err

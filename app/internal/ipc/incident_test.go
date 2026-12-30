@@ -54,6 +54,16 @@ func (f *fakeIncidents) FindRunning() (*usecase.IncidentRow, error) {
 	return nil, nil
 }
 
+func (f *fakeIncidents) ExistsCovering(onCallPeriodID int, instant string) (bool, error) {
+	for _, row := range f.rows {
+		if row.OnCallPeriodID == onCallPeriodID && row.StartDateTime <= instant &&
+			(row.IsRunning() || row.EndDateTime > instant) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeIncidents) FindPage(page usecase.IncidentPage) ([]usecase.IncidentRow, error) {
 	rows := make([]usecase.IncidentRow, 0, len(f.rows))
 	for _, row := range f.rows {
@@ -438,6 +448,40 @@ func TestIncidentIPCStart(t *testing.T) {
 		refusal := appError(t, err)
 		if refusal.Code != "INVALID_INCIDENT" || refusal.Message != "No active on-call period" {
 			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+}
+
+func TestIncidentIPCRunning(t *testing.T) {
+	t.Run("answers null when none is running", func(t *testing.T) {
+		service, _, _ := newIncidentIPC(t)
+
+		got, err := service.Running()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != nil {
+			t.Errorf("running = %+v, want nil", got)
+		}
+	})
+
+	t.Run("answers the running incident", func(t *testing.T) {
+		service, incidents, _ := newIncidentIPC(t)
+		incidents.rows[1] = usecase.IncidentRow{
+			ID:             1,
+			OnCallPeriodID: 1,
+			Name:           "Incident on 2026-01-05T14:00",
+			StartDateTime:  "2026-01-05T14:00",
+			EndDateTime:    "",
+			CreatedAt:      "2026-01-05T14:00",
+		}
+
+		got, err := service.Running()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == nil || got.ID != 1 || got.EndDateTime != nil {
+			t.Errorf("running = %+v, want running incident 1", got)
 		}
 	})
 }

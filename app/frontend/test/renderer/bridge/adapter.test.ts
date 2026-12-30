@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   holidaysReplace: vi.fn(),
   incidentsLog: vi.fn(),
   incidentsStart: vi.fn(),
+  incidentsRunning: vi.fn(),
   incidentsList: vi.fn(),
   incidentsGet: vi.fn(),
   incidentsCalculate: vi.fn(),
@@ -95,6 +96,7 @@ vi.mock(
     IncidentService: {
       Log: mocks.incidentsLog,
       Start: mocks.incidentsStart,
+      Running: mocks.incidentsRunning,
       List: mocks.incidentsList,
       Get: mocks.incidentsGet,
       Calculate: mocks.incidentsCalculate,
@@ -220,6 +222,7 @@ describe('the Wails bridge adapter', () => {
       'get',
       'list',
       'log',
+      'running',
       'start',
       'update'
     ])
@@ -499,6 +502,7 @@ describe('the Wails bridge adapter', () => {
     }
     mocks.incidentsLog.mockResolvedValue(incident)
     mocks.incidentsStart.mockResolvedValue({ ...incident, endDateTime: null })
+    mocks.incidentsRunning.mockResolvedValue({ ...incident, endDateTime: null })
     mocks.incidentsList.mockResolvedValue(page)
     mocks.incidentsGet.mockResolvedValue(incident)
     mocks.incidentsCalculate.mockResolvedValue(overtime)
@@ -524,6 +528,10 @@ describe('the Wails bridge adapter', () => {
       ok: true,
       data: { ...incident, endDateTime: null }
     })
+    await expect(bridge.incidents.running()).resolves.toEqual({
+      ok: true,
+      data: { ...incident, endDateTime: null }
+    })
     await expect(bridge.incidents.list(query)).resolves.toEqual({ ok: true, data: page })
     await expect(bridge.incidents.get({ id: 1 })).resolves.toEqual({ ok: true, data: incident })
     await expect(bridge.incidents.calculate({ id: 1 })).resolves.toEqual({
@@ -538,6 +546,7 @@ describe('the Wails bridge adapter', () => {
 
     expect(mocks.incidentsLog).toHaveBeenCalledWith(logRequest)
     expect(mocks.incidentsStart).toHaveBeenCalledTimes(1)
+    expect(mocks.incidentsRunning).toHaveBeenCalledTimes(1)
     expect(mocks.incidentsList).toHaveBeenCalledWith(query)
     expect(mocks.incidentsGet).toHaveBeenCalledWith({ id: 1 })
     expect(mocks.incidentsCalculate).toHaveBeenCalledWith({ id: 1 })

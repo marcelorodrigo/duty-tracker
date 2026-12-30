@@ -72,6 +72,12 @@ type IncidentLogger interface {
 type IncidentStarter interface {
 	IncidentLogger
 	FindRunning() (*IncidentRow, error)
+	ExistsCovering(onCallPeriodID int, instant string) (bool, error)
+}
+
+// IncidentRunningFinder answers the one running incident, if any.
+type IncidentRunningFinder interface {
+	FindRunning() (*IncidentRow, error)
 }
 
 // ActivePeriodFinder finds the on-call period covering now.
@@ -178,12 +184,7 @@ func StartIncident(
 			)
 		}
 
-		overlapping, err := incidents.ExistsOverlapping(
-			period.ID,
-			nowText,
-			period.EndDateTime,
-			nil,
-		)
+		overlapping, err := incidents.ExistsCovering(period.ID, nowText)
 		if err != nil {
 			return contract.IncidentResponse{}, err
 		}
@@ -206,6 +207,28 @@ func StartIncident(
 		}
 
 		return ToIncidentResponse(*created)
+	}
+}
+
+// GetRunningIncident answers the one running incident, or null when none is running.
+func GetRunningIncident(
+	incidents IncidentRunningFinder,
+) func() (*contract.IncidentResponse, error) {
+	return func() (*contract.IncidentResponse, error) {
+		running, err := incidents.FindRunning()
+		if err != nil {
+			return nil, err
+		}
+		if running == nil {
+			return nil, nil
+		}
+
+		response, err := ToIncidentResponse(*running)
+		if err != nil {
+			return nil, err
+		}
+
+		return &response, nil
 	}
 }
 

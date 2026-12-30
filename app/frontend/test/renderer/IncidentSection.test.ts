@@ -56,6 +56,7 @@ async function mountSection(
 ) {
   installMockBridge({
     'clock:now': () => success(NOW),
+    'incidents:running': () => success(null),
     'incidents:list': () => success(page([INCIDENT], 0, 1)),
     'incidents:calculate': () => success(INCIDENT_OVERTIME),
     ...answers
@@ -166,6 +167,7 @@ describe('IncidentSection start and stop', () => {
       return success(RUNNING_INCIDENT)
     })
     const wrapper = await mountSection({
+      'incidents:running': () => success(rows.find((row) => row.endDateTime === null) ?? null),
       'incidents:list': () => success(page(rows, 0, 1)),
       'incidents:start': start
     })
@@ -189,19 +191,48 @@ describe('IncidentSection start and stop', () => {
     expect(wrapper.find('[data-test="start-incident"]').exists()).toBe(false)
   })
 
-  it('hides Start incident while one is already running', async () => {
+  it('hides Start incident while one is already running and pins its card', async () => {
     const wrapper = await mountSection({
-      'incidents:list': () => success(page([RUNNING_INCIDENT], 0, 1))
+      'incidents:running': () => success(RUNNING_INCIDENT),
+      'incidents:list': () => success(page([INCIDENT], 0, 1))
     })
 
     expect(wrapper.find('[data-test="start-incident"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="stop-incident"]').exists()).toBe(true)
+    expect(wrapper.find(`[data-test="incident-row-${RUNNING_INCIDENT.id}"]`).exists()).toBe(true)
+  })
+
+  it('disables Stop incident while the clock is unavailable', async () => {
+    const wrapper = await mountSection({
+      'clock:now': () => failure('INTERNAL', 'The clock is unavailable'),
+      'incidents:running': () => success(RUNNING_INCIDENT)
+    })
+
+    const stop = wrapper.get('[data-test="stop-incident"]').element as HTMLButtonElement
+    expect(stop.disabled).toBe(true)
+  })
+
+  it('reads the clock again before starting, so a just-ended period does not start', async () => {
+    let now = NOW.now
+    const start = vi.fn(() => success(RUNNING_INCIDENT))
+    const wrapper = await mountSection({
+      'clock:now': () => success({ now }),
+      'incidents:start': start
+    })
+
+    now = '2026-01-20T09:00'
+    await wrapper.get('[data-test="start-incident"]').trigger('click')
+    await flushPromises()
+
+    expect(start).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="start-incident"]').exists()).toBe(false)
   })
 
   it('opens the edit sheet prefilled with now when stopping', async () => {
     const update = vi.fn(() => success({ ...RUNNING_INCIDENT, endDateTime: '2026-01-07T09:00:00' }))
     const wrapper = await mountSection(
       {
+        'incidents:running': () => success(RUNNING_INCIDENT),
         'incidents:list': () => success(page([RUNNING_INCIDENT], 0, 1)),
         'incidents:update': update
       },
@@ -228,11 +259,48 @@ describe('IncidentSection start and stop', () => {
     expect(payload.endDateTime).toBe('2026-01-07T09:00')
   })
 
+  it('reads the clock again before stopping, so a later minute is not too short', async () => {
+    const justStarted = {
+      ...RUNNING_INCIDENT,
+      id: 11,
+      name: 'Incident on 2026-01-07T09:00',
+      startDateTime: '2026-01-07T09:00:00',
+      createdAt: '2026-01-07T09:00:00'
+    }
+    let clockReads = 0
+    const update = vi.fn(() => success({ ...justStarted, endDateTime: '2026-01-07T09:01:00' }))
+    const wrapper = await mountSection(
+      {
+        'clock:now': () => {
+          clockReads += 1
+
+          return success({ now: clockReads === 1 ? NOW.now : '2026-01-07T09:01' })
+        },
+        'incidents:running': () => success(justStarted),
+        'incidents:list': () => success(page([justStarted], 0, 1)),
+        'incidents:update': update
+      },
+      true
+    )
+
+    await wrapper.get('[data-test="stop-incident"]').trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('Incident too short')
+    expect(document.body.textContent).toContain('Edit incident')
+    ;(document.body.querySelector('[data-test="incident-save"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    const payload = (update.mock.calls[0] as unknown[])[0] as { endDateTime: string }
+    expect(payload.endDateTime).toBe('2026-01-07T09:01')
+  })
+
   it('clamps the stop end to the period when the clock is past it', async () => {
     const update = vi.fn(() => success({ ...RUNNING_INCIDENT, endDateTime: '2026-01-12T14:00:00' }))
     const wrapper = await mountSection(
       {
         'clock:now': () => success({ now: '2026-01-13T09:00' }),
+        'incidents:running': () => success(RUNNING_INCIDENT),
         'incidents:list': () => success(page([RUNNING_INCIDENT], 0, 1)),
         'incidents:update': update
       },
@@ -261,6 +329,7 @@ describe('IncidentSection start and stop', () => {
     const update = vi.fn(() => success(justStarted))
     const wrapper = await mountSection(
       {
+        'incidents:running': () => success(justStarted),
         'incidents:list': () => success(page([justStarted], 0, 1)),
         'incidents:delete': remove,
         'incidents:update': update

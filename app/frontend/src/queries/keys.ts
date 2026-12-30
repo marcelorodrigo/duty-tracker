@@ -48,6 +48,8 @@ export const QUERY_KEYS = {
     root: () => ['incidents'] as const,
     byPeriod: (onCallPeriodId: number) =>
       [...QUERY_KEYS.incidents.root(), 'byPeriod', onCallPeriodId] as const,
+    /** The one running incident, if any, so every screen knows whether Start is allowed. */
+    running: () => [...QUERY_KEYS.incidents.root(), 'running'] as const,
     /** One incident's calculated overtime, the summary the period detail prints under its row. */
     overtime: (incidentId: number) =>
       [...QUERY_KEYS.incidents.root(), 'overtime', incidentId] as const

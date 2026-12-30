@@ -27,6 +27,12 @@ export function fetchIncident(id: number): Promise<Incident> {
   return call(() => api().incidents.get({ id }))
 }
 
+/** The one running incident, or null when none is running. */
+export const runningIncidentQuery = defineQueryOptions({
+  key: QUERY_KEYS.incidents.running(),
+  query: () => call(() => api().incidents.running())
+})
+
 /**
  * One incident's calculated overtime (`POST …/incidents/{id}/calculate`). The period detail asks per
  * row, so the segments a row shows are the operation's own answer and every screen that reads the

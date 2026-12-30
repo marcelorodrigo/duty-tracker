@@ -16,9 +16,10 @@ import { useNow } from '~/composables/useNow'
 import { formatDateTime, minutePart, periodStatus } from '~/utils/dates'
 
 /**
- * The period's incidents (#501): the card grid, the sheet that logs and edits one, and the
- * confirmation that deletes it. The list, the dialog's state and the three writes are
- * `useIncidents`'s; this component is the segment's body.
+ * The period's incidents (#501): the card grid, the sheet that logs, edits and stops one, and the
+ * confirmations that delete or discard it. The list, the dialog's state and the four writes are
+ * `useIncidents`'s; this component is the segment's body. A running incident is pinned from its own
+ * query so Start stays hidden and Stop stays reachable even when the list is paginated.
  *
  * A card grid rather than the ledger table (#604): incidents are few and unrelated, so a period
  * with one incident would otherwise strand a single 44 px row in an empty pane. Each card leads
@@ -52,6 +53,7 @@ const {
   deletingIncident,
   deletePending,
   startPending,
+  runningIncident,
   openCreateDialog,
   openEditDialog,
   openStopDialog,
@@ -64,14 +66,10 @@ const {
 } = useIncidents(props.period.id)
 
 const { request } = useIncidentSheet()
-const { now } = useNow()
+const { now, retry: refreshNow } = useNow()
 
 const shortStopOpen = ref(false)
 const shortStopIncident = ref<Incident | null>(null)
-
-const runningIncident = computed(
-  () => incidents.value.find((incident) => incident.endDateTime === null) ?? null
-)
 
 const canStart = computed(
   () =>
@@ -79,6 +77,20 @@ const canStart = computed(
     runningIncident.value === null &&
     periodStatus(props.period.startDateTime, props.period.endDateTime, now.value) === 'active'
 )
+
+const displayedIncidents = computed(() => {
+  const running = runningIncident.value
+
+  if (
+    running &&
+    running.onCallPeriodId === props.period.id &&
+    !incidents.value.some((incident) => incident.id === running.id)
+  ) {
+    return [running, ...incidents.value]
+  }
+
+  return incidents.value
+})
 
 const stopEnd = computed(() => {
   if (now.value === null) {
@@ -113,7 +125,7 @@ function onRowAction(value: string, incident: Incident): void {
   }
 
   if (value === 'stop') {
-    stopIncident(incident)
+    void stopIncident(incident)
 
     return
   }
@@ -121,13 +133,22 @@ function onRowAction(value: string, incident: Incident): void {
   openDeleteModal(incident)
 }
 
-/** Start creates the running incident at the clock minute; the backend refuses a second one. */
+/** Start refreshes the clock first, then creates the running incident at that minute. */
 async function startIncident(): Promise<void> {
+  await refreshNow()
+  if (!canStart.value) {
+    return
+  }
+
   await start()
 }
 
-/** Stop opens the edit sheet prefilled with now (clamped to the period); a same-minute stop asks. */
-function stopIncident(incident: Incident): void {
+/**
+ * Stop refreshes the clock first, then opens the edit sheet prefilled with now (clamped to the
+ * period); a stop in the incident's own minute asks instead.
+ */
+async function stopIncident(incident: Incident): Promise<void> {
+  await refreshNow()
   if (now.value === null || stopEnd.value === null) {
     return
   }
@@ -163,7 +184,7 @@ async function discardShortStop(): Promise<void> {
  * meta text and its tooltip. A running incident has no end yet, so its line says so.
  */
 const rows = computed(() =>
-  incidents.value.map((incident) => ({
+  displayedIncidents.value.map((incident) => ({
     ...incident,
     running: incident.endDateTime === null,
     window:
@@ -335,6 +356,7 @@ function setSentinel(element: Element | ComponentPublicInstance | null): void {
                 <AppButton
                   v-if="row.running"
                   variant="primary"
+                  :disabled="now === null"
                   data-test="stop-incident"
                   @click="stopIncident(row)"
                 >

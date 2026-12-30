@@ -11,6 +11,7 @@ import (
 type IncidentService struct {
 	log       func(usecase.NewIncident) (contract.IncidentResponse, error)
 	start     func() (contract.IncidentResponse, error)
+	running   func() (*contract.IncidentResponse, error)
 	list      func(contract.IncidentListQuery) (contract.IncidentList, error)
 	get       func(contract.IncidentRequest) (contract.IncidentResponse, error)
 	calculate func(contract.IncidentRequest) (contract.OvertimeEntries, error)
@@ -31,6 +32,7 @@ func NewIncidentService(
 	return &IncidentService{
 		log:       usecase.LogIncident(periods, incidents, clock),
 		start:     usecase.StartIncident(periods, incidents, clock),
+		running:   usecase.GetRunningIncident(incidents),
 		list:      usecase.ListIncidents(incidents),
 		get:       usecase.GetIncident(incidents),
 		calculate: usecase.CalculateIncidentOvertime(incidents, profiles, holidays, rates),
@@ -55,6 +57,13 @@ func (s *IncidentService) Log(input contract.IncidentLogRequest) (contract.Incid
 func (s *IncidentService) Start() (contract.IncidentResponse, error) {
 	return Execute("incidents:start", struct{}{}, nil, func(struct{}) (contract.IncidentResponse, error) {
 		return s.start()
+	})
+}
+
+// Running answers incidents:running with the running incident, or null when none is running.
+func (s *IncidentService) Running() (*contract.IncidentResponse, error) {
+	return Execute("incidents:running", struct{}{}, nil, func(struct{}) (*contract.IncidentResponse, error) {
+		return s.running()
 	})
 }
 

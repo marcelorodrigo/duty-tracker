@@ -97,6 +97,18 @@ func TestIncidentRepository(t *testing.T) {
 		); err != nil || overlapping {
 			t.Errorf("range touching running start = (%v, %v), want false", overlapping, err)
 		}
+		for _, tc := range []struct {
+			instant string
+			want    bool
+		}{
+			{"2026-04-28T01:59", false},
+			{"2026-04-28T02:00", true},
+			{"2026-04-28T03:00", true},
+		} {
+			if covering, err := store.Incidents.ExistsCovering(periodID, tc.instant); err != nil || covering != tc.want {
+				t.Errorf("ExistsCovering(%s) = (%v, %v), want %v", tc.instant, covering, err, tc.want)
+			}
+		}
 		second, err := store.Incidents.Create(values)
 		if err == nil {
 			t.Errorf("second running create = %+v, want unique index refusal", second)

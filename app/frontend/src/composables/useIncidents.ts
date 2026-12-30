@@ -1,3 +1,4 @@
+import { useQuery } from '@pinia/colada'
 import { ref } from 'vue'
 import type { Incident, IncidentLogInput } from '~/contract/incident'
 import { rethrowFieldFailure } from '~/api'
@@ -5,6 +6,7 @@ import { useInfiniteList } from '~/composables/useInfiniteList'
 import {
   fetchIncident,
   fetchIncidentsPage,
+  runningIncidentQuery,
   useCreateIncident,
   useDeleteIncident,
   useStartIncident,
@@ -13,6 +15,7 @@ import {
 } from '~/queries/incidents'
 
 export function useIncidents(onCallPeriodId: number) {
+  const { data: runningIncident } = useQuery(() => ({ ...runningIncidentQuery }))
   const {
     items: incidents,
     pending,
@@ -147,6 +150,7 @@ export function useIncidents(onCallPeriodId: number) {
     deletingIncident,
     deletePending,
     startPending,
+    runningIncident,
     fetchById: fetchIncident,
     openCreateDialog,
     openEditDialog,
