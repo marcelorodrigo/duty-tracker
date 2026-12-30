@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "channel": "stable",
-  "notes": "## [0.7.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.0...v0.7.1) (2026-12-22)\n\n\n### Bug Fixes\n\n* **deps:** refresh outdated Go and pnpm dependencies ([#850](https://github.com/marcelorodrigo/duty-tracker/issues/850)) ([feb563a](https://github.com/marcelorodrigo/duty-tracker/commit/feb563a607c43b9041eaaf3ab072a5fcd741680f))\n",
-  "publishedAt": "2026-12-22T13:55:30Z",
+  "notes": "## [0.7.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.1...v0.7.2) (2026-12-29)\n\n\n### Bug Fixes\n\n* **app:** add structured logging to a rotating log file ([#860](https://github.com/marcelorodrigo/duty-tracker/issues/860)) ([9cf9731](https://github.com/marcelorodrigo/duty-tracker/commit/9cf97315ba9620e9748f98b22e4925fe7cbccabd))\n",
+  "publishedAt": "2026-12-30T07:52:22Z",
   "artifacts": [
     {
-      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.7.1/DutyTracker-0.7.1-darwin-arm64.zip",
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.7.2/DutyTracker-0.7.2-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
-      "size": 6457647,
+      "size": 6547201,
       "digestAlgo": "sha512",
-      "digest": "vH6U7wpdom0xxYRkHYSlSNO9Tqj84HEKI4czGkbdUUk48wVelRe/ucAsyCVlx2+jZREqKjOh4fJfUNu+xWKdng==",
+      "digest": "m+mykPSZcSnbteq2SJUOBa+A88hvJ3EpPA9D1C1DOFiiMWb1fOl/3j0RDbv+Hryy2c04dZtwobLtDiPfjJcCvw==",
       "signatureAlgo": "ed25519ph",
-      "signature": "PUTULX5REUzVhZwUV/B7lvHCWJwNeB6BcufsuovN/RnOQpyU4pOErMMcNES2TQTFQnKk7HDG8N6hss57U4OzDQ=="
+      "signature": "N5KSoIceu7yEY01Xonc1lrAdLh5roRHW/rpAfbgz43NewDxOoSmtBnrehLXAmJj0TXUtoft58Evetz1wH2vtAA=="
     }
   ]
 }
