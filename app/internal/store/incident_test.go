@@ -62,6 +62,47 @@ func TestIncidentRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("stores a running incident with a null end and refuses a second one", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		periodID := createRepositoryPeriod(t, store, "2026-04-27T00:00", "2026-05-04T00:00")
+		values := repositoryIncident
+		values.OnCallPeriodID = periodID
+		values.EndDateTime = ""
+
+		created, err := store.Incidents.Create(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !created.IsRunning() || created.StartDateTime != "2026-04-28T02:00" {
+			t.Errorf("created = %+v, want running row", *created)
+		}
+		raw, ok, err := store.Database.Get(
+			"SELECT end_date_time IS NULL AS running FROM incident WHERE id = ?", created.ID,
+		)
+		if err != nil || !ok || mustInt(t, raw, "running") != 1 {
+			t.Errorf("raw end_date_time = (%v, %v), want NULL", raw, err)
+		}
+		running, err := store.Incidents.FindRunning()
+		if err != nil || running == nil || running.ID != created.ID {
+			t.Errorf("FindRunning = (%+v, %v), want incident %d", running, err, created.ID)
+		}
+		if overlapping, err := store.Incidents.ExistsOverlapping(
+			periodID, "2026-04-28T03:00", "2026-04-28T05:00", nil,
+		); err != nil || !overlapping {
+			t.Errorf("overlap after running start = (%v, %v), want true", overlapping, err)
+		}
+		if overlapping, err := store.Incidents.ExistsOverlapping(
+			periodID, "2026-04-28T00:00", "2026-04-28T02:00", nil,
+		); err != nil || overlapping {
+			t.Errorf("range touching running start = (%v, %v), want false", overlapping, err)
+		}
+		second, err := store.Incidents.Create(values)
+		if err == nil {
+			t.Errorf("second running create = %+v, want unique index refusal", second)
+		}
+	})
+
 	t.Run("updates name and window but not the creation time", func(t *testing.T) {
 		temp := newTempStore(t)
 		store := temp.open()

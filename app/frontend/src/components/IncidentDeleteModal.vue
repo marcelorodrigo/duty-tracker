@@ -28,6 +28,18 @@ const isOpen = computed({
     }
   }
 })
+
+const windowLabel = computed(() => {
+  const incident = props.incident
+
+  if (incident === null) {
+    return ''
+  }
+
+  return incident.endDateTime === null
+    ? `${formatDateTime(incident.startDateTime)}–Running`
+    : `${formatDateTime(incident.startDateTime)}–${formatDateTime(incident.endDateTime)}`
+})
 </script>
 
 <template>
@@ -43,7 +55,7 @@ const isOpen = computed({
     >
       This permanently deletes
       <strong>{{ incident.name }}</strong>
-      ({{ formatDateTime(incident.startDateTime) }}–{{ formatDateTime(incident.endDateTime) }})
+      ({{ windowLabel }})
       from the period. Its overtime goes with it, and this action cannot be undone.
     </p>
 

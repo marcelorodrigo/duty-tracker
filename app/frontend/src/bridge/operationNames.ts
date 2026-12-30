@@ -40,6 +40,7 @@ export const wailsOperationNames = [
   'onCallPeriods:getEarnings',
   'onCallPeriods:getReport',
   'incidents:log',
+  'incidents:start',
   'incidents:list',
   'incidents:get',
   'incidents:calculate',

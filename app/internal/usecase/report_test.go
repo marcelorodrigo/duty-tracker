@@ -194,6 +194,32 @@ func TestGeneratePeriodReport(t *testing.T) {
 		}
 	})
 
+	t.Run("leaves a running incident out of the count, ids and overtime", func(t *testing.T) {
+		period := reportWeekendPeriod
+		profile := reportProfile
+		fixture := newReportRequest(reportRequestOptions{
+			period:  &period,
+			profile: &profile,
+			incidents: []IncidentRow{
+				reportIncident(1, "2025-12-06T21:00", "2025-12-06T23:00"),
+				reportIncident(2, "2025-12-06T23:30", ""),
+			},
+		})
+
+		got, err := fixture.report(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.IncidentCount != 1 || !reflect.DeepEqual(got.IncidentIDs, []int{1}) {
+			t.Errorf("incident count/ids = %d/%v, want 1/[1]", got.IncidentCount, got.IncidentIDs)
+		}
+		for _, line := range got.OvertimeLines {
+			if !reflect.DeepEqual(line.IncidentIDs, []int{1}) {
+				t.Errorf("overtime line = %+v, want only incident 1", line)
+			}
+		}
+	})
+
 	t.Run("lists the holidays it priced the standby days with", func(t *testing.T) {
 		period := reportWeekendPeriod
 		profile := reportProfile

@@ -10,6 +10,7 @@ import (
 type IncidentRepository interface {
 	FindByPeriodId(periodID int) ([]usecase.IncidentRow, error)
 	FindById(id int) (*usecase.IncidentRow, error)
+	FindRunning() (*usecase.IncidentRow, error)
 	FindPage(page usecase.IncidentPage) ([]usecase.IncidentRow, error)
 	Count(onCallPeriodID *int) (int, error)
 	Create(values usecase.IncidentColumns) (*usecase.IncidentRow, error)
@@ -51,6 +52,23 @@ func (r *incidentRepository) FindByPeriodId(periodID int) ([]usecase.IncidentRow
 func (r *incidentRepository) FindById(id int) (*usecase.IncidentRow, error) {
 	row, ok, err := r.database.Get(
 		"SELECT "+incidentColumns+" FROM incident WHERE id = ?", id,
+	)
+	if err != nil || !ok {
+		return nil, err
+	}
+
+	incident, err := incidentFromRow(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return &incident, nil
+}
+
+// FindRunning returns the one incident with no end yet, if there is one.
+func (r *incidentRepository) FindRunning() (*usecase.IncidentRow, error) {
+	row, ok, err := r.database.Get(
+		"SELECT " + incidentColumns + " FROM incident WHERE end_date_time IS NULL ORDER BY id LIMIT 1",
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -111,7 +129,7 @@ func (r *incidentRepository) Create(values usecase.IncidentColumns) (*usecase.In
 		values.OnCallPeriodID,
 		values.Name,
 		values.StartDateTime,
-		values.EndDateTime,
+		nullableStringParameter(values.EndDateTime),
 		values.CreatedAt,
 	)
 	if err != nil {
@@ -137,7 +155,7 @@ func (r *incidentRepository) Update(id int, edits usecase.IncidentEdits) (bool, 
 		"UPDATE incident SET name = ?, start_date_time = ?, end_date_time = ? WHERE id = ?",
 		edits.Name,
 		edits.StartDateTime,
-		edits.EndDateTime,
+		nullableStringParameter(edits.EndDateTime),
 		id,
 	)
 	if err != nil {
@@ -157,7 +175,7 @@ func (r *incidentRepository) ExistsOverlapping(
 		   SELECT 1 FROM incident
 		   WHERE on_call_period_id = ?
 		     AND start_date_time < ?
-		     AND end_date_time > ?
+		     AND COALESCE(end_date_time, '9999-12-31T23:59') > ?
 		     AND (? IS NULL OR id <> ?)
 		 ) AS overlapping`,
 		onCallPeriodID,
@@ -206,4 +224,12 @@ func nullableIntParameter(value *int) any {
 	}
 
 	return *value
+}
+
+func nullableStringParameter(value string) any {
+	if value == "" {
+		return nil
+	}
+
+	return value
 }

@@ -57,6 +57,19 @@ export const useCreateIncident = defineMutation(() => {
   })
 })
 
+export const useStartIncident = defineMutation(() => {
+  const queryCache = useQueryCache()
+
+  return useMutation({
+    mutation: () => call(() => api().incidents.start()),
+    onSuccess: () => {
+      reportSuccess('Incident started')
+      markIncidentsStale(queryCache)
+    },
+    onError: (error: unknown) => reportFailure(error, 'Failed to start incident')
+  })
+})
+
 export interface UpdateIncidentVars {
   request: IncidentEdit
 }

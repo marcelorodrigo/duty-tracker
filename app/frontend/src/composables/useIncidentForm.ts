@@ -61,7 +61,7 @@ export function useIncidentForm(options: UseIncidentFormOptions): UseIncidentFor
     options.incident ? minutePart(options.incident.startDateTime) : ''
   )
   const endDateTime = shallowRef<string>(
-    options.incident ? minutePart(options.incident.endDateTime) : ''
+    options.incident?.endDateTime ? minutePart(options.incident.endDateTime) : ''
   )
 
   const fieldErrors = ref<Record<string, string>>({})

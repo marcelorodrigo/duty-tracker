@@ -133,9 +133,9 @@ func TestOpenStoreFixtureLegacyV3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("migrate fixture: %v", err)
 	}
-	if result.From != len(Migrations)-1 || result.To != len(Migrations) || len(result.Applied) != 1 ||
-		result.Applied[0].Version != len(Migrations) {
-		t.Fatalf("migration result = %+v, want migration from version %d to %d", result, len(Migrations)-1, len(Migrations))
+	if result.From != 4 || result.To != len(Migrations) || len(result.Applied) != len(Migrations)-4 ||
+		result.Applied[len(result.Applied)-1].Version != len(Migrations) {
+		t.Fatalf("migration result = %+v, want migration from version 4 to %d", result, len(Migrations))
 	}
 
 	version, ok, err := raw.Get("PRAGMA user_version")

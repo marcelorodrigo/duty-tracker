@@ -7,6 +7,7 @@ import {
   fetchIncidentsPage,
   useCreateIncident,
   useDeleteIncident,
+  useStartIncident,
   useUpdateIncident,
   type IncidentChange
 } from '~/queries/incidents'
@@ -48,6 +49,11 @@ export function useIncidents(onCallPeriodId: number) {
     dialogKey.value += 1
   }
 
+  /** Stop opens the edit sheet with the end prefilled, so the user confirms the window. */
+  function openStopDialog(incident: Incident, endDateTime: string): void {
+    openEditDialog({ ...incident, endDateTime })
+  }
+
   function closeDialog(): void {
     dialogOpen.value = false
     editingIncident.value = null
@@ -64,8 +70,19 @@ export function useIncidents(onCallPeriodId: number) {
   }
 
   const { mutateAsync: createMutation } = useCreateIncident()
+  const { mutateAsync: startMutation, isLoading: startPending } = useStartIncident()
   const { mutateAsync: updateMutation } = useUpdateIncident()
   const { mutateAsync: deleteMutation, isLoading: deletePending } = useDeleteIncident()
+
+  async function start(): Promise<void> {
+    try {
+      await startMutation()
+      reset()
+      await loadNext()
+    } catch (error) {
+      rethrowFieldFailure(error)
+    }
+  }
 
   async function create(request: IncidentLogInput): Promise<void> {
     try {
@@ -129,12 +146,15 @@ export function useIncidents(onCallPeriodId: number) {
     deleteModalOpen,
     deletingIncident,
     deletePending,
+    startPending,
     fetchById: fetchIncident,
     openCreateDialog,
     openEditDialog,
+    openStopDialog,
     closeDialog,
     openDeleteModal,
     closeDeleteModal,
+    start,
     create,
     update,
     save,

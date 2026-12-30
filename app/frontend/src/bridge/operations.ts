@@ -105,6 +105,7 @@ type GeneratedOperationSignatures = {
   readonly 'onCallPeriods:getEarnings': (input: OnCallPeriodRequest) => Promise<Earnings>
   readonly 'onCallPeriods:getReport': (input: OnCallPeriodRequest) => Promise<OnCallPeriodReport>
   readonly 'incidents:log': (input: IncidentLogRequest) => Promise<IncidentResponse>
+  readonly 'incidents:start': () => Promise<IncidentResponse>
   readonly 'incidents:list': (input: IncidentListQuery) => Promise<IncidentList>
   readonly 'incidents:get': (input: IncidentRequest) => Promise<IncidentResponse>
   readonly 'incidents:calculate': (input: IncidentRequest) => Promise<OvertimeEntries>
@@ -155,6 +156,7 @@ export const wailsOperations = {
   'onCallPeriods:getEarnings': OnCallPeriodCalculationService.GetEarnings,
   'onCallPeriods:getReport': OnCallPeriodCalculationService.GetReport,
   'incidents:log': IncidentService.Log,
+  'incidents:start': IncidentService.Start,
   'incidents:list': IncidentService.List,
   'incidents:get': IncidentService.Get,
   'incidents:calculate': IncidentService.Calculate,

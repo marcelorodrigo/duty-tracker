@@ -10,6 +10,7 @@ import (
 type OnCallPeriodRepository interface {
 	FindAll() ([]usecase.PeriodRow, error)
 	FindById(id int) (*usecase.PeriodRow, error)
+	FindActive(now string) (*usecase.PeriodRow, error)
 	FindByFeedKey(feedKey string) (*usecase.PeriodRow, error)
 	FindPage(limit, offset int, sorts []usecase.SortOrder) ([]usecase.PeriodRow, error)
 	Count() (int, error)
@@ -59,6 +60,26 @@ func (r *onCallPeriodRepository) FindAll() ([]usecase.PeriodRow, error) {
 func (r *onCallPeriodRepository) FindById(id int) (*usecase.PeriodRow, error) {
 	row, ok, err := r.database.Get(
 		periodSelect+" WHERE id = ?", id,
+	)
+	if err != nil || !ok {
+		return nil, err
+	}
+
+	period, err := periodFromRow(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return &period, nil
+}
+
+// FindActive returns the period covering now: the start is inclusive and the end exclusive, as the
+// frontend's period status reads it. Periods never overlap, so there is at most one.
+func (r *onCallPeriodRepository) FindActive(now string) (*usecase.PeriodRow, error) {
+	row, ok, err := r.database.Get(
+		periodSelect+" WHERE start_date_time <= ? AND end_date_time > ? ORDER BY start_date_time, id LIMIT 1",
+		now,
+		now,
 	)
 	if err != nil || !ok {
 		return nil, err
