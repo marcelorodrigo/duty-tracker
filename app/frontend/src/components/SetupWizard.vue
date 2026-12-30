@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import Decimal from 'decimal.js'
-import { useQuery } from '@pinia/colada'
 import { computed, ref, watch } from 'vue'
 import type { ThemePreference } from '~/contract/theme'
 import { fieldErrors as detailsOf, messageForError } from '~/api'
@@ -10,9 +9,9 @@ import AppButton from '~/components/AppButton.vue'
 import AppField from '~/components/AppField.vue'
 import AppLogo from '~/components/AppLogo.vue'
 import { useAppearance } from '~/composables/useAppearance'
+import { useCalendarFeed } from '~/composables/useCalendarFeed'
 import { useProfile } from '~/composables/useProfile'
 import { useSetup } from '~/composables/useSetup'
-import { calendarFeedPreviewQuery } from '~/queries/calendarFeed'
 import { calendarFeedEventName, calendarFeedFailure } from '~/utils/calendarFeed'
 import { formatDateTime } from '~/utils/dates'
 import { exactDecimalText, isDecimalText } from '~/utils/decimal'
@@ -40,7 +39,6 @@ const THEME_OPTIONS: readonly { key: ThemePreference, name: string, description:
 ]
 
 const HIGH_HOURLY_RATE = new Decimal(200)
-const MAX_FEED_URL_LENGTH = 2048
 
 const emit = defineEmits<{ finished: [] }>()
 
@@ -134,9 +132,15 @@ async function saveCompensation(): Promise<boolean> {
   }
 
   const unchanged =
-    request.hourlyRate === current.hourlyRate &&
-    request.standbyWeekdaySaturdayPercentage === current.standbyWeekdaySaturdayPercentage &&
-    request.standbyWeekdaySundayHolidayPercentage === current.standbyWeekdaySundayHolidayPercentage
+    sameDecimal(request.hourlyRate, current.hourlyRate) &&
+    sameDecimal(
+      request.standbyWeekdaySaturdayPercentage,
+      current.standbyWeekdaySaturdayPercentage
+    ) &&
+    sameDecimal(
+      request.standbyWeekdaySundayHolidayPercentage,
+      current.standbyWeekdaySundayHolidayPercentage
+    )
 
   if (unchanged) {
     return true
@@ -158,6 +162,10 @@ async function saveCompensation(): Promise<boolean> {
   }
 }
 
+function sameDecimal(left: string, right: string): boolean {
+  return new Decimal(left).equals(new Decimal(right))
+}
+
 /* ---- incident.io calendar feed ------------------------------------------------------------ */
 
 const feedUrl = ref('')
@@ -175,17 +183,14 @@ const feedMatchesConfirmed = computed(
 )
 
 const {
-  state: previewState,
-  data: preview,
-  asyncStatus: previewAsyncStatus,
-  refetch: refetchPreview
-} = useQuery(() => ({
-  ...calendarFeedPreviewQuery,
-  enabled: hasConfirmedFeed.value && !savingFeed.value
-}))
+  preview,
+  pending: previewPending,
+  error: previewError,
+  reloadPreview
+} = useCalendarFeed({
+  enabled: computed(() => hasConfirmedFeed.value && !savingFeed.value)
+})
 
-const previewPending = computed(() => previewAsyncStatus.value === 'loading')
-const previewError = computed(() => (previewState.value.error as Error | null) ?? null)
 const previewFailure = computed(() =>
   previewError.value === null ? null : calendarFeedFailure(previewError.value)
 )
@@ -200,6 +205,7 @@ const feedVerified = computed(
 )
 const upcomingShifts = computed(() => (preview.value?.upcoming ?? []).slice(0, 3))
 const upcomingCount = computed(() => (preview.value?.upcoming ?? []).length)
+const upcomingNoun = computed(() => (upcomingCount.value === 1 ? 'shift' : 'shifts'))
 
 watch([preview, previewError, previewPending, confirmedFeedUrl], () => {
   if (
@@ -220,26 +226,6 @@ function initializeFeed(url: string): void {
   confirmedFeedUrl.value = url.trim()
 }
 
-function isValidFeedUrl(raw: string): boolean {
-  const text = raw.trim()
-
-  if (text === '' || text.length > MAX_FEED_URL_LENGTH || /\s/.test(text)) {
-    return false
-  }
-
-  if (!/^https:\/\//i.test(text)) {
-    return false
-  }
-
-  try {
-    const parsed = new URL(text)
-
-    return parsed.protocol === 'https:' && parsed.hostname.toLowerCase() === 'app.incident.io'
-  } catch {
-    return false
-  }
-}
-
 function feedFieldMessage(error: unknown): string {
   const details = detailsOf(error)
 
@@ -252,6 +238,10 @@ function feedFieldMessage(error: unknown): string {
 async function persistFeedUrl(url: string): Promise<boolean> {
   if (confirmedFeedUrl.value === url) {
     return true
+  }
+
+  if (savingFeed.value) {
+    return false
   }
 
   savingFeed.value = true
@@ -284,12 +274,6 @@ async function refreshFeed(): Promise<void> {
     return
   }
 
-  if (!isValidFeedUrl(url)) {
-    feedFieldError.value = 'Enter an HTTPS URL from app.incident.io.'
-
-    return
-  }
-
   refreshingFeed = true
 
   try {
@@ -303,7 +287,7 @@ async function refreshFeed(): Promise<void> {
       return
     }
 
-    await refetchPreview()
+    await reloadPreview()
   } finally {
     refreshingFeed = false
   }
@@ -311,9 +295,7 @@ async function refreshFeed(): Promise<void> {
 
 function onFeedPaste(): void {
   setTimeout(() => {
-    const url = feedUrl.value.trim()
-
-    if (isValidFeedUrl(url)) {
+    if (feedUrl.value.trim() !== '') {
       void refreshFeed()
     }
   }, 0)
@@ -322,7 +304,7 @@ function onFeedPaste(): void {
 function onFeedBlur(): void {
   const url = feedUrl.value.trim()
 
-  if (!isValidFeedUrl(url) || lastPreviewedUrl.value === url) {
+  if (url === '' || lastPreviewedUrl.value === url) {
     return
   }
 
@@ -424,9 +406,7 @@ const appearanceLabel = computed(() => {
   return found?.name ?? 'System'
 })
 
-const summaryHourlyRate = computed(
-  () => hourlyRate.value.trim() || profile.value?.hourlyRate || ''
-)
+const summaryHourlyRate = computed(() => hourlyRate.value.trim())
 const summaryStandbyWeekday = computed(
   () => standbyWeekdaySaturdayPercentage.value || profile.value?.standbyWeekdaySaturdayPercentage || ''
 )
@@ -458,28 +438,26 @@ const busy = computed(
 
       <header class="app-wizard__topbar">
         <AppLogo />
-        <div
+        <nav
           class="app-wizard__tabs"
-          role="tablist"
           aria-label="Onboarding steps"
         >
           <button
             v-for="(step, index) in STEPS"
             :key="step.key"
             type="button"
-            role="tab"
             class="app-wizard__tab"
             :class="{
               'app-wizard__tab--active': index === stepIndex,
               'app-wizard__tab--done': index < stepIndex
             }"
-            :aria-selected="index === stepIndex"
+            :aria-current="index === stepIndex ? 'step' : undefined"
             :data-test="`step-${step.key}`"
             @click="goToStep(index)"
           >
             {{ step.label }}
           </button>
-        </div>
+        </nav>
       </header>
 
       <div class="app-wizard__split">
@@ -748,7 +726,7 @@ const busy = computed(
                 v-if="feedVerified"
                 tone="ok"
                 title="Feed verified"
-                :description="`Found ${upcomingCount} upcoming ${upcomingCount === 1 ? 'shift' : 'shifts'} ready to sync.`"
+                :description="`Found ${upcomingCount} upcoming ${upcomingNoun} ready to sync.`"
                 data-test="feed-verified"
               />
 
@@ -780,7 +758,7 @@ const busy = computed(
               </div>
               <div class="app-wizard__summary-row">
                 <span class="app-wizard__summary-key">Hourly rate</span>
-                <span class="app-wizard__summary-value app-wizard__mono">€{{ summaryHourlyRate }} / h</span>
+                <span class="app-wizard__summary-value app-wizard__mono">{{ summaryHourlyRate === '' ? 'Not set' : `€${summaryHourlyRate} / h` }}</span>
               </div>
               <div class="app-wizard__summary-row">
                 <span class="app-wizard__summary-key">Standby percentages</span>
@@ -793,7 +771,7 @@ const busy = computed(
                     v-if="feedVerified"
                     tone="ok"
                   >
-                    Connected ({{ upcomingCount }} {{ upcomingCount === 1 ? 'shift' : 'shifts' }})
+                    Connected ({{ upcomingCount }} {{ upcomingNoun }})
                   </AppBadge>
                   <AppBadge
                     v-else
@@ -805,7 +783,7 @@ const busy = computed(
               </div>
               <div class="app-wizard__summary-row">
                 <span class="app-wizard__summary-key">Default schedule and rates</span>
-                <span class="app-wizard__summary-value">Mon–Fri 09:00–17:00, WCA (72 slots)</span>
+                <span class="app-wizard__summary-value">Mon–Fri 09:00–17:00, WCA rates (72 slots)</span>
               </div>
             </div>
           </template>

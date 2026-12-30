@@ -274,7 +274,7 @@ schema version, and preserved profile, periods and incidents. A failure prints t
 exits non-zero.
 
 For a manual visual check, run `wails3 task dev` from `app/`, or launch the packaged bundle. The
-first launch with no database shows the setup wizard; **Skip for now** or fresh setup writes
+first launch with no database shows the onboarding wizard; **Skip for now** or **Finish and open Duty Tracker** writes
 `setup:complete` and reveals the shell. Settings → Data resets the store to seed and returns to the
 wizard. To inspect the database while the app is closed:
 
@@ -904,10 +904,13 @@ Colada caching, and the `App*` wrapper layer over ui-sdk components.
   period when one exists, for past or upcoming events alike. The settings URL uses
   `useExternalLink`/`external:open` for the WCA reference.
 - **First run and reset.** `SetupGate` holds the window until `setup:status` answers, then shows
-  the wizard or the shell; its band is empty like the shell's. `SetupWizard` offers fresh setup
-  (writes profile via `profile:update` with rate/days only, preserving seed values otherwise) and
-  skip; both finish with `setup:complete`. `/settings/data` is the reset pane: after confirmation
-  it calls `setup:reset` to clear the store to seed and return to the wizard.
+  the wizard or the shell; its band is empty like the shell's. `SetupWizard` is a four-step guided
+  deck (Appearance, Compensation, incident.io calendar feed, Finish): it applies the theme
+  preference, sends only the compensation fields through partial `profile:update`, previews the
+  feed URL, and reviews the settings before `setup:complete`. Working days, hours and the allowance
+  table stay at the seeded defaults; **Skip for now** records the setup without writing the profile,
+  and both ways out finish with `setup:complete`. `/settings/data` is the reset pane: after
+  confirmation it calls `setup:reset` to clear the store to seed and return to the wizard.
 - **No auto-imports and local icons.** Vue APIs, router, composables and components are imported
   where used; `~/` is the only source alias (configured in `vite.config.ts` and tsconfig files).
   `src/icons.ts` maps each icon concept to a `@lucide/vue` glyph and `AppIcon` is the only

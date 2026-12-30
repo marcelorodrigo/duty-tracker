@@ -73,6 +73,11 @@ export function useCalendarFeed(options: UseCalendarFeedOptions = {}) {
     await refetch()
   }
 
+  /** Re-reads the preview without syncing, as the onboarding feed step's Preview action does. */
+  async function reloadPreview(): Promise<void> {
+    await refetch()
+  }
+
   return {
     preview,
     pending,
@@ -81,6 +86,7 @@ export function useCalendarFeed(options: UseCalendarFeedOptions = {}) {
     syncing,
     /** A button's click handler, so it cannot hand `refetch`'s argument position a `MouseEvent`. */
     refresh,
+    reloadPreview,
     logIncident
   }
 }

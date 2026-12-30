@@ -338,7 +338,7 @@ describe('the first-run onboarding wizard', () => {
     expect(wrapper.find('.app-shell').exists()).toBe(false)
   })
 
-  it('previews a pasted feed URL once and shows only the next three upcoming shifts', async () => {
+  it('previews a feed URL and shows only the next three upcoming shifts', async () => {
     const profile = profileStore()
     const preview = recording(success(PREVIEW))
 
@@ -376,13 +376,14 @@ describe('the first-run onboarding wizard', () => {
   })
 
   it('rejects a non-incident.io feed URL under the input', async () => {
-    const profile = profileStore()
     const preview = recording(success(PREVIEW))
 
     installMockBridge(
       baseAnswers({
-        'profile:get': profile.get,
-        'profile:update': profile.update,
+        'profile:update': () =>
+          failure('VALIDATION_FAILED', 'The request is invalid', [
+            { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+          ]),
         'calendarFeed:preview': preview
       })
     )
@@ -395,8 +396,7 @@ describe('the first-run onboarding wizard', () => {
     await wrapper.get('[data-test="preview-feed"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Enter an HTTPS URL from app.incident.io.')
-    expect(profile.update).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
     expect(preview).not.toHaveBeenCalled()
   })
 
@@ -573,6 +573,36 @@ describe('the first-run onboarding wizard', () => {
     expect(wrapper.get('.app-shell__lockup').text()).toContain('Duty Tracker')
   })
 
+  it('does not save the compensation again when Finish follows a successful Step 2 save', async () => {
+    const store = storeAnswers()
+    const profile = profileStore()
+    const complete = vi.fn<BridgeHandler>(store.complete)
+
+    installMockBridge(
+      baseAnswers({
+        'setup:status': store.status,
+        'setup:complete': complete,
+        'profile:get': profile.get,
+        'profile:update': profile.update
+      })
+    )
+
+    const wrapper = await mountApp()
+
+    await wrapper.get('[data-test="next"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="hourly-rate"]').setValue('42.5')
+    await wrapper.get('[data-test="next"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="skip-feed"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="finish"]').trigger('click')
+    await flushPromises()
+
+    expect(profile.update).toHaveBeenCalledOnce()
+    expect(complete).toHaveBeenCalledOnce()
+  })
+
   it('returns to the compensation step with errors when Finish is pressed with an invalid rate', async () => {
     const store = storeAnswers()
     const profile = profileStore()
@@ -591,6 +621,9 @@ describe('the first-run onboarding wizard', () => {
 
     await goToStep(wrapper, 'finish')
     await flushPromises()
+
+    expect(wrapper.text()).toContain('Not set')
+
     await wrapper.get('[data-test="finish"]').trigger('click')
     await flushPromises()
 
