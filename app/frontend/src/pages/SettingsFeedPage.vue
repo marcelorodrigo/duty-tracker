@@ -47,6 +47,7 @@ const incidentPeriod = computed(() => currentPeriod.value)
 
 const hasFeedUrl = computed(() => (profile.value?.calendarFeedUrl ?? '').trim() !== '')
 const savingUrl = ref(false)
+const confirmedFeedUrl = ref<string | null>(null)
 
 const {
   preview,
@@ -57,7 +58,9 @@ const {
   refresh,
   logIncident
 } = useCalendarFeed({
-  enabled: computed(() => hasFeedUrl.value && !savingUrl.value),
+  enabled: computed(
+    () => confirmedFeedUrl.value !== null && confirmedFeedUrl.value !== '' && !savingUrl.value
+  ),
   onCallPeriodId: () => incidentPeriod.value?.id ?? null
 })
 
@@ -67,13 +70,21 @@ const failure = computed(() =>
 
 const feedUrl = ref('')
 const urlError = ref('')
+const saveFailed = ref(false)
 let pendingSave: Promise<void> | null = null
 let refreshing = false
 
 watch(
   profile,
   (value) => {
-    if (savingUrl.value || urlError.value !== '') {
+    if (savingUrl.value) {
+      return
+    }
+
+    confirmedFeedUrl.value =
+      value === undefined ? null : (value.calendarFeedUrl ?? '').trim()
+
+    if (saveFailed.value || urlError.value !== '') {
       return
     }
     feedUrl.value = value?.calendarFeedUrl ?? ''
@@ -83,16 +94,14 @@ watch(
 
 watch(feedUrl, () => {
   urlError.value = ''
+
+  if (confirmedFeedUrl.value !== null && feedUrl.value.trim() === confirmedFeedUrl.value) {
+    saveFailed.value = false
+  }
 })
 
 /** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
-const savedFeedUrl = computed(() => {
-  if (profile.value === undefined) {
-    return null
-  }
-
-  return (profile.value.calendarFeedUrl ?? '').trim()
-})
+const savedFeedUrl = computed(() => confirmedFeedUrl.value)
 
 function saveUrl(): Promise<void> {
   if (pendingSave !== null) {
@@ -112,14 +121,18 @@ function saveUrl(): Promise<void> {
 }
 
 async function persistUrl(): Promise<void> {
+  const url = feedUrl.value.trim()
   savingUrl.value = true
   urlError.value = ''
+  saveFailed.value = false
 
   try {
     // Only this field: the operation keeps every value the request omits, and a blank URL is the one
     // value that clears the stored one.
-    await save({ calendarFeedUrl: feedUrl.value.trim() })
+    await save({ calendarFeedUrl: url })
+    confirmedFeedUrl.value = url
   } catch (error) {
+    saveFailed.value = true
     // A complaint that names the input belongs under it; everything else was toasted when the
     // mutation settled, and the input keeps what was typed.
     urlError.value = detailsOf(error).calendarFeedUrl ?? ''
@@ -143,13 +156,17 @@ async function refreshFeed(): Promise<void> {
   try {
     if (pendingSave !== null) {
       await pendingSave
+
+      if (saveFailed.value || urlError.value !== '') {
+        return
+      }
     }
 
     if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
       await saveUrl()
     }
 
-    if (urlError.value !== '') {
+    if (saveFailed.value || urlError.value !== '') {
       return
     }
 

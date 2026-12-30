@@ -91,6 +91,16 @@ function feedUrlInput(wrapper: Awaited<ReturnType<typeof mount>>) {
   return wrapper.get('[data-test="feed-url"]')
 }
 
+/** A memoized promise a test releases by hand, to keep one operation pending. */
+function deferredAction(): { promise: Promise<void>; release: () => void } {
+  let release: () => void = () => undefined
+  const promise = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  return { promise, release }
+}
+
 afterEach(() => {
   toast.queue.dismiss()
   vi.unstubAllGlobals()
@@ -485,16 +495,14 @@ describe('the calendar feed screen', () => {
 
   it('does not sync twice when Refresh is clicked twice during a save', async () => {
     let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
-    let releaseUpdate: (() => void) | undefined
+    const update = deferredAction()
     const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
     const wrapper = await mountSettingsFeedPage({
       'profile:get': () => success(stored),
       'profile:update': () =>
-        new Promise<Result<unknown>>((resolve) => {
-          releaseUpdate = () => {
-            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
-            resolve(success(stored))
-          }
+        update.promise.then(() => {
+          stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+          return success(stored)
         }),
       'calendarFeed:sync': sync
     })
@@ -507,7 +515,7 @@ describe('the calendar feed screen', () => {
     await wrapper.get('[data-test="refresh-feed"]').trigger('click')
     await flushPromises()
 
-    releaseUpdate?.()
+    update.release()
     await flushPromises()
 
     expect(sync).toHaveBeenCalledTimes(1)
@@ -549,18 +557,73 @@ describe('the calendar feed screen', () => {
     )
   })
 
+  it('does not preview a refused URL while the profile refetch is still pending', async () => {
+    let reads = 0
+    const refetch = deferredAction()
+    const preview = recording(success(PREVIEW))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => {
+        reads++
+        if (reads === 1) {
+          return success({ ...PROFILE, calendarFeedUrl: null })
+        }
+
+        return refetch.promise.then(() => success({ ...PROFILE, calendarFeedUrl: null }))
+      },
+      'profile:update': () =>
+        failure('VALIDATION_FAILED', 'The request is invalid', [
+          { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+        ]),
+      'calendarFeed:preview': preview
+    })
+
+    await feedUrlInput(wrapper).setValue('https://example.com/feed.ics')
+    await flushPromises()
+
+    expect(preview).not.toHaveBeenCalled()
+
+    refetch.release()
+    await flushPromises()
+
+    expect(preview).not.toHaveBeenCalled()
+  })
+
+  it('keeps the typed URL on a save failure without a field error when the profile refetch is slow', async () => {
+    const stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: FEED_URL }
+    let reads = 0
+    const refetch = deferredAction()
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => {
+        reads++
+        if (reads === 1) {
+          return success(stored)
+        }
+
+        return refetch.promise.then(() => success(stored))
+      },
+      'profile:update': () => failure('INTERNAL', 'The operation failed unexpectedly.')
+    })
+
+    const otherUrl = 'https://app.incident.io/other.ics'
+    await feedUrlInput(wrapper).setValue(otherUrl)
+    await flushPromises()
+
+    refetch.release()
+    await flushPromises()
+
+    expect((feedUrlInput(wrapper).element as HTMLInputElement).value).toBe(otherUrl)
+  })
+
   it('does not fetch a preview while the typed URL is still being saved', async () => {
     let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
-    let releaseUpdate: (() => void) | undefined
+    const update = deferredAction()
     const preview = recording(success(PREVIEW))
     const wrapper = await mountSettingsFeedPage({
       'profile:get': () => success(stored),
       'profile:update': () =>
-        new Promise<Result<unknown>>((resolve) => {
-          releaseUpdate = () => {
-            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
-            resolve(success(stored))
-          }
+        update.promise.then(() => {
+          stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+          return success(stored)
         }),
       'calendarFeed:preview': preview
     })
@@ -573,7 +636,7 @@ describe('the calendar feed screen', () => {
 
     expect(preview).not.toHaveBeenCalled()
 
-    releaseUpdate?.()
+    update.release()
     await flushPromises()
 
     expect(preview).toHaveBeenCalledTimes(1)
@@ -582,17 +645,15 @@ describe('the calendar feed screen', () => {
   it('waits for an in-flight URL save before syncing when Refresh is clicked', async () => {
     let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
     const events: string[] = []
-    let releaseUpdate: (() => void) | undefined
+    const update = deferredAction()
     const wrapper = await mountSettingsFeedPage({
       'profile:get': () => success(stored),
       'profile:update': () => {
         events.push('update:start')
-        return new Promise<Result<unknown>>((resolve) => {
-          releaseUpdate = () => {
-            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
-            events.push('update:done')
-            resolve(success(stored))
-          }
+        return update.promise.then(() => {
+          stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+          events.push('update:done')
+          return success(stored)
         })
       },
       'calendarFeed:sync': () => {
@@ -608,7 +669,7 @@ describe('the calendar feed screen', () => {
     await wrapper.get('[data-test="refresh-feed"]').trigger('click')
     await flushPromises()
 
-    releaseUpdate?.()
+    update.release()
     await flushPromises()
 
     expect(events).toEqual(['update:start', 'update:done', 'sync'])
