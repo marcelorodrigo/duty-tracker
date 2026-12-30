@@ -112,6 +112,60 @@ func TestMigrations(t *testing.T) {
 		}
 	})
 
+	t.Run("makes incident end nullable while keeping existing rows", func(t *testing.T) {
+		temp := newTempStore(t)
+		database, err := OpenSQLiteDatabase(temp.file)
+		if err != nil {
+			t.Fatalf("open raw database: %v", err)
+		}
+		defer func() { _ = database.Close() }()
+		if _, err := Migrate(database, Migrations[:5], MigrateOptions{}); err != nil {
+			t.Fatalf("migrate through version 5: %v", err)
+		}
+		period, err := database.Run(
+			`INSERT INTO on_call_period (start_date_time, end_date_time, created_at)
+			 VALUES (?, ?, ?)`,
+			"2026-04-27T00:00", "2026-05-04T00:00", "2026-04-20T10:00",
+		)
+		if err != nil {
+			t.Fatalf("insert period: %v", err)
+		}
+		if _, err := database.Run(
+			`INSERT INTO incident (on_call_period_id, name, start_date_time, end_date_time, created_at)
+			 VALUES (?, ?, ?, ?, ?)`,
+			period.LastInsertRowid, "INC-1 failover", "2026-04-28T02:00", "2026-04-28T04:00", "2026-04-28T05:00",
+		); err != nil {
+			t.Fatalf("insert incident: %v", err)
+		}
+		if _, err := Migrate(database, Migrations, MigrateOptions{}); err != nil {
+			t.Fatalf("migrate to latest: %v", err)
+		}
+		incident, ok, err := database.Get(
+			`SELECT name, end_date_time AS endDateTime FROM incident WHERE on_call_period_id = ?`,
+			period.LastInsertRowid,
+		)
+		if err != nil || !ok || mustString(t, incident, "name") != "INC-1 failover" ||
+			mustString(t, incident, "endDateTime") != "2026-04-28T04:00" {
+			t.Errorf("incident after migration = (%v, %v), want original incident", incident, err)
+		}
+		info, err := database.All("PRAGMA table_info(incident)")
+		if err != nil {
+			t.Fatalf("table_info: %v", err)
+		}
+		nullable := false
+		for _, column := range info {
+			if mustString(t, column, "name") == "end_date_time" {
+				if got := mustInt(t, column, "notnull"); got != 0 {
+					t.Errorf("end_date_time notnull = %d, want 0", got)
+				}
+				nullable = true
+			}
+		}
+		if !nullable {
+			t.Errorf("end_date_time column missing: %+v", info)
+		}
+	})
+
 	t.Run("does not migrate an already migrated file a second time", func(t *testing.T) {
 		temp := newTempStore(t)
 		temp.open()

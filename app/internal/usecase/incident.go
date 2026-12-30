@@ -17,6 +17,11 @@ type IncidentRow struct {
 	CreatedAt      string
 }
 
+// IsRunning reports whether the incident has no end yet: the row's empty text stands for NULL.
+func (i IncidentRow) IsRunning() bool {
+	return i.EndDateTime == ""
+}
+
 // IncidentColumns is everything a create writes; the id is the database's.
 type IncidentColumns struct {
 	OnCallPeriodID int
@@ -63,6 +68,29 @@ type IncidentLogger interface {
 	ExistsOverlapping(onCallPeriodID int, start, end string, excludeID *int) (bool, error)
 }
 
+// IncidentStarter creates an incident from the clock and checks that none is running yet.
+type IncidentStarter interface {
+	IncidentLogger
+	FindRunning() (*IncidentRow, error)
+	ExistsCovering(onCallPeriodID int, instant string) (bool, error)
+}
+
+// IncidentRunningFinder answers the one running incident, if any.
+type IncidentRunningFinder interface {
+	FindRunning() (*IncidentRow, error)
+}
+
+// ActivePeriodFinder finds the on-call period covering now.
+type ActivePeriodFinder interface {
+	FindActive(now string) (*PeriodRow, error)
+}
+
+// IncidentPeriodFinder is the period lookup the incident operations need: by id and by now.
+type IncidentPeriodFinder interface {
+	PeriodFinder
+	ActivePeriodFinder
+}
+
 // IncidentUpdater rewrites an incident's editable values and answers whether another overlaps.
 type IncidentUpdater interface {
 	FindById(id int) (*IncidentRow, error)
@@ -89,7 +117,7 @@ type IncidentPageReader interface {
 
 // IncidentRepository is everything the incident CRUD operations need from the store.
 type IncidentRepository interface {
-	IncidentLogger
+	IncidentStarter
 	IncidentUpdater
 	IncidentDeleter
 	IncidentPageReader
@@ -102,9 +130,13 @@ func ToIncidentResponse(incident IncidentRow) (contract.IncidentResponse, error)
 	if err != nil {
 		return contract.IncidentResponse{}, err
 	}
-	endDateTime, err := domain.FormatAPITimestamp(incident.EndDateTime)
-	if err != nil {
-		return contract.IncidentResponse{}, err
+	var endDateTime *string
+	if !incident.IsRunning() {
+		formatted, err := domain.FormatAPITimestamp(incident.EndDateTime)
+		if err != nil {
+			return contract.IncidentResponse{}, err
+		}
+		endDateTime = &formatted
 	}
 	createdAt, err := domain.FormatAPITimestamp(incident.CreatedAt)
 	if err != nil {
@@ -119,6 +151,85 @@ func ToIncidentResponse(incident IncidentRow) (contract.IncidentResponse, error)
 		EndDateTime:    endDateTime,
 		CreatedAt:      createdAt,
 	}, nil
+}
+
+// StartIncident creates a running incident at the current minute: the clock picks the active period,
+// the name carries the timestamp, and the end is left empty until the user stops it.
+func StartIncident(
+	periods IncidentPeriodFinder,
+	incidents IncidentStarter,
+	clock domain.Clock,
+) func() (contract.IncidentResponse, error) {
+	return func() (contract.IncidentResponse, error) {
+		now := clock.Now()
+		nowText := domain.FormatLocalDateTime(now)
+
+		period, err := periods.FindActive(nowText)
+		if err != nil {
+			return contract.IncidentResponse{}, err
+		}
+		if period == nil {
+			return contract.IncidentResponse{}, domain.NewInvalidIncidentError(
+				"No active on-call period",
+			)
+		}
+
+		running, err := incidents.FindRunning()
+		if err != nil {
+			return contract.IncidentResponse{}, err
+		}
+		if running != nil {
+			return contract.IncidentResponse{}, domain.NewInvalidIncidentError(
+				"An incident is already running",
+			)
+		}
+
+		overlapping, err := incidents.ExistsCovering(period.ID, nowText)
+		if err != nil {
+			return contract.IncidentResponse{}, err
+		}
+		if overlapping {
+			return contract.IncidentResponse{}, domain.NewIncidentOverlapError()
+		}
+
+		created, err := incidents.Create(IncidentColumns{
+			OnCallPeriodID: period.ID,
+			Name:           "Incident on " + nowText,
+			StartDateTime:  nowText,
+			EndDateTime:    "",
+			CreatedAt:      nowText,
+		})
+		if err != nil {
+			return contract.IncidentResponse{}, err
+		}
+		if created == nil {
+			return contract.IncidentResponse{}, fmt.Errorf("created incident was not returned")
+		}
+
+		return ToIncidentResponse(*created)
+	}
+}
+
+// GetRunningIncident answers the one running incident, or null when none is running.
+func GetRunningIncident(
+	incidents IncidentRunningFinder,
+) func() (*contract.IncidentResponse, error) {
+	return func() (*contract.IncidentResponse, error) {
+		running, err := incidents.FindRunning()
+		if err != nil {
+			return nil, err
+		}
+		if running == nil {
+			return nil, nil
+		}
+
+		response, err := ToIncidentResponse(*running)
+		if err != nil {
+			return nil, err
+		}
+
+		return &response, nil
+	}
 }
 
 // LogIncident checks, in order: the period id, the incident's own values, the period lookup, the

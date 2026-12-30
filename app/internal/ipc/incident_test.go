@@ -44,6 +44,26 @@ func (f *fakeIncidents) FindById(id int) (*usecase.IncidentRow, error) {
 	return &row, nil
 }
 
+func (f *fakeIncidents) FindRunning() (*usecase.IncidentRow, error) {
+	for _, row := range f.rows {
+		if row.IsRunning() {
+			copied := row
+			return &copied, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeIncidents) ExistsCovering(onCallPeriodID int, instant string) (bool, error) {
+	for _, row := range f.rows {
+		if row.OnCallPeriodID == onCallPeriodID && row.StartDateTime <= instant &&
+			(row.IsRunning() || row.EndDateTime > instant) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeIncidents) FindPage(page usecase.IncidentPage) ([]usecase.IncidentRow, error) {
 	rows := make([]usecase.IncidentRow, 0, len(f.rows))
 	for _, row := range f.rows {
@@ -140,7 +160,7 @@ func (f *fakeIncidents) ExistsOverlapping(
 		if excludeID != nil && id == *excludeID {
 			continue
 		}
-		if row.StartDateTime < end && row.EndDateTime > start {
+		if row.StartDateTime < end && (row.IsRunning() || row.EndDateTime > start) {
 			return true, nil
 		}
 	}
@@ -178,12 +198,13 @@ var (
 )
 
 func incidentBody(id int, input incidentIPCInput, periodID int) contract.IncidentResponse {
+	end := input.end + ":00"
 	return contract.IncidentResponse{
 		ID:             id,
 		OnCallPeriodID: periodID,
 		Name:           input.name,
 		StartDateTime:  input.start + ":00",
-		EndDateTime:    input.end + ":00",
+		EndDateTime:    &end,
 		CreatedAt:      "2026-01-05T14:00:00",
 	}
 }
@@ -391,6 +412,76 @@ func TestIncidentIPCLog(t *testing.T) {
 			refusal.Details[0].Field != "startDateTime" ||
 			!strings.Contains(refusal.Details[0].Message, "wall-clock") {
 			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+}
+
+func TestIncidentIPCStart(t *testing.T) {
+	t.Run("creates a running incident in the active period", func(t *testing.T) {
+		service, incidents, periods := newIncidentIPC(t)
+		createIncidentPeriod(t, periods, "2026-01-05T14:00", "2026-01-12T14:00")
+
+		got, err := service.Start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := contract.IncidentResponse{
+			ID:             1,
+			OnCallPeriodID: 1,
+			Name:           "Incident on 2026-01-05T14:00",
+			StartDateTime:  "2026-01-05T14:00:00",
+			EndDateTime:    nil,
+			CreatedAt:      "2026-01-05T14:00:00",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got = %+v, want %+v", got, want)
+		}
+		if row := incidents.rows[1]; !row.IsRunning() || row.OnCallPeriodID != 1 {
+			t.Errorf("stored row = %+v", row)
+		}
+	})
+
+	t.Run("refuses when no on-call period is active", func(t *testing.T) {
+		service, _, _ := newIncidentIPC(t)
+
+		_, err := service.Start()
+		refusal := appError(t, err)
+		if refusal.Code != "INVALID_INCIDENT" || refusal.Message != "No active on-call period" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+}
+
+func TestIncidentIPCRunning(t *testing.T) {
+	t.Run("answers null when none is running", func(t *testing.T) {
+		service, _, _ := newIncidentIPC(t)
+
+		got, err := service.Running()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != nil {
+			t.Errorf("running = %+v, want nil", got)
+		}
+	})
+
+	t.Run("answers the running incident", func(t *testing.T) {
+		service, incidents, _ := newIncidentIPC(t)
+		incidents.rows[1] = usecase.IncidentRow{
+			ID:             1,
+			OnCallPeriodID: 1,
+			Name:           "Incident on 2026-01-05T14:00",
+			StartDateTime:  "2026-01-05T14:00",
+			EndDateTime:    "",
+			CreatedAt:      "2026-01-05T14:00",
+		}
+
+		got, err := service.Running()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == nil || got.ID != 1 || got.EndDateTime != nil {
+			t.Errorf("running = %+v, want running incident 1", got)
 		}
 	})
 }

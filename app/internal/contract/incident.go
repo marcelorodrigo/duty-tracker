@@ -1,14 +1,14 @@
 package contract
 
 // IncidentResponse is one incident as the operations answer it: the period it belongs to and the
-// API's seconds on every timestamp.
+// API's seconds on every timestamp. EndDateTime is null while the incident is still running.
 type IncidentResponse struct {
-	ID             int    `json:"id"`
-	OnCallPeriodID int    `json:"onCallPeriodId"`
-	Name           string `json:"name"`
-	StartDateTime  string `json:"startDateTime"`
-	EndDateTime    string `json:"endDateTime"`
-	CreatedAt      string `json:"createdAt"`
+	ID             int     `json:"id"`
+	OnCallPeriodID int     `json:"onCallPeriodId"`
+	Name           string  `json:"name"`
+	StartDateTime  string  `json:"startDateTime"`
+	EndDateTime    *string `json:"endDateTime"`
+	CreatedAt      string  `json:"createdAt"`
 }
 
 // IncidentList is one page of incidents plus the pagination metadata.

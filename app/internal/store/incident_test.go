@@ -62,6 +62,59 @@ func TestIncidentRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("stores a running incident with a null end and refuses a second one", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		periodID := createRepositoryPeriod(t, store, "2026-04-27T00:00", "2026-05-04T00:00")
+		values := repositoryIncident
+		values.OnCallPeriodID = periodID
+		values.EndDateTime = ""
+
+		created, err := store.Incidents.Create(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !created.IsRunning() || created.StartDateTime != "2026-04-28T02:00" {
+			t.Errorf("created = %+v, want running row", *created)
+		}
+		raw, ok, err := store.Database.Get(
+			"SELECT end_date_time IS NULL AS running FROM incident WHERE id = ?", created.ID,
+		)
+		if err != nil || !ok || mustInt(t, raw, "running") != 1 {
+			t.Errorf("raw end_date_time = (%v, %v), want NULL", raw, err)
+		}
+		running, err := store.Incidents.FindRunning()
+		if err != nil || running == nil || running.ID != created.ID {
+			t.Errorf("FindRunning = (%+v, %v), want incident %d", running, err, created.ID)
+		}
+		if overlapping, err := store.Incidents.ExistsOverlapping(
+			periodID, "2026-04-28T03:00", "2026-04-28T05:00", nil,
+		); err != nil || !overlapping {
+			t.Errorf("overlap after running start = (%v, %v), want true", overlapping, err)
+		}
+		if overlapping, err := store.Incidents.ExistsOverlapping(
+			periodID, "2026-04-28T00:00", "2026-04-28T02:00", nil,
+		); err != nil || overlapping {
+			t.Errorf("range touching running start = (%v, %v), want false", overlapping, err)
+		}
+		for _, tc := range []struct {
+			instant string
+			want    bool
+		}{
+			{"2026-04-28T01:59", false},
+			{"2026-04-28T02:00", true},
+			{"2026-04-28T03:00", true},
+		} {
+			if covering, err := store.Incidents.ExistsCovering(periodID, tc.instant); err != nil || covering != tc.want {
+				t.Errorf("ExistsCovering(%s) = (%v, %v), want %v", tc.instant, covering, err, tc.want)
+			}
+		}
+		second, err := store.Incidents.Create(values)
+		if err == nil {
+			t.Errorf("second running create = %+v, want unique index refusal", second)
+		}
+	})
+
 	t.Run("updates name and window but not the creation time", func(t *testing.T) {
 		temp := newTempStore(t)
 		store := temp.open()
@@ -262,6 +315,40 @@ func TestIncidentRepository(t *testing.T) {
 		})
 		if err == nil || !strings.Contains(err.Error(), "it is not a column of incident") {
 			t.Fatalf("error = %v, want unknown column refusal", err)
+		}
+	})
+
+	t.Run("orders a running incident last when sorting end ascending", func(t *testing.T) {
+		temp := newTempStore(t)
+		store := temp.open()
+		periodID := createRepositoryPeriod(t, store, "2026-04-27T00:00", "2026-05-04T00:00")
+		for _, item := range []struct {
+			name, start, end string
+		}{
+			{"INC-closed", "2026-04-28T02:00", "2026-04-28T04:00"},
+			{"INC-running", "2026-04-28T03:00", ""},
+		} {
+			if _, err := store.Incidents.Create(usecase.IncidentColumns{
+				OnCallPeriodID: periodID,
+				Name:           item.name,
+				StartDateTime:  item.start,
+				EndDateTime:    item.end,
+				CreatedAt:      "2026-05-04T12:00",
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rows, err := store.Incidents.FindPage(usecase.IncidentPage{
+			Limit:  2,
+			Offset: 0,
+			Sorts:  []usecase.SortOrder{{Field: "endDateTime", Direction: usecase.SortAscending}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 2 || rows[0].Name != "INC-closed" || rows[1].Name != "INC-running" {
+			t.Errorf("ascending = %+v, want INC-closed, INC-running", rows)
 		}
 	})
 

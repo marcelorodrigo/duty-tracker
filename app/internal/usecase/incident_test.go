@@ -35,7 +35,7 @@ var incidentResponse = contract.IncidentResponse{
 	OnCallPeriodID: incidentRow.OnCallPeriodID,
 	Name:           incidentRow.Name,
 	StartDateTime:  "2025-12-02T02:00:00",
-	EndDateTime:    "2025-12-02T04:00:00",
+	EndDateTime:    stringPointer("2025-12-02T04:00:00"),
 	CreatedAt:      "2025-12-02T09:00:00",
 }
 
@@ -120,6 +120,7 @@ type fakeIncidentStore struct {
 	rows        map[int]IncidentRow
 	nextID      int
 	overlapping bool
+	covering    bool
 	updateCalls int
 	deleteCalls []int
 	lastEdits   IncidentEdits
@@ -150,6 +151,16 @@ func (f *fakeIncidentStore) Create(values IncidentColumns) (*IncidentRow, error)
 	return &row, nil
 }
 
+func (f *fakeIncidentStore) FindRunning() (*IncidentRow, error) {
+	for _, row := range f.rows {
+		if row.IsRunning() {
+			copied := row
+			return &copied, nil
+		}
+	}
+	return nil, nil
+}
+
 func (f *fakeIncidentStore) FindById(id int) (*IncidentRow, error) {
 	row, ok := f.rows[id]
 	if !ok {
@@ -178,6 +189,22 @@ func (f *fakeIncidentStore) ExistsOverlapping(
 	excludeID *int,
 ) (bool, error) {
 	return f.overlapping, nil
+}
+
+func (f *fakeIncidentStore) ExistsCovering(
+	onCallPeriodID int,
+	instant string,
+) (bool, error) {
+	if f.covering {
+		return true, nil
+	}
+	for _, row := range f.rows {
+		if row.OnCallPeriodID == onCallPeriodID && row.StartDateTime <= instant &&
+			(row.IsRunning() || row.EndDateTime > instant) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (f *fakeIncidentStore) DeleteById(id int) (bool, error) {
@@ -213,7 +240,7 @@ func TestLogIncident(t *testing.T) {
 			OnCallPeriodID: incidentLogged.OnCallPeriodID,
 			Name:           incidentLogged.Name,
 			StartDateTime:  "2025-12-03T20:00:00",
-			EndDateTime:    "2025-12-03T22:00:00",
+			EndDateTime:    stringPointer("2025-12-03T22:00:00"),
 			CreatedAt:      incidentAPIStamp,
 		}
 		if !reflect.DeepEqual(got, want) {
@@ -449,6 +476,90 @@ func TestListIncidents(t *testing.T) {
 	})
 }
 
+func TestStartIncident(t *testing.T) {
+	periods := &fakePeriodFinder{period: &incidentPeriod}
+	clock := usecaseFixedClock(t, "2025-12-03T01:00:00Z")
+
+	t.Run("creates a running incident in the active period at the clock minute", func(t *testing.T) {
+		incidents := newFakeIncidentStore()
+		start := StartIncident(periods, incidents, clock)
+
+		got, err := start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := contract.IncidentResponse{
+			ID:             1,
+			OnCallPeriodID: incidentPeriod.ID,
+			Name:           "Incident on 2025-12-03T02:00",
+			StartDateTime:  "2025-12-03T02:00:00",
+			EndDateTime:    nil,
+			CreatedAt:      "2025-12-03T02:00:00",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got = %+v, want %+v", got, want)
+		}
+		stored := incidents.rows[1]
+		if !stored.IsRunning() || stored.StartDateTime != "2025-12-03T02:00" ||
+			stored.Name != "Incident on 2025-12-03T02:00" {
+			t.Errorf("stored row = %+v", stored)
+		}
+	})
+
+	t.Run("refuses when no on-call period covers the clock", func(t *testing.T) {
+		incidents := newFakeIncidentStore()
+		start := StartIncident(&fakePeriodFinder{}, incidents, clock)
+
+		_, err := start()
+		refusal := appErrorFrom(t, err)
+		if refusal.Code != "INVALID_INCIDENT" || refusal.Message != "No active on-call period" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+		if len(incidents.rows) != 0 {
+			t.Errorf("rows = %d, want 0", len(incidents.rows))
+		}
+	})
+
+	t.Run("refuses a second running incident", func(t *testing.T) {
+		running := incidentRow
+		running.EndDateTime = ""
+		incidents := newFakeIncidentStore(running)
+		start := StartIncident(periods, incidents, clock)
+
+		_, err := start()
+		refusal := appErrorFrom(t, err)
+		if refusal.Code != "INVALID_INCIDENT" || refusal.Message != "An incident is already running" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+
+	t.Run("refuses when an existing incident covers the start minute", func(t *testing.T) {
+		covering := incidentRow
+		covering.StartDateTime = "2025-12-03T02:00"
+		covering.EndDateTime = "2025-12-03T04:00"
+		incidents := newFakeIncidentStore(covering)
+		start := StartIncident(periods, incidents, clock)
+
+		_, err := start()
+		refusal := appErrorFrom(t, err)
+		if refusal.Code != "INCIDENT_OVERLAP" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+
+	t.Run("allows a start before a later incident in the same period", func(t *testing.T) {
+		later := incidentRow
+		later.StartDateTime = "2025-12-03T20:00"
+		later.EndDateTime = "2025-12-03T22:00"
+		incidents := newFakeIncidentStore(later)
+		start := StartIncident(periods, incidents, clock)
+
+		if _, err := start(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestUpdateIncident(t *testing.T) {
 	periods := &fakePeriodFinder{period: &incidentPeriod}
 	edit := IncidentUpdate{
@@ -471,7 +582,7 @@ func TestUpdateIncident(t *testing.T) {
 			OnCallPeriodID: incidentPeriod.ID,
 			Name:           edit.Name,
 			StartDateTime:  "2025-12-02T01:00:00",
-			EndDateTime:    "2025-12-02T05:00:00",
+			EndDateTime:    stringPointer("2025-12-02T05:00:00"),
 			CreatedAt:      "2025-12-02T09:00:00",
 		}
 		if !reflect.DeepEqual(got, want) {

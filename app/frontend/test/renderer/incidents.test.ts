@@ -4,7 +4,7 @@ import { ApiError } from '~/api'
 import { useIncidentForm } from '~/composables/useIncidentForm'
 import { useIncidentOvertime } from '~/composables/useIncidentOvertime'
 import { withComposable } from './support/composable'
-import { INCIDENT, INCIDENT_OVERTIME, PERIOD } from './support/data'
+import { INCIDENT, INCIDENT_OVERTIME, PERIOD, RUNNING_INCIDENT } from './support/data'
 import { failure, installMockBridge, success } from './support/mock-bridge'
 
 enableAutoUnmount(afterEach)
@@ -195,6 +195,12 @@ describe('useIncidentForm', () => {
     expect(result.name.value).toBe(INCIDENT.name)
     expect(result.startDateTime.value).toBe('2026-01-07T02:00')
     expect(result.endDateTime.value).toBe('2026-01-07T04:00')
+  })
+
+  it('leaves the end empty for a running incident', async () => {
+    const { result } = await mountForm({ incident: RUNNING_INCIDENT })
+
+    expect(result.endDateTime.value).toBe('')
   })
 })
 

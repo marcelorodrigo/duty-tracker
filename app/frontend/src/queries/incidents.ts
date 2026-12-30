@@ -27,6 +27,12 @@ export function fetchIncident(id: number): Promise<Incident> {
   return call(() => api().incidents.get({ id }))
 }
 
+/** The one running incident, or null when none is running. */
+export const runningIncidentQuery = defineQueryOptions({
+  key: QUERY_KEYS.incidents.running(),
+  query: () => call(() => api().incidents.running())
+})
+
 /**
  * One incident's calculated overtime (`POST …/incidents/{id}/calculate`). The period detail asks per
  * row, so the segments a row shows are the operation's own answer and every screen that reads the
@@ -54,6 +60,19 @@ export const useCreateIncident = defineMutation(() => {
       markIncidentsStale(queryCache)
     },
     onError: (error: unknown) => reportFailure(error, 'Failed to log incident')
+  })
+})
+
+export const useStartIncident = defineMutation(() => {
+  const queryCache = useQueryCache()
+
+  return useMutation({
+    mutation: () => call(() => api().incidents.start()),
+    onSuccess: () => {
+      reportSuccess('Incident started')
+      markIncidentsStale(queryCache)
+    },
+    onError: (error: unknown) => reportFailure(error, 'Failed to start incident')
   })
 })
 
@@ -98,4 +117,6 @@ export const useDeleteIncident = defineMutation(() => {
  */
 function markIncidentsStale(queryCache: QueryCache): void {
   void queryCache.invalidateQueries({ key: QUERY_KEYS.incidents.root() })
+  void queryCache.invalidateQueries({ key: QUERY_KEYS.earnings.root() })
+  void queryCache.invalidateQueries({ key: QUERY_KEYS.onCallPeriodReport.root() })
 }

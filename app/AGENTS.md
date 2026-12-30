@@ -153,7 +153,7 @@ either gate.
 - Every stored value is `TEXT`: exact decimals at their stored scale, `HH:MM:SS` times,
   `YYYY-MM-DD` dates, `YYYY-MM-DDTHH:MM` Amsterdam wall-clock timestamps. No `REAL` and no SQL
   clock defaults.
-- The four migration SQL files (`001-schema.sql` … `004-setup.sql`) are embedded unchanged and
+- The six migration SQL files (`001-schema.sql` … `006-running-incident.sql`) are embedded and
   tracked by `PRAGMA user_version`. All pending migrations run in one transaction; a newer file is
   refused rather than opened. Before migrating (except at version 0) the runner runs
   `PRAGMA wal_checkpoint(TRUNCATE)` (aborting on a busy checkpoint) and copies the file to

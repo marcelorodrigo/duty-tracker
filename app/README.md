@@ -559,7 +559,7 @@ at all.
   without leaking the raw error.
 - **Operations.** `profile:create|get|update|delete`; `compensationRates:list|create|update|delete`;
   `onCallPeriods:list|get|create|update|delete|getHolidays|replaceHolidays|calculate|getEarnings|getReport`;
-  `incidents:log|list|get|calculate|update|delete`; `calendarFeed:preview|sync|lastRun`; `clock:now`;
+  `incidents:log|start|running|list|get|calculate|update|delete`; `calendarFeed:preview|sync|lastRun`; `clock:now`;
   `setup:status|complete|reset`; `theme:get|set`; `sidebar:set`; `external:open`; the one
   clipboard write the report's copy uses, `clipboard:writeText`; and `log:record`, which forwards
   an unexpected renderer failure into the Go log file. Profile days
@@ -586,7 +586,11 @@ at all.
   boundary do not collide; `update` excludes the row being written. There is no future-time rule:
   a window anywhere inside its period (including scheduled periods and upcoming calendar-feed
   events) is valid. A repeated delete answers `INCIDENT_MISSING`; `log`/`update` answer the stored
-  row.
+  row. `incidents:start` creates a running incident at the clock's minute in the active period
+  (start inclusive, end exclusive), named `Incident on <YYYY-MM-DDTHH:MM>`, with `endDateTime: null`;
+  only one may be running at a time. `incidents:running` answers that row or null. Running incidents
+  are excluded from earnings and the MyHR report until stopped through `update`, which writes the
+  end and reuses the normal window and overlap rules.
 - **Rate table.** `compensationRates:create` creates an `OVERTIME_ALLOWANCE` slot; duplicate
   lookup compares times as values so `18:00` collides with stored `18:00:00`, and the unique index
   is the backstop. `update` writes label and percentage only; `delete` refuses the three base rates
@@ -658,8 +662,9 @@ Wails port). If the file cannot be opened or upgraded, startup creates no window
   the business clock's value. The seed writes the epoch because a seeded row is not a user action.
 - **Migrations.** `internal/store/migrations/` holds `001-schema.sql` (tables/indexes),
   `002-seed.sql` (default profile and 75 rates), `003-rate-label.sql` (Monday–Saturday label uses
-  an en dash) and `004-setup.sql` (the `app_setting` key/value table). They are embedded unchanged
-  from the pre-port store. The runner reads `PRAGMA user_version`, refuses a file newer than the
+  an en dash), `004-setup.sql` (the `app_setting` key/value table), `005-calendar-sync.sql` (feed
+  provenance and dismissals) and `006-running-incident.sql` (nullable incident end with a partial
+  unique index allowing one running row). The runner reads `PRAGMA user_version`, refuses a file newer than the
   newest known migration, and applies all pending migrations in one transaction, bumping the
   version inside that same transaction so an upgrade lands whole or not at all.
 - **Backup before migrating.** Before any pending migration (skipped at version 0) the store runs

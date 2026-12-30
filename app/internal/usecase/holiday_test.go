@@ -30,6 +30,15 @@ func (f *fakePeriodFinder) FindById(id int) (*PeriodRow, error) {
 	return nil, nil
 }
 
+func (f *fakePeriodFinder) FindActive(now string) (*PeriodRow, error) {
+	f.reads++
+	if f.period != nil && f.period.StartDateTime <= now && now < f.period.EndDateTime {
+		row := *f.period
+		return &row, nil
+	}
+	return nil, nil
+}
+
 type fakeHolidayReader struct {
 	rows  []HolidayRow
 	reads int

@@ -111,6 +111,7 @@ export const useDeleteOnCallPeriod = defineMutation(() => {
         QUERY_KEYS.onCallPeriods.byId(id),
         QUERY_KEYS.holidays.byPeriod(id),
         QUERY_KEYS.incidents.byPeriod(id),
+        QUERY_KEYS.incidents.running(),
         QUERY_KEYS.earnings.byPeriod(id),
         QUERY_KEYS.onCallPeriodReport.byPeriod(id)
       ]) {

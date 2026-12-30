@@ -6,12 +6,13 @@ import (
 )
 
 func TestIncidentResponseJSON(t *testing.T) {
+	endDateTime := "2025-12-01T04:00:00"
 	incident := IncidentResponse{
 		ID:             1,
 		OnCallPeriodID: 2,
 		Name:           "INC-1981 Database failover",
 		StartDateTime:  "2025-12-01T02:00:00",
-		EndDateTime:    "2025-12-01T04:00:00",
+		EndDateTime:    &endDateTime,
 		CreatedAt:      "2026-01-05T14:00:00",
 	}
 
@@ -22,6 +23,17 @@ func TestIncidentResponseJSON(t *testing.T) {
 	want := `{"id":1,"onCallPeriodId":2,"name":"INC-1981 Database failover","startDateTime":"2025-12-01T02:00:00","endDateTime":"2025-12-01T04:00:00","createdAt":"2026-01-05T14:00:00"}`
 	if string(encoded) != want {
 		t.Errorf("json = %s, want %s", encoded, want)
+	}
+
+	running := incident
+	running.EndDateTime = nil
+	encoded, err = json.Marshal(running)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = `{"id":1,"onCallPeriodId":2,"name":"INC-1981 Database failover","startDateTime":"2025-12-01T02:00:00","endDateTime":null,"createdAt":"2026-01-05T14:00:00"}`
+	if string(encoded) != want {
+		t.Errorf("running json = %s, want %s", encoded, want)
 	}
 }
 

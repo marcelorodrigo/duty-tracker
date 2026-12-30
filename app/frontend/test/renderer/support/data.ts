@@ -79,6 +79,16 @@ export const INCIDENT: Incident = {
   createdAt: '2026-01-07T04:05:00'
 }
 
+/** A running incident: the start is set and the end is still null. */
+export const RUNNING_INCIDENT: Incident = {
+  id: 9,
+  onCallPeriodId: PERIOD.id,
+  name: 'Incident on 2026-01-07T08:00',
+  startDateTime: '2026-01-07T08:00:00',
+  endDateTime: null,
+  createdAt: '2026-01-07T08:00:00'
+}
+
 export const INCIDENT_PAGE: IncidentList = {
   content: [INCIDENT],
   page: 0,

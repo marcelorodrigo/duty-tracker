@@ -10,6 +10,8 @@ import (
 type IncidentRepository interface {
 	FindByPeriodId(periodID int) ([]usecase.IncidentRow, error)
 	FindById(id int) (*usecase.IncidentRow, error)
+	FindRunning() (*usecase.IncidentRow, error)
+	ExistsCovering(onCallPeriodID int, instant string) (bool, error)
 	FindPage(page usecase.IncidentPage) ([]usecase.IncidentRow, error)
 	Count(onCallPeriodID *int) (int, error)
 	Create(values usecase.IncidentColumns) (*usecase.IncidentRow, error)
@@ -18,13 +20,15 @@ type IncidentRepository interface {
 	DeleteById(id int) (bool, error)
 }
 
+const incidentSelect = "SELECT " + incidentColumns + " FROM incident"
+
 // incidentSortColumns maps the API's field names to the table's columns.
 var incidentSortColumns = map[string]SortableColumn{
 	"id":             {Expression: "id"},
 	"onCallPeriodId": {Expression: "on_call_period_id"},
 	"name":           {Expression: "name"},
 	"startDateTime":  {Expression: "start_date_time"},
-	"endDateTime":    {Expression: "end_date_time"},
+	"endDateTime":    {Expression: "end_date_time", Nullable: true},
 	"createdAt":      {Expression: "created_at"},
 }
 
@@ -38,7 +42,7 @@ type incidentRepository struct {
 
 func (r *incidentRepository) FindByPeriodId(periodID int) ([]usecase.IncidentRow, error) {
 	rows, err := r.database.All(
-		"SELECT "+incidentColumns+" FROM incident WHERE on_call_period_id = ? ORDER BY start_date_time, id",
+		incidentSelect+" WHERE on_call_period_id = ? ORDER BY start_date_time, id",
 		periodID,
 	)
 	if err != nil {
@@ -50,7 +54,24 @@ func (r *incidentRepository) FindByPeriodId(periodID int) ([]usecase.IncidentRow
 
 func (r *incidentRepository) FindById(id int) (*usecase.IncidentRow, error) {
 	row, ok, err := r.database.Get(
-		"SELECT "+incidentColumns+" FROM incident WHERE id = ?", id,
+		incidentSelect+" WHERE id = ?", id,
+	)
+	if err != nil || !ok {
+		return nil, err
+	}
+
+	incident, err := incidentFromRow(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return &incident, nil
+}
+
+// FindRunning returns the one incident with no end yet, if there is one.
+func (r *incidentRepository) FindRunning() (*usecase.IncidentRow, error) {
+	row, ok, err := r.database.Get(
+		incidentSelect + " WHERE end_date_time IS NULL ORDER BY id LIMIT 1",
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -75,7 +96,7 @@ func (r *incidentRepository) FindPage(page usecase.IncidentPage) ([]usecase.Inci
 	}
 
 	rows, err := r.database.All(
-		`SELECT `+incidentColumns+` FROM incident
+		incidentSelect+`
 		  WHERE (? IS NULL OR on_call_period_id = ?)
 		  ORDER BY `+order+` LIMIT ? OFFSET ?`,
 		nullableIntParameter(page.OnCallPeriodID),
@@ -111,7 +132,7 @@ func (r *incidentRepository) Create(values usecase.IncidentColumns) (*usecase.In
 		values.OnCallPeriodID,
 		values.Name,
 		values.StartDateTime,
-		values.EndDateTime,
+		nullableStringParameter(values.EndDateTime),
 		values.CreatedAt,
 	)
 	if err != nil {
@@ -137,7 +158,7 @@ func (r *incidentRepository) Update(id int, edits usecase.IncidentEdits) (bool, 
 		"UPDATE incident SET name = ?, start_date_time = ?, end_date_time = ? WHERE id = ?",
 		edits.Name,
 		edits.StartDateTime,
-		edits.EndDateTime,
+		nullableStringParameter(edits.EndDateTime),
 		id,
 	)
 	if err != nil {
@@ -157,7 +178,7 @@ func (r *incidentRepository) ExistsOverlapping(
 		   SELECT 1 FROM incident
 		   WHERE on_call_period_id = ?
 		     AND start_date_time < ?
-		     AND end_date_time > ?
+		     AND (end_date_time IS NULL OR end_date_time > ?)
 		     AND (? IS NULL OR id <> ?)
 		 ) AS overlapping`,
 		onCallPeriodID,
@@ -165,6 +186,35 @@ func (r *incidentRepository) ExistsOverlapping(
 		start,
 		nullableIntParameter(excludeID),
 		nullableIntParameter(excludeID),
+	)
+	if err != nil || !ok {
+		return false, err
+	}
+
+	overlapping, err := row.intValue("overlapping")
+	if err != nil {
+		return false, err
+	}
+
+	return overlapping == 1, nil
+}
+
+// ExistsCovering reports whether an incident already occupies the given minute: its start is at or
+// before it and its end (absent while running) is after it. Touching an end is not an overlap.
+func (r *incidentRepository) ExistsCovering(
+	onCallPeriodID int,
+	instant string,
+) (bool, error) {
+	row, ok, err := r.database.Get(
+		`SELECT EXISTS (
+		   SELECT 1 FROM incident
+		   WHERE on_call_period_id = ?
+		     AND start_date_time <= ?
+		     AND (end_date_time IS NULL OR end_date_time > ?)
+		 ) AS overlapping`,
+		onCallPeriodID,
+		instant,
+		instant,
 	)
 	if err != nil || !ok {
 		return false, err
@@ -206,4 +256,12 @@ func nullableIntParameter(value *int) any {
 	}
 
 	return *value
+}
+
+func nullableStringParameter(value string) any {
+	if value == "" {
+		return nil
+	}
+
+	return value
 }

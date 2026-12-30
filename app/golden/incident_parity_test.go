@@ -47,7 +47,7 @@ func expectedIncidentResponse(t *testing.T, raw json.RawMessage) contract.Incide
 		OnCallPeriodID int     `json:"onCallPeriodId"`
 		Name           string  `json:"name"`
 		StartDateTime  string  `json:"startDateTime"`
-		EndDateTime    string  `json:"endDateTime"`
+		EndDateTime    *string `json:"endDateTime"`
 		CreatedAt      *string `json:"createdAt"`
 	}
 	if err := json.Unmarshal(raw, &body); err != nil {

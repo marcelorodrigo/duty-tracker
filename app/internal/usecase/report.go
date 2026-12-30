@@ -94,9 +94,12 @@ func GeneratePeriodReport(
 		for index, holiday := range holidayRows {
 			holidayResponses[index] = ToHolidayResponse(holiday)
 		}
-		incidentIDs := make([]int, len(incidentRows))
-		for index, incident := range incidentRows {
-			incidentIDs[index] = incident.ID
+		incidentIDs := make([]int, 0, len(incidentRows))
+		for _, incident := range incidentRows {
+			if incident.IsRunning() {
+				continue
+			}
+			incidentIDs = append(incidentIDs, incident.ID)
 		}
 
 		periodStart, err := domain.FormatAPITimestamp(period.StartDateTime)
@@ -112,7 +115,7 @@ func GeneratePeriodReport(
 			PeriodID:      period.ID,
 			PeriodStart:   periodStart,
 			PeriodEnd:     periodEnd,
-			IncidentCount: len(incidentRows),
+			IncidentCount: len(incidentIDs),
 			IncidentIDs:   incidentIDs,
 			Holidays:      holidayResponses,
 			StandbyLines:  standbyLines,

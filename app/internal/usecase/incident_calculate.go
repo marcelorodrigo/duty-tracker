@@ -133,6 +133,9 @@ func IncidentsWithOvertime(
 ) ([]IncidentOvertime, error) {
 	calculated := make([]IncidentOvertime, 0, len(incidentRows))
 	for _, incident := range incidentRows {
+		if incident.IsRunning() {
+			continue
+		}
 		entries, err := OvertimeEntriesFor(incident, context)
 		if err != nil {
 			var appErr *domain.AppError
@@ -221,6 +224,11 @@ func CalculateIncidentOvertime(
 		}
 		if incident == nil {
 			return contract.OvertimeEntries{}, domain.NewIncidentNotFoundError(input.ID)
+		}
+		if incident.IsRunning() {
+			return contract.OvertimeEntries{}, domain.NewInvalidIncidentError(
+				"Incident is still running",
+			)
 		}
 
 		profile, err := RequireProfile(profiles)

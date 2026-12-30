@@ -6,10 +6,12 @@ import (
 	"github.com/marcelorodrigo/duty-tracker/app/internal/usecase"
 )
 
-// IncidentService is the bound service for the incidents namespace: log, list, get, calculate,
-// update and delete.
+// IncidentService is the bound service for the incidents namespace: log, start, list, get,
+// calculate, update and delete.
 type IncidentService struct {
 	log       func(usecase.NewIncident) (contract.IncidentResponse, error)
+	start     func() (contract.IncidentResponse, error)
+	running   func() (*contract.IncidentResponse, error)
 	list      func(contract.IncidentListQuery) (contract.IncidentList, error)
 	get       func(contract.IncidentRequest) (contract.IncidentResponse, error)
 	calculate func(contract.IncidentRequest) (contract.OvertimeEntries, error)
@@ -21,7 +23,7 @@ type IncidentService struct {
 // the overtime calculation to the profile, holiday and rate readers, and the business clock.
 func NewIncidentService(
 	incidents usecase.IncidentRepository,
-	periods usecase.PeriodFinder,
+	periods usecase.IncidentPeriodFinder,
 	profiles usecase.ProfileReader,
 	holidays usecase.HolidayReader,
 	rates usecase.CalculationRateReader,
@@ -29,6 +31,8 @@ func NewIncidentService(
 ) *IncidentService {
 	return &IncidentService{
 		log:       usecase.LogIncident(periods, incidents, clock),
+		start:     usecase.StartIncident(periods, incidents, clock),
+		running:   usecase.GetRunningIncident(incidents),
 		list:      usecase.ListIncidents(incidents),
 		get:       usecase.GetIncident(incidents),
 		calculate: usecase.CalculateIncidentOvertime(incidents, profiles, holidays, rates),
@@ -46,6 +50,20 @@ func (s *IncidentService) Log(input contract.IncidentLogRequest) (contract.Incid
 			StartDateTime:  *input.StartDateTime,
 			EndDateTime:    *input.EndDateTime,
 		})
+	})
+}
+
+// Start answers incidents:start with the running incident it created.
+func (s *IncidentService) Start() (contract.IncidentResponse, error) {
+	return Execute("incidents:start", struct{}{}, nil, func(struct{}) (contract.IncidentResponse, error) {
+		return s.start()
+	})
+}
+
+// Running answers incidents:running with the running incident, or null when none is running.
+func (s *IncidentService) Running() (*contract.IncidentResponse, error) {
+	return Execute("incidents:running", struct{}{}, nil, func(struct{}) (*contract.IncidentResponse, error) {
+		return s.running()
 	})
 }
 

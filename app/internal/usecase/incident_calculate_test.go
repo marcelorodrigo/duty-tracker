@@ -254,6 +254,44 @@ func TestCalculateIncidentOvertime(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses a running incident", func(t *testing.T) {
+		incident := calculationIncident(IncidentRow{})
+		incident.EndDateTime = ""
+		calculate := calculationRequest(calculationOptions{incident: &incident, profile: &calculateProfile, rates: calculationRates})
+
+		_, err := calculate(contract.IncidentRequest{ID: 1})
+		refusal := appErrorFrom(t, err)
+		if refusal.Code != "INVALID_INCIDENT" || refusal.Message != "Incident is still running" {
+			t.Errorf("refusal = %+v", refusal)
+		}
+	})
+
+	t.Run("skips running incidents when pricing a period's incidents", func(t *testing.T) {
+		profiles := &calculationProfileReader{profile: &calculateProfile}
+		holidays := &calculationHolidayReader{}
+		rates := &calculationRateReader{rates: calculationRates}
+		profile, err := RequireProfile(profiles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		context, err := LoadOvertimeContext(*profile, 1, holidays, rates)
+		if err != nil {
+			t.Fatal(err)
+		}
+		running := calculationIncident(IncidentRow{ID: 2})
+		running.EndDateTime = ""
+		calculated, err := IncidentsWithOvertime(
+			[]IncidentRow{calculationIncident(IncidentRow{}), running},
+			context,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(calculated) != 1 || calculated[0].Incident.ID != 1 {
+			t.Errorf("calculated incidents = %+v, want only incident 1", calculated)
+		}
+	})
+
 	t.Run("refuses a missing profile instead of pricing against a default week", func(t *testing.T) {
 		incident := calculationIncident(IncidentRow{
 			StartDateTime: "2025-12-07T10:00",

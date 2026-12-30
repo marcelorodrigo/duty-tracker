@@ -48,6 +48,16 @@ func (f *fakeOnCallPeriods) FindById(id int) (*usecase.PeriodRow, error) {
 	return &row, nil
 }
 
+func (f *fakeOnCallPeriods) FindActive(now string) (*usecase.PeriodRow, error) {
+	for _, row := range f.rows {
+		if row.StartDateTime <= now && now < row.EndDateTime {
+			copied := row
+			return &copied, nil
+		}
+	}
+	return nil, nil
+}
+
 func (f *fakeOnCallPeriods) FindByFeedKey(feedKey string) (*usecase.PeriodRow, error) {
 	if feedKey == "" {
 		return nil, nil

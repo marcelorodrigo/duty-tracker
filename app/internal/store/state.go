@@ -259,7 +259,7 @@ func insertIncidents(database Database, incidents []IncidentRecord) error {
 			incident.OnCallPeriodID,
 			incident.Name,
 			incident.StartDateTime,
-			incident.EndDateTime,
+			nullableStringParameter(incident.EndDateTime),
 			incident.CreatedAt,
 		); err != nil {
 			return err
@@ -567,7 +567,7 @@ func incidentFromRow(row Row) (IncidentRecord, error) {
 	if err != nil {
 		return IncidentRecord{}, err
 	}
-	endDateTime, err := row.stringValue("endDateTime")
+	endDateTime, err := row.stringOrNullValue("endDateTime")
 	if err != nil {
 		return IncidentRecord{}, err
 	}
@@ -575,13 +575,17 @@ func incidentFromRow(row Row) (IncidentRecord, error) {
 	if err != nil {
 		return IncidentRecord{}, err
 	}
+	end := ""
+	if endDateTime != nil {
+		end = *endDateTime
+	}
 
 	return IncidentRecord{
 		ID:             id,
 		OnCallPeriodID: onCallPeriodID,
 		Name:           name,
 		StartDateTime:  startDateTime,
-		EndDateTime:    endDateTime,
+		EndDateTime:    end,
 		CreatedAt:      createdAt,
 	}, nil
 }
