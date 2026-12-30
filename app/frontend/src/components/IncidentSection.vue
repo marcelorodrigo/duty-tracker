@@ -82,8 +82,7 @@ const displayedIncidents = computed(() => {
   const running = runningIncident.value
 
   if (
-    running &&
-    running.onCallPeriodId === props.period.id &&
+    running?.onCallPeriodId === props.period.id &&
     !incidents.value.some((incident) => incident.id === running.id)
   ) {
     return [running, ...incidents.value]

@@ -20,6 +20,8 @@ type IncidentRepository interface {
 	DeleteById(id int) (bool, error)
 }
 
+const incidentSelect = "SELECT " + incidentColumns + " FROM incident"
+
 // incidentSortColumns maps the API's field names to the table's columns.
 var incidentSortColumns = map[string]SortableColumn{
 	"id":             {Expression: "id"},
@@ -40,7 +42,7 @@ type incidentRepository struct {
 
 func (r *incidentRepository) FindByPeriodId(periodID int) ([]usecase.IncidentRow, error) {
 	rows, err := r.database.All(
-		"SELECT "+incidentColumns+" FROM incident WHERE on_call_period_id = ? ORDER BY start_date_time, id",
+		incidentSelect+" WHERE on_call_period_id = ? ORDER BY start_date_time, id",
 		periodID,
 	)
 	if err != nil {
@@ -52,7 +54,7 @@ func (r *incidentRepository) FindByPeriodId(periodID int) ([]usecase.IncidentRow
 
 func (r *incidentRepository) FindById(id int) (*usecase.IncidentRow, error) {
 	row, ok, err := r.database.Get(
-		"SELECT "+incidentColumns+" FROM incident WHERE id = ?", id,
+		incidentSelect+" WHERE id = ?", id,
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -69,7 +71,7 @@ func (r *incidentRepository) FindById(id int) (*usecase.IncidentRow, error) {
 // FindRunning returns the one incident with no end yet, if there is one.
 func (r *incidentRepository) FindRunning() (*usecase.IncidentRow, error) {
 	row, ok, err := r.database.Get(
-		"SELECT " + incidentColumns + " FROM incident WHERE end_date_time IS NULL ORDER BY id LIMIT 1",
+		incidentSelect + " WHERE end_date_time IS NULL ORDER BY id LIMIT 1",
 	)
 	if err != nil || !ok {
 		return nil, err
@@ -94,7 +96,7 @@ func (r *incidentRepository) FindPage(page usecase.IncidentPage) ([]usecase.Inci
 	}
 
 	rows, err := r.database.All(
-		`SELECT `+incidentColumns+` FROM incident
+		incidentSelect+`
 		  WHERE (? IS NULL OR on_call_period_id = ?)
 		  ORDER BY `+order+` LIMIT ? OFFSET ?`,
 		nullableIntParameter(page.OnCallPeriodID),
