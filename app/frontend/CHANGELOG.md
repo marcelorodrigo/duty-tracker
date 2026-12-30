@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.2...v0.7.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **app:** save pasted incident.io calendar feed URL on Refresh ([#863](https://github.com/marcelorodrigo/duty-tracker/issues/863)) ([477e894](https://github.com/marcelorodrigo/duty-tracker/commit/477e8945408a608852ba3686cfbd24e60b469424))
+
 ## [0.7.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.1...v0.7.2) (2026-12-29)
 
 
