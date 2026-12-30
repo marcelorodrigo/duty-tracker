@@ -46,6 +46,7 @@ const {
 const incidentPeriod = computed(() => currentPeriod.value)
 
 const hasFeedUrl = computed(() => (profile.value?.calendarFeedUrl ?? '').trim() !== '')
+const savingUrl = ref(false)
 
 const {
   preview,
@@ -56,7 +57,7 @@ const {
   refresh,
   logIncident
 } = useCalendarFeed({
-  enabled: hasFeedUrl,
+  enabled: computed(() => hasFeedUrl.value && !savingUrl.value),
   onCallPeriodId: () => incidentPeriod.value?.id ?? null
 })
 
@@ -66,29 +67,46 @@ const failure = computed(() =>
 
 const feedUrl = ref('')
 const urlError = ref('')
-const savingUrl = ref(false)
+let pendingSave: Promise<void> | null = null
 
 watch(
   profile,
   (value) => {
+    if (savingUrl.value || urlError.value !== '') {
+      return
+    }
     feedUrl.value = value?.calendarFeedUrl ?? ''
   },
   { immediate: true }
 )
 
 /** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
-const savedFeedUrl = computed(() => profile.value?.calendarFeedUrl?.trim() ?? null)
+const savedFeedUrl = computed(() => {
+  if (profile.value === undefined) {
+    return null
+  }
 
-async function saveUrl(): Promise<void> {
-  if (savingUrl.value) {
-    return
+  return (profile.value.calendarFeedUrl ?? '').trim()
+})
+
+function saveUrl(): Promise<void> {
+  if (pendingSave !== null) {
+    return pendingSave
   }
 
   // Leaving the field with the stored URL still in it is not an edit: no write, no toast.
   if (savedFeedUrl.value !== null && feedUrl.value.trim() === savedFeedUrl.value) {
-    return
+    return Promise.resolve()
   }
 
+  pendingSave = persistUrl().finally(() => {
+    pendingSave = null
+  })
+
+  return pendingSave
+}
+
+async function persistUrl(): Promise<void> {
   savingUrl.value = true
   urlError.value = ''
 
@@ -112,12 +130,20 @@ async function saveUrl(): Promise<void> {
  * pretend to have refreshed.
  */
 async function refreshFeed(): Promise<void> {
+  if (pendingSave !== null) {
+    await pendingSave
+  }
+
   if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
     await saveUrl()
+  }
 
-    if (urlError.value !== '') {
-      return
-    }
+  if (urlError.value !== '') {
+    return
+  }
+
+  if (feedUrl.value.trim() === '') {
+    return
   }
 
   await refresh()
@@ -211,8 +237,8 @@ const noCurrentPeriod = computed(
               <AppButton
                 type="button"
                 icon="refresh"
-                :loading="savingUrl || syncing || previewPending"
-                :disabled="savingUrl || syncing || previewPending"
+                :loading="syncing || previewPending"
+                :disabled="syncing || previewPending"
                 data-test="refresh-feed"
                 @click="refreshFeed"
               >

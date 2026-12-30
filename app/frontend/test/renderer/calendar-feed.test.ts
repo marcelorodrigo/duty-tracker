@@ -435,4 +435,132 @@ describe('the calendar feed screen', () => {
     )
     expect(preview).not.toHaveBeenCalled()
   })
+
+  it('saves a URL pasted into an empty field when Refresh is clicked', async () => {
+    let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
+    const update = recording(success<EngineerProfile>({ ...PROFILE, calendarFeedUrl: FEED_URL }))
+    const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success(stored),
+      'profile:update': (payload) => {
+        stored = {
+          ...PROFILE,
+          calendarFeedUrl: (payload as { calendarFeedUrl?: string }).calendarFeedUrl ?? null
+        }
+        return update(payload)
+      },
+      'calendarFeed:sync': sync
+    })
+
+    const input = feedUrlInput(wrapper)
+    ;(input.element as HTMLInputElement).value = FEED_URL
+    await input.trigger('input')
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: FEED_URL })
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('Primary on-call')
+  })
+
+  it('does nothing when Refresh is clicked with no feed URL', async () => {
+    const preview = recording(success(PREVIEW))
+    const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success({ ...PROFILE, calendarFeedUrl: null }),
+      'calendarFeed:preview': preview,
+      'calendarFeed:sync': sync
+    })
+
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    expect(preview).not.toHaveBeenCalled()
+    expect(sync).not.toHaveBeenCalled()
+  })
+
+  it('keeps the typed URL and does not preview when the URL is refused', async () => {
+    const preview = recording(success(PREVIEW))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success({ ...PROFILE, calendarFeedUrl: null }),
+      'profile:update': () =>
+        failure('VALIDATION_FAILED', 'The request is invalid', [
+          { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+        ]),
+      'calendarFeed:preview': preview
+    })
+
+    await feedUrlInput(wrapper).setValue('https://example.com/feed.ics')
+    await flushPromises()
+
+    expect(preview).not.toHaveBeenCalled()
+    expect((feedUrlInput(wrapper).element as HTMLInputElement).value).toBe(
+      'https://example.com/feed.ics'
+    )
+  })
+
+  it('does not fetch a preview while the typed URL is still being saved', async () => {
+    let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
+    let releaseUpdate: (() => void) | undefined
+    const preview = recording(success(PREVIEW))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success(stored),
+      'profile:update': () =>
+        new Promise<Result<unknown>>((resolve) => {
+          releaseUpdate = () => {
+            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+            resolve(success(stored))
+          }
+        }),
+      'calendarFeed:preview': preview
+    })
+
+    const input = feedUrlInput(wrapper)
+    ;(input.element as HTMLInputElement).value = FEED_URL
+    await input.trigger('input')
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(preview).not.toHaveBeenCalled()
+
+    releaseUpdate?.()
+    await flushPromises()
+
+    expect(preview).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for an in-flight URL save before syncing when Refresh is clicked', async () => {
+    let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
+    const events: string[] = []
+    let releaseUpdate: (() => void) | undefined
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success(stored),
+      'profile:update': () => {
+        events.push('update:start')
+        return new Promise<Result<unknown>>((resolve) => {
+          releaseUpdate = () => {
+            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+            events.push('update:done')
+            resolve(success(stored))
+          }
+        })
+      },
+      'calendarFeed:sync': () => {
+        events.push('sync')
+        return success({ imported: 0, updated: 0, skipped: 0 })
+      }
+    })
+
+    const input = feedUrlInput(wrapper)
+    ;(input.element as HTMLInputElement).value = FEED_URL
+    await input.trigger('input')
+    await input.trigger('change')
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    releaseUpdate?.()
+    await flushPromises()
+
+    expect(events).toEqual(['update:start', 'update:done', 'sync'])
+  })
 })
