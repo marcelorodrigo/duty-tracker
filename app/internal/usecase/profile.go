@@ -173,46 +173,57 @@ func GetProfile(profiles ProfileReader) func() (contract.EngineerProfileResponse
 
 // UpdateProfile merges omitted working days and work window from the row before the field rules
 // run, while a blank calendarFeedUrl clears it. Omitted rates and percentages keep the stored values
-// in ResolveProfileValues.
-func UpdateProfile(profiles ProfileUpdater) func(domain.ProfileInput) (contract.EngineerProfileResponse, error) {
+// in ResolveProfileValues. The read, validation and write run in one transaction so concurrent
+// profile saves cannot overwrite each other's fields.
+func UpdateProfile(profiles ProfileUpdater, transactions TransactionRunner) func(domain.ProfileInput) (contract.EngineerProfileResponse, error) {
 	return func(input domain.ProfileInput) (contract.EngineerProfileResponse, error) {
-		existing, err := profiles.Find()
+		var response contract.EngineerProfileResponse
+		err := transactions.Transaction(func() error {
+			existing, err := profiles.Find()
+			if err != nil {
+				return err
+			}
+			if existing == nil {
+				return domain.NewProfileNotFoundError()
+			}
+
+			existingValues, err := ToProfileValues(*existing)
+			if err != nil {
+				return err
+			}
+			validated, err := domain.ValidateProfileInput(mergeProfileInput(input, existingValues))
+			if err != nil {
+				return err
+			}
+			values, err := domain.ResolveProfileValues(validated, &existingValues)
+			if err != nil {
+				return err
+			}
+
+			if _, err := profiles.Update(existing.ID, ToProfileColumns(values)); err != nil {
+				return err
+			}
+
+			saved, err := profiles.Find()
+			if err != nil {
+				return err
+			}
+			if saved == nil {
+				return fmt.Errorf(
+					"engineer profile %d is missing right after it was updated",
+					existing.ID,
+				)
+			}
+
+			response, err = ToProfileResponse(*saved)
+
+			return err
+		})
 		if err != nil {
 			return contract.EngineerProfileResponse{}, err
-		}
-		if existing == nil {
-			return contract.EngineerProfileResponse{}, domain.NewProfileNotFoundError()
 		}
 
-		existingValues, err := ToProfileValues(*existing)
-		if err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-		validated, err := domain.ValidateProfileInput(mergeProfileInput(input, existingValues))
-		if err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-		values, err := domain.ResolveProfileValues(validated, &existingValues)
-		if err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-
-		if _, err := profiles.Update(existing.ID, ToProfileColumns(values)); err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-
-		saved, err := profiles.Find()
-		if err != nil {
-			return contract.EngineerProfileResponse{}, err
-		}
-		if saved == nil {
-			return contract.EngineerProfileResponse{}, fmt.Errorf(
-				"engineer profile %d is missing right after it was updated",
-				existing.ID,
-			)
-		}
-
-		return ToProfileResponse(*saved)
+		return response, nil
 	}
 }
 

@@ -61,6 +61,9 @@ export const useResetSetup = defineMutation(() => {
     }),
     onSuccess: (status: SetupStatus, _input: void, context) => {
       reconcileWrite(queryCache, key, context.generation, { confirmed: status })
+      // The wizard initializes from profile:get the moment setup is due; drop the cached pre-reset
+      // profile first so it starts from the seed rather than the app's old values.
+      queryCache.setQueryData(QUERY_KEYS.profile.root(), undefined)
       invalidateStoreReads(queryCache)
       reportSuccess('The app was reset')
     },

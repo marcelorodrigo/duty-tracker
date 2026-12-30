@@ -118,4 +118,61 @@ describe('the data screen', () => {
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('The app was reset'))
   })
+
+  it('initializes the wizard from the seed profile after reset, not the cached pre-reset profile', async () => {
+    const OLD_PROFILE = {
+      ...PROFILE,
+      hourlyRate: '99.00',
+      standbyWeekdaySaturdayPercentage: '0.07000',
+      standbyWeekdaySundayHolidayPercentage: '0.09000',
+      calendarFeedUrl: 'https://app.incident.io/old.ics'
+    }
+
+    let due = false
+    let resetDone = false
+
+    installMockBridge({
+      'setup:status': () => (due ? DUE : SET_UP),
+      'setup:reset': () => {
+        due = true
+        resetDone = true
+
+        return DUE
+      },
+      'profile:get': () => success(resetDone ? PROFILE : OLD_PROFILE),
+      'theme:get': () => success({ preference: 'system' }),
+      'calendarFeed:preview': () => success({ upcoming: [], past: [] })
+    })
+
+    const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
+
+    await router.push('/settings/profile')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: appPlugins([router]) },
+      attachTo: document.body
+    })
+
+    await flushPromises()
+    await router.push('/settings/data')
+    await flushPromises()
+
+    await wrapper.get('[data-test="ask-reset"]').trigger('click')
+    await flushPromises()
+    inModal('[data-test="confirm-reset"]')?.click()
+
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-test="setup-wizard"]').text()).toContain('Welcome to Duty Tracker')
+    )
+
+    await wrapper.get('[data-test="step-compensation"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="standby-weekday"]').element)
+      .toHaveProperty('value', '0.06700')
+
+    await wrapper.get('[data-test="step-feed"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="feed-url"]').element).toHaveProperty('value', '')
+  })
 })

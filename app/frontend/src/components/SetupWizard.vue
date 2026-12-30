@@ -49,6 +49,11 @@ const { complete, completing } = useSetup()
 const { preference, saving: savingTheme, error: themeError, choose } = useAppearance()
 const { profile, pending: profilePending, error: profileError, save } = useProfile()
 
+// Declared before the immediate profile watcher: a cached profile can initialize the wizard
+// synchronously during setup.
+const feedUrl = ref('')
+const confirmedFeedUrl = ref<string | null>(null)
+
 function chooseTheme(key: ThemePreference): void {
   void choose(key)
 }
@@ -160,12 +165,11 @@ async function saveCompensation(): Promise<boolean> {
 
 /* ---- incident.io calendar feed ------------------------------------------------------------ */
 
-const feedUrl = ref('')
-const confirmedFeedUrl = ref<string | null>(null)
 const feedFieldError = ref('')
 const savingFeed = ref(false)
 const lastPreviewedUrl = ref<string | null>(null)
-let refreshingFeed = false
+let refreshingFeed: Promise<boolean> | null = null
+let clearPointerDown = false
 
 const hasConfirmedFeed = computed(
   () => confirmedFeedUrl.value !== null && confirmedFeedUrl.value !== ''
@@ -198,6 +202,19 @@ const feedVerified = computed(
 const upcomingShifts = computed(() => (preview.value?.upcoming ?? []).slice(0, 3))
 const upcomingCount = computed(() => (preview.value?.upcoming ?? []).length)
 const upcomingNoun = computed(() => (upcomingCount.value === 1 ? 'shift' : 'shifts'))
+const savedFeedVerified = computed(
+  () =>
+    hasConfirmedFeed.value &&
+    !previewPending.value &&
+    previewError.value === null &&
+    preview.value !== undefined &&
+    lastPreviewedUrl.value === confirmedFeedUrl.value
+)
+const savedFeedSummary = computed(() =>
+  savedFeedVerified.value
+    ? `Connected (${upcomingCount.value} ${upcomingNoun.value})`
+    : 'Connected'
+)
 
 watch([preview, previewError, previewPending, confirmedFeedUrl], () => {
   if (
@@ -209,9 +226,9 @@ watch([preview, previewError, previewPending, confirmedFeedUrl], () => {
   }
 })
 
-watch(feedUrl, () => {
+function onFeedInput(): void {
   feedFieldError.value = ''
-})
+}
 
 function initializeFeed(url: string): void {
   feedUrl.value = url
@@ -253,36 +270,51 @@ async function persistFeedUrl(url: string): Promise<boolean> {
   }
 }
 
-async function refreshFeed(): Promise<void> {
-  if (refreshingFeed) {
-    return
-  }
-
+async function runRefreshFeed(): Promise<boolean> {
   const url = feedUrl.value.trim()
 
   if (url === '') {
     feedFieldError.value = ''
 
-    return
+    return true
   }
 
-  refreshingFeed = true
+  if (confirmedFeedUrl.value !== url) {
+    return persistFeedUrl(url)
+  }
+
+  if (savingFeed.value || previewPending.value) {
+    return true
+  }
+
+  await reloadPreview()
+
+  return true
+}
+
+async function refreshFeed(): Promise<boolean> {
+  if (refreshingFeed !== null) {
+    return refreshingFeed
+  }
+
+  const task = runRefreshFeed()
+  refreshingFeed = task
 
   try {
-    if (confirmedFeedUrl.value !== url) {
-      await persistFeedUrl(url)
-
-      return
-    }
-
-    if (savingFeed.value || previewPending.value) {
-      return
-    }
-
-    await reloadPreview()
+    return await task
   } finally {
-    refreshingFeed = false
+    if (refreshingFeed === task) {
+      refreshingFeed = null
+    }
   }
+}
+
+function onClearPointerDown(): void {
+  clearPointerDown = true
+}
+
+function onClearPointerUp(): void {
+  clearPointerDown = false
 }
 
 function onFeedPaste(): void {
@@ -297,7 +329,12 @@ function onFeedBlur(event: FocusEvent): void {
   const target = event.relatedTarget
 
   // Clear is an explicit wipe, not a reason to auto-save the URL the user is leaving.
-  if (target instanceof Element && target.closest('[data-test="clear-feed"]') !== null) {
+  if (
+    clearPointerDown ||
+    (target instanceof Element && target.closest('[data-test="clear-feed"]') !== null)
+  ) {
+    clearPointerDown = false
+
     return
   }
 
@@ -330,6 +367,7 @@ async function clearFeed(): Promise<void> {
     lastPreviewedUrl.value = null
   } catch (error) {
     feedFieldError.value = feedFieldMessage(error)
+    feedUrl.value = confirmedFeedUrl.value ?? ''
   } finally {
     savingFeed.value = false
   }
@@ -371,6 +409,23 @@ async function next(): Promise<void> {
 
     if (!saved) {
       return
+    }
+  }
+
+  if (stepIndex.value === 2) {
+    const pending = refreshingFeed
+
+    if (pending !== null) {
+      if (!(await pending)) {
+        return
+      }
+    } else if (
+      feedUrl.value.trim() !== '' &&
+      feedUrl.value.trim() !== confirmedFeedUrl.value
+    ) {
+      if (!(await refreshFeed())) {
+        return
+      }
     }
   }
 
@@ -672,6 +727,7 @@ const busy = computed(
                   type="url"
                   placeholder="https://app.incident.io/..."
                   data-test="feed-url"
+                  @input="onFeedInput"
                   @paste="onFeedPaste"
                   @focusout="onFeedBlur"
                   @keydown.enter.prevent="refreshFeed"
@@ -698,6 +754,9 @@ const busy = computed(
                   variant="ghost"
                   :disabled="savingFeed"
                   data-test="clear-feed"
+                  @pointerdown="onClearPointerDown"
+                  @pointerup="onClearPointerUp"
+                  @pointercancel="onClearPointerUp"
                   @click="clearFeed"
                 >
                   Clear
@@ -766,17 +825,33 @@ const busy = computed(
                 <span class="app-wizard__summary-key">incident.io calendar</span>
                 <span class="app-wizard__summary-value">
                   <AppBadge
-                    v-if="feedVerified"
+                    v-if="hasConfirmedFeed"
                     tone="ok"
+                    data-test="summary-feed-saved"
                   >
-                    Connected ({{ upcomingCount }} {{ upcomingNoun }})
+                    {{ savedFeedSummary }}
                   </AppBadge>
                   <AppBadge
                     v-else
                     tone="neutral"
+                    data-test="summary-feed-none"
                   >
                     Not connected
                   </AppBadge>
+                  <span
+                    v-if="feedUrl.trim() !== '' && !feedMatchesConfirmed"
+                    class="app-wizard__hint"
+                    data-test="summary-feed-draft"
+                  >
+                    Draft feed URL not saved.
+                  </span>
+                  <span
+                    v-if="hasConfirmedFeed && feedMatchesConfirmed && previewFailure !== null"
+                    class="app-wizard__hint"
+                    data-test="summary-feed-error"
+                  >
+                    Preview failed: {{ previewFailure.description }}
+                  </span>
                 </span>
               </div>
               <div class="app-wizard__summary-row">

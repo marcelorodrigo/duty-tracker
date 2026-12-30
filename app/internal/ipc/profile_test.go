@@ -30,6 +30,7 @@ func newProfileFixture(t *testing.T) *ProfileService {
 	return NewProfileService(
 		newFakeProfileRepository(),
 		fixedClockAt(t, "2026-01-05T13:00:00Z"),
+		immediateTransactions{},
 		nil,
 	)
 }
@@ -48,7 +49,7 @@ func TestProfileGetOperation(t *testing.T) {
 	t.Run("reports PROFILE_MISSING when the row is gone", func(t *testing.T) {
 		repo := newFakeProfileRepository()
 		_, _ = repo.DeleteById(1)
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		_, err := service.Get()
 		refusal := appError(t, err)
@@ -62,7 +63,7 @@ func TestProfileCrudOperations(t *testing.T) {
 	t.Run("create applies the defaults and answers the days in calendar order", func(t *testing.T) {
 		repo := newFakeProfileRepository()
 		_, _ = repo.DeleteById(1)
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		got, err := service.Create(contract.EngineerProfileInput{
 			WorkingDays:   []contract.DayOfWeek{"FRIDAY", "MONDAY", "FRIDAY"},
@@ -93,7 +94,7 @@ func TestProfileCrudOperations(t *testing.T) {
 	t.Run("create rounds the decimals to the scale the columns keep", func(t *testing.T) {
 		repo := newFakeProfileRepository()
 		_, _ = repo.DeleteById(1)
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		got, err := service.Create(contract.EngineerProfileInput{
 			WorkingDays:                           []contract.DayOfWeek{"MONDAY"},
@@ -202,7 +203,7 @@ func TestProfileCrudOperations(t *testing.T) {
 	t.Run("create refuses a feed URL outside the incident.io host and stores the trimmed one", func(t *testing.T) {
 		repo := newFakeProfileRepository()
 		_, _ = repo.DeleteById(1)
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		_, err := service.Create(contract.EngineerProfileInput{
 			WorkingDays:     []contract.DayOfWeek{"MONDAY"},
@@ -262,7 +263,7 @@ func TestProfileCrudOperations(t *testing.T) {
 
 	t.Run("update keeps omitted values and clears a blank feed URL", func(t *testing.T) {
 		repo := newFakeProfileRepository()
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 		feed := "https://app.incident.io/feed/kept.ics"
 		if _, err := repo.Update(1, usecase.ProfileColumns{
 			WorkingDays:               "MONDAY",
@@ -307,7 +308,7 @@ func TestProfileCrudOperations(t *testing.T) {
 
 	t.Run("update saves a feed URL alone and keeps the stored schedule and rates", func(t *testing.T) {
 		repo := newFakeProfileRepository()
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		got, err := service.Update(contract.EngineerProfileInput{
 			CalendarFeedURL: stringRef("https://app.incident.io/feed/rotation.ics"),
@@ -365,7 +366,7 @@ func TestProfileCrudOperations(t *testing.T) {
 	t.Run("update reports PROFILE_MISSING when there is no row to write", func(t *testing.T) {
 		repo := newFakeProfileRepository()
 		_, _ = repo.DeleteById(1)
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		_, err := service.Update(contract.EngineerProfileInput{
 			WorkingDays:   []contract.DayOfWeek{"MONDAY"},
@@ -380,7 +381,7 @@ func TestProfileCrudOperations(t *testing.T) {
 
 	t.Run("delete removes the row and reports PROFILE_MISSING when there is nothing to delete", func(t *testing.T) {
 		repo := newFakeProfileRepository()
-		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), nil)
+		service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, nil)
 
 		if err := service.Delete(); err != nil {
 			t.Fatalf("Delete: %v", err)
@@ -423,7 +424,7 @@ func TestProfileSavedCallbackRunsOnlyAfterCreateAndUpdate(t *testing.T) {
 	_, _ = repo.DeleteById(1)
 	feedURL := "https://app.incident.io/feed.ics"
 	var saved []*string
-	service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), func(url *string) {
+	service := NewProfileService(repo, fixedClockAt(t, "2026-01-05T13:00:00Z"), immediateTransactions{}, func(url *string) {
 		saved = append(saved, url)
 	})
 	input := contract.EngineerProfileInput{

@@ -477,13 +477,71 @@ describe('the first-run onboarding wizard', () => {
     const clear = wrapper.get('[data-test="clear-feed"]')
 
     await input.setValue(OTHER_URL)
-    await input.trigger('focusout', { relatedTarget: clear.element })
+    await clear.trigger('pointerdown')
+    await input.trigger('focusout')
+    await clear.trigger('pointerup')
     await clear.trigger('click')
     await flushPromises()
 
     expect(profile.update).toHaveBeenCalledOnce()
     expect(profile.update).toHaveBeenCalledWith({ calendarFeedUrl: '' })
     expect(wrapper.get('[data-test="feed-url"]').element).toHaveProperty('value', '')
+  })
+
+  it('restores the saved URL and keeps Clear available when clearing fails', async () => {
+    const update = recording(
+      failure('VALIDATION_FAILED', 'The request is invalid', [
+        { field: 'calendarFeedUrl', message: 'Could not clear feed URL' }
+      ])
+    )
+
+    installMockBridge(
+      baseAnswers({
+        'profile:get': () => success({ ...PROFILE, calendarFeedUrl: FEED_URL }),
+        'profile:update': update,
+        'calendarFeed:preview': () => success(PREVIEW)
+      })
+    )
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'feed')
+    await flushPromises()
+    await wrapper.get('[data-test="clear-feed"]').trigger('click')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: '' })
+    expect(wrapper.get('[data-test="feed-url"]').element).toHaveProperty('value', FEED_URL)
+    expect(wrapper.find('[data-test="clear-feed"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Could not clear feed URL')
+  })
+
+  it('waits for a pending feed save on Next and stays on Step 3 when it fails', async () => {
+    const update = recording(
+      failure('INVALID_CALENDAR_FEED_URL', 'Calendar feed URL host must be app.incident.io', [
+        { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+      ])
+    )
+
+    installMockBridge(baseAnswers({ 'profile:update': update }))
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'feed')
+    await flushPromises()
+    await wrapper.get('[data-test="feed-url"]').setValue('https://example.com/feed.ics')
+    await wrapper.get('[data-test="feed-url"]').trigger('focusout')
+    await wrapper.get('[data-test="next"]').trigger('click')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: 'https://example.com/feed.ics' })
+    expect(wrapper.text()).toContain('incident.io calendar')
+    expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
+
+    await wrapper.get('[data-test="skip-feed"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Review and finish')
   })
 
   it('previews automatically when a valid URL is pasted and keeps focus in the field', async () => {
@@ -591,6 +649,46 @@ describe('the first-run onboarding wizard', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Connected (4 shifts)')
+  })
+
+  it('keeps the saved feed in the summary while a draft URL is unsaved', async () => {
+    installMockBridge(
+      baseAnswers({
+        'profile:get': () => success({ ...PROFILE, calendarFeedUrl: FEED_URL }),
+        'calendarFeed:preview': () => success(PREVIEW)
+      })
+    )
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'feed')
+    await flushPromises()
+    await wrapper.get('[data-test="feed-url"]').setValue('https://app.incident.io/draft.ics')
+    await goToStep(wrapper, 'finish')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Connected (4 shifts)')
+    expect(wrapper.text()).toContain('Draft feed URL not saved.')
+    expect(wrapper.text()).not.toContain('Not connected')
+  })
+
+  it('reports a saved feed whose preview failed separately in the summary', async () => {
+    installMockBridge(
+      baseAnswers({
+        'profile:get': () => success({ ...PROFILE, calendarFeedUrl: FEED_URL }),
+        'calendarFeed:preview': () =>
+          failure('CALENDAR_FEED_FETCH', 'Failed to fetch calendar feed')
+      })
+    )
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'finish')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Connected')
+    expect(wrapper.text()).toContain('Preview failed:')
+    expect(wrapper.text()).not.toContain('Not connected')
   })
 
   it('clears the saved feed URL when Clear is clicked', async () => {
