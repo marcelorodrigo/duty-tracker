@@ -60,6 +60,14 @@ const standbyWeekdaySaturdayPercentage = ref('')
 const standbyWeekdaySundayHolidayPercentage = ref('')
 const compensationErrors = ref<Record<string, string>>({})
 const savingCompensation = ref(false)
+const compensationSaved = ref(false)
+
+watch(
+  [hourlyRate, standbyWeekdaySaturdayPercentage, standbyWeekdaySundayHolidayPercentage],
+  () => {
+    compensationSaved.value = false
+  }
+)
 
 const profileInitialized = ref(false)
 
@@ -125,24 +133,11 @@ async function saveCompensation(): Promise<boolean> {
     return false
   }
 
-  const current = profile.value
-
-  if (current === undefined) {
+  if (profile.value === undefined) {
     return false
   }
 
-  const unchanged =
-    sameDecimal(request.hourlyRate, current.hourlyRate) &&
-    sameDecimal(
-      request.standbyWeekdaySaturdayPercentage,
-      current.standbyWeekdaySaturdayPercentage
-    ) &&
-    sameDecimal(
-      request.standbyWeekdaySundayHolidayPercentage,
-      current.standbyWeekdaySundayHolidayPercentage
-    )
-
-  if (unchanged) {
+  if (compensationSaved.value) {
     return true
   }
 
@@ -151,6 +146,7 @@ async function saveCompensation(): Promise<boolean> {
 
   try {
     await save(request)
+    compensationSaved.value = true
 
     return true
   } catch (error) {
@@ -160,10 +156,6 @@ async function saveCompensation(): Promise<boolean> {
   } finally {
     savingCompensation.value = false
   }
-}
-
-function sameDecimal(left: string, right: string): boolean {
-  return new Decimal(left).equals(new Decimal(right))
 }
 
 /* ---- incident.io calendar feed ------------------------------------------------------------ */
@@ -301,7 +293,14 @@ function onFeedPaste(): void {
   }, 0)
 }
 
-function onFeedBlur(): void {
+function onFeedBlur(event: FocusEvent): void {
+  const target = event.relatedTarget
+
+  // Clear is an explicit wipe, not a reason to auto-save the URL the user is leaving.
+  if (target instanceof Element && target.closest('[data-test="clear-feed"]') !== null) {
+    return
+  }
+
   const url = feedUrl.value.trim()
 
   if (url === '' || lastPreviewedUrl.value === url) {

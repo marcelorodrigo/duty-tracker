@@ -107,7 +107,16 @@ function profileStore(initial: EngineerProfile = PROFILE) {
   return {
     get: () => success(stored),
     update: vi.fn<BridgeHandler>((payload) => {
-      stored = { ...stored, ...(payload as Partial<EngineerProfile>) }
+      const next = { ...stored, ...(payload as Partial<EngineerProfile>) }
+
+      stored = {
+        ...next,
+        hourlyRate: Number(next.hourlyRate).toFixed(2),
+        standbyWeekdaySaturdayPercentage: Number(next.standbyWeekdaySaturdayPercentage).toFixed(5),
+        standbyWeekdaySundayHolidayPercentage: Number(
+          next.standbyWeekdaySundayHolidayPercentage
+        ).toFixed(5)
+      }
 
       return success(stored)
     })
@@ -309,6 +318,32 @@ describe('the first-run onboarding wizard', () => {
     })
   })
 
+  it('sends the seeded 1.00 hourly rate so the backend refuses it', async () => {
+    const update = vi.fn<BridgeHandler>(() =>
+      failure('INVALID_HOURLY_RATE', 'Hourly rate must be greater than 1', [
+        { field: 'hourlyRate', message: 'Hourly rate must be greater than 1' }
+      ])
+    )
+
+    installMockBridge(baseAnswers({ 'profile:update': update }))
+
+    const wrapper = await mountApp()
+
+    await wrapper.get('[data-test="next"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="hourly-rate"]').setValue('1.00')
+    await wrapper.get('[data-test="next"]').trigger('click')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({
+      hourlyRate: '1.00',
+      standbyWeekdaySaturdayPercentage: '0.06700',
+      standbyWeekdaySundayHolidayPercentage: '0.08400'
+    })
+    expect(wrapper.text()).toContain('Hourly rate must be greater than 1')
+    expect(wrapper.text()).toContain('Hourly rate and standby')
+  })
+
   it('stays on the compensation step when the profile write is refused', async () => {
     const store = storeAnswers()
     const complete = vi.fn<BridgeHandler>(store.complete)
@@ -398,6 +433,57 @@ describe('the first-run onboarding wizard', () => {
 
     expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
     expect(preview).not.toHaveBeenCalled()
+  })
+
+  it('shows the backend error when an invalid URL blur auto-save is refused', async () => {
+    const update = recording(
+      failure('INVALID_CALENDAR_FEED_URL', 'Calendar feed URL host must be app.incident.io', [
+        { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+      ])
+    )
+
+    installMockBridge(baseAnswers({ 'profile:update': update }))
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'feed')
+    await flushPromises()
+    await wrapper.get('[data-test="feed-url"]').setValue('https://example.com/feed.ics')
+    await wrapper.get('[data-test="feed-url"]').trigger('focusout')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith({ calendarFeedUrl: 'https://example.com/feed.ics' })
+    expect(wrapper.text()).toContain('Calendar feed URL host must be app.incident.io')
+  })
+
+  it('lets Clear win when focus leaves the URL field for the Clear button', async () => {
+    const OTHER_URL = 'https://app.incident.io/other.ics'
+    const profile = profileStore({ ...PROFILE, calendarFeedUrl: FEED_URL })
+
+    installMockBridge(
+      baseAnswers({
+        'profile:get': profile.get,
+        'profile:update': profile.update,
+        'calendarFeed:preview': () => success(PREVIEW)
+      })
+    )
+
+    const wrapper = await mountApp()
+
+    await goToStep(wrapper, 'feed')
+    await flushPromises()
+
+    const input = wrapper.get('[data-test="feed-url"]')
+    const clear = wrapper.get('[data-test="clear-feed"]')
+
+    await input.setValue(OTHER_URL)
+    await input.trigger('focusout', { relatedTarget: clear.element })
+    await clear.trigger('click')
+    await flushPromises()
+
+    expect(profile.update).toHaveBeenCalledOnce()
+    expect(profile.update).toHaveBeenCalledWith({ calendarFeedUrl: '' })
+    expect(wrapper.get('[data-test="feed-url"]').element).toHaveProperty('value', '')
   })
 
   it('previews automatically when a valid URL is pasted and keeps focus in the field', async () => {
