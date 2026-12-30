@@ -68,6 +68,7 @@ const failure = computed(() =>
 const feedUrl = ref('')
 const urlError = ref('')
 let pendingSave: Promise<void> | null = null
+let refreshing = false
 
 watch(
   profile,
@@ -79,6 +80,10 @@ watch(
   },
   { immediate: true }
 )
+
+watch(feedUrl, () => {
+  urlError.value = ''
+})
 
 /** The URL as stored, trimmed the way the write below sends it; `null` until the profile answered. */
 const savedFeedUrl = computed(() => {
@@ -130,23 +135,32 @@ async function persistUrl(): Promise<void> {
  * pretend to have refreshed.
  */
 async function refreshFeed(): Promise<void> {
-  if (pendingSave !== null) {
-    await pendingSave
-  }
-
-  if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
-    await saveUrl()
-  }
-
-  if (urlError.value !== '') {
+  if (refreshing) {
     return
   }
+  refreshing = true
 
-  if (feedUrl.value.trim() === '') {
-    return
+  try {
+    if (pendingSave !== null) {
+      await pendingSave
+    }
+
+    if (savedFeedUrl.value !== null && feedUrl.value.trim() !== savedFeedUrl.value) {
+      await saveUrl()
+    }
+
+    if (urlError.value !== '') {
+      return
+    }
+
+    if (feedUrl.value.trim() === '') {
+      return
+    }
+
+    await refresh()
+  } finally {
+    refreshing = false
   }
-
-  await refresh()
 }
 
 const upcoming = computed(() => preview.value?.upcoming ?? [])

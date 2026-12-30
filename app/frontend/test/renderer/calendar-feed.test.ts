@@ -463,6 +463,56 @@ describe('the calendar feed screen', () => {
     expect(wrapper.text()).toContain('Primary on-call')
   })
 
+  it('lets Refresh run after the field is changed back to the saved URL', async () => {
+    const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:update': () =>
+        failure('VALIDATION_FAILED', 'The request is invalid', [
+          { field: 'calendarFeedUrl', message: 'Calendar feed URL host must be app.incident.io' }
+        ]),
+      'calendarFeed:sync': sync
+    })
+
+    await feedUrlInput(wrapper).setValue('https://example.com/feed.ics')
+    await flushPromises()
+    await feedUrlInput(wrapper).setValue(FEED_URL)
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Calendar feed URL host must be app.incident.io')
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not sync twice when Refresh is clicked twice during a save', async () => {
+    let stored: EngineerProfile = { ...PROFILE, calendarFeedUrl: null }
+    let releaseUpdate: (() => void) | undefined
+    const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
+    const wrapper = await mountSettingsFeedPage({
+      'profile:get': () => success(stored),
+      'profile:update': () =>
+        new Promise<Result<unknown>>((resolve) => {
+          releaseUpdate = () => {
+            stored = { ...PROFILE, calendarFeedUrl: FEED_URL }
+            resolve(success(stored))
+          }
+        }),
+      'calendarFeed:sync': sync
+    })
+
+    const input = feedUrlInput(wrapper)
+    ;(input.element as HTMLInputElement).value = FEED_URL
+    await input.trigger('input')
+    await input.trigger('change')
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await wrapper.get('[data-test="refresh-feed"]').trigger('click')
+    await flushPromises()
+
+    releaseUpdate?.()
+    await flushPromises()
+
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
   it('does nothing when Refresh is clicked with no feed URL', async () => {
     const preview = recording(success(PREVIEW))
     const sync = recording(success({ imported: 0, updated: 0, skipped: 0 }))
