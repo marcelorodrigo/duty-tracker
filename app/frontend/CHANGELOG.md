@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.3...v0.8.0) (2026-12-31)
+
+
+### Features
+
+* **app:** guided four-step onboarding wizard ([#868](https://github.com/marcelorodrigo/duty-tracker/issues/868)) ([7f396e1](https://github.com/marcelorodrigo/duty-tracker/commit/7f396e1202c73b25869927a7355575c65a48749a))
+* **app:** start and stop running incidents ([#865](https://github.com/marcelorodrigo/duty-tracker/issues/865)) ([c0a2fbf](https://github.com/marcelorodrigo/duty-tracker/commit/c0a2fbfe2c9895e7aa050a5b31ed4876cb72b106))
+
+
+### Bug Fixes
+
+* **app:** save calendar feed URL without dropping profile fields ([#867](https://github.com/marcelorodrigo/duty-tracker/issues/867)) ([fb9306c](https://github.com/marcelorodrigo/duty-tracker/commit/fb9306c27aaf4aacdaa47b4c69749e0343e1491f))
+
 ## [0.7.3](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.2...v0.7.3) (2026-12-30)
 
 
