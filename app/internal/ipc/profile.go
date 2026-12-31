@@ -19,12 +19,18 @@ type ProfileService struct {
 // ProfileSavedFunc is called after profile:create or profile:update succeeds.
 type ProfileSavedFunc func(calendarFeedURL *string)
 
-// NewProfileService wires the four profile use cases to the repository and clock.
-func NewProfileService(profiles usecase.ProfileRepository, clock domain.Clock, saved ProfileSavedFunc) *ProfileService {
+// NewProfileService wires the four profile use cases to the repository, clock and transaction
+// runner.
+func NewProfileService(
+	profiles usecase.ProfileRepository,
+	clock domain.Clock,
+	transactions usecase.TransactionRunner,
+	saved ProfileSavedFunc,
+) *ProfileService {
 	return &ProfileService{
 		create: usecase.CreateProfile(profiles, clock),
 		get:    usecase.GetProfile(profiles),
-		update: usecase.UpdateProfile(profiles),
+		update: usecase.UpdateProfile(profiles, transactions),
 		delete: usecase.DeleteProfile(profiles),
 		saved:  saved,
 	}

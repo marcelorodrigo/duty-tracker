@@ -295,7 +295,7 @@ func main() {
 		},
 		Logger: appLogger,
 	})
-	profileService := ipc.NewProfileService(opened.Profile, clock, syncController.ProfileSaved)
+	profileService := ipc.NewProfileService(opened.Profile, clock, opened.Database, syncController.ProfileSaved)
 	rateService := ipc.NewCompensationRateService(opened.Rates)
 	periodService := ipc.NewOnCallPeriodService(opened.Periods, opened.Holidays, clock, opened.Database)
 	periodCalculationService := ipc.NewOnCallPeriodCalculationService(

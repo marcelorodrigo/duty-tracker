@@ -36,6 +36,20 @@ func (r *fakeProfileUpdater) Update(id int, values ProfileColumns) (bool, error)
 	return true, nil
 }
 
+type immediateProfileTransactions struct{}
+
+func (immediateProfileTransactions) Transaction(work func() error) error { return work() }
+
+type countingProfileTransactions struct {
+	calls int
+}
+
+func (t *countingProfileTransactions) Transaction(work func() error) error {
+	t.calls++
+
+	return work()
+}
+
 func storedProfile() fakeProfileUpdater {
 	return fakeProfileUpdater{
 		found: true,
@@ -54,11 +68,15 @@ func storedProfile() fakeProfileUpdater {
 func TestUpdateProfile(t *testing.T) {
 	t.Run("saves a feed URL alone and keeps the stored schedule and rates", func(t *testing.T) {
 		repo := storedProfile()
+		transactions := &countingProfileTransactions{}
 		feedURL := "https://app.incident.io/feed/rotation.ics"
 
-		got, err := UpdateProfile(&repo)(domain.ProfileInput{CalendarFeedURL: &feedURL})
+		got, err := UpdateProfile(&repo, transactions)(domain.ProfileInput{CalendarFeedURL: &feedURL})
 		if err != nil {
 			t.Fatalf("UpdateProfile: %v", err)
+		}
+		if transactions.calls != 1 {
+			t.Errorf("transaction calls = %d, want 1", transactions.calls)
 		}
 		want := contract.EngineerProfileResponse{
 			ID:                                    1,
@@ -78,7 +96,7 @@ func TestUpdateProfile(t *testing.T) {
 	t.Run("updates working days and window when given and keeps omitted rates", func(t *testing.T) {
 		repo := storedProfile()
 
-		got, err := UpdateProfile(&repo)(domain.ProfileInput{
+		got, err := UpdateProfile(&repo, immediateProfileTransactions{})(domain.ProfileInput{
 			WorkingDays:   []domain.DayOfWeek{domain.Sunday, domain.Monday},
 			WorkStartTime: strPtr("07:00:00"),
 			WorkEndTime:   strPtr("19:00:00"),
@@ -104,7 +122,7 @@ func TestUpdateProfile(t *testing.T) {
 	t.Run("refuses an empty working-day set with the domain error", func(t *testing.T) {
 		repo := storedProfile()
 
-		_, err := UpdateProfile(&repo)(domain.ProfileInput{
+		_, err := UpdateProfile(&repo, immediateProfileTransactions{})(domain.ProfileInput{
 			WorkingDays: []domain.DayOfWeek{},
 		})
 		var appErr *domain.AppError
@@ -117,7 +135,7 @@ func TestUpdateProfile(t *testing.T) {
 	t.Run("reports PROFILE_MISSING when there is no row to update", func(t *testing.T) {
 		repo := fakeProfileUpdater{}
 
-		_, err := UpdateProfile(&repo)(domain.ProfileInput{
+		_, err := UpdateProfile(&repo, immediateProfileTransactions{})(domain.ProfileInput{
 			CalendarFeedURL: strPtr("https://app.incident.io/feed.ics"),
 		})
 		var appErr *domain.AppError

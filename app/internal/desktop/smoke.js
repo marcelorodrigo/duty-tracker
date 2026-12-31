@@ -83,7 +83,7 @@ async function waitForApp() {
   const deadline = Date.now() + 20000
   while (Date.now() < deadline) {
     const screen = document.querySelector(
-      '[data-test="choose-fresh"], [data-test="titlebar-band"]'
+      '[data-test="setup-wizard"], [data-test="titlebar-band"]'
     )
     if (window.api && screen) break
     await sleep(100)
@@ -195,7 +195,7 @@ async function runSmoke() {
     await waitForApp()
     assert(window.api, 'the renderer bridge adapter was not installed on window.api')
     assert(
-      document.querySelector('[data-test="choose-fresh"], [data-test="titlebar-band"]'),
+      document.querySelector('[data-test="setup-wizard"], [data-test="titlebar-band"]'),
       'the renderer did not mount the first-run wizard or the app shell'
     )
     stages.push(currentStage)
