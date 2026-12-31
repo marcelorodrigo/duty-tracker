@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "0.7.2",
+  "version": "0.8.0",
   "channel": "stable",
-  "notes": "## [0.7.2](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.1...v0.7.2) (2026-12-29)\n\n\n### Bug Fixes\n\n* **app:** add structured logging to a rotating log file ([#860](https://github.com/marcelorodrigo/duty-tracker/issues/860)) ([9cf9731](https://github.com/marcelorodrigo/duty-tracker/commit/9cf97315ba9620e9748f98b22e4925fe7cbccabd))\n",
-  "publishedAt": "2026-12-30T07:52:22Z",
+  "notes": "## [0.8.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.3...v0.8.0) (2026-12-31)\n\n\n### Features\n\n* **app:** guided four-step onboarding wizard ([#868](https://github.com/marcelorodrigo/duty-tracker/issues/868)) ([7f396e1](https://github.com/marcelorodrigo/duty-tracker/commit/7f396e1202c73b25869927a7355575c65a48749a))\n* **app:** start and stop running incidents ([#865](https://github.com/marcelorodrigo/duty-tracker/issues/865)) ([c0a2fbf](https://github.com/marcelorodrigo/duty-tracker/commit/c0a2fbfe2c9895e7aa050a5b31ed4876cb72b106))\n\n\n### Bug Fixes\n\n* **app:** save calendar feed URL without dropping profile fields ([#867](https://github.com/marcelorodrigo/duty-tracker/issues/867)) ([fb9306c](https://github.com/marcelorodrigo/duty-tracker/commit/fb9306c27aaf4aacdaa47b4c69749e0343e1491f))\n",
+  "publishedAt": "2026-12-31T13:17:37Z",
   "artifacts": [
     {
-      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.7.2/DutyTracker-0.7.2-darwin-arm64.zip",
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.8.0/DutyTracker-0.8.0-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
-      "size": 6547201,
+      "size": 6557816,
       "digestAlgo": "sha512",
-      "digest": "m+mykPSZcSnbteq2SJUOBa+A88hvJ3EpPA9D1C1DOFiiMWb1fOl/3j0RDbv+Hryy2c04dZtwobLtDiPfjJcCvw==",
+      "digest": "ilXmk2fpplQICpO/ssKdufS+a1mtCfNU1gbuzEutrk8DAsdA0r7DVJmq5yL1rhRFYI8a/PoML8g1e5UlF/2thg==",
       "signatureAlgo": "ed25519ph",
-      "signature": "N5KSoIceu7yEY01Xonc1lrAdLh5roRHW/rpAfbgz43NewDxOoSmtBnrehLXAmJj0TXUtoft58Evetz1wH2vtAA=="
+      "signature": "Vi1djRCPNnnnwX98jEaAQk+NmHL629fPyJaRwJq2zUSqXpXLuP7MUrkzNWQJK6/tCneKJxoJjeiLXODzX8ddCA=="
     }
   ]
 }
