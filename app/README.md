@@ -239,8 +239,11 @@ custom HTTPS-enforcing or archive-size-cap wrapper is layered over Wails' provid
 
 Wails stages the update in a `wails-update-*` sibling directory beside the running `.app` (its
 parent must be writable) and uses `$TMPDIR` for helper files. On a failed swap or failed post-swap
-validation the framework restores the installed bundle from its `.bak` copy. No update touches the
-SQLite database.
+validation the framework restores the installed bundle from its `.bak` copy. Packaged macOS
+launches remove leftover `wails-update-*` siblings that still contain an older Duty Tracker bundle
+(same bundle id and older version only); pending/newer payloads, other apps, symlinks and the
+SQLite database are untouched, and dev/smoke runs skip the sweep. No update touches the SQLite
+database.
 
 ### Rollback and recovery
 
@@ -306,7 +309,7 @@ shutdown.
 | `internal/gateway` | `domain`, `contract` | calendar-feed HTTP fetch |
 | `internal/ipc` | `usecase`, `domain`, `contract` | one Wails service method per operation, validation, error mapping |
 | `internal/logging` | stdlib only | the one log file, startup rotation, level parsing, app + Wails system `slog` handlers |
-| `internal/updater` | stdlib | manifest endpoint, embedded public key, obsolete-cache cleanup |
+| `internal/updater` | stdlib | manifest endpoint, embedded public key, obsolete-cache and stale update staging cleanup |
 | `main.go`, `internal/desktop` | `wails/v3/pkg/application` (only importers) | shell, window, theme, tray, menu, dialogs, assets, external opener, updater adapter |
 
 `desktop.AppVersion` is stamped at package time from `frontend/package.json` by the Taskfile's
@@ -335,11 +338,11 @@ at `Info` for Wails) and keeps starting. `internal/logging` is stdlib-only, enfo
 unexpected failures mapped to `INTERNAL` (raw cause logged Go-side only, never sent to the
 renderer), panics with stack, fatal startup failures and updater restart failure; `Warn` for
 recoverable fallbacks (theme/auto-update setting read failure, updater configuration failure, tray
-icon creation failure, obsolete cache cleanup failure, repository URL open failure, calendar sync
+icon creation failure, obsolete cache cleanup failure, stale update staging cleanup failure, repository URL open failure, calendar sync
 failure, automatic update check failure, store close failure); `Info` for one completion record per
 IPC operation (`operation`, `outcome=ok|validation_failed|refused`, `code`, `duration_ms`), app
 start (version, packaged/data dir), store opened, setup status and completion/reset, theme applied,
-log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` for operation start,
+log rotation, updater check/ready lifecycle, stale update staging removal, calendar sync, shutdown; `Debug` for operation start,
 calendar-sync skip reasons and HTTP calendar-feed fetch outcomes (`status`, `bytes`, never the URL).
 Request payloads never reach the file: profile name/email, rates, incident notes and the
 calendar-feed URL (it carries a token) are never logged.
@@ -840,8 +843,9 @@ custom manifest signer or swap script in the repository.
   rollback*: it reads the Wails manifest `artifacts[]` entry for darwin/arm64, verifies size and
   SHA-512 digest before unpacking, replaces the app atomically in place, keeps `--help`,
   `--version`, `--no-launch`, colour/`NO_COLOR`, refusal checks and rehearsal environment
-  overrides, and drops all legacy manifest parsing. The obsolete legacy updater cache subtree is
-  cleaned once by the app on first launch; the database path and bundle identity are unchanged.
+  overrides, and drops all legacy manifest parsing. The obsolete legacy updater cache subtree and
+  stale `wails-update-*` copies older than the running app are cleaned on launch; the database path
+  and bundle identity are unchanged.
   Rollback relies on the framework's `.bak` backup/restore and fixing forward, with manual
   reinstall of a prior release zip as the recovery path; there is no in-app downgrade UI.
 

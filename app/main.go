@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -372,6 +373,17 @@ func main() {
 		}
 	}
 
+	// Older Wails updater builds left launchable copies in wails-update-* siblings beside the app.
+	// Remove only copies that carry our bundle id and an older version; pending payloads, dev
+	// builds and smoke runs are never touched.
+	if packaged && runtime.GOOS == "darwin" && !smokeArgs.Enabled {
+		if executable, err := os.Executable(); err != nil {
+			slog.Warn("stale update staging cleanup skipped", "error", err)
+		} else {
+			cleanupStaleUpdateStaging(executable, desktop.AppVersion)
+		}
+	}
+
 	checkForUpdates := updatesController.Check
 
 	show := func(command contract.AppCommandPayload) {
@@ -530,6 +542,16 @@ func openLoggers(dataHome string, level slog.Level, mirror io.Writer) (*logging.
 	}
 
 	return loggers, closer
+}
+
+func cleanupStaleUpdateStaging(executablePath, version string) {
+	removed, err := internalupdater.CleanupStaleUpdateStaging(executablePath, version)
+	if err != nil {
+		slog.Warn("stale update staging cleanup failed", "error", err)
+	}
+	if len(removed) > 0 {
+		slog.Info("stale update staging removed", "count", len(removed))
+	}
 }
 
 func logAppStarted(version string, packaged bool, dataHome string, level slog.Level) {

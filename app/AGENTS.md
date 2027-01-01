@@ -127,14 +127,16 @@ themselves are intentionally changed.
   `Error` unexpected failures mapped to `INTERNAL` (raw cause, Go-side only), panics with stack,
   fatal startup failures, updater restart failure; `Warn` recoverable fallbacks (theme/auto-update
   setting read failure, updater configuration failure, tray icon creation failure, obsolete cache
-  cleanup failure, repository URL open failure, calendar sync failure, automatic update check
-  failure, store close failure); `Info` one record per IPC completion (`operation`, `outcome`,
-  `code`, `duration_ms`), app start, store opened, setup status/completed/reset, theme applied,
-  log rotation, updater check/ready lifecycle, calendar sync, shutdown; `Debug` operation start,
+  cleanup failure, stale update staging cleanup failure, repository URL open failure, calendar sync
+  failure, automatic update check failure, store close failure); `Info` one record per IPC
+  completion (`operation`, `outcome`, `code`, `duration_ms`), app start, store opened, setup
+  status/completed/reset, theme applied, log rotation, updater check/ready lifecycle, stale update
+  staging removal, calendar sync, shutdown; `Debug` operation start,
   calendar-sync skip reasons, HTTP fetch outcome (`status`, `bytes`, never the URL). The renderer's
   unexpected failures reach the same file through the `log:record` operation (it goes through
   `Execute` like every other operation).
-- `internal/updater` is pure policy/manifest/state logic and imports neither Wails nor SQLite.
+- `internal/updater` is pure policy/manifest/state logic and imports neither Wails nor SQLite; it
+  also owns the obsolete-cache and stale update staging cleanup.
 - The shell (`main.go` plus `internal/desktop`) is the only importer of
   `github.com/wailsapp/wails/v3/pkg/application`; it owns the window, theme, tray, menu, dialogs,
   asset hardening, external opener and updater adapter.
@@ -239,8 +241,11 @@ mirror and no renderer preflight validation.
   `updates:setAutomatic` are the IPC operations. The tray/menu row and template icon follow the
   ready state; the renderer shows the Updates pane, one persistent update-ready banner above the
   routed screen and the yellow attention dots. No install on quit and no persisted skip. First Wails launch removes only the
-  obsolete cache subtree `~/Library/Caches/com.marcelorodrigo.dutytracker/updater/`; WKWebView
-  caches and the database are untouched. `AppVersion` is injected from `frontend/package.json` at
+  obsolete cache subtree `~/Library/Caches/com.marcelorodrigo.dutytracker/updater/`; packaged macOS
+  launches also remove stale `wails-update-*` siblings that contain an older Duty Tracker bundle
+  (matching bundle id and older version only, skipped for dev and smoke runs); pending/newer
+  payloads, WKWebView caches, other apps and the database are untouched. `AppVersion` is injected
+  from `frontend/package.json` at
   package time (fallback `0.0.0-dev` in direct builds). The release job generates the manifest
   with the tag's release body as `notes` (GitHub-generated notes fallback for a hand-cut tag),
   the archive name's `darwin`/`arm64` tokens let the CLI infer `platform`/`arch`, it signs
