@@ -19,17 +19,17 @@ export interface UseOnCallPeriodsOptions {
   /** Reactive because the ledger's column header changes it; a change reloads from page 0. */
   sort?: Ref<OnCallPeriodSort>
   /**
-   * Walk the pages until the active-or-next period is decided. Only the destinations that name one
-   * period want this: the ledger loads a page at a time, as the reader scrolls.
+   * Walk the pages until the active-or-next period is decided. `Current` and the calendar-feed
+   * pane name one period; the ledger loads a page at a time, as the reader scrolls.
    */
   findCurrent?: boolean
 }
 
 /**
- * The paged period list plus the split the home and past screens render (#500): the ones that have
- * not ended, and the ones that have, each ordered the way the operation answered.
+ * The paged period list plus the splits the home and past screens render (#500): the period in
+ * progress, the scheduled periods (nearest handover first) and the ended ones (newest first).
  *
- * The split needs the clock, so it comes from `clock:now`; until that answer arrives both lists are
+ * The split needs the clock, so it comes from `clock:now`; until that answer arrives every list is
  * empty rather than guessed. The delete confirmation lives here too, because both screens offer it.
  */
 export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
@@ -58,28 +58,39 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
       : periodStatus(period.startDateTime, period.endDateTime, now.value)
   }
 
-  const activePeriods = computed(() =>
-    now.value === null
-      ? []
-      : periods.value.filter((period) => {
-        const status = statusOf(period)
+  const activePeriod = computed<OnCallPeriod | null>(() => {
+    if (now.value === null) {
+      return null
+    }
 
-        return status === 'active' || status === 'scheduled'
-      })
-  )
+    return periods.value.find((period) => statusOf(period) === 'active') ?? null
+  })
 
-  const pastPeriods = computed(() =>
-    now.value === null ? [] : periods.value.filter((period) => statusOf(period) === 'past')
-  )
+  const upcomingPeriods = computed(() => {
+    if (now.value === null) {
+      return []
+    }
+
+    return periods.value
+      .filter((period) => statusOf(period) === 'scheduled')
+      .sort((left, right) => left.startDateTime.localeCompare(right.startDateTime))
+  })
+
+  const pastPeriods = computed(() => {
+    if (now.value === null) {
+      return []
+    }
+
+    return periods.value
+      .filter((period) => statusOf(period) === 'past')
+      .sort((left, right) => right.startDateTime.localeCompare(left.startDateTime))
+  })
 
   // The operation is not filtered by status, so the active-or-next period can sit below a run of
   // future ones. Keep asking for pages until an active period (it wins) or a past period (the walk
   // has passed every candidate) turns up, or the list ends. The clock gates it: with no wall time
   // nothing can be classified, so every page would look like it held no candidate and the loop would
   // walk the whole list before the clock had answered.
-  const hasActive = computed(() =>
-    activePeriods.value.some((period) => statusOf(period) === 'active')
-  )
 
   /**
    * Whether the walk that answers "which period is current" has finished. An active period settles
@@ -92,29 +103,25 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
       now.value !== null &&
       error.value === null &&
       !pending.value &&
-      (hasActive.value || pastPeriods.value.length > 0 || !hasMore.value)
+      (activePeriod.value !== null || pastPeriods.value.length > 0 || !hasMore.value)
   )
 
   /**
-   * The period the home screen calls "current": the one in progress, or — when none is — the next
-   * handover. The operation orders newest first, so the next scheduled period is the last of its
-   * group.
-   *
-   * The scheduled fallback is only offered once the lookup is complete: until then an unread page
-   * may still hold the period in progress, and naming the next handover would be wrong.
+   * The active-or-next period: the one in progress, or — when none is — the nearest handover. The
+   * calendar-feed pane logs incidents on this period, so the scheduled fallback is only offered
+   * once the lookup is complete: until then an unread page may still hold the period in progress,
+   * and naming the next handover would be wrong. `Current` branches on `activePeriod` itself.
    */
   const currentPeriod = computed<OnCallPeriod | null>(() => {
-    const active = activePeriods.value.filter((period) => statusOf(period) === 'active')
-
-    if (active.length > 0) {
-      return active[0] ?? null
+    if (activePeriod.value !== null) {
+      return activePeriod.value
     }
 
     if (options.findCurrent === true && !currentLookupComplete.value) {
       return null
     }
 
-    return activePeriods.value.at(-1) ?? null
+    return upcomingPeriods.value[0] ?? null
   })
 
   watch(
@@ -124,10 +131,10 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
         error.value,
         hasMore.value,
         pastPeriods.value.length,
-        hasActive.value,
+        activePeriod.value?.id ?? null,
         now.value
       ] as const,
-    async ([isPending, failure, more, pastCount, active, clock]) => {
+    async ([isPending, failure, more, pastCount, activeId, clock]) => {
       if (
         options.findCurrent === true &&
         !isPending &&
@@ -135,7 +142,7 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
         clock !== null &&
         more &&
         pastCount === 0 &&
-        !active
+        activeId === null
       ) {
         await loadNext()
       }
@@ -159,7 +166,8 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
 
   return {
     periods,
-    activePeriods,
+    activePeriod,
+    upcomingPeriods,
     pastPeriods,
     currentPeriod,
     currentLookupComplete,

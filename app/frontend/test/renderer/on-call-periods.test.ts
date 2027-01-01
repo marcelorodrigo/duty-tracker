@@ -11,7 +11,14 @@ import { useNow } from '~/composables/useNow'
 import { CLOCK_REFRESH_INTERVAL_MS } from '~/queries/clock'
 import { appRoutes } from '~/router'
 import { withComposable } from './support/composable'
-import { HISTORY_PAGE, NOW, PAST_PERIOD, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import {
+  HISTORY_PAGE,
+  LATER_PERIOD,
+  NOW,
+  PAST_PERIOD,
+  PERIOD,
+  SCHEDULED_PERIOD
+} from './support/data'
 import { failure, installMockBridge, recording, success, type BridgeHandler } from './support/mock-bridge'
 
 enableAutoUnmount(afterEach)
@@ -45,11 +52,29 @@ describe('useOnCallPeriods', () => {
     const { result } = await withComposable(() => useOnCallPeriods())
 
     expect(result.now.value).toBe(NOW.now)
-    // The scheduled and the active period are both current; the ended one is not.
-    expect(result.activePeriods.value.map((period) => period.id)).toEqual([3, 1])
+    // The one in progress is active; the scheduled one is upcoming, not active.
+    expect(result.activePeriod.value?.id).toBe(PERIOD.id)
+    expect(result.upcomingPeriods.value.map((period) => period.id)).toEqual([3])
     expect(result.pastPeriods.value.map((period) => period.id)).toEqual([2])
     // The one in progress wins over the one that has not started.
     expect(result.currentPeriod.value?.id).toBe(PERIOD.id)
+  })
+
+  it('sorts scheduled periods by start regardless of the order the operation answered', async () => {
+    installMockBridge({
+      'clock:now': () => success(NOW),
+      'onCallPeriods:list': () =>
+        success({ ...HISTORY_PAGE, content: [LATER_PERIOD, SCHEDULED_PERIOD], totalElements: 2 })
+    })
+
+    const { result } = await withComposable(() => useOnCallPeriods({ findCurrent: true }))
+
+    expect(result.activePeriod.value).toBeNull()
+    expect(result.upcomingPeriods.value.map((period) => period.id)).toEqual([
+      SCHEDULED_PERIOD.id,
+      LATER_PERIOD.id
+    ])
+    expect(result.currentPeriod.value?.id).toBe(SCHEDULED_PERIOD.id)
   })
 
   it('walks the pages only for the destination that names one current period', async () => {
@@ -118,7 +143,8 @@ describe('useOnCallPeriods', () => {
     const { result } = await withComposable(() => useOnCallPeriods())
 
     expect(result.now.value).toBeNull()
-    expect(result.activePeriods.value).toEqual([])
+    expect(result.activePeriod.value).toBeNull()
+    expect(result.upcomingPeriods.value).toEqual([])
     expect(result.pastPeriods.value).toEqual([])
     expect(result.currentPeriod.value).toBeNull()
   })
