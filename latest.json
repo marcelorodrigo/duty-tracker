@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "channel": "stable",
-  "notes": "## [0.8.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.3...v0.8.0) (2026-12-31)\n\n\n### Features\n\n* **app:** guided four-step onboarding wizard ([#868](https://github.com/marcelorodrigo/duty-tracker/issues/868)) ([7f396e1](https://github.com/marcelorodrigo/duty-tracker/commit/7f396e1202c73b25869927a7355575c65a48749a))\n* **app:** start and stop running incidents ([#865](https://github.com/marcelorodrigo/duty-tracker/issues/865)) ([c0a2fbf](https://github.com/marcelorodrigo/duty-tracker/commit/c0a2fbfe2c9895e7aa050a5b31ed4876cb72b106))\n\n\n### Bug Fixes\n\n* **app:** save calendar feed URL without dropping profile fields ([#867](https://github.com/marcelorodrigo/duty-tracker/issues/867)) ([fb9306c](https://github.com/marcelorodrigo/duty-tracker/commit/fb9306c27aaf4aacdaa47b4c69749e0343e1491f))\n",
-  "publishedAt": "2026-12-31T13:17:37Z",
+  "notes": "## [0.9.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.8.0...v0.9.0) (2027-01-01)\n\n\n### Features\n\n* **app:** show off-call welcome timeline on Current ([#870](https://github.com/marcelorodrigo/duty-tracker/issues/870)) ([a3ec1bd](https://github.com/marcelorodrigo/duty-tracker/commit/a3ec1bd69eeb83369c594182360cf8773d309e73))\n",
+  "publishedAt": "2027-01-01T15:50:39Z",
   "artifacts": [
     {
-      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.8.0/DutyTracker-0.8.0-darwin-arm64.zip",
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.9.0/DutyTracker-0.9.0-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
-      "size": 6557816,
+      "size": 6560059,
       "digestAlgo": "sha512",
-      "digest": "ilXmk2fpplQICpO/ssKdufS+a1mtCfNU1gbuzEutrk8DAsdA0r7DVJmq5yL1rhRFYI8a/PoML8g1e5UlF/2thg==",
+      "digest": "kp611WOcQE3jhnA3HDt3RLaRwYCWY+yEDQXZhh0Xnzs+rzODS80cLwRg74coQESWRMoQOkdhR7CHUdDXpGMFKg==",
       "signatureAlgo": "ed25519ph",
-      "signature": "Vi1djRCPNnnnwX98jEaAQk+NmHL629fPyJaRwJq2zUSqXpXLuP7MUrkzNWQJK6/tCneKJxoJjeiLXODzX8ddCA=="
+      "signature": "QN31RTTyyNImd09P5N1S/6xfxL0nZ7YvrpyCPUpmPAqsPOU51SiCduIzOrKYlk3oagKFgjFjY7sd5nfnNL/iDw=="
     }
   ]
 }
