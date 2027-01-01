@@ -33,6 +33,18 @@ describe('minutesBetween', () => {
     expect(minutesBetween('2026-01-05T14:00:00', '2026-01-12T14:00:00')).toBe(10_080)
     expect(minutesBetween('2026-01-12T17:00:00', '2026-01-12T09:00:00')).toBe(-480)
   })
+
+  it('keeps seconds and fractional seconds until after subtraction, then truncates to minutes', () => {
+    expect(minutesBetween('2026-01-12T09:00:59', '2026-01-12T17:00:01')).toBe(479)
+    expect(minutesBetween('2026-01-12T09:00:59', '2026-01-12T09:01:00')).toBe(0)
+    expect(minutesBetween('2026-01-12T23:59:59.900', '2026-01-13T00:00:00.100')).toBe(0)
+    expect(minutesBetween('2026-01-12T10:00:00.100', '2026-01-12T10:01:00.100')).toBe(1)
+  })
+
+  it('keeps a period that is one second short of a day below 1,440 minutes', () => {
+    expect(minutesBetween('2026-01-12T00:00:59', '2026-01-13T00:00:00')).toBe(1439)
+    expect(minutesBetween('2026-01-12T09:00:00', '2026-01-12T09:00:59')).toBe(0)
+  })
 })
 
 describe('formatDateBlock', () => {

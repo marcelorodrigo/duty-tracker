@@ -93,21 +93,34 @@ export function daysBetween(fromTimestamp: string, toTimestamp: string): number 
 }
 
 /**
- * Whole wall-clock minutes from one timestamp to another: whole days apart × 1,440 plus the
- * time-of-day difference. Negative when `to` is before `from`; no zone is applied.
+ * Whole wall-clock minutes from one timestamp to another, retaining seconds and fractional seconds
+ * in the elapsed time before truncating toward zero. Negative when `to` is before `from`; no zone
+ * is applied.
  */
 export function minutesBetween(fromTimestamp: string, toTimestamp: string): number {
-  return (
-    daysBetween(fromTimestamp, toTimestamp) * 1440 +
-    minutesOfDay(toTimestamp) -
-    minutesOfDay(fromTimestamp)
-  )
+  const elapsedNanoseconds =
+    BigInt(daysBetween(fromTimestamp, toTimestamp)) * NANOSECONDS_PER_DAY +
+    nanosecondsOfDay(toTimestamp) -
+    nanosecondsOfDay(fromTimestamp)
+
+  return Number(elapsedNanoseconds / NANOSECONDS_PER_MINUTE)
 }
 
-function minutesOfDay(timestamp: string): number {
-  const [hour, minute] = timestamp.slice(11, 16).split(':').map(Number)
+const NANOSECONDS_PER_MINUTE = 60_000_000_000n
+const NANOSECONDS_PER_DAY = 86_400_000_000_000n
 
-  return (hour ?? 0) * 60 + (minute ?? 0)
+/** The time of day in nanoseconds, keeping up to the nine fractional digits the store writes. */
+function nanosecondsOfDay(timestamp: string): bigint {
+  const [clock = '', fraction = ''] = timestamp.slice(11).split('.')
+  const [hour = 0, minute = 0, second = 0] = clock.split(':').map(Number)
+  const fractionNanoseconds = BigInt(fraction.padEnd(9, '0').slice(0, 9))
+
+  return (
+    BigInt(hour) * 3_600_000_000_000n +
+    BigInt(minute) * 60_000_000_000n +
+    BigInt(second) * 1_000_000_000n +
+    fractionNanoseconds
+  )
 }
 
 /** The date block a timeline row draws: short weekday, day number and short month. */

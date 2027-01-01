@@ -228,6 +228,20 @@ describe('WelcomeTimeline', () => {
     expect(rows[2]!.text()).toContain('1 h 30 min')
   })
 
+  it('keeps a period one second short of a day as 23 h 59 min, not 1 day', async () => {
+    const almostDay: OnCallPeriod = {
+      ...SCHEDULED_PERIOD,
+      id: 26,
+      startDateTime: '2026-01-12T00:00:59',
+      endDateTime: '2026-01-13T00:00:00'
+    }
+    const { wrapper } = await mountWelcome({ upcoming: [almostDay] })
+    const row = wrapper.get('[data-test="welcome-upcoming-period"]')
+
+    expect(row.text()).toContain('23 h 59 min')
+    expect(row.text()).not.toContain('1 day')
+  })
+
   it('falls back to the date when a holiday has no name', async () => {
     const unnamedHoliday: OnCallPeriod = {
       ...SCHEDULED_PERIOD,
