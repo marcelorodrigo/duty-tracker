@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.8.0...v0.9.0) (2027-01-01)
+
+
+### Features
+
+* **app:** show off-call welcome timeline on Current ([#870](https://github.com/marcelorodrigo/duty-tracker/issues/870)) ([a3ec1bd](https://github.com/marcelorodrigo/duty-tracker/commit/a3ec1bd69eeb83369c594182360cf8773d309e73))
+
 ## [0.8.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.7.3...v0.8.0) (2026-12-31)
 
 
