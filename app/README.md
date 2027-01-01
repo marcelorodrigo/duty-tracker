@@ -113,7 +113,7 @@ app/
 │   ├── gateway/            # calendar-feed HTTP gateway (domain + contract)
 │   ├── ipc/                # Wails service methods: validate, dispatch, map errors
 │   ├── logging/            # the one log file: 1 MiB startup rotation, slog handlers, levels
-│   ├── updater/            # pure manifest endpoint/state policy + embedded public key
+│   ├── updater/            # manifest endpoint, public key, cache/staging cleanup policy
 │   ├── desktop/            # Wails shell: window, theme, menu, tray, dialogs, hardening, smoke
 │   ├── arch/               # import-graph architecture test
 │   └── domain/testdata/    # money-vectors.json generated from decimal.js rules

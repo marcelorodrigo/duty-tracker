@@ -49,7 +49,7 @@ func TestPublicKeyReturnsACopy(t *testing.T) {
 
 func TestCleanupRemovesOnlyTheObsoleteUpdaterSubtree(t *testing.T) {
 	cacheHome := t.TempDir()
-	bundleCaches := filepath.Join(cacheHome, CacheBundleID)
+	bundleCaches := filepath.Join(cacheHome, BundleID)
 	webKitFile := filepath.Join(bundleCaches, "WebKit", "NetworkCache", "entry")
 	obsoleteFile := filepath.Join(bundleCaches, "updater", "pending", "update.zip")
 	otherAppUpdater := filepath.Join(cacheHome, "com.example.other", "updater", "keep")
@@ -83,7 +83,7 @@ func TestCleanupRemovesOnlyTheObsoleteUpdaterSubtree(t *testing.T) {
 
 func TestCleanupDoesNotFollowASymlinkedUpdaterDirectory(t *testing.T) {
 	cacheHome := t.TempDir()
-	bundleCaches := filepath.Join(cacheHome, CacheBundleID)
+	bundleCaches := filepath.Join(cacheHome, BundleID)
 	if err := os.MkdirAll(bundleCaches, 0o755); err != nil {
 		t.Fatal(err)
 	}

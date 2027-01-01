@@ -27,7 +27,7 @@ app/
 │   ├── gateway/            # calendar-feed HTTP fetch; imports domain + contract
 │   ├── ipc/                # Wails services: validate input, run use case, map errors
 │   ├── logging/            # one log file: 1 MiB startup rotation, slog handlers, level parsing
-│   ├── updater/            # pure manifest endpoint/state policy and embedded public key
+│   ├── updater/            # manifest endpoint, public key, cache/staging cleanup policy
 │   ├── desktop/            # Wails shell: window, theme, menu, tray, dialogs, hardening, smoke
 │   └── arch/               # Go architecture gate over `go list -json ./...`
 ├── golden/                 # Go golden replay over the repo-root fixtures/golden/

@@ -13,8 +13,14 @@ import (
 
 const (
 	stagingDirectoryPrefix = "wails-update-"
+	// maxBundleAncestorDepth bounds the walk from Contents/MacOS/<exe> to the .app directory.
+	maxBundleAncestorDepth = 4
 	maxInfoPlistBytes      = 1 << 20
 )
+
+// stagingVersion is a numeric MAJOR.MINOR.PATCH version; prerelease and build suffixes are not
+// parsed and are treated as unparseable so their staging directories are left alone.
+type stagingVersion [3]int
 
 // CleanupStaleUpdateStaging removes Wails updater staging directories beside the running app
 // bundle that still hold an older copy of Duty Tracker. A staged bundle must carry the installed
@@ -24,7 +30,8 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 	if executablePath == "" {
 		return nil, errors.New("updater: executable path is empty")
 	}
-	if _, ok := parseVersion(currentVersion); !ok {
+	current, ok := parseVersion(currentVersion)
+	if !ok {
 		return nil, fmt.Errorf("updater: current version %q is not a version", currentVersion)
 	}
 
@@ -33,7 +40,7 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 		return nil, nil
 	}
 	bundleID, _, err := readBundleIdentity(filepath.Join(bundlePath, "Contents", "Info.plist"))
-	if err != nil || bundleID != CacheBundleID {
+	if err != nil || bundleID != BundleID {
 		return nil, nil
 	}
 
@@ -68,7 +75,11 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 			continue
 		}
 		id, version, err := readBundleIdentity(filepath.Join(stagedBundle, "Contents", "Info.plist"))
-		if err != nil || id != CacheBundleID || !isOlderVersion(version, currentVersion) {
+		if err != nil || id != BundleID {
+			continue
+		}
+		staged, ok := parseVersion(version)
+		if !ok || !staged.olderThan(current) {
 			continue
 		}
 
@@ -92,7 +103,7 @@ func appBundleFromExecutable(executablePath string) (string, bool) {
 	}
 
 	dir := filepath.Dir(executablePath)
-	for i := 0; i < 4; i++ {
+	for i := 0; i < maxBundleAncestorDepth; i++ {
 		if strings.HasSuffix(filepath.Base(dir), ".app") {
 			info, err := os.Stat(dir)
 			if err == nil && info.IsDir() {
@@ -166,8 +177,8 @@ func readBundleIdentity(infoPlistPath string) (string, string, error) {
 	return bundleID, version, nil
 }
 
-func parseVersion(version string) ([3]int, bool) {
-	var parsed [3]int
+func parseVersion(version string) (stagingVersion, bool) {
+	var parsed stagingVersion
 	trimmed := strings.TrimPrefix(strings.TrimSpace(version), "v")
 	parts := strings.Split(trimmed, ".")
 	if len(parts) != 3 {
@@ -184,18 +195,10 @@ func parseVersion(version string) ([3]int, bool) {
 	return parsed, true
 }
 
-func isOlderVersion(staged, current string) bool {
-	stagedVersion, ok := parseVersion(staged)
-	if !ok {
-		return false
-	}
-	currentVersion, ok := parseVersion(current)
-	if !ok {
-		return false
-	}
-	for index := range stagedVersion {
-		if stagedVersion[index] != currentVersion[index] {
-			return stagedVersion[index] < currentVersion[index]
+func (v stagingVersion) olderThan(other stagingVersion) bool {
+	for index := range v {
+		if v[index] != other[index] {
+			return v[index] < other[index]
 		}
 	}
 

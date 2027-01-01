@@ -378,7 +378,7 @@ func main() {
 	// builds and smoke runs are never touched.
 	if packaged && runtime.GOOS == "darwin" && !smokeArgs.Enabled {
 		if executable, err := os.Executable(); err != nil {
-			slog.Warn("stale update staging cleanup skipped", "error", err)
+			slog.Warn("stale update staging cleanup failed", "error", err)
 		} else {
 			cleanupStaleUpdateStaging(executable, desktop.AppVersion)
 		}

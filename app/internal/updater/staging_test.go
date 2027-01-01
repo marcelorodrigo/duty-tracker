@@ -57,17 +57,26 @@ func writeTestCurrentApp(t *testing.T, version string) (string, string) {
 	applications := filepath.Join(canonicalTempDir(t), "Applications")
 	bundle := filepath.Join(applications, "Duty Tracker.app")
 	executable := filepath.Join(bundle, "Contents", "MacOS", "Duty Tracker")
-	writeTestBundle(t, bundle, CacheBundleID, version)
+	writeTestBundle(t, bundle, BundleID, version)
 	writeTestExecutable(t, executable)
 
 	return applications, executable
+}
+
+func assertPathsExist(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("cleanup removed %s: %v", path, err)
+		}
+	}
 }
 
 func TestCleanupStaleUpdateStagingRemovesAnOlderStagedBundle(t *testing.T) {
 	applications, executable := writeTestCurrentApp(t, "0.9.0")
 
 	staleDir := filepath.Join(applications, "wails-update-123")
-	writeTestBundle(t, filepath.Join(staleDir, "Duty Tracker.app"), CacheBundleID, "0.6.1")
+	writeTestBundle(t, filepath.Join(staleDir, "Duty Tracker.app"), BundleID, "0.6.1")
 	unrelated := filepath.Join(applications, "keep.txt")
 	if err := os.WriteFile(unrelated, []byte("keep"), 0o644); err != nil {
 		t.Fatal(err)
@@ -83,11 +92,7 @@ func TestCleanupStaleUpdateStagingRemovesAnOlderStagedBundle(t *testing.T) {
 	if _, err := os.Stat(staleDir); !os.IsNotExist(err) {
 		t.Fatalf("stale staging dir still exists: err=%v", err)
 	}
-	for _, kept := range []string{filepath.Join(applications, "Duty Tracker.app"), unrelated} {
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("cleanup removed %s: %v", kept, err)
-		}
-	}
+	assertPathsExist(t, filepath.Join(applications, "Duty Tracker.app"), unrelated)
 }
 
 func TestCleanupStaleUpdateStagingKeepsEqualAndNewerStagedBundles(t *testing.T) {
@@ -96,14 +101,14 @@ func TestCleanupStaleUpdateStagingKeepsEqualAndNewerStagedBundles(t *testing.T) 
 	kept := []string{
 		filepath.Join(applications, "wails-update-equal"),
 		filepath.Join(applications, "wails-update-newer"),
-		filepath.Join(applications, "wails-update-prerelease"),
+		filepath.Join(applications, "wails-update-next-patch"),
 	}
-	versions := []string{"0.9.0", "0.10.0", "0.9.1-beta"}
+	versions := []string{"0.9.0", "0.10.0", "0.9.1"}
 	for index, dir := range kept {
-		writeTestBundle(t, filepath.Join(dir, "Duty Tracker.app"), CacheBundleID, versions[index])
+		writeTestBundle(t, filepath.Join(dir, "Duty Tracker.app"), BundleID, versions[index])
 	}
 	older := filepath.Join(applications, "wails-update-older")
-	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), CacheBundleID, "0.8.9")
+	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), BundleID, "0.8.9")
 
 	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
 	if err != nil {
@@ -112,11 +117,61 @@ func TestCleanupStaleUpdateStagingKeepsEqualAndNewerStagedBundles(t *testing.T) 
 	if !reflect.DeepEqual(removed, []string{older}) {
 		t.Fatalf("removed = %v, want [%s]", removed, older)
 	}
-	for _, dir := range kept {
-		if _, err := os.Stat(dir); err != nil {
-			t.Errorf("cleanup removed %s: %v", dir, err)
-		}
+	assertPathsExist(t, kept...)
+}
+
+func TestCleanupStaleUpdateStagingRemovesAllOlderStagedBundles(t *testing.T) {
+	applications, executable := writeTestCurrentApp(t, "0.9.0")
+
+	first := filepath.Join(applications, "wails-update-first")
+	second := filepath.Join(applications, "wails-update-second")
+	newer := filepath.Join(applications, "wails-update-newer")
+	writeTestBundle(t, filepath.Join(first, "Duty Tracker.app"), BundleID, "0.6.1")
+	writeTestBundle(t, filepath.Join(second, "Duty Tracker.app"), BundleID, "0.8.0")
+	writeTestBundle(t, filepath.Join(newer, "Duty Tracker.app"), BundleID, "0.9.0")
+
+	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
+	if err != nil {
+		t.Fatalf("CleanupStaleUpdateStaging: %v", err)
 	}
+	if !reflect.DeepEqual(removed, []string{first, second}) {
+		t.Fatalf("removed = %v, want [%s %s]", removed, first, second)
+	}
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Fatalf("first stale staging dir still exists: err=%v", err)
+	}
+	if _, err := os.Stat(second); !os.IsNotExist(err) {
+		t.Fatalf("second stale staging dir still exists: err=%v", err)
+	}
+	assertPathsExist(t, newer)
+}
+
+func TestCleanupStaleUpdateStagingContinuesAfterARemovalFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can remove read-only staging directories")
+	}
+	applications, executable := writeTestCurrentApp(t, "0.9.0")
+
+	failing := filepath.Join(applications, "wails-update-a-failing")
+	writeTestBundle(t, filepath.Join(failing, "Duty Tracker.app"), BundleID, "0.6.1")
+	if err := os.Chmod(failing, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(failing, 0o755) })
+	older := filepath.Join(applications, "wails-update-b-older")
+	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), BundleID, "0.6.1")
+
+	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
+	if err == nil {
+		t.Fatal("CleanupStaleUpdateStaging succeeded despite an unremovable staging dir")
+	}
+	if !reflect.DeepEqual(removed, []string{older}) {
+		t.Fatalf("removed = %v, want [%s]", removed, older)
+	}
+	if _, err := os.Stat(older); !os.IsNotExist(err) {
+		t.Fatalf("second stale staging dir still exists: err=%v", err)
+	}
+	assertPathsExist(t, failing)
 }
 
 func TestCleanupStaleUpdateStagingRequiresTheInstalledBundleIdentifier(t *testing.T) {
@@ -132,16 +187,14 @@ func TestCleanupStaleUpdateStagingRequiresTheInstalledBundleIdentifier(t *testin
 	if len(removed) != 0 {
 		t.Fatalf("removed = %v, want none", removed)
 	}
-	if _, err := os.Stat(other); err != nil {
-		t.Fatalf("cleanup removed another app's staging dir: %v", err)
-	}
+	assertPathsExist(t, other)
 }
 
 func TestCleanupStaleUpdateStagingIgnoresNonStagingSiblings(t *testing.T) {
 	applications, executable := writeTestCurrentApp(t, "0.9.0")
 
 	backup := filepath.Join(applications, "Duty Tracker backup.app")
-	writeTestBundle(t, backup, CacheBundleID, "0.1.0")
+	writeTestBundle(t, backup, BundleID, "0.1.0")
 	partial := filepath.Join(applications, "wails-update-partial")
 	if err := os.MkdirAll(partial, 0o755); err != nil {
 		t.Fatal(err)
@@ -154,14 +207,10 @@ func TestCleanupStaleUpdateStagingIgnoresNonStagingSiblings(t *testing.T) {
 	if len(removed) != 0 {
 		t.Fatalf("removed = %v, want none", removed)
 	}
-	for _, kept := range []string{backup, partial} {
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("cleanup removed %s: %v", kept, err)
-		}
-	}
+	assertPathsExist(t, backup, partial)
 }
 
-func TestCleanupStaleUpdateStagingSkipsUnreadableOrInvalidStagedBundles(t *testing.T) {
+func TestCleanupStaleUpdateStagingSkipsMissingMalformedOrInvalidStagedBundles(t *testing.T) {
 	applications, executable := writeTestCurrentApp(t, "0.9.0")
 
 	missingPlist := filepath.Join(applications, "wails-update-missing")
@@ -169,12 +218,14 @@ func TestCleanupStaleUpdateStagingSkipsUnreadableOrInvalidStagedBundles(t *testi
 		t.Fatal(err)
 	}
 	malformedPlist := filepath.Join(applications, "wails-update-malformed")
-	writeTestBundle(t, filepath.Join(malformedPlist, "Duty Tracker.app"), CacheBundleID, "0.6.1")
+	writeTestBundle(t, filepath.Join(malformedPlist, "Duty Tracker.app"), BundleID, "0.6.1")
 	if err := os.WriteFile(filepath.Join(malformedPlist, "Duty Tracker.app", "Contents", "Info.plist"), []byte("not xml"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	invalidVersion := filepath.Join(applications, "wails-update-invalid-version")
-	writeTestBundle(t, filepath.Join(invalidVersion, "Duty Tracker.app"), CacheBundleID, "dev")
+	writeTestBundle(t, filepath.Join(invalidVersion, "Duty Tracker.app"), BundleID, "dev")
+	prerelease := filepath.Join(applications, "wails-update-prerelease")
+	writeTestBundle(t, filepath.Join(prerelease, "Duty Tracker.app"), BundleID, "0.9.1-beta")
 
 	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
 	if err != nil {
@@ -183,11 +234,7 @@ func TestCleanupStaleUpdateStagingSkipsUnreadableOrInvalidStagedBundles(t *testi
 	if len(removed) != 0 {
 		t.Fatalf("removed = %v, want none", removed)
 	}
-	for _, kept := range []string{missingPlist, malformedPlist, invalidVersion} {
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("cleanup removed %s: %v", kept, err)
-		}
-	}
+	assertPathsExist(t, missingPlist, malformedPlist, invalidVersion, prerelease)
 }
 
 func TestCleanupStaleUpdateStagingDoesNotFollowSymlinks(t *testing.T) {
@@ -206,7 +253,7 @@ func TestCleanupStaleUpdateStagingDoesNotFollowSymlinks(t *testing.T) {
 	}
 
 	outsideApp := filepath.Join(canonicalTempDir(t), "Duty Tracker.app")
-	writeTestBundle(t, outsideApp, CacheBundleID, "0.6.1")
+	writeTestBundle(t, outsideApp, BundleID, "0.6.1")
 	linkedAppStaging := filepath.Join(applications, "wails-update-linked-app")
 	if err := os.MkdirAll(linkedAppStaging, 0o755); err != nil {
 		t.Fatal(err)
@@ -222,11 +269,7 @@ func TestCleanupStaleUpdateStagingDoesNotFollowSymlinks(t *testing.T) {
 	if len(removed) != 0 {
 		t.Fatalf("removed = %v, want none", removed)
 	}
-	for _, kept := range []string{outsideFile, outsideApp, linkedAppStaging} {
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("cleanup followed a symlink and removed %s: %v", kept, err)
-		}
-	}
+	assertPathsExist(t, outsideFile, outsideApp, linkedAppStaging)
 }
 
 func TestCleanupStaleUpdateStagingNeverRemovesTheRunningCopy(t *testing.T) {
@@ -234,7 +277,7 @@ func TestCleanupStaleUpdateStagingNeverRemovesTheRunningCopy(t *testing.T) {
 	runDir := filepath.Join(applications, "wails-update-current")
 	runBundle := filepath.Join(runDir, "Duty Tracker.app")
 	executable := filepath.Join(runBundle, "Contents", "MacOS", "Duty Tracker")
-	writeTestBundle(t, runBundle, CacheBundleID, "0.6.1")
+	writeTestBundle(t, runBundle, BundleID, "0.6.1")
 	writeTestExecutable(t, executable)
 
 	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
@@ -244,9 +287,7 @@ func TestCleanupStaleUpdateStagingNeverRemovesTheRunningCopy(t *testing.T) {
 	if len(removed) != 0 {
 		t.Fatalf("removed = %v, want none", removed)
 	}
-	if _, err := os.Stat(runBundle); err != nil {
-		t.Fatalf("cleanup removed the running bundle: %v", err)
-	}
+	assertPathsExist(t, runBundle)
 }
 
 func TestCleanupStaleUpdateStagingIgnoresNonBundleExecutablePaths(t *testing.T) {
@@ -269,16 +310,14 @@ func TestCleanupStaleUpdateStagingRejectsInvalidArguments(t *testing.T) {
 
 	applications, executable := writeTestCurrentApp(t, "0.9.0")
 	older := filepath.Join(applications, "wails-update-older")
-	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), CacheBundleID, "0.6.1")
+	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), BundleID, "0.6.1")
 
 	for _, version := range []string{"", "dev", "1.2"} {
 		if _, err := CleanupStaleUpdateStaging(executable, version); err == nil {
 			t.Fatalf("CleanupStaleUpdateStaging accepted current version %q", version)
 		}
 	}
-	if _, err := os.Stat(older); err != nil {
-		t.Fatalf("invalid arguments removed a staging dir: %v", err)
-	}
+	assertPathsExist(t, older)
 }
 
 func TestCleanupStaleUpdateStagingUsesCFBundleVersionFallback(t *testing.T) {
@@ -291,7 +330,7 @@ func TestCleanupStaleUpdateStagingUsesCFBundleVersionFallback(t *testing.T) {
 	}
 	plist := `<plist version="1.0"><dict>
 	<key>CFBundleVersion</key><string>0.7.0</string>
-	<key>CFBundleIdentifier</key><string>` + CacheBundleID + `</string>
+	<key>CFBundleIdentifier</key><string>` + BundleID + `</string>
 </dict></plist>`
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(plist), 0o644); err != nil {
 		t.Fatal(err)

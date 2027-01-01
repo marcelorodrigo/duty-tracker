@@ -208,3 +208,54 @@ func TestRunSmokeReportsATimeoutAndQuitsNonZero(t *testing.T) {
 		t.Fatalf("exit codes = %v, want [1]", codes)
 	}
 }
+
+func writeMainTestBundle(t *testing.T, bundlePath, version string) {
+	t.Helper()
+	contents := filepath.Join(bundlePath, "Contents")
+	if err := os.MkdirAll(contents, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	plist := `<plist version="1.0"><dict>
+	<key>CFBundleIdentifier</key><string>com.marcelorodrigo.dutytracker</string>
+	<key>CFBundleShortVersionString</key><string>` + version + `</string>
+</dict></plist>`
+	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(plist), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCleanupStaleUpdateStagingLogsFailuresAndRemovals(t *testing.T) {
+	var captured bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&captured, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	cleanupStaleUpdateStaging("", "0.9.0")
+	if !strings.Contains(captured.String(), "stale update staging cleanup failed") {
+		t.Fatalf("log = %q, want a cleanup failure record", captured.String())
+	}
+
+	captured.Reset()
+	root := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	applications := filepath.Join(root, "Applications")
+	current := filepath.Join(applications, "Duty Tracker.app")
+	executable := filepath.Join(current, "Contents", "MacOS", "Duty Tracker")
+	writeMainTestBundle(t, current, "0.9.0")
+	if err := os.MkdirAll(filepath.Dir(executable), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(executable, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(applications, "wails-update-123")
+	writeMainTestBundle(t, filepath.Join(stale, "Duty Tracker.app"), "0.6.1")
+
+	cleanupStaleUpdateStaging(executable, "0.9.0")
+	if !strings.Contains(captured.String(), "stale update staging removed") ||
+		!strings.Contains(captured.String(), "count=1") {
+		t.Fatalf("log = %q, want a stale staging removal record with count=1", captured.String())
+	}
+}
