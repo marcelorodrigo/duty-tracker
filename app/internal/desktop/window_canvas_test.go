@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -174,6 +175,43 @@ func TestWindowOptionsSystemAppearanceAndCanvas(t *testing.T) {
 	explicitLight := WindowOptions(ThemeLight, true)
 	if explicitLight.Mac.Appearance != application.NSAppearanceNameAqua {
 		t.Errorf("light Mac.Appearance = %q, want %q", explicitLight.Mac.Appearance, application.NSAppearanceNameAqua)
+	}
+}
+
+func TestInitialWindowWidthFitsDefaultSidebarAndWelcomeTimeline(t *testing.T) {
+	appCSS, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("read app.css: %v", err)
+	}
+
+	sidebarTS, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "composables", "useSidebar.ts"))
+	if err != nil {
+		t.Fatalf("read useSidebar.ts: %v", err)
+	}
+
+	sidebarMatch := regexp.MustCompile(`SIDEBAR_WIDTH\s*=\s*\{[^}]*\binitial:\s*(\d+)`).FindSubmatch(sidebarTS)
+	if sidebarMatch == nil {
+		t.Fatal("useSidebar.ts no longer declares SIDEBAR_WIDTH.initial")
+	}
+
+	welcomeMatch := regexp.MustCompile(`(?s)\.app-welcome__page\s*\{[^}]*max-width:\s*(\d+)px`).FindSubmatch(appCSS)
+	if welcomeMatch == nil {
+		t.Fatal("app.css no longer caps .app-welcome__page with a max-width in px")
+	}
+
+	sidebarWidth, err := strconv.Atoi(string(sidebarMatch[1]))
+	if err != nil {
+		t.Fatalf("parse SIDEBAR_WIDTH.initial: %v", err)
+	}
+
+	welcomeWidth, err := strconv.Atoi(string(welcomeMatch[1]))
+	if err != nil {
+		t.Fatalf("parse .app-welcome__page max-width: %v", err)
+	}
+
+	want := sidebarWidth + welcomeWidth
+	if InitialWindowWidth != want {
+		t.Fatalf("InitialWindowWidth = %d, want %d (default sidebar %d + welcome timeline %d)", InitialWindowWidth, want, sidebarWidth, welcomeWidth)
 	}
 }
 

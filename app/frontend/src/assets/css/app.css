@@ -1999,9 +1999,10 @@ a.app-button {
 
 /* `Current` when no period is in progress: a scrolling welcome that answers when the next
    handover is and what just ended. It sits inside `.app-workspace`, so the shell's padding and
-   scrolling stay its own; the timeline is capped at 860 px so dates and handovers stay readable.
-   Its class block is `app-welcome__*`, never `app-timeline*`: that name belongs to the report's day
-   timeline. */
+   scrolling stay its own; the timeline is capped at 860 px so dates and handovers stay readable
+   and centered when the workspace is wider, so a hidden or narrower sidebar balances the margins
+   instead of leaving a one-sided gap. Its class block is `app-welcome__*`, never `app-timeline*`:
+   that name belongs to the report's day timeline. */
 .app-welcome {
   flex: 1 1 auto;
   min-height: 0;
@@ -2011,6 +2012,7 @@ a.app-button {
 .app-welcome__page {
   width: 100%;
   max-width: 860px;
+  margin-inline: auto;
   padding: 20px 32px 24px;
 }
 

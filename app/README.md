@@ -738,7 +738,7 @@ filesystem (or the pinned dev-server URL) and passes `AssetOptions{Handler, Midd
 The shell lives in `main.go` (composition) and `internal/desktop`. It is the only importer of
 `github.com/wailsapp/wails/v3/pkg/application`.
 
-- **Window.** `WindowOptions` uses `Name: "main"`, title `Duty Tracker`, 1280×800 initial and
+- **Window.** `WindowOptions` uses `Name: "main"`, title `Duty Tracker`, 1080×800 initial and
   960×640 minimum, `Hidden: true`, URL `/`, `MacTitleBarHiddenInset` with
   `InvisibleTitleBarHeight: 44`, and the resolved canvas background. `MainWindowController` creates
   the window on demand, shows it only after `WebViewDidFinishNavigation` once visible was requested,
