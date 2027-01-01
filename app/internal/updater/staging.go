@@ -23,9 +23,9 @@ const (
 type stagingVersion [3]int
 
 // CleanupStaleUpdateStaging removes Wails updater staging directories beside the running app
-// bundle that still hold an older copy of Duty Tracker. A staged bundle must carry the installed
-// bundle identifier and an older version, so pending/newer update payloads, other applications
-// and unreadable or symlinked directories are never touched.
+// bundle that still hold a copy of Duty Tracker that is not newer than the running app. A staged
+// bundle must carry the installed bundle identifier, so pending newer update payloads, other
+// applications and unreadable or symlinked directories are never touched.
 func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string, error) {
 	if executablePath == "" {
 		return nil, errors.New("updater: executable path is empty")
@@ -67,9 +67,6 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 
 		stagingDir := filepath.Join(stagingParent, entry.Name())
 		stagedBundle := filepath.Join(stagingDir, bundleName)
-		if stagedBundle == bundlePath {
-			continue
-		}
 		info, err := os.Lstat(stagedBundle)
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			continue
@@ -79,7 +76,7 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 			continue
 		}
 		staged, ok := parseVersion(version)
-		if !ok || !staged.olderThan(current) {
+		if !ok || current.olderThan(staged) {
 			continue
 		}
 

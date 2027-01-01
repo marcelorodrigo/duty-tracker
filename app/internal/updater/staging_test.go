@@ -95,18 +95,17 @@ func TestCleanupStaleUpdateStagingRemovesAnOlderStagedBundle(t *testing.T) {
 	assertPathsExist(t, filepath.Join(applications, "Duty Tracker.app"), unrelated)
 }
 
-func TestCleanupStaleUpdateStagingKeepsEqualAndNewerStagedBundles(t *testing.T) {
+func TestCleanupStaleUpdateStagingRemovesEqualAndOlderAndKeepsNewer(t *testing.T) {
 	applications, executable := writeTestCurrentApp(t, "0.9.0")
 
 	kept := []string{
-		filepath.Join(applications, "wails-update-equal"),
 		filepath.Join(applications, "wails-update-newer"),
 		filepath.Join(applications, "wails-update-next-patch"),
 	}
-	versions := []string{"0.9.0", "0.10.0", "0.9.1"}
-	for index, dir := range kept {
-		writeTestBundle(t, filepath.Join(dir, "Duty Tracker.app"), BundleID, versions[index])
-	}
+	writeTestBundle(t, filepath.Join(kept[0], "Duty Tracker.app"), BundleID, "0.10.0")
+	writeTestBundle(t, filepath.Join(kept[1], "Duty Tracker.app"), BundleID, "0.9.1")
+	equal := filepath.Join(applications, "wails-update-equal")
+	writeTestBundle(t, filepath.Join(equal, "Duty Tracker.app"), BundleID, "0.9.0")
 	older := filepath.Join(applications, "wails-update-older")
 	writeTestBundle(t, filepath.Join(older, "Duty Tracker.app"), BundleID, "0.8.9")
 
@@ -114,8 +113,8 @@ func TestCleanupStaleUpdateStagingKeepsEqualAndNewerStagedBundles(t *testing.T) 
 	if err != nil {
 		t.Fatalf("CleanupStaleUpdateStaging: %v", err)
 	}
-	if !reflect.DeepEqual(removed, []string{older}) {
-		t.Fatalf("removed = %v, want [%s]", removed, older)
+	if !reflect.DeepEqual(removed, []string{equal, older}) {
+		t.Fatalf("removed = %v, want [%s %s]", removed, equal, older)
 	}
 	assertPathsExist(t, kept...)
 }
@@ -128,7 +127,7 @@ func TestCleanupStaleUpdateStagingRemovesAllOlderStagedBundles(t *testing.T) {
 	newer := filepath.Join(applications, "wails-update-newer")
 	writeTestBundle(t, filepath.Join(first, "Duty Tracker.app"), BundleID, "0.6.1")
 	writeTestBundle(t, filepath.Join(second, "Duty Tracker.app"), BundleID, "0.8.0")
-	writeTestBundle(t, filepath.Join(newer, "Duty Tracker.app"), BundleID, "0.9.0")
+	writeTestBundle(t, filepath.Join(newer, "Duty Tracker.app"), BundleID, "0.10.0")
 
 	removed, err := CleanupStaleUpdateStaging(executable, "0.9.0")
 	if err != nil {

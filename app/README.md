@@ -240,9 +240,10 @@ custom HTTPS-enforcing or archive-size-cap wrapper is layered over Wails' provid
 Wails stages the update in a `wails-update-*` sibling directory beside the running `.app` (its
 parent must be writable) and uses `$TMPDIR` for helper files. On a failed swap or failed post-swap
 validation the framework restores the installed bundle from its `.bak` copy. Packaged macOS
-launches remove leftover `wails-update-*` siblings that still contain an older Duty Tracker bundle
-(same bundle id and older version only); pending/newer payloads, other apps, symlinks and the
-SQLite database are untouched, and dev/smoke runs skip the sweep. No update touches the SQLite
+launches remove leftover `wails-update-*` siblings that still contain a Duty Tracker bundle that
+is not newer than the running app (same bundle id; equal or older version only); newer pending
+payloads, other apps, symlinks and the SQLite database are untouched, and dev/smoke runs skip the
+sweep. No update touches the SQLite
 database.
 
 ### Rollback and recovery
@@ -844,8 +845,8 @@ custom manifest signer or swap script in the repository.
   SHA-512 digest before unpacking, replaces the app atomically in place, keeps `--help`,
   `--version`, `--no-launch`, colour/`NO_COLOR`, refusal checks and rehearsal environment
   overrides, and drops all legacy manifest parsing. The obsolete legacy updater cache subtree and
-  stale `wails-update-*` copies older than the running app are cleaned on launch; the database path
-  and bundle identity are unchanged.
+  stale `wails-update-*` copies not newer than the running app are cleaned on launch; the database
+  path and bundle identity are unchanged.
   Rollback relies on the framework's `.bak` backup/restore and fixing forward, with manual
   reinstall of a prior release zip as the recovery path; there is no in-app downgrade UI.
 

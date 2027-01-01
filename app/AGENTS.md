@@ -242,9 +242,10 @@ mirror and no renderer preflight validation.
   ready state; the renderer shows the Updates pane, one persistent update-ready banner above the
   routed screen and the yellow attention dots. No install on quit and no persisted skip. First Wails launch removes only the
   obsolete cache subtree `~/Library/Caches/com.marcelorodrigo.dutytracker/updater/`; packaged macOS
-  launches also remove stale `wails-update-*` siblings that contain an older Duty Tracker bundle
-  (matching bundle id and older version only, skipped for dev and smoke runs); pending/newer
-  payloads, WKWebView caches, other apps and the database are untouched. `AppVersion` is injected
+  launches also remove stale `wails-update-*` siblings that contain a Duty Tracker bundle that
+  is not newer than the running app (matching bundle id; equal or older version only, skipped for
+  dev and smoke runs); newer pending payloads, WKWebView caches, other apps and the database are
+  untouched. `AppVersion` is injected
   from `frontend/package.json` at
   package time (fallback `0.0.0-dev` in direct builds). The release job generates the manifest
   with the tag's release body as `notes` (GitHub-generated notes fallback for a hand-cut tag),

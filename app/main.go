@@ -374,8 +374,8 @@ func main() {
 	}
 
 	// Older Wails updater builds left launchable copies in wails-update-* siblings beside the app.
-	// Remove only copies that carry our bundle id and an older version; pending payloads, dev
-	// builds and smoke runs are never touched.
+	// Remove only copies that carry our bundle id and a version not newer than this app; newer
+	// pending payloads, dev builds and smoke runs are never touched.
 	if packaged && runtime.GOOS == "darwin" && !smokeArgs.Enabled {
 		if executable, err := os.Executable(); err != nil {
 			slog.Warn("stale update staging cleanup failed", "error", err)
