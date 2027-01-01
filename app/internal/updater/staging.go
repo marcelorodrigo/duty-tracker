@@ -22,6 +22,15 @@ const (
 // parsed and are treated as unparseable so their staging directories are left alone.
 type stagingVersion [3]int
 
+type plistNode struct {
+	XMLName xml.Name
+	Text    string `xml:",chardata"`
+}
+
+type plistDict struct {
+	Nodes []plistNode `xml:",any"`
+}
+
 // CleanupStaleUpdateStaging removes Wails updater staging directories beside the running app
 // bundle that still hold a copy of Duty Tracker that is not newer than the running app. A staged
 // bundle must carry the installed bundle identifier, so pending newer update payloads, other
@@ -54,7 +63,6 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 		return nil, fmt.Errorf("updater: read staging parent %s: %w", stagingParent, err)
 	}
 
-	bundleName := filepath.Base(bundlePath)
 	removed := make([]string, 0)
 	var failures []error
 	for _, entry := range entries {
@@ -66,20 +74,10 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 		}
 
 		stagingDir := filepath.Join(stagingParent, entry.Name())
-		stagedBundle := filepath.Join(stagingDir, bundleName)
-		info, err := os.Lstat(stagedBundle)
-		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-			continue
-		}
-		id, version, err := readBundleIdentity(filepath.Join(stagedBundle, "Contents", "Info.plist"))
-		if err != nil || id != BundleID {
-			continue
-		}
-		staged, ok := parseVersion(version)
+		staged, ok := stagedBundleVersion(stagingDir)
 		if !ok || current.olderThan(staged) {
 			continue
 		}
-
 		if err := os.RemoveAll(stagingDir); err != nil {
 			failures = append(failures, fmt.Errorf("updater: remove stale staging %s: %w", stagingDir, err))
 			continue
@@ -88,6 +86,38 @@ func CleanupStaleUpdateStaging(executablePath, currentVersion string) ([]string,
 	}
 
 	return removed, errors.Join(failures...)
+}
+
+// stagedBundleVersion reads the single top-level .app bundle inside a staging directory and
+// returns its parsed version when it belongs to Duty Tracker. Ambiguous, symlinked, missing or
+// unrelated bundles make the directory ineligible for cleanup.
+func stagedBundleVersion(stagingDir string) (stagingVersion, bool) {
+	entries, err := os.ReadDir(stagingDir)
+	if err != nil {
+		return stagingVersion{}, false
+	}
+	var appPath string
+	appCount := 0
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".app") {
+			continue
+		}
+		if entry.Type()&os.ModeSymlink != 0 || !entry.IsDir() {
+			continue
+		}
+		appPath = filepath.Join(stagingDir, entry.Name())
+		appCount++
+	}
+	if appCount != 1 {
+		return stagingVersion{}, false
+	}
+
+	bundleID, version, err := readBundleIdentity(filepath.Join(appPath, "Contents", "Info.plist"))
+	if err != nil || bundleID != BundleID {
+		return stagingVersion{}, false
+	}
+
+	return parseVersion(version)
 }
 
 func appBundleFromExecutable(executablePath string) (string, bool) {
@@ -124,46 +154,34 @@ func readBundleIdentity(infoPlistPath string) (string, string, error) {
 	}
 	defer func() { _ = file.Close() }()
 
-	decoder := xml.NewDecoder(io.LimitReader(file, maxInfoPlistBytes))
+	var document struct {
+		XMLName xml.Name  `xml:"plist"`
+		Dict    plistDict `xml:"dict"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(file, maxInfoPlistBytes)).Decode(&document); err != nil {
+		return "", "", err
+	}
+
 	var currentKey, bundleID, shortVersion, bundleVersion string
-	for {
-		token, err := decoder.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return "", "", err
-		}
-		start, ok := token.(xml.StartElement)
-		if !ok {
+	for _, node := range document.Dict.Nodes {
+		if node.XMLName.Local == "key" {
+			currentKey = strings.TrimSpace(node.Text)
 			continue
 		}
-
-		switch start.Name.Local {
-		case "key":
-			var key string
-			if err := decoder.DecodeElement(&key, &start); err != nil {
-				return "", "", err
-			}
-			currentKey = strings.TrimSpace(key)
-		case "string":
-			var value string
-			if err := decoder.DecodeElement(&value, &start); err != nil {
-				return "", "", err
-			}
-			value = strings.TrimSpace(value)
-			switch currentKey {
-			case "CFBundleIdentifier":
-				bundleID = value
-			case "CFBundleShortVersionString":
-				shortVersion = value
-			case "CFBundleVersion":
-				bundleVersion = value
-			}
+		if node.XMLName.Local != "string" {
 			currentKey = ""
-		default:
-			currentKey = ""
+			continue
 		}
+		value := strings.TrimSpace(node.Text)
+		switch currentKey {
+		case "CFBundleIdentifier":
+			bundleID = value
+		case "CFBundleShortVersionString":
+			shortVersion = value
+		case "CFBundleVersion":
+			bundleVersion = value
+		}
+		currentKey = ""
 	}
 
 	version := shortVersion
@@ -182,8 +200,11 @@ func parseVersion(version string) (stagingVersion, bool) {
 		return parsed, false
 	}
 	for index, part := range parts {
+		if strings.Trim(part, "0123456789") != "" || part == "" {
+			return parsed, false
+		}
 		number, err := strconv.Atoi(part)
-		if err != nil || number < 0 {
+		if err != nil {
 			return parsed, false
 		}
 		parsed[index] = number
