@@ -61,6 +61,51 @@ export const SCHEDULED_PERIOD: OnCallPeriod = {
   createdAt: '2026-01-02T10:00:00'
 }
 
+export const LATER_PERIOD: OnCallPeriod = {
+  id: 4,
+  startDateTime: '2026-01-19T14:00:00',
+  endDateTime: '2026-01-26T14:00:00',
+  holidays: [],
+  imported: true,
+  createdAt: '2026-01-02T10:00:00'
+}
+
+export const FEBRUARY_PERIOD: OnCallPeriod = {
+  id: 5,
+  startDateTime: '2026-02-02T14:00:00',
+  endDateTime: '2026-02-09T14:00:00',
+  holidays: [{ date: '2026-02-05', name: 'Company day' }],
+  imported: false,
+  createdAt: '2026-01-02T10:00:00'
+}
+
+export const OLDER_PAST_PERIOD: OnCallPeriod = {
+  id: 6,
+  startDateTime: '2025-12-22T14:00:00',
+  endDateTime: '2025-12-29T14:00:00',
+  holidays: [],
+  imported: false,
+  createdAt: '2025-12-15T10:00:00'
+}
+
+export const OLDER_PAST_PERIOD_2: OnCallPeriod = {
+  id: 7,
+  startDateTime: '2025-12-15T14:00:00',
+  endDateTime: '2025-12-22T14:00:00',
+  holidays: [],
+  imported: false,
+  createdAt: '2025-12-08T10:00:00'
+}
+
+export const OLDER_PAST_PERIOD_3: OnCallPeriod = {
+  id: 8,
+  startDateTime: '2025-12-08T14:00:00',
+  endDateTime: '2025-12-15T14:00:00',
+  holidays: [],
+  imported: false,
+  createdAt: '2025-12-01T10:00:00'
+}
+
 /** Newest first, as the list operation orders it, with one period in each status at `NOW`. */
 export const HISTORY_PAGE: OnCallPeriodList = {
   content: [SCHEDULED_PERIOD, PERIOD, PAST_PERIOD],

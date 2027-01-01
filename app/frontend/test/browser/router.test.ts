@@ -1,6 +1,6 @@
 import { userEvent } from 'vitest/browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EARNINGS } from '../renderer/support/data'
+import { EARNINGS, SCHEDULED_PERIOD } from '../renderer/support/data'
 import { success } from '../renderer/support/mock-bridge'
 import {
   installDefaultBridge,
@@ -88,5 +88,35 @@ describe('hash-history navigation in real Chromium', () => {
     expect(
       document.querySelector('[role="radio"][aria-checked="true"]')?.textContent?.trim()
     ).toBe('Earnings')
+  })
+
+  it('shows the off-call timeline when nothing is active, and opens a handover from it', async () => {
+    installDefaultBridge({
+      'onCallPeriods:list': () =>
+        success({
+          content: [SCHEDULED_PERIOD],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        }),
+      'onCallPeriods:get': () => success(SCHEDULED_PERIOD)
+    })
+
+    mounted = await mountApp('/')
+
+    expect(heading()).toBe('Off call')
+    expect(window.location.hash).toBe('#/')
+
+    const row = document.querySelector<HTMLElement>('[data-test="welcome-upcoming-period"]')
+
+    expect(row).not.toBeNull()
+    expect(row?.getAttribute('href')).toBe('#/oncall/3')
+
+    await userEvent.click(row!)
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe('#/oncall/3')
+    })
+    expect(heading()).toBe('12 Jan 2026 – 19 Jan 2026')
   })
 })

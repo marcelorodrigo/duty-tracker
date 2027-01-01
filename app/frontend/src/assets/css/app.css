@@ -1995,6 +1995,283 @@ a.app-button {
   min-height: 0;
 }
 
+/* ---- The off-call welcome timeline ------------------------------------------------------- */
+
+/* `Current` when no period is in progress: a scrolling welcome that answers when the next
+   handover is and what just ended. It sits inside `.app-workspace`, so the shell's padding and
+   scrolling stay its own; the timeline is capped at 860 px so dates and handovers stay readable.
+   Its class block is `app-welcome__*`, never `app-timeline*`: that name belongs to the report's day
+   timeline. */
+.app-welcome {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.app-welcome__page {
+  width: 100%;
+  max-width: 860px;
+  padding: 20px 32px 24px;
+}
+
+.app-welcome__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.app-welcome__header-text {
+  min-width: 0;
+}
+
+.app-welcome__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-26);
+  font-weight: 600;
+  line-height: var(--text-26--line-height);
+  letter-spacing: -0.7px;
+}
+
+.app-welcome__subtitle {
+  max-width: 68ch;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-13);
+  line-height: var(--text-13--line-height);
+}
+
+.app-welcome__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  padding-top: 2px;
+}
+
+.app-welcome__timeline {
+  position: relative;
+  margin-top: 24px;
+}
+
+.app-welcome__timeline::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 24px;
+  left: 76px;
+  width: 1px;
+  background: var(--rule);
+}
+
+.app-welcome__now {
+  display: grid;
+  grid-template-columns: 52px 24px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 4px 0 8px;
+}
+
+.app-welcome__item {
+  display: grid;
+  grid-template-columns: 52px 24px minmax(0, 1fr) 20px;
+  align-items: center;
+  width: 100%;
+  column-gap: 12px;
+  padding: 10px 8px 10px 0;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+
+.app-welcome__item:hover {
+  background: var(--hover);
+}
+
+.app-welcome__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-welcome__date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+}
+
+.app-welcome__weekday,
+.app-welcome__month {
+  color: var(--muted);
+  font-size: var(--text-11);
+  font-weight: 500;
+  line-height: var(--text-11--line-height);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-welcome__day {
+  color: var(--ink);
+  font-size: var(--text-20);
+  font-weight: 600;
+  line-height: var(--text-20--line-height);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-welcome__rail {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-welcome__dot {
+  position: relative;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--radius-full);
+  background: var(--canvas);
+}
+
+.app-welcome__dot--now {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--hover);
+}
+
+.app-welcome__dot--next {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.app-welcome__dot--past {
+  border-color: var(--rule);
+}
+
+.app-welcome__now-content,
+.app-welcome__content {
+  display: block;
+  min-width: 0;
+}
+
+.app-welcome__now-label {
+  display: block;
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: 600;
+  line-height: var(--text-13--line-height);
+}
+
+.app-welcome__now-time {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.app-welcome__now-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+}
+
+.app-welcome__heading {
+  margin: 18px 0 6px 100px;
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: var(--text-14--line-height);
+}
+
+.app-welcome__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-welcome__range {
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: var(--text-14--line-height);
+}
+
+.app-welcome__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-welcome__meta-label {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.app-welcome__sep {
+  color: var(--rule-strong);
+}
+
+.app-welcome__chevron {
+  display: flex;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.app-welcome__item--past .app-welcome__day {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.app-welcome__item--past .app-welcome__range {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.app-welcome__item--past:hover .app-welcome__range {
+  color: var(--ink);
+}
+
+.app-welcome__empty {
+  margin: 4px 0 0 100px;
+}
+
+.app-welcome__empty .app-empty {
+  margin: 0;
+}
+
+.app-welcome__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 0 100px;
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12--line-height);
+  text-decoration: none;
+}
+
+.app-welcome__all:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 /* The segment control is the only navigation inside a period (#610). It is one control with three
    choices, announced as one, and the indicator is the checked item's own fill. */
 .app-segments {

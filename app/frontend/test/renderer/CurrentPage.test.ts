@@ -5,7 +5,14 @@ import type { OnCallPeriodList } from '../../src/contract/on-call-period'
 import CurrentPage from '~/pages/CurrentPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, PAST_PERIOD, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import {
+  HISTORY_PAGE,
+  NOW,
+  OLDER_PAST_PERIOD,
+  PAST_PERIOD,
+  PERIOD,
+  SCHEDULED_PERIOD
+} from './support/data'
 import {
   failure,
   installMockBridge,
@@ -14,9 +21,8 @@ import {
 } from './support/mock-bridge'
 
 /**
- * `Current` (#611): the workspace of the period the handover is in, or of the one that starts next,
- * or the state vocabulary's empty pane — never a summary of a period with links into a second
- * screen. The recent-past strip and the Calendar-feed button left with the route map.
+ * `Current` (#611): the workspace of the period in progress, the off-call timeline when nothing is
+ * in progress, or the state vocabulary's empty pane when no period exists.
  */
 async function mountCurrentPage() {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes })
@@ -75,14 +81,22 @@ describe('Current', () => {
     )
   })
 
-  it('calls the next handover the current period when nothing is in progress', async () => {
+  it('shows the off-call timeline when nothing is in progress', async () => {
     installMockBridge(answer({ ...HISTORY_PAGE, content: [SCHEDULED_PERIOD], totalElements: 1 }))
 
     const { wrapper } = await mountCurrentPage()
 
-    expect(wrapper.get('h1').text()).toBe('12 Jan 2026 – 19 Jan 2026')
-    expect(wrapper.text()).toContain('Scheduled')
-    expect(wrapper.get('[data-test="log-incident"]').text()).toBe('Log incident')
+    expect(wrapper.get('h1').text()).toBe('Off call')
+    expect(wrapper.find('[data-test="welcome-timeline"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain(
+      'No on-call period is in progress. Next handover 12 Jan 2026 14:00 — in 5 days.'
+    )
+    expect(
+      wrapper.findAll('[data-test="welcome-upcoming-period"]').map((row) => row.attributes('href'))
+    ).toEqual(['/oncall/3'])
+    // No workspace controls: there is no period to navigate.
+    expect(wrapper.find('.app-segments').exists()).toBe(false)
+    expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
   })
 
   it('offers the named empty state when there is no active or scheduled period', async () => {
@@ -189,7 +203,12 @@ describe('Current', () => {
 
       return success(
         page === 0
-          ? { ...HISTORY_PAGE, content: [PAST_PERIOD], totalElements: 2, totalPages: 2 }
+          ? {
+              ...HISTORY_PAGE,
+              content: [PAST_PERIOD, OLDER_PAST_PERIOD],
+              totalElements: 3,
+              totalPages: 2
+            }
           : EMPTY_PAGE
       )
     })
@@ -202,7 +221,11 @@ describe('Current', () => {
     const { wrapper } = await mountCurrentPage()
 
     // Every older page is older than an ended period, so none can hold the one in progress.
-    expect(wrapper.find('[data-test="no-current-period"]').exists()).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('Off call')
+    expect(wrapper.find('[data-test="welcome-no-upcoming"]').exists()).toBe(true)
+    expect(
+      wrapper.findAll('[data-test="welcome-past-period"]').map((row) => row.attributes('href'))
+    ).toEqual(['/oncall/2', '/oncall/6'])
     expect(list.mock.calls).toHaveLength(1)
   })
 
@@ -245,9 +268,16 @@ describe('Current', () => {
     release?.()
     await flushPromises()
 
-    // The ended period completes the walk: nothing below it can be in progress, so the one future
-    // period already read is the next handover.
-    expect(wrapper.get('h1').text()).toBe('12 Jan 2026 – 19 Jan 2026')
+    // The ended period completes the walk: the one future period already read is a scheduled
+    // handover, so the screen becomes the off-call timeline, not that period's workspace.
+    expect(wrapper.get('h1').text()).toBe('Off call')
+    expect(wrapper.find('[data-test="welcome-timeline"]').exists()).toBe(true)
+    expect(
+      wrapper.findAll('[data-test="welcome-upcoming-period"]').map((row) => row.attributes('href'))
+    ).toEqual(['/oncall/3'])
+    expect(
+      wrapper.findAll('[data-test="welcome-past-period"]').map((row) => row.attributes('href'))
+    ).toEqual(['/oncall/2'])
   })
 
   it('says the clock could not be read, and reads it again on request', async () => {

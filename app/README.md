@@ -881,7 +881,10 @@ Colada caching, and the `App*` wrapper layer over ui-sdk components.
   their `QUERY_KEYS` entry and invalidate dependent calculations (`earnings`,
   `onCallPeriodReport`, `incidents`, and calendar-feed preview when a profile URL changes).
 - **Period and incident screens.** `useOnCallPeriods` pages periods with `useInfiniteList` and
-  splits using `clock:now` into active/next, scheduled and ended. The create/edit form validates
+  splits them using `clock:now` into the active period, scheduled periods (nearest handover first)
+  and ended periods (newest first). `Current` draws the active period's workspace, the off-call
+  welcome timeline (`WelcomeTimeline`: Today marker, upcoming months, capped Earlier rows) when no
+  period is active but periods exist, and the empty pane when the store has none. The create/edit form validates
   inline against field-naming failures (including holiday rows like `holidays.<n>.date`), replaces
   holidays whole, and preserves a stored row's sub-minute part when the displayed minute range did
   not move. The incident section pages incidents and prints `incidents:calculate` overtime summaries;
