@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.9.0...v0.9.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **app:** fit startup window to welcome timeline ([#872](https://github.com/marcelorodrigo/duty-tracker/issues/872)) ([4ce0696](https://github.com/marcelorodrigo/duty-tracker/commit/4ce0696ce77d8ba74b6e04f7f3bf0b1b681c1eee))
+
 ## [0.9.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.8.0...v0.9.0) (2027-01-01)
 
 
