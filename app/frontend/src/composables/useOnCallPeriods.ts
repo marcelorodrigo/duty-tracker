@@ -19,8 +19,9 @@ export interface UseOnCallPeriodsOptions {
   /** Reactive because the ledger's column header changes it; a change reloads from page 0. */
   sort?: Ref<OnCallPeriodSort>
   /**
-   * Walk the pages until the active-or-next period is decided. `Current` and the calendar-feed
-   * pane name one period; the ledger loads a page at a time, as the reader scrolls.
+   * Walk the pages until the active-or-next period is decided or the list ends. `Current` needs the
+   * walk to finish before it can tell whether a period is active; the calendar-feed pane names the
+   * active-or-next period; the ledger loads a page at a time, as the reader scrolls.
    */
   findCurrent?: boolean
 }
@@ -58,39 +59,29 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
       : periodStatus(period.startDateTime, period.endDateTime, now.value)
   }
 
-  const activePeriod = computed<OnCallPeriod | null>(() => {
-    if (now.value === null) {
-      return null
-    }
-
-    return periods.value.find((period) => statusOf(period) === 'active') ?? null
-  })
-
-  const upcomingPeriods = computed(() => {
+  function periodsWithStatus(status: PeriodStatus): OnCallPeriod[] {
     if (now.value === null) {
       return []
     }
 
-    return periods.value
-      .filter((period) => statusOf(period) === 'scheduled')
-      .sort((left, right) => left.startDateTime.localeCompare(right.startDateTime))
-  })
+    return periods.value.filter((period) => statusOf(period) === status)
+  }
 
-  const pastPeriods = computed(() => {
-    if (now.value === null) {
-      return []
-    }
+  const activePeriod = computed<OnCallPeriod | null>(
+    () => periodsWithStatus('active')[0] ?? null
+  )
 
-    return periods.value
-      .filter((period) => statusOf(period) === 'past')
-      .sort((left, right) => right.startDateTime.localeCompare(left.startDateTime))
-  })
+  const upcomingPeriods = computed(() =>
+    periodsWithStatus('scheduled').sort((left, right) =>
+      left.startDateTime.localeCompare(right.startDateTime)
+    )
+  )
 
-  // The operation is not filtered by status, so the active-or-next period can sit below a run of
-  // future ones. Keep asking for pages until an active period (it wins) or a past period (the walk
-  // has passed every candidate) turns up, or the list ends. The clock gates it: with no wall time
-  // nothing can be classified, so every page would look like it held no candidate and the loop would
-  // walk the whole list before the clock had answered.
+  const pastPeriods = computed(() =>
+    periodsWithStatus('past').sort((left, right) =>
+      right.startDateTime.localeCompare(left.startDateTime)
+    )
+  )
 
   /**
    * Whether the walk that answers "which period is current" has finished. An active period settles
@@ -124,6 +115,11 @@ export function useOnCallPeriods(options: UseOnCallPeriodsOptions = {}) {
     return upcomingPeriods.value[0] ?? null
   })
 
+  // The operation is not filtered by status, so the active-or-next period can sit below a run of
+  // future ones. Keep asking for pages until an active period (it wins) or a past period (the walk
+  // has passed every candidate) turns up, or the list ends. The clock gates it: with no wall time
+  // nothing can be classified, so every page would look like it held no candidate and the loop would
+  // walk the whole list before the clock had answered.
   watch(
     () =>
       [

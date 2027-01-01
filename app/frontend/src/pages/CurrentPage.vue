@@ -11,12 +11,12 @@ import { useOnCallPeriods } from '~/composables/useOnCallPeriods'
 import { usePeriodSheet } from '~/composables/usePeriodSheet'
 
 /**
- * `/` (#611): the workspace of the period in progress, the off-call welcome timeline when nothing
- * is in progress, or the state vocabulary's empty pane when no period exists yet.
+ * `/` (#611): the workspace of the period in progress, the off-call welcome timeline when no
+ * period is in progress, or the state vocabulary's empty pane when no period exists yet.
  *
  * The active period is the same workspace `/oncall/:id` draws — one header, one segment control,
- * one incidents display. Only an active period opens it; a scheduled period is not "current", it
- * is a handover on the timeline. Choosing another segment leaves `Current` for the period it names:
+ * one incidents display. Only the period in progress opens it; a scheduled period waits as a
+ * handover on the timeline. Choosing another segment leaves `Current` for the period it names:
  * `/oncall/:id` is the address a reload, the tray and a deep link land on, so the segment control
  * pushes there rather than growing a second set of child routes under `/`.
  */
@@ -39,20 +39,46 @@ const {
   retryNow
 } = useOnCallPeriods({ findCurrent: true })
 
+type CurrentView = 'clock-error' | 'loading' | 'periods-error' | 'empty' | 'workspace' | 'welcome'
+
 /**
- * The off-call timeline's data, or `null` while the screen is loading, failed, has an active period
- * to draw, or has no period at all. The page walk must finish before the timeline can claim what
- * the future holds.
+ * One derived screen state, so the timeline guard and the body's alerts cannot disagree. The page
+ * walk must finish before the timeline can claim what the future holds.
  */
-const welcome = computed(() => {
-  if (
-    now.value === null ||
-    activePeriod.value !== null ||
-    nowError.value !== null ||
-    error.value !== null ||
-    !currentLookupComplete.value ||
-    periods.value.length === 0
-  ) {
+const view = computed<CurrentView>(() => {
+  if (nowError.value !== null) {
+    return 'clock-error'
+  }
+
+  if (pending.value && periods.value.length === 0) {
+    return 'loading'
+  }
+
+  if (error.value !== null) {
+    return 'periods-error'
+  }
+
+  if (activePeriod.value !== null) {
+    return 'workspace'
+  }
+
+  if (!currentLookupComplete.value) {
+    return 'loading'
+  }
+
+  if (periods.value.length === 0) {
+    return 'empty'
+  }
+
+  return 'welcome'
+})
+
+const workspacePeriod = computed(() =>
+  view.value === 'workspace' ? activePeriod.value : null
+)
+
+const welcomeTimeline = computed(() => {
+  if (view.value !== 'welcome' || now.value === null) {
     return null
   }
 
@@ -88,19 +114,19 @@ function edit(): void {
     data-test="current-workspace"
   >
     <WelcomeTimeline
-      v-if="welcome"
-      :now="welcome.now"
-      :upcoming="welcome.upcoming"
-      :past="welcome.past"
+      v-if="welcomeTimeline"
+      :now="welcomeTimeline.now"
+      :upcoming="welcomeTimeline.upcoming"
+      :past="welcomeTimeline.past"
     />
 
     <template v-else>
       <PeriodWorkspaceHeader
-        :period="activePeriod ?? undefined"
+        :period="workspacePeriod ?? undefined"
         :now="now"
         selected="period"
         heading="Current"
-        subheading="The period the handover is in, or the one that starts next"
+        subheading="The period in progress, or the off-call timeline between handovers"
         @select="selectSegment"
         @log="openIncident"
         @edit="edit"
@@ -108,7 +134,7 @@ function edit(): void {
 
       <div class="app-workspace__body">
         <AppAlert
-          v-if="nowError"
+          v-if="view === 'clock-error'"
           tone="err"
           title="The clock could not be read"
           description="Nothing can be labelled until it answers."
@@ -125,7 +151,7 @@ function edit(): void {
         </AppAlert>
 
         <p
-          v-if="!nowError && pending && periods.length === 0"
+          v-else-if="view === 'loading'"
           class="app-loading"
         >
           Loading…
@@ -135,10 +161,10 @@ function edit(): void {
              before it reached the active period, so the failure stays visible and offers the read
              again rather than letting the rows already read pass for the whole list. -->
         <AppAlert
-          v-else-if="!nowError && error"
+          v-else-if="view === 'periods-error'"
           tone="err"
           title="The periods could not be read"
-          :description="error.message"
+          :description="error?.message ?? ''"
           data-test="current-error"
         >
           <template #actions>
@@ -152,7 +178,7 @@ function edit(): void {
         </AppAlert>
 
         <div
-          v-else-if="!nowError && currentLookupComplete && activePeriod === null && periods.length === 0"
+          v-else-if="view === 'empty'"
           class="app-empty"
           data-test="no-current-period"
         >
@@ -182,17 +208,10 @@ function edit(): void {
         </div>
 
         <IncidentSection
-          v-else-if="activePeriod"
-          :key="activePeriod.id"
-          :period="activePeriod"
+          v-else-if="workspacePeriod"
+          :key="workspacePeriod.id"
+          :period="workspacePeriod"
         />
-
-        <p
-          v-else-if="!nowError"
-          class="app-loading"
-        >
-          Loading…
-        </p>
       </div>
     </template>
   </div>

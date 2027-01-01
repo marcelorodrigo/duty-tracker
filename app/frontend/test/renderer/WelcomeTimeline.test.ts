@@ -42,8 +42,8 @@ async function mountWelcome(options: {
   return { wrapper, router }
 }
 
-function buttonNamed(wrapper: Awaited<ReturnType<typeof mountWelcome>>['wrapper'], label: string) {
-  return wrapper.findAll('button').find((button) => button.text().trim() === label)
+function buttonsNamed(wrapper: Awaited<ReturnType<typeof mountWelcome>>['wrapper'], label: string) {
+  return wrapper.findAll('button').filter((button) => button.text().trim() === label)
 }
 
 afterEach(() => {
@@ -105,7 +105,7 @@ describe('WelcomeTimeline', () => {
   it('opens the period sheet from New period and sends Browse periods to the ledger', async () => {
     const { wrapper } = await mountWelcome({ upcoming: [SCHEDULED_PERIOD] })
 
-    const newPeriod = buttonNamed(wrapper, 'New period')
+    const newPeriod = buttonsNamed(wrapper, 'New period')[0]
 
     expect(newPeriod).toBeDefined()
     await newPeriod?.trigger('click')
@@ -146,7 +146,9 @@ describe('WelcomeTimeline', () => {
   })
 
   it('omits the All periods link when every ended period is already shown', async () => {
-    const { wrapper } = await mountWelcome({ past: [PAST_PERIOD, OLDER_PAST_PERIOD, OLDER_PAST_PERIOD_2] })
+    const { wrapper } = await mountWelcome({
+      past: [PAST_PERIOD, OLDER_PAST_PERIOD, OLDER_PAST_PERIOD_2]
+    })
 
     expect(wrapper.findAll('[data-test="welcome-past-period"]')).toHaveLength(3)
     expect(wrapper.find('[data-test="welcome-all-periods"]').exists()).toBe(false)
@@ -166,10 +168,7 @@ describe('WelcomeTimeline', () => {
     expect(empty.text()).toContain('No upcoming periods')
     expect(wrapper.findAll('[data-test="welcome-upcoming-period"]')).toHaveLength(0)
     expect(wrapper.findAll('[data-test="welcome-past-period"]')).toHaveLength(1)
-
-    const newPeriodButtons = wrapper.findAll('button').filter((button) => button.text().trim() === 'New period')
-
-    expect(newPeriodButtons).toHaveLength(2)
+    expect(buttonsNamed(wrapper, 'New period')).toHaveLength(2)
   })
 
   it('says tomorrow and one day off call when the next handover is one day away', async () => {
@@ -198,5 +197,61 @@ describe('WelcomeTimeline', () => {
 
     expect(wrapper.text()).toContain('Next handover 7 Jan 2026 14:00 — today.')
     expect(wrapper.get('[data-test="welcome-today"]').text()).toContain('Next handover today')
+  })
+
+  it('shows hours, not zero days, for periods shorter than a day', async () => {
+    const shortDay: OnCallPeriod = {
+      ...SCHEDULED_PERIOD,
+      id: 22,
+      startDateTime: '2026-01-08T09:00:00',
+      endDateTime: '2026-01-08T17:00:00'
+    }
+    const overnight: OnCallPeriod = {
+      ...SCHEDULED_PERIOD,
+      id: 23,
+      startDateTime: '2026-01-09T23:00:00',
+      endDateTime: '2026-01-10T01:00:00'
+    }
+    const ninetyMinutes: OnCallPeriod = {
+      ...SCHEDULED_PERIOD,
+      id: 24,
+      startDateTime: '2026-01-11T10:00:00',
+      endDateTime: '2026-01-11T11:30:00'
+    }
+    const { wrapper } = await mountWelcome({ upcoming: [shortDay, overnight, ninetyMinutes] })
+    const rows = wrapper.findAll('[data-test="welcome-upcoming-period"]')
+
+    expect(rows[0]!.text()).toContain('8 h')
+    expect(rows[0]!.text()).not.toContain('0 days')
+    expect(rows[1]!.text()).toContain('2 h')
+    expect(rows[1]!.text()).not.toContain('1 day')
+    expect(rows[2]!.text()).toContain('1 h 30 min')
+  })
+
+  it('falls back to the date when a holiday has no name', async () => {
+    const unnamedHoliday: OnCallPeriod = {
+      ...SCHEDULED_PERIOD,
+      id: 25,
+      holidays: [{ date: '2026-01-15', name: '' }]
+    }
+    const { wrapper } = await mountWelcome({ upcoming: [unnamedHoliday] })
+
+    expect(wrapper.get('[data-test="welcome-upcoming-period"]').text()).toContain(
+      'Holiday 15 Jan 2026'
+    )
+  })
+
+  it('marks the decorative rail dots and chevrons hidden from assistive technology', async () => {
+    const { wrapper } = await mountWelcome({
+      upcoming: [SCHEDULED_PERIOD],
+      past: [PAST_PERIOD]
+    })
+    const dots = wrapper.findAll('.app-welcome__dot')
+    const chevrons = wrapper.findAll('.app-welcome__chevron')
+
+    expect(dots.length).toBeGreaterThan(0)
+    expect(chevrons.length).toBeGreaterThan(0)
+    expect(dots.every((dot) => dot.attributes('aria-hidden') === 'true')).toBe(true)
+    expect(chevrons.every((chevron) => chevron.attributes('aria-hidden') === 'true')).toBe(true)
   })
 })

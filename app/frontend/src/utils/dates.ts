@@ -40,6 +40,13 @@ const MONTHS_LONG = [
 /** Monday-first short weekday names, matching the calendar's week. */
 const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
+/** The short weekday, day number and short month a timeline date block draws. */
+export interface DateBlock {
+  weekday: (typeof WEEKDAYS_SHORT)[number]
+  day: number
+  month: (typeof MONTHS)[number]
+}
+
 /** A period's status, read from the clock the main process answers (#500). */
 export type PeriodStatus = 'scheduled' | 'active' | 'past'
 
@@ -85,20 +92,34 @@ export function daysBetween(fromTimestamp: string, toTimestamp: string): number 
   return daysFromCivil(toYear, toMonth, toDay) - daysFromCivil(fromYear, fromMonth, fromDay)
 }
 
-/** `'Wed'`: the short weekday the timeline's date block draws, Monday first. */
-export function formatDateBlock(timestamp: string): {
-  weekday: string
-  day: number
-  month: string
-} {
+/**
+ * Whole wall-clock minutes from one timestamp to another: whole days apart × 1,440 plus the
+ * time-of-day difference. Negative when `to` is before `from`; no zone is applied.
+ */
+export function minutesBetween(fromTimestamp: string, toTimestamp: string): number {
+  return (
+    daysBetween(fromTimestamp, toTimestamp) * 1440 +
+    minutesOfDay(toTimestamp) -
+    minutesOfDay(fromTimestamp)
+  )
+}
+
+function minutesOfDay(timestamp: string): number {
+  const [hour, minute] = timestamp.slice(11, 16).split(':').map(Number)
+
+  return (hour ?? 0) * 60 + (minute ?? 0)
+}
+
+/** The date block a timeline row draws: short weekday, day number and short month. */
+export function formatDateBlock(timestamp: string): DateBlock {
   const [year, month, day] = civilDateOf(timestamp)
   // 1970-01-01 was a Thursday: Monday-first index 3, so off-by-three from day 0.
   const weekdayIndex = (((daysFromCivil(year, month, day) + 3) % 7) + 7) % 7
 
   return {
-    weekday: WEEKDAYS_SHORT[weekdayIndex] ?? '',
+    weekday: WEEKDAYS_SHORT[weekdayIndex] ?? 'Mon',
     day,
-    month: MONTHS[month - 1] ?? ''
+    month: MONTHS[month - 1] ?? 'Jan'
   }
 }
 
@@ -125,16 +146,20 @@ export function formatDateLong(timestamp: string): string {
 }
 
 function formattedDay(timestamp: string, months: readonly string[]): string {
-  const [year, month, day] = dayPart(timestamp).split('-')
+  const [year, month, day] = civilDateOf(timestamp)
 
-  return `${Number(day)} ${months[Number(month) - 1]} ${year}`
+  return `${day} ${months[month - 1]} ${year}`
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
 }
 
 /** `'02/06/2025'`, for the holiday rows and the compact lists. */
 export function formatDateShort(timestamp: string): string {
-  const [year, month, day] = dayPart(timestamp).split('-')
+  const [year, month, day] = civilDateOf(timestamp)
 
-  return `${day}/${month}/${year}`
+  return `${pad2(day)}/${pad2(month)}/${year}`
 }
 
 /** `'2 Jun 2025 14:00'`. */

@@ -115,23 +115,6 @@ export const HISTORY_PAGE: OnCallPeriodList = {
   totalPages: 1
 }
 
-/** Newest first, with no active period and enough periods for the off-call timeline. */
-export const OFF_CALL_PAGE: OnCallPeriodList = {
-  content: [
-    FEBRUARY_PERIOD,
-    LATER_PERIOD,
-    SCHEDULED_PERIOD,
-    PAST_PERIOD,
-    OLDER_PAST_PERIOD,
-    OLDER_PAST_PERIOD_2,
-    OLDER_PAST_PERIOD_3
-  ],
-  page: 0,
-  size: 20,
-  totalElements: 7,
-  totalPages: 1
-}
-
 export const INCIDENT: Incident = {
   id: 7,
   onCallPeriodId: PERIOD.id,

@@ -5,7 +5,14 @@ import type { OnCallPeriodList } from '../../src/contract/on-call-period'
 import CurrentPage from '~/pages/CurrentPage.vue'
 import { appRoutes } from '~/router'
 import { appPlugins } from './support/app'
-import { HISTORY_PAGE, NOW, OFF_CALL_PAGE, PAST_PERIOD, PERIOD, SCHEDULED_PERIOD } from './support/data'
+import {
+  HISTORY_PAGE,
+  NOW,
+  OLDER_PAST_PERIOD,
+  PAST_PERIOD,
+  PERIOD,
+  SCHEDULED_PERIOD
+} from './support/data'
 import {
   failure,
   installMockBridge,
@@ -90,22 +97,6 @@ describe('Current', () => {
     // No workspace controls: there is no period to navigate.
     expect(wrapper.find('.app-segments').exists()).toBe(false)
     expect(wrapper.find('[data-test="log-incident"]').exists()).toBe(false)
-  })
-
-  it('hands the month groups and the capped Earlier rows to the timeline', async () => {
-    installMockBridge(answer(OFF_CALL_PAGE))
-
-    const { wrapper } = await mountCurrentPage()
-
-    expect(wrapper.get('h1').text()).toBe('Off call')
-    expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual([
-      'January 2026',
-      'February 2026',
-      'Earlier'
-    ])
-    expect(wrapper.findAll('[data-test="welcome-upcoming-period"]')).toHaveLength(3)
-    expect(wrapper.findAll('[data-test="welcome-past-period"]')).toHaveLength(3)
-    expect(wrapper.find('[data-test="welcome-all-periods"]').exists()).toBe(true)
   })
 
   it('offers the named empty state when there is no active or scheduled period', async () => {
@@ -212,7 +203,12 @@ describe('Current', () => {
 
       return success(
         page === 0
-          ? { ...HISTORY_PAGE, content: [PAST_PERIOD], totalElements: 2, totalPages: 2 }
+          ? {
+              ...HISTORY_PAGE,
+              content: [PAST_PERIOD, OLDER_PAST_PERIOD],
+              totalElements: 3,
+              totalPages: 2
+            }
           : EMPTY_PAGE
       )
     })
@@ -229,7 +225,7 @@ describe('Current', () => {
     expect(wrapper.find('[data-test="welcome-no-upcoming"]').exists()).toBe(true)
     expect(
       wrapper.findAll('[data-test="welcome-past-period"]').map((row) => row.attributes('href'))
-    ).toEqual(['/oncall/2'])
+    ).toEqual(['/oncall/2', '/oncall/6'])
     expect(list.mock.calls).toHaveLength(1)
   })
 

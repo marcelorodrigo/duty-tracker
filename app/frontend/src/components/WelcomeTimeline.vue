@@ -12,13 +12,14 @@ import {
   formatDate,
   formatDateBlock,
   formatDateTime,
-  formatMonthYear
+  formatMonthYear,
+  minutesBetween,
+  type DateBlock
 } from '~/utils/dates'
 
 /**
- * `Current` when no period is in progress: the off-call welcome screen (Option C, the agenda
- * timeline). It answers "when is the next handover?" and "what did I just finish?" while the
- * ledger keeps the complete history.
+ * `Current` when no period is in progress: the off-call welcome screen. It answers "when is the
+ * next handover?" and "what did I just finish?" while the ledger keeps the complete history.
  *
  * It is presentational: `CurrentPage` owns the period walk and the clock, and mounts this only
  * once the walk is complete. `upcoming` arrives nearest handover first and `past` newest first;
@@ -41,111 +42,126 @@ interface HolidayChip {
   label: string
 }
 
-interface UpcomingRow {
+interface TimelineRow {
   period: OnCallPeriod
-  date: ReturnType<typeof formatDateBlock>
+  date: DateBlock
   range: string
-  handover: string
   duration: string
   holidays: HolidayChip[]
-  next: boolean
+  past: boolean
+  isNext: boolean
+  status: 'scheduled' | 'past'
+  detail: string
 }
 
-interface PastRow {
-  period: OnCallPeriod
-  date: ReturnType<typeof formatDateBlock>
-  range: string
-  ended: string
-  duration: string
-  holidays: HolidayChip[]
-}
-
-interface MonthGroup {
+interface TimelineSection {
   key: string
   label: string
-  rows: UpcomingRow[]
+  rows: TimelineRow[]
+  showAllPeriods: boolean
 }
 
 const nextPeriod = computed<OnCallPeriod | null>(() => props.upcoming[0] ?? null)
 
-const todayDate = computed(() => formatDateBlock(props.now))
+const todayBlock = computed(() => formatDateBlock(props.now))
+
+const daysToNext = computed<number | null>(() => {
+  const next = nextPeriod.value
+
+  return next === null ? null : daysBetween(props.now, next.startDateTime)
+})
+
+const hasUpcoming = computed(() => props.upcoming.length > 0)
 
 const headerSubtitle = computed(() => {
   const next = nextPeriod.value
+  const days = daysToNext.value
 
-  if (next === null) {
+  if (next === null || days === null) {
     return 'No on-call period is in progress. Nothing is scheduled yet.'
   }
 
-  return `No on-call period is in progress. Next handover ${formatDateTime(next.startDateTime)} — ${relativeStart(next.startDateTime)}.`
+  return `No on-call period is in progress. Next handover ${formatDateTime(next.startDateTime)} — ${relativePhrase(days, 'upcoming')}.`
 })
 
 const todayNote = computed(() => {
-  const next = nextPeriod.value
+  const days = daysToNext.value
 
-  if (next === null) {
+  if (days === null) {
     return 'No upcoming handover'
   }
-
-  const days = daysBetween(props.now, next.startDateTime)
 
   return days <= 0 ? 'Next handover today' : `${pluralDays(days)} off call before the next handover`
 })
 
-const groups = computed<MonthGroup[]>(() => {
-  const byMonth = new Map<string, MonthGroup>()
-  let next = true
+const sections = computed<TimelineSection[]>(() => {
+  const byMonth = new Map<string, TimelineSection>()
+  let isNextHandover = true
 
   for (const period of props.upcoming) {
     const key = period.startDateTime.slice(0, 7)
-    let group = byMonth.get(key)
+    let section = byMonth.get(key)
 
-    if (group === undefined) {
-      group = { key, label: formatMonthYear(period.startDateTime), rows: [] }
-      byMonth.set(key, group)
+    if (section === undefined) {
+      section = {
+        key,
+        label: formatMonthYear(period.startDateTime),
+        rows: [],
+        showAllPeriods: false
+      }
+      byMonth.set(key, section)
     }
 
-    group.rows.push(upcomingRow(period, next))
-    next = false
+    section.rows.push(upcomingRow(period, isNextHandover))
+    isNextHandover = false
   }
 
-  return [...byMonth.values()]
+  const recentPast = props.past.slice(0, 3)
+
+  if (recentPast.length === 0) {
+    return [...byMonth.values()]
+  }
+
+  return [
+    ...byMonth.values(),
+    {
+      key: 'earlier',
+      label: 'Earlier',
+      rows: recentPast.map(pastRow),
+      showAllPeriods: props.past.length > 3
+    }
+  ]
 })
 
-const recentPast = computed(() => props.past.slice(0, 3).map(pastRow))
-
-const hasMorePast = computed(() => props.past.length > 3)
-
-function relativeStart(timestamp: string): string {
-  const days = daysBetween(props.now, timestamp)
-
+function relativePhrase(days: number, direction: 'upcoming' | 'ended'): string {
   if (days <= 0) {
     return 'today'
   }
 
   if (days === 1) {
-    return 'tomorrow'
+    return direction === 'upcoming' ? 'tomorrow' : 'yesterday'
   }
 
-  return `in ${days} days`
-}
-
-function endedAgo(timestamp: string): string {
-  const days = daysBetween(timestamp, props.now)
-
-  if (days <= 0) {
-    return 'today'
-  }
-
-  if (days === 1) {
-    return 'yesterday'
-  }
-
-  return `${days} days ago`
+  return direction === 'upcoming' ? `in ${days} days` : `${days} days ago`
 }
 
 function pluralDays(days: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+function durationLabel(minutes: number): string {
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    return pluralDays(minutes / 1440)
+  }
+
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+
+  if (rest === 0) {
+    return `${hours} h`
+  }
+
+  return hours === 0 ? `${rest} min` : `${hours} h ${rest} min`
 }
 
 function holidayLabel(holiday: Holiday): string {
@@ -162,26 +178,33 @@ function holidayChips(period: OnCallPeriod): HolidayChip[] {
   }))
 }
 
-function upcomingRow(period: OnCallPeriod, next: boolean): UpcomingRow {
+function rowBase(period: OnCallPeriod) {
   return {
     period,
     date: formatDateBlock(period.startDateTime),
     range: `${formatDate(period.startDateTime)} – ${formatDate(period.endDateTime)}`,
-    handover: `${formatDateTime(period.startDateTime)} → ${formatDateTime(period.endDateTime)}`,
-    duration: pluralDays(daysBetween(period.startDateTime, period.endDateTime)),
-    holidays: holidayChips(period),
-    next
+    duration: durationLabel(minutesBetween(period.startDateTime, period.endDateTime)),
+    holidays: holidayChips(period)
   }
 }
 
-function pastRow(period: OnCallPeriod): PastRow {
+function upcomingRow(period: OnCallPeriod, isNextHandover: boolean): TimelineRow {
   return {
-    period,
-    date: formatDateBlock(period.startDateTime),
-    range: `${formatDate(period.startDateTime)} – ${formatDate(period.endDateTime)}`,
-    ended: `Ended ${endedAgo(period.endDateTime)}`,
-    duration: pluralDays(daysBetween(period.startDateTime, period.endDateTime)),
-    holidays: holidayChips(period)
+    ...rowBase(period),
+    past: false,
+    isNext: isNextHandover,
+    status: 'scheduled',
+    detail: `${formatDateTime(period.startDateTime)} → ${formatDateTime(period.endDateTime)}`
+  }
+}
+
+function pastRow(period: OnCallPeriod): TimelineRow {
+  return {
+    ...rowBase(period),
+    past: true,
+    isNext: false,
+    status: 'past',
+    detail: `Ended ${relativePhrase(daysBetween(period.endDateTime, props.now), 'ended')}`
   }
 }
 </script>
@@ -228,12 +251,15 @@ function pastRow(period: OnCallPeriod): PastRow {
           data-test="welcome-today"
         >
           <span class="app-welcome__date">
-            <span class="app-welcome__weekday">{{ todayDate.weekday }}</span>
-            <span class="app-welcome__day">{{ todayDate.day }}</span>
-            <span class="app-welcome__month">{{ todayDate.month }}</span>
+            <span class="app-welcome__weekday">{{ todayBlock.weekday }}</span>
+            <span class="app-welcome__day">{{ todayBlock.day }}</span>
+            <span class="app-welcome__month">{{ todayBlock.month }}</span>
           </span>
           <span class="app-welcome__rail">
-            <span class="app-welcome__dot app-welcome__dot--now" />
+            <span
+              class="app-welcome__dot app-welcome__dot--now"
+              aria-hidden="true"
+            />
           </span>
           <span class="app-welcome__now-content">
             <span class="app-welcome__now-label">Today <span class="app-welcome__now-time">· {{ formatDateTime(now) }}</span></span>
@@ -241,89 +267,8 @@ function pastRow(period: OnCallPeriod): PastRow {
           </span>
         </div>
 
-        <section
-          v-for="group in groups"
-          :key="group.key"
-          class="app-welcome__group"
-        >
-          <h2 class="app-welcome__heading">
-            {{ group.label }}
-          </h2>
-          <ol class="app-welcome__list">
-            <li
-              v-for="row in group.rows"
-              :key="row.period.id"
-            >
-              <RouterLink
-                class="app-welcome__item"
-                :class="{ 'app-welcome__item--next': row.next }"
-                :to="{ name: 'period', params: { id: row.period.id } }"
-                data-test="welcome-upcoming-period"
-              >
-                <span class="app-welcome__date">
-                  <span class="app-welcome__weekday">{{ row.date.weekday }}</span>
-                  <span class="app-welcome__day">{{ row.date.day }}</span>
-                  <span class="app-welcome__month">{{ row.date.month }}</span>
-                </span>
-                <span class="app-welcome__rail">
-                  <span
-                    class="app-welcome__dot"
-                    :class="{ 'app-welcome__dot--next': row.next }"
-                  />
-                </span>
-                <span class="app-welcome__content">
-                  <span class="app-welcome__top">
-                    <span class="app-welcome__range">{{ row.range }}</span>
-                    <OnCallPeriodStatusBadge status="scheduled" />
-                    <AppBadge
-                      v-if="row.period.imported"
-                      tone="neutral"
-                    >
-                      incident.io
-                    </AppBadge>
-                  </span>
-                  <span class="app-welcome__meta">
-                    <template v-if="row.next">
-                      <span class="app-welcome__meta-label">Next handover</span>
-                      <span
-                        class="app-welcome__sep"
-                        aria-hidden="true"
-                      >·</span>
-                    </template>
-                    <span>{{ row.handover }}</span>
-                    <span
-                      class="app-welcome__sep"
-                      aria-hidden="true"
-                    >·</span>
-                    <span>{{ row.duration }}</span>
-                    <template
-                      v-for="holiday in row.holidays"
-                      :key="holiday.key"
-                    >
-                      <span
-                        class="app-welcome__sep"
-                        aria-hidden="true"
-                      >·</span>
-                      <AppBadge tone="neutral">
-                        <AppIcon name="holiday" />
-                        {{ holiday.label }}
-                      </AppBadge>
-                    </template>
-                  </span>
-                </span>
-                <span
-                  class="app-welcome__chevron"
-                  aria-hidden="true"
-                >
-                  <AppIcon name="chevronRight" />
-                </span>
-              </RouterLink>
-            </li>
-          </ol>
-        </section>
-
         <div
-          v-if="groups.length === 0"
+          v-if="!hasUpcoming"
           class="app-welcome__empty"
           data-test="welcome-no-upcoming"
         >
@@ -347,21 +292,22 @@ function pastRow(period: OnCallPeriod): PastRow {
         </div>
 
         <section
-          v-if="recentPast.length > 0"
-          class="app-welcome__group app-welcome__group--past"
+          v-for="section in sections"
+          :key="section.key"
         >
           <h2 class="app-welcome__heading">
-            Earlier
+            {{ section.label }}
           </h2>
           <ol class="app-welcome__list">
             <li
-              v-for="row in recentPast"
+              v-for="row in section.rows"
               :key="row.period.id"
             >
               <RouterLink
-                class="app-welcome__item app-welcome__item--past"
+                class="app-welcome__item"
+                :class="{ 'app-welcome__item--past': row.past }"
                 :to="{ name: 'period', params: { id: row.period.id } }"
-                data-test="welcome-past-period"
+                :data-test="row.past ? 'welcome-past-period' : 'welcome-upcoming-period'"
               >
                 <span class="app-welcome__date">
                   <span class="app-welcome__weekday">{{ row.date.weekday }}</span>
@@ -369,12 +315,19 @@ function pastRow(period: OnCallPeriod): PastRow {
                   <span class="app-welcome__month">{{ row.date.month }}</span>
                 </span>
                 <span class="app-welcome__rail">
-                  <span class="app-welcome__dot app-welcome__dot--past" />
+                  <span
+                    class="app-welcome__dot"
+                    :class="{
+                      'app-welcome__dot--next': row.isNext,
+                      'app-welcome__dot--past': row.past
+                    }"
+                    aria-hidden="true"
+                  />
                 </span>
                 <span class="app-welcome__content">
                   <span class="app-welcome__top">
                     <span class="app-welcome__range">{{ row.range }}</span>
-                    <OnCallPeriodStatusBadge status="past" />
+                    <OnCallPeriodStatusBadge :status="row.status" />
                     <AppBadge
                       v-if="row.period.imported"
                       tone="neutral"
@@ -383,7 +336,14 @@ function pastRow(period: OnCallPeriod): PastRow {
                     </AppBadge>
                   </span>
                   <span class="app-welcome__meta">
-                    <span>{{ row.ended }}</span>
+                    <template v-if="row.isNext">
+                      <span class="app-welcome__meta-label">Next handover</span>
+                      <span
+                        class="app-welcome__sep"
+                        aria-hidden="true"
+                      >·</span>
+                    </template>
+                    <span>{{ row.detail }}</span>
                     <span
                       class="app-welcome__sep"
                       aria-hidden="true"
@@ -414,7 +374,7 @@ function pastRow(period: OnCallPeriod): PastRow {
             </li>
           </ol>
           <RouterLink
-            v-if="hasMorePast"
+            v-if="section.showAllPeriods"
             class="app-welcome__all"
             to="/periods"
             data-test="welcome-all-periods"

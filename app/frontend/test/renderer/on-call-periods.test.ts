@@ -15,6 +15,8 @@ import {
   HISTORY_PAGE,
   LATER_PERIOD,
   NOW,
+  OLDER_PAST_PERIOD,
+  OLDER_PAST_PERIOD_2,
   PAST_PERIOD,
   PERIOD,
   SCHEDULED_PERIOD
@@ -43,7 +45,7 @@ async function mountForm(mode: 'create' | 'edit', period?: OnCallPeriod) {
 }
 
 describe('useOnCallPeriods', () => {
-  it('splits the pages into the current period and the ended ones', async () => {
+  it('splits the pages into the active, upcoming and ended periods', async () => {
     installMockBridge({
       'clock:now': () => success(NOW),
       'onCallPeriods:list': () => success(HISTORY_PAGE)
@@ -75,6 +77,26 @@ describe('useOnCallPeriods', () => {
       LATER_PERIOD.id
     ])
     expect(result.currentPeriod.value?.id).toBe(SCHEDULED_PERIOD.id)
+  })
+
+  it('sorts ended periods newest first whatever order the operation answered', async () => {
+    installMockBridge({
+      'clock:now': () => success(NOW),
+      'onCallPeriods:list': () =>
+        success({
+          ...HISTORY_PAGE,
+          content: [OLDER_PAST_PERIOD, PAST_PERIOD, OLDER_PAST_PERIOD_2],
+          totalElements: 3
+        })
+    })
+
+    const { result } = await withComposable(() => useOnCallPeriods({ findCurrent: true }))
+
+    expect(result.pastPeriods.value.map((period) => period.id)).toEqual([
+      PAST_PERIOD.id,
+      OLDER_PAST_PERIOD.id,
+      OLDER_PAST_PERIOD_2.id
+    ])
   })
 
   it('walks the pages only for the destination that names one current period', async () => {

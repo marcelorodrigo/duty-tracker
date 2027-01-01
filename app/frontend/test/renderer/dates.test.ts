@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { daysBetween, formatDateBlock, formatMonthYear } from '~/utils/dates'
+import {
+  daysBetween,
+  formatDateBlock,
+  formatDateShort,
+  formatMonthYear,
+  minutesBetween
+} from '~/utils/dates'
 
 describe('daysBetween', () => {
   it('counts whole wall-clock days between two dates', () => {
@@ -17,6 +23,15 @@ describe('daysBetween', () => {
     expect(daysBetween('2025-12-31T14:00', '2026-01-01T14:00')).toBe(1)
     expect(daysBetween('2024-02-28T14:00', '2024-03-01T14:00')).toBe(2)
     expect(daysBetween('2025-02-28T14:00', '2025-03-01T14:00')).toBe(1)
+  })
+})
+
+describe('minutesBetween', () => {
+  it('measures elapsed wall-clock minutes across the time of day and date', () => {
+    expect(minutesBetween('2026-01-12T09:00:00', '2026-01-12T17:00:00')).toBe(480)
+    expect(minutesBetween('2026-01-12T23:00:00', '2026-01-13T01:00:00')).toBe(120)
+    expect(minutesBetween('2026-01-05T14:00:00', '2026-01-12T14:00:00')).toBe(10_080)
+    expect(minutesBetween('2026-01-12T17:00:00', '2026-01-12T09:00:00')).toBe(-480)
   })
 })
 
@@ -44,5 +59,11 @@ describe('formatMonthYear', () => {
   it('prints the spelled-out month and the year of the start', () => {
     expect(formatMonthYear('2026-01-12T14:00:00')).toBe('January 2026')
     expect(formatMonthYear('2025-12-29T14:00:00')).toBe('December 2025')
+  })
+})
+
+describe('formatDateShort', () => {
+  it('keeps the zero-padded day and month', () => {
+    expect(formatDateShort('2026-01-05T14:00:00')).toBe('05/01/2026')
   })
 })
