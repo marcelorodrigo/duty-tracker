@@ -1,7 +1,8 @@
 // Package updater holds the pure updater policy shared by the shell wiring: the manifest
-// endpoint, the embedded trust root, and the one-time cleanup of an obsolete updater cache.
-// Signature verification, version ordering and the swap stay in Wails' own updater; nothing here
-// imports the Wails packages or the application shell.
+// endpoint, the embedded trust root, the obsolete-cache and stale update staging cleanup, and the
+// numeric version comparison that classifies stale staged copies. Signature verification and the
+// swap stay in Wails' own updater; nothing here imports the Wails packages or the application
+// shell.
 package updater
 
 import (
@@ -16,9 +17,9 @@ import (
 // fallback for an endpoint that drops the updater's query parameters.
 var ManifestURL = "https://github.com/marcelorodrigo/duty-tracker/releases/latest/download/latest.json"
 
-// CacheBundleID is the bundle identifier shared with the installed app. macOS names the
+// BundleID is the app's bundle identifier, shared with the installed app. macOS also names the
 // per-bundle cache directory after it.
-const CacheBundleID = "com.marcelorodrigo.dutytracker"
+const BundleID = "com.marcelorodrigo.dutytracker"
 
 const obsoleteUpdaterDirectory = "updater"
 
@@ -41,7 +42,7 @@ func CleanupObsoleteUpdaterCache(cacheHome string) error {
 		return errors.New("updater: cache home is empty")
 	}
 
-	obsolete := filepath.Join(cacheHome, CacheBundleID, obsoleteUpdaterDirectory)
+	obsolete := filepath.Join(cacheHome, BundleID, obsoleteUpdaterDirectory)
 
 	return os.RemoveAll(obsolete)
 }
