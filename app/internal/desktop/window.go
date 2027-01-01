@@ -13,8 +13,11 @@ const (
 	// --titlebar-height from frontend/src/assets/css/tokens.css and proves the two agree.
 	TitlebarHeight = 44
 
-	// InitialWindowWidth and InitialWindowHeight are the starting window size.
-	InitialWindowWidth  = 1280
+	// InitialWindowWidth and InitialWindowHeight are the starting window size. The width is
+	// the 220 px sidebar plus the 860 px welcome-timeline measure, so the capped Current page
+	// ends at the window's right edge instead of leaving a gap, while staying above the
+	// 1079 px rail breakpoint.
+	InitialWindowWidth  = 1080
 	InitialWindowHeight = 800
 	// MinWindowWidth and MinWindowHeight are the minimum window size.
 	MinWindowWidth  = 960
