@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "channel": "stable",
-  "notes": "## [0.9.0](https://github.com/marcelorodrigo/duty-tracker/compare/v0.8.0...v0.9.0) (2027-01-01)\n\n\n### Features\n\n* **app:** show off-call welcome timeline on Current ([#870](https://github.com/marcelorodrigo/duty-tracker/issues/870)) ([a3ec1bd](https://github.com/marcelorodrigo/duty-tracker/commit/a3ec1bd69eeb83369c594182360cf8773d309e73))\n",
-  "publishedAt": "2027-01-01T15:50:39Z",
+  "notes": "## [0.9.1](https://github.com/marcelorodrigo/duty-tracker/compare/v0.9.0...v0.9.1) (2027-01-01)\n\n\n### Bug Fixes\n\n* **app:** fit startup window to welcome timeline ([#872](https://github.com/marcelorodrigo/duty-tracker/issues/872)) ([4ce0696](https://github.com/marcelorodrigo/duty-tracker/commit/4ce0696ce77d8ba74b6e04f7f3bf0b1b681c1eee))\n",
+  "publishedAt": "2027-01-01T16:51:25Z",
   "artifacts": [
     {
-      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.9.0/DutyTracker-0.9.0-darwin-arm64.zip",
+      "url": "https://github.com/marcelorodrigo/duty-tracker/releases/download/v0.9.1/DutyTracker-0.9.1-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
-      "size": 6560059,
+      "size": 6560063,
       "digestAlgo": "sha512",
-      "digest": "kp611WOcQE3jhnA3HDt3RLaRwYCWY+yEDQXZhh0Xnzs+rzODS80cLwRg74coQESWRMoQOkdhR7CHUdDXpGMFKg==",
+      "digest": "TF2mVe59lPyjFM02A2jcWq/Y2hVIBi7J37Hul4aAgHT4A8F+5FYBf7F8x9Y5EwO7zHkWTMNy6rC1UyxyvVYvvQ==",
       "signatureAlgo": "ed25519ph",
-      "signature": "QN31RTTyyNImd09P5N1S/6xfxL0nZ7YvrpyCPUpmPAqsPOU51SiCduIzOrKYlk3oagKFgjFjY7sd5nfnNL/iDw=="
+      "signature": "g1u3tqGU8sh/xiHxcgjCFGoE12iwISLS5TD/C3cvt6xJzteFz8tz672XcC37BP/qhF9jQ+02geN0hsohRKJJCA=="
     }
   ]
 }
